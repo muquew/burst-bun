@@ -19,24 +19,33 @@ func side_of(p: Vector2) -> int:
 	if duo and portrait: return 0 if p.y > v.y * .5 else 1
 	return 0 if p.x < v.x * .5 else 1
 
+var _touch_ms := -9999        # 上一次碰屏幕的时间
+
+# 抬手一定要收到：就算抬起时手指正压在按钮上，也不能留下一根“幽灵手指”
+func _input(e: InputEvent) -> void:
+	if e is InputEventScreenTouch and not e.pressed: touches.erase(e.index); _touch_ms = Time.get_ticks_msec()
+
 func _unhandled_input(e: InputEvent) -> void:
-	if not enabled: return
 	if e is InputEventScreenTouch:
-		touch_used = true
-		if e.pressed:
-			var s := side_of(e.position)
-			for k in touches: if touches[k].side == s: return
-			touches[e.index] = { side = s, start = e.position, pos = e.position }
-		else: touches.erase(e.index)
+		if e.pressed: _press(e.index, e.position)
 	elif e is InputEventScreenDrag:
-		if touches.has(e.index):
-			var t: Dictionary = touches[e.index]; t.pos = e.position
-			var v: Vector2 = t.pos - t.start # 摇杆底座跟着手指走，不会拖出界
-			if v.length() > STICK * 1.35: t.start = t.pos - v.normalized() * STICK * 1.35
+		_touch_ms = Time.get_ticks_msec(); touch_used = true
+		if not touches.has(e.index): # 倒计时时就按着、或者中途换过屏幕方向：手指一动就接上
+			if stick(side_of(e.position)) == null: _press(e.index, e.position)
+			return
+		var t: Dictionary = touches[e.index]; t.pos = e.position
+		var v: Vector2 = t.pos - t.start # 摇杆底座跟着手指走，不会拖出界
+		if v.length() > STICK * 1.35: t.start = t.pos - v.normalized() * STICK * 1.35
 	elif e is InputEventMouse and e.device != InputEvent.DEVICE_ID_EMULATION:
-		mouse = e.position; auto_aim = false
-		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT: mouse_down = e.pressed
-		touch_used = false
+		# 浏览器会给手指的每一次拖动再补发一份鼠标移动，不能因此切回键鼠
+		if not touches.is_empty() or Time.get_ticks_msec() - _touch_ms < 800: return
+		mouse = e.position; auto_aim = false; touch_used = false
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT: mouse_down = e.pressed and enabled
+
+func _press(id: int, at: Vector2) -> void:
+	var s := side_of(at); touch_used = true; _touch_ms = Time.get_ticks_msec()
+	for k in touches.keys(): if touches[k].side == s: touches.erase(k) # 同一边以新按下的为准
+	touches[id] = { side = s, start = at, pos = at }
 
 func stick(s: int) -> Variant:
 	for k in touches: if touches[k].side == s: return touches[k]
