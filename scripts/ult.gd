@@ -31,7 +31,7 @@ static func tick(s: Sim, b: Sim.Blob, dt: float) -> void:
 				if l < 620: d.vel = d.vel.lerp(v / l * 1300, 1 - exp(-9 * dt)); d.age = maxf(d.age, .4)
 			if end:
 				var m := clampf(16 + b.ammo * .5, 16, 34); b.ammo = 0.0; var d := _shot(s, b, b.aim, m, 1.7, 1250, 1); d.back = true
-				b.vel -= b.aim * 420; s.events.append({ k = "shoot", b = b.id, back = true, c = 1.0, m = m, pos = b.pos + b.aim * b.r(), dir = b.aim })
+				b.vel -= b.aim * 420; s.events.append({ k = "shoot", ult = true, b = b.id, back = true, c = 1.0, m = m, pos = b.pos + b.aim * b.r(), dir = b.aim })
 		"tangyuan": # 滚元宵：撞墙会弹，瞄哪往哪拐
 			var dir := b.vel.normalized() if b.vel.length() > 1 else b.aim; var a := dir.angle_to(b.aim); b.vel = dir.rotated(clampf(a, -2.6 * dt, 2.6 * dt)) * ROLL
 			if end: b.vel *= .3

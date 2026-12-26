@@ -18,7 +18,7 @@ body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none
 #bun svg { width: 100%; transform: scale(calc(.32 + .68 * var(--p, 0))); transition: transform .3s cubic-bezier(.3, 1.8, .5, 1); overflow: visible; }
 #fill { opacity: calc(var(--p, 0) * var(--p, 0) * .85); }
 #say { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 0; text-align: center; max-width: 80vw; line-height: 1.6; }
-#ask { position: fixed; inset: 0; display: grid; place-content: center; gap: 16px; background: rgba(40, 12, 8, .78); font-size: 18px; color: #fff1d6; }
+#ask { position: fixed; inset: 0; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; display: grid; place-content: center; gap: 16px; background: rgba(40, 12, 8, .78); font-size: 18px; color: #fff1d6; }
 #ask textarea { width: min(80vw, 520px); height: min(34vh, 200px); box-sizing: border-box; padding: 14px; border: 4px solid #3a1712; border-radius: 18px; background: #fff6ea; color: #3a1712; font: 16px/1.5 ui-monospace, monospace; resize: none; -webkit-user-select: text; user-select: text; }
 #ask div { display: flex; gap: 14px; justify-content: center; }
 #ask button { padding: 14px 30px; border: 4px solid #3a1712; border-radius: 18px; background: #fff6ea; color: #3a1712; font: inherit; font-weight: 700; line-height: 1; }
@@ -61,11 +61,13 @@ $GODOT_HEAD_INCLUDE
   };
   // 存档搬家：弹个框，让人把另一台设备上复制的那串码贴进来
   let asking = null;
-  window.burstAsk = () => {
-    if (asking) return; window.burstAnswer = ''; window.burstAsking = 1; asking = document.createElement('div'); asking.id = 'ask'; asking.setAttribute('role', 'dialog'); asking.setAttribute('aria-label', '贴存档码');
-    asking.innerHTML = '<label for="code">把存档码贴在这儿</label><textarea id="code" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea><div><button type="button">算了</button><button type="button">贴好了</button></div>';
+  window.burstAsk = text => { // 不给字是贴进来，给了字是把字亮出来让人自己复制。用 dialog 是因为全屏时只有它能盖在画布上面
+    if (asking) return; window.burstAnswer = ''; window.burstAsking = 1; asking = document.createElement('dialog'); asking.id = 'ask'; asking.setAttribute('aria-label', '存档码');
+    asking.innerHTML = '<label for="code">' + (text ? '这是你的存档码' : '把存档码贴在这儿') + '</label><textarea id="code" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea><div><button type="button">' + (text ? '关掉' : '算了') + '</button><button type="button">' + (text ? '复制' : '贴好了') + '</button></div>';
     const t = asking.querySelector('textarea'), [no, yes] = asking.querySelectorAll('button'), shut = s => { window.burstAnswer = s; asking.remove(); asking = null; window.burstAsking = 0; back(); };
-    no.onclick = () => shut(''); yes.onclick = () => shut(t.value.trim()); asking.onkeydown = e => { if (e.key === 'Escape') shut(''); }; document.body.append(asking); t.focus();
+    no.onclick = () => shut(''); asking.oncancel = e => { e.preventDefault(); shut(''); }; window.burstShut = () => asking && shut('');
+    yes.onclick = async () => { if (!text) return shut(t.value.trim()); t.select(); let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { ok = document.execCommand('copy'); } yes.textContent = ok ? '复制好了' : '长按上面的字来复制'; };
+    if (text) { t.value = text; t.readOnly = true; } document.body.append(asking); asking.showModal(); t.focus(); if (text) t.select();
   };
   window.burstTier = n => { tier = Math.max(0, Math.min(3, n)); };
   const fail = m => { say.textContent = m; };
@@ -83,7 +85,7 @@ $GODOT_HEAD_INCLUDE
   const show = () => { const p = Math.min(1, (a + b) / (wasm + pck)); bun.style.setProperty('--p', p.toFixed(3)); say.textContent = p < .995 ? `正在发面 ${Math.floor(p * 100)}%` : '出笼！'; };
   if (Q) { const f = window.fetch; window.fetch = (u, o) => {
     if (typeof u !== 'string' || !/index\.wasm$|pack\.txt/.test(u)) return f(u, o); if (!u.includes('?')) u += Q;
-    return f(u, o).then(r => { if (r.ok && window.caches && !(navigator.serviceWorker || {}).controller) { const k = r.clone(); caches.open('bun-' + Q.slice(3)).then(c => c.put(u, k)).catch(() => {}); } return r; }); // 顺手存一份，后台脚本就不用再下一遍
+    return f(u, o);
   }; }
   conf.canvas = document.getElementById('canvas');
   conf.onProgress = n => { a = n; show(); };

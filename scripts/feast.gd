@@ -4,6 +4,11 @@ class_name Feast
 
 static func open(who: int, sd: int, day := "") -> Dictionary: return { seed = sd, who = who, n = 0, picks = 0, adds = [], taken = {}, day = day, pick = true, lost = 0 }
 
+static func sound(r: Dictionary) -> bool: # 存下来的席面还能不能接着吃
+	if r.is_empty(): return true
+	var o := open(0, 0); var ids := Data.ADDS.map(func(a): return a.id)
+	return o.keys().all(func(k): return typeof(r.get(k)) == typeof(o[k])) and r.who >= 0 and r.who < 8 and r.n >= 0 and r.adds.all(func(a): return a in ids) and r.taken.keys().all(func(a): return a in ids and r.taken[a] is int)
+
 static func daily(day: String) -> Dictionary: var g := RandomNumberGenerator.new(); g.seed = hash(day + "撑爆"); return open(g.randi() % 8, g.randi(), day)
 
 static func bag(list: Array) -> Dictionary:

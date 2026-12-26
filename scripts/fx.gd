@@ -28,14 +28,14 @@ func say(pos: Vector2, s: String, c: Color, sz := 40, life := .9, flip := false)
 		for i in range(texts.size() - 1, -1, -1):
 			var q: Array = texts[i]
 			if not q[1].begins_with("+") and absf(q[0].x - pos.x) < 190 and absf(q[0].y - pos.y) < 52: pos.y = q[0].y - 54 if q[0].y > 170 else q[0].y + 54
-	var ww := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x * sz / 48.0; var w := ww * .5 + 20; texts.append([Vector2(clampf(pos.x, w, size.x - w), clampf(pos.y, sz + 50.0 * life, size.y - 20)), s, c, sz, life, life, ww, flip])
+	var ww := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x * sz / 48.0; var w := ww * (.5 if sz < 100 else .66) + 20; texts.append([Vector2(clampf(pos.x, w, size.x - w), clampf(pos.y, sz + 50.0 * life, size.y - 20)), s, c, sz, life, life, ww, flip])
 
 func splat(pos: Vector2, r: float, c: Color) -> void:
 	splats.append([pos, r, c, randi() % 250])
 	if splats.size() > 220: splats = splats.slice(60); shown = maxi(0, shown - 60)
 	fresh = true
 
-func clear_all() -> void: later.clear(); seals.clear(); night = 0.0; parts.clear(); rings.clear(); texts.clear(); eyes.clear(); splats.clear(); shown = 0; fresh = true
+func clear_all() -> void: later.clear(); shells.clear(); seals.clear(); night = 0.0; parts.clear(); rings.clear(); texts.clear(); eyes.clear(); splats.clear(); shown = 0; fresh = true
 
 func draw_splats(n: Node2D, k: float) -> void: # 从第 drawn 个起补画
 	for i in range(drawn, splats.size()): var s: Array = splats[i]; var r: float = s[1] * 1.47 * k; Ink.put(n, Rect2(s[0] * k - Vector2(r, r), Vector2(r, r) * 2), Ink.GOO, s[2], s[3], 1 if s[1] > 14 else 0)
@@ -45,6 +45,7 @@ enum { PLAIN, PETAL, COIN, CORN, SUMI, SPARK, ALL }
 const PINK := [Color("ffb3c7"), Color("ff7a9c"), Color("fff0f4"), Color("e8425f")]
 const LAMP := [Color("ffd84d"), Color("ff6a3d"), Color("8fe3ff"), Color("9be37a"), Color("ff7ad0"), Color("b79bff")]
 var later: Array = []         # 还没轮到放的烟花：[还等多久, 在哪, 颜色]
+var shells: Array = []        # 正开着的烟花：[在哪, 颜色, 开了多久, 样子, 多大]
 var night := 0.0              # 放烟花时天黑一会儿，1 到 0
 var seals: Array = []         # 墨宝盖的红印
 
@@ -60,10 +61,22 @@ func _boom(q: Vector2, R: float, style: int) -> void:
 	if style == SUMI: seals.append([(q + Vector2(R * 1.5, R * 1.2)).clamp(Vector2(90, 90), size - Vector2(90, 90)), 3.0])
 	cap = most
 
-func _shell(q: Vector2, c: Color) -> void: # 一朵烟花
-	var most := cap; cap += 120; var n := 32; ring(q, 10, 230, Color(c, .8), .5, 12); ring(q, 4, 110, Color(1, 1, 1, .9), .25, 40)
-	for i in n: p(q, Vector2.from_angle(TAU * i / n) * (1150.0 if i % 2 else 700.0) * randf_range(.92, 1.08), 13.0, c if i % 2 else c.lightened(.55), randf_range(.7, 1.05), 6, 300.0, 3.0)
-	cap = most
+func _shell(q: Vector2, c: Color) -> void: shells.append([q, c, 0.0, shot % 3, randf_range(240, 330) * (1.25 if shot % 3 == 1 else 1.0)]); shot += 1; ring(q, 4, 120, Color(1, 1, 1, .9), .25, 40)
+var shot := 0
+const BLOOM := [1.5, 2.1, 1.4] # 三种样子各开多久
+
+func _bloom(n: Node2D, s: Array) -> void: # 一朵烟花：菊花、垂柳、套圈。不走粒子，按时刻直接算每条火星在哪
+	var q: Vector2 = s[0]; var T: float = s[2]; var kind: int = s[3]; var R: float = s[4]; var c: Color = s[1] if kind != 1 else Color("ffcf5a"); var t: float = T / BLOOM[kind]; var fade := smoothstep(1.0, .55, t); var few := cap < 120
+	Ink.put(n, Rect2(q - Vector2(R, R) * 1.25, Vector2(R, R) * 2.5), Ink.SOFT, Color(c, .46 * pow(1 - t, 2)))
+	var drop := 330.0 if kind == 1 else 90.0; var back := maxf(0, T - (.42 if kind == 1 else .17)); var g1 := 1 - exp(-5.0 * T); var g0 := 1 - exp(-5.0 * back); var f1 := drop * T * T; var f0 := drop * back * back
+	for lay in 2:
+		var m: int = [[22, 12], [18, 9], [20, 12]][kind][lay]; var k: float = [[1.0, .55], [1.0, .6], [1.0, .5]][kind][lay]; var hue: Color = c if lay == 0 else LAMP[(LAMP.find(s[1]) + 2) % 6] if kind == 2 else c.lightened(.6)
+		if few: m = m * 2 / 3
+		for i in m:
+			var d := Vector2.from_angle(TAU * (i + .5 * lay) / m + q.x) * R * k * (1.0 if kind == 2 else .9 + .2 * fposmod(i * .618, 1.0)); var a := q + d * g0 + Vector2(0, f0); var b := q + d * g1 + Vector2(0, f1); var v := b - a
+			var al := fade * (1.0 if t < .5 else .55 + .45 * sin(T * 46 + i * 2.4)); n.draw_set_transform(b, v.angle()); var w := (18.0 if lay == 0 else 12.0) * (1 - t * .5); Ink.put(n, Rect2(-v.length() - 8, -w * .5, v.length() + 8, w), Ink.TAIL, Color(hue.lerp(Color.WHITE, maxf(0, .8 - T * 4)), al))
+			if lay == 0: Ink.dot(n, Vector2.ZERO, w * (.52 if kind != 1 else .4), Color(1, 1, .94, al))
+	n.draw_set_transform(Vector2.ZERO)
 
 func pop(b: Sim.Blob, style := 0) -> void:
 	var c := gut(b, style); var R := b.r(); if style > 0: _boom(b.pos, R, style)
@@ -85,7 +98,10 @@ func tick(dt: float, real := 0.0) -> void:
 	if later.size(): # 烟花一朵接一朵
 		for a in later: a[0] -= maxf(real, dt); if a[0] <= 0: _shell(a[1], a[2]); Snd.play("pop", randf_range(.6, .9), -4)
 		later = later.filter(func(a): return a[0] > 0)
-	if night > 0: night = maxf(0, night - maxf(real, dt) / 2.4)
+	if shells.size():
+		for s in shells: s[2] += maxf(dt, real * .7)
+		shells = shells.filter(func(s): return s[2] < BLOOM[s[3]])
+	if night > 0: night = maxf(0, night - maxf(real, dt) / 3.0)
 	if seals.size(): for a in seals: a[1] -= dt
 	if seals.size() and seals[0][1] <= 0: seals.clear()
 	for a in rings: a[4] -= dt; if a[4] > 0: k.append(a)
@@ -103,7 +119,8 @@ func tick(dt: float, real := 0.0) -> void:
 
 var had := false
 func draw_bits(n: Node2D) -> void:
-	if night > 0: Ink.put(n, Rect2(-1200, -1200, size.x + 2400, size.y + 2400), Ink.BOX, Color(.05, .02, .14, .72 * smoothstep(0, .25, night) * smoothstep(1.0, .93, night)))
+	if night > 0: Ink.put(n, Rect2(-1200, -1200, size.x + 2400, size.y + 2400), Ink.BOX, Color(.04, .015, .12, .84 * smoothstep(0, .25, night) * smoothstep(1.0, .93, night)))
+	for s in shells: _bloom(n, s)
 	for a in rings: var t: float = 1.0 - a[4] / a[5]; var e := 1 - pow(1 - t, 3); Ink.ring(n, a[0], lerpf(a[1], a[2], e), a[6] * (1 - t) + 1, Color(a[3], a[3].a * (1 - t)))
 	for a in parts:
 		var t: float = a[4] / a[5]; var r: float = a[2] * minf(1, t * 2.2); var q: Vector2 = a[0]
@@ -114,7 +131,6 @@ func draw_bits(n: Node2D) -> void:
 		elif a[6] == 3: var fl := maxf(.25, absf(cos(a[9] * .9))); n.draw_set_transform(q + Vector2(sin(a[9] * .7) * 26, 0), a[9] * .5, Vector2(1, .62 * fl)); Ink.dot(n, Vector2.ZERO, r + 3, Color(.32, .07, .12, .5)); Ink.dot(n, Vector2.ZERO, r, a[3].darkened(.12 * (1 - fl))); n.draw_set_transform(Vector2.ZERO)
 		elif a[6] == 4: var fl := maxf(.14, absf(cos(a[9] * 1.3))); n.draw_set_transform(q, 0, Vector2(fl, 1)); Ink.dot(n, Vector2.ZERO, r + 4, Color("3a1712")); Ink.dot(n, Vector2.ZERO, r, a[3].lightened(.35 * float(fl > .8))); Ink.ring(n, Vector2.ZERO, r * .76, r * .1, Color("c8801a")); Ink.put(n, Rect2(-r * .3, -r * .3, r * .6, r * .6), Ink.BOX, Color("3a1712")); n.draw_set_transform(Vector2.ZERO)
 		elif a[6] == 5: Ink.dot(n, q, r * 1.12, Color(.35, .18, .06, .35)); for j in 3: var o := q + Vector2.from_angle(a[9] + j * 2.1) * r * .46; Ink.put(n, Rect2(o.x - r * .62, o.y - r * .62, r * 1.24, r * 1.24), Ink.BEAD, a[3].darkened(.05 * j))
-		else: var v: Vector2 = a[1] * .055; Ink.line(n, q - v, q, r * .9 * t + 2, Color(a[3], minf(1, t * 2))); Ink.dot(n, q, r * .62, Color(1, 1, 1, minf(1, t * 2)))
 	for e in eyes:
 		var q: Vector2 = e[0] - Vector2(0, e[3]); Ink.dot(n, e[0] + Vector2(3, 6), e[2] * .9, Color(0, 0, 0, .28)); Ink.dot(n, q, e[2] + 2.5, Color("2b1412")); Ink.dot(n, q, e[2], Color.WHITE); Ink.dot(n, q + Vector2.from_angle(e[5]) * e[2] * .45, e[2] * .42, Color("2b1412"))
 

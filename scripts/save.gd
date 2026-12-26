@@ -26,7 +26,31 @@ func _old(c: ConfigFile) -> void: # 旧版是八笼，现在是八个摊位：�
 	if n > 0: d.coin += n * 40; d.at = "%d-0" % mini(n, 7)
 	if n == 8: d.seen["end"] = true
 
+# 里层也挨个查一遍，不对的扔掉。存档坏过、或者贴进来一份别人改过的，都不至于卡住哪一页
+func _sane() -> void:
+	for b in ["map", "hot"]:
+		var o := {}
+		for i in 8: for k in 4: var q := "%d-%d" % [i, k]; if d[b].get(q) is int and d[b][q] > 0: o[q] = d[b][q] & 7
+		d[b] = o
+	var sk := {}; var by := {}; var n := {}
+	for i in 8:
+		if d.skins.get(i) is Array: sk[i] = range(1, Data.SKINS[i].size()).filter(func(k): return k in d.skins[i])
+		var a: Variant = d.by.get(i)
+		if a is Array and a.size() == 3 and a.all(func(x): return x is int): by[i] = a
+	for k in d.n: if k is String and (d.n[k] is int or d.n[k] is float): n[k] = int(d.n[k])
+	d.skins = sk; d.by = by; d.n = n; d.cast = range(8).filter(func(i): return i in d.cast); d.hats = Data.FEATS.map(func(f): return f.hat).filter(func(h): return h in d.hats)
+	var ids := Feats.LIST.map(func(f): return f.id)
+	for k in ["feats", "paid"]:
+		var l := []
+		for id in d[k]: if id in ids and not id in l: l.append(id)
+		d[k] = l
+	for k in ["hat", "h1", "h2"]: if not d[k] in d.hats: d[k] = ""
+	if not Feast.sound(d.run): d.run = {}
+	if not d.daily.is_empty() and not (d.daily.get("day") is String and d.daily.get("best") is int and d.daily.get("run") is Dictionary and Feast.sound(d.daily.run) and d.daily.get("trace", "") is String and d.daily.get("who", 0) is int): d.daily = {}
+	if not d.wear.all(func(x): return x is int or x is float): d.wear = []
+
 func mend() -> void:
+	_sane()
 	d.versus = clampi(d.versus, 0, 3); d.who = clampi(d.who, 0, 7); d.p1 = clampi(d.p1, 0, 7); d.p2 = clampi(d.p2, 0, 7); d.arena = clampi(d.arena, -1, 7); d.tier = clampi(d.tier, 0, 3); d.duo = clampi(d.duo, 0, 2); d.coin = maxi(0, d.coin)
 	if d.wear.size() != 8: d.wear = [0, 0, 0, 0, 0, 0, 0, 0]
 	for i in 8: if not own_skin(i, int(d.wear[i])): d.wear[i] = 0

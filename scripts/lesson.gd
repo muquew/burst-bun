@@ -67,6 +67,7 @@ func _tick() -> void:
 func tick(dt: float) -> void:
 	var s: Sim = m.stage.sim
 	if m.stage.state != "fight": return
+	m.stage._back() # 画面为了顺滑把人往前挪过一点，先放回原处，不然下面摆的位置会被它盖掉
 	var a := s.blobs[0]; var b := s.blobs[1]; late -= dt; m.hud.task.s = _text()[0]
 	if step == 4 or step == 3 and rest > 0: s.doughs.assign(s.doughs.filter(func(d): return not d.hot or d.own != 1)) # 学保命时，上一步还在飞的炮不算
 	if rest > 0:

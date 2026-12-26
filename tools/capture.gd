@@ -35,15 +35,15 @@ func go() -> void:
 			S.d.run = { seed = 5, who = 0, n = 4, picks = 5, adds = ["chili", "fire", "yeast", "yeast", "scallion"], taken = {}, day = "", pick = true, lost = 1 }
 			S.d.daily = { day = S.today(), best = 7, run = {}, trace = "ooxoooo", who = 3 }; m.pages.feast(); await wait(.8); await snap("feast_" + a[2]); m.pages.pick(); await wait(1); await snap("pick_" + a[2])
 		"wall": # 成就、战绩、搬家
-			S.d.n = { rounds = 212, won = 131, wins = 88, hits = 1804, shots = 3120, pops = 402, saves = 61, catch = 77, eat = 900, ult = 95, served = 44, goals = 18, earned = 2310, time = 10800, quick = 14, combo = 9, heavy = 188, catchs = 6, back = 1, clean = 1, duo = 7, sharp = 1, heavyx = 1, night = 1, poke = 1 }
+			S.d.n = { rounds = 212, won = 131, wins = 88, hits = 1804, shots = 3120, aimed = 1180, landed = 672, pops = 402, saves = 61, catch = 77, eat = 900, ult = 95, served = 44, goals = 18, earned = 2310, time = 10800, quick = 14, combo = 9, heavy = 188, catchs = 6, back = 1, clean = 1, duo = 7, sharp = 1, heavyx = 1, night = 1, poke = 1 }
 			S.d.by = { 0: [80, 50, 30], 1: [30, 20, 9], 2: [44, 21, 9], 3: [20, 11, 9], 4: [18, 11, 9], 5: [12, 8, 9], 6: [8, 1, 9] }; S.d.best = 11; S.d.coop = 6; S.feats(); for f in Feats.LIST: if S.d.feats.has(f.id) and f.g != 1: S.d.paid.append(f.id)
 			m.title(true); await wait(.6); await snap(tag + "_title")
 			for g in 8: m.wall.group = g; m.wall.show(); await wait(.7); await snap(tag + "_%d" % g)
 			m.wall.nums = true; m.wall.show(); await wait(.5); await snap(tag + "_nums"); S.d.by = {}; S.d.n = {}; m.wall.show(); await wait(.5); await snap(tag + "_nums0")
 			m.pages.move(); await wait(.5); await snap(tag + "_move"); m.pages.code = S.pack(); m.pages.move(); await wait(.5); await snap(tag + "_move2"); S.d.fps = true; m.pages.options(); m.meter(); await wait(1.2); await snap(tag + "_opt"); S.d.versus = 2; m.versus(); await wait(.5); await snap(tag + "_vs")
-		"boom": # 七种爆法
-			for k in 7:
-				m.mode = "duo"; S.d.duo = 0; S.d.boom = k; S.d.arena = 0; m._go_duo(); await play.call(.4); await wait(.6); m.stage.sim.blobs[1].pos = Vector2(1050, 420); m.stage.brains = [null, null]; m.stage.sim.blobs[1].m = 200.0; m.stage.sim._burst(m.stage.sim.blobs[1]); await wait(.35); await snap(tag + "_%d" % k); await wait(.45); await snap(tag + "_%db" % k); await wait(.45); await snap(tag + "_%dc" % k)
+		"boom": # 七种爆法。boom 目录 尺寸 [只看哪种]
+			for k in 7 if a.size() < 4 else [int(a[3])]:
+				m.mode = "duo"; S.d.duo = 0; S.d.boom = k; S.d.arena = 0; m._go_duo(); await play.call(.4); await wait(.6); m.stage.sim.blobs[1].pos = Vector2(1050, 420); m.stage.brains = [null, null]; m.stage.sim.blobs[1].m = 200.0; m.stage.sim._burst(m.stage.sim.blobs[1]); await wait(.35); await snap(tag + "_%d" % k); await wait(.45); await snap(tag + "_%db" % k); await wait(.45); await snap(tag + "_%dc" % k); await wait(.5); await snap(tag + "_%dd" % k)
 		"story": # story 目录 尺寸 哪段
 			m.story.play(a[3], m.market); await wait(1.4); await snap(tag + "_" + a[3] + "_0"); var k := 1
 			while m.screen == "story" and k < 12: m.story.tap(); m.story.tap(); await wait(1.6 if a[3] != "end" else 2.2); if m.screen == "story": await snap(tag + "_" + a[3] + "_%d" % k); k += 1

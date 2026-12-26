@@ -8,6 +8,8 @@
 ![绝活](docs/ult.jpg)
 ![群殴，连爆](docs/wave.jpg)
 ![地图](docs/market.jpg)
+![成就](docs/feats.jpg)
+![烟花爆法](docs/boom.jpg)
 
 用 Godot 4.8 做的点心大乱斗。
 
@@ -103,6 +105,7 @@ godot --headless --fixed-fps 60 --path . -s tools/soak.gd -- street .4 0 8
 
 - `balance.gd` 还能换成 `chars 10 3` 看第 3 个角色的胜率，`adds 40 0 1 2` 看配料值不值，`street 16 7 3 .4` 单看 8-4 这一关的过关率
 - `soak.gd` 还能换成 `run .5 2 0` 看流水席能吃到第几桌，`learn` 走一遍教学，`save` 查存档，`feats` 查成就和存档搬家，`spar 5` 看切磋三档电脑的强弱，`nav` 只用键盘逛菜单，`abuse` 专门找茬：连点、中途退出、暂停时转屏
+- 改了画面或教学，把 `--fixed-fps 60` 换成 `144` 再跑一遍：高刷屏上画面会在两步规则之间补位，有些毛病只在那时候出现
 - `tools/capture.gd` 给任何一页或一关拍照，写法在文件开头
 
 ## 字体

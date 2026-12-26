@@ -215,7 +215,7 @@ func _skin(who: int, k: int) -> void: # 换花色；没有的先买
 		var price: int = Data.SKINS[who][k][4]
 		if Save.d.coin < price: Snd.play("empty"); m.toast("", "还差 %d 个铜板" % (price - Save.d.coin)); return
 		Save.d.coin -= price; var l: Array = Save.d.skins.get(who, []); l.append(k); Save.d.skins[who] = l; Snd.play("coin")
-	Save.d.wear[who] = k; Save.put(); Snd.play("gift"); book()
+	Save.d.wear[who] = k; Save.put(); Snd.play("gift"); book(); m.gifts()
 
 # ---------------- 行头 ----------------
 func closet() -> void:
@@ -285,7 +285,10 @@ func move() -> void:
 	m.put(UI.label("星星、成就、花色都在一串码里。\n在这边复制，到另一台设备上贴进来", 42 if not p else 38, SUB), Vector2(V.x / 2, y)); var a := UI.btn("复制我的存档码", 52, UI.YOLK, func(): pass); var b := UI.btn("贴一份进来", 52, UI.PAPER, func(): pass)
 	for k in [a, b]: k.custom_minimum_size = Vector2(520, 128)
 	m.put(a, Vector2(V.x / 2, y + 200)); m.put(b, Vector2(V.x / 2, y + 360)); m.root.set_meta("main", a)
-	a.pressed.connect(func(): var ok: bool = await _copy(Save.pack()); if is_instance_valid(a): a.text = "复制好了" if ok else "没复制上")
+	a.pressed.connect(func():
+		var s := Save.pack(); var ok: bool = await _copy(s)
+		if is_instance_valid(a) and ok: a.text = "复制好了"
+		if not ok and m.screen == "move": await _ask(s))
 	b.pressed.connect(func():
 		var s: String = await _paste()
 		if m.screen != "move" or s == "": return
@@ -298,6 +301,10 @@ func _copy(s: String) -> bool:
 
 func _paste() -> String: # 网页上弹个框让人贴；手机和电脑版直接读剪贴板
 	if not OS.has_feature("web"): return DisplayServer.clipboard_get()
-	JavaScriptBridge.eval("burstAsk()")
+	return await _ask("")
+
+func _ask(s: String) -> String:
+	JavaScriptBridge.eval("burstAsk(%s)" % JSON.stringify(s))
 	while m.screen == "move" and int(JavaScriptBridge.eval("window.burstAsking?1:0")) == 1: await m.get_tree().create_timer(.15).timeout
+	if m.screen != "move": JavaScriptBridge.eval("window.burstShut&&burstShut()"); return ""
 	return str(JavaScriptBridge.eval("window.burstAnswer||''"))

@@ -36,6 +36,7 @@ class Blob:
 	var idle := 1.0           # 闭着嘴多久了
 	var caught := false       # 嘴里是刚接住的，下一炮几乎不费自己的肉
 	var numb := 0.0
+	var stunk := -9.0         # 上一回被臭气熏着是什么时候
 	var shell := false
 	# 角色底子加配料，开局由 dress() 算好
 	var adds := {}
@@ -554,7 +555,7 @@ func _stink(dt: float) -> void:
 			elif o.mob():
 				o.m += 16 * dt
 				if o.m >= o.limit and o.doom <= 0: o.doom = .05
-			else: o.m += 5.0 * dt; o.flash = maxf(o.flash, .25)
+			else: o.m += 5.0 * dt; o.stunk = t; o.flash = maxf(o.flash, .25)
 	zones = zones.filter(func(z): return z.t > 0)
 
 const DISH := ["chili", "fire", "shell", "haw", "pepper"]

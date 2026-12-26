@@ -242,7 +242,7 @@ func _events() -> void:
 		match e.k:
 			"charge": pass
 			"shoot":
-				var v := views[e.b]; v.spit = 1; v.kick(-e.dir, .5 + e.c); stats.shots[e.b] += 1
+				var v := views[e.b]; v.spit = 1; v.kick(-e.dir, .5 + e.c); stats.shots[e.b] += int(not e.has("ult"))
 				fx.burst_dots(e.pos, e.dir, 4 + int(e.c * 9), 420, sim.blobs[e.b].ch.skin, .5, 5 + e.c * 5, .3); fx.ring(e.pos, 8, 34 + 46 * e.c, Color(1, 1, 1, .7), .22, 7)
 				_snd("back" if e.back else "spit_big" if e.c > .55 else "spit", 1.12 - e.c * .25 + randf_range(-.05, .05)); shake = maxf(shake, e.c * 7)
 				if e.c > .8: stop = maxf(stop, .02)
@@ -331,13 +331,16 @@ func _events() -> void:
 			"stomp": shake = 20; fx.ring(e.pos, 60, 620 if sim.boss else 300, Color("ffd0c4"), .6, 30); _snd("stomp"); views[e.b].kick(Vector2.DOWN, 5)
 			"vent": fx.ring(e.pos, 20, 170, Color(1, .8, .5), .45, 26); _snd("vent"); for i in 14: fx.p(e.pos + Vector2.from_angle(randf() * TAU) * 30, Vector2.from_angle(randf() * TAU) * randf_range(120, 420), randf_range(18, 34), Color(1, 1, 1, .5), .6, 2, -200)
 			"burst":
-				var sad: bool = e.b == 0 and (sim.blobs.size() < 2 or brains[1] != null) # 爆的是自己，就别拿庆祝的样子对着他
-				Snd.duck = 1.0 if not quiet else Snd.duck; crowd.cheer(1.6 if not sad else .5); var b := sim.blobs[e.b]; fx.pop(b, Save.d.boom if not sad else 0); views[e.b].visible = false; ko.emit(); if e.b == 1 and sim.t - stats.ult_t < 2.5: stats.last = "ult"
+				var sad: bool = sim.coop or e.b == 0 and (sim.blobs.size() < 2 or brains[1] != null) # 爆的是自己，就别拿庆祝的样子对着他
+				Snd.duck = 1.0 if not quiet else Snd.duck; crowd.cheer(1.6 if not sad else .5); var b := sim.blobs[e.b]; fx.pop(b, Save.d.boom if not sad else 0); views[e.b].visible = false; ko.emit(); if e.b == 1 and (sim.t - stats.ult_t < 2.5 or sim.t - b.stunk < 1.4): stats.last = "ult"
 				shake = 46; zoom = .32; focus = b.pos; stop = .11; state = "ko"; st = 0; acc = 0; _snd("burst"); _buzz(260, 1.0)
 				if not sad: _snd("cheer", 1, -3)
 				fx.say(b.pos + Vector2(0, -60), "撑爆！" if not sad else "爆了……", Color("ffd84d") if not sad else Color("ff7a5a"), 150, 1.7)
 				var vp := get_viewport_rect().size
-				for i in 7 if sad or Save.d.boom == 0 else 3: lens.append([randf_range(46, 120), Vector2(randf_range(.04, .96) * vp.x, randf_range(.05, .8) * vp.y), fx.gut(b, Save.d.boom if not sad else 0), randf() * TAU, 2.6, randf_range(10, 34), 2.6, randi() % 250])
+				var hub := world.transform * (b.pos + Vector2(0, -110))
+				for i in 7 if sad or Save.d.boom == 0 else 3:
+					var at := Vector2(randf_range(.04, .96) * vp.x, randf_range(.05, .8) * vp.y); var off := at - hub; if off.length() < 330: at = hub + off.normalized() * 330 # 别糊住“撑爆”两个大字
+					lens.append([randf_range(46, 120), at, fx.gut(b, Save.d.boom if not sad else 0), randf() * TAU, 2.6, randf_range(10, 34), 2.6, randi() % 250])
 	sim.events.clear()
 
 const GUT := { xiao = Color("d8691c"), dou = Color("8a5a24"), pao = Color("ff5a2e"), gao = Color("e8486a"), gai = Color("6f9f45"), tang = Color("2b2430") } # 小怪爆出来的馅
