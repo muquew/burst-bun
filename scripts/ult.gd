@@ -53,7 +53,7 @@ static func tick(s: Sim, b: Sim.Blob, dt: float) -> void:
 				b.ult_n += 1; s.events.append({ k = "spray", b = b.id, pos = b.pos })
 		"maqiu": # 炸开锅：三圈芝麻
 			while b.ult_n < 3 and b.ult_t < T.maqiu - b.ult_n * .3 - .05:
-				for k in 15: _shot(s, b, Vector2.from_angle(TAU * (k + .5 * (b.ult_n % 2)) / 15), 1.9, 1.7, 820, 1)
+				for k in 15: _shot(s, b, Vector2.from_angle(TAU * (k + .5 * (b.ult_n % 2)) / 15), 1.5, 1.7, 820, 1)
 				if b.m > 45: b.m -= 5
 				b.ult_n += 1; s.events.append({ k = "crack", b = b.id, pos = b.pos })
 		"shoutao": # 天降寿桃：三个里头有一个正对着脑袋
