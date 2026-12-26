@@ -70,6 +70,29 @@ static func hat(n: CanvasItem, id: String, R: float, t: float, face := Vector2.Z
 			for p in [Vector2(-.46, -.38), Vector2(0, -.5), Vector2(.46, -.38)]: n.draw_circle(o + p * R, .075 * R + w * .6, INK, true, -1, true); n.draw_circle(o + p * R, .075 * R, Color("ff4f5e"), true, -1, true)
 			n.draw_circle(o + Vector2(0, -.07) * R, .07 * R, Color("49b6e8"), true, -1, true)
 
+# 有的点心头上（寿桃在底下）自己就长着东西
+static func head(n: CanvasItem, id: String, R: float) -> void:
+	match id:
+		"qingtuan", "shoutao":
+			var g := Color("3f8a3a") if id == "shoutao" else Color("2f6b2e"); var y := .93 if id == "shoutao" else -.93
+			for k in [-1, 1]:
+				var b := Vector2(0, y * R); var pts := PackedVector2Array()
+				for i in 13:
+					var t := i / 12.0; pts.append(b + (Vector2(t * .62, sin(t * PI) * .17 - t * .1 * signf(-y))).rotated(0) * R * Vector2(k, 1))
+				for i in 13:
+					var t := 1 - i / 12.0; pts.append(b + (Vector2(t * .62, -sin(t * PI) * .13 - t * .1 * signf(-y))) * R * Vector2(k, 1))
+				n.draw_colored_polygon(pts, g); n.draw_line(b, b + Vector2(k * .58, -.09 * signf(-y)) * R, g.darkened(.3), maxf(1.5, .025 * R), true)
+		"liulian":
+			for i in 7:
+				var a := -PI * .5 + (i - 3) * .36; var b := Vector2.from_angle(a) * R * .93; var v := Vector2.from_angle(a); var s := v.orthogonal() * .11 * R; n.draw_colored_polygon(PackedVector2Array([b - s, b + v * .2 * R, b + s]), Color("8a9a35")); n.draw_colored_polygon(PackedVector2Array([b - s, b + v * .2 * R, b]), Color("a9b94c"))
+		"takoyaki":
+			var pts := PackedVector2Array(); for i in 16:
+				var t := i / 15.0; pts.append(Vector2(.02 + sin(t * 4.2) * .15 * t, -.88 - t * .36) * R)
+			for i in 15: var w := lerpf(.1, .035, i / 15.0) * R; n.draw_circle(pts[i], w, Color("7c2347"), true, -1, true)
+			for i in 15: var w := lerpf(.1, .035, i / 15.0) * R; n.draw_circle(pts[i], w * .74, Color("c44a72"), true, -1, true)
+		"tangyuan":
+			n.draw_arc(Vector2(-.36, -.52) * R, .13 * R, PI * .95, PI * 1.5, 10, Color(1, 1, 1, .85), .06 * R, true)
+
 # 配料图标，画在半径 r 的小碟里
 static func add(n: CanvasItem, id: String, c: Vector2, r: float, dish := true) -> void:
 	if dish: _e(n, c + Vector2(0, r * .1), Vector2(r, r) * 1.04, INK); n.draw_circle(c, r, Color("fffaf0"), true, -1, true); n.draw_arc(c, r * .84, 0, TAU, 40, Color("3a6fb5"), r * .05, true)

@@ -69,6 +69,7 @@ func _sit(today: bool) -> void:
 	else: fight()
 
 func pick() -> void:
+	if Feast.offers(run()).is_empty(): run().pick = false; Save.put(); fight(); return # 配料全拿满了，没得挑，直接开打
 	m.page("pick"); var V: Vector2 = m.V; var p: bool = m.port(); var r := run(); var T := Feast.table(r); var mine := Feast.bag(r.adds)
 	_head("开席前先挑一样" if r.n == 0 else "吃下 %d 桌，再挑一样" % r.n, feast); var first := true
 	for i in 3:
@@ -159,7 +160,7 @@ func knobs(c: Vector2, w: float) -> float: # 几个开关，标题页和暂停�
 	L.append(UI.steps("音乐", 42, Save.d.mvol if Save.d.music else 0.0, func(v: float): Save.d.mvol = v; Save.d.music = v > 0; Save.put(); Snd.refresh()))
 	L.append(UI.steps("音效", 42, Save.d.svol if Save.d.sfx else 0.0, func(v: float): Save.d.svol = v; Save.d.sfx = v > 0; Save.put(); Snd.play("hit")))
 	L.append(UI.toggle("画面晃动", 42, Save.d.shake, func(o: bool): Save.d.shake = o; Save.put()))
-	L.append(UI.toggle("流畅优先", 42, Save.d.lite, func(o: bool): Save.d.lite = o; Save.d.seen["lite"] = true; Save.put(); m.apply_lite()))
+	L.append(UI.toggle("流畅优先", 42, Save.d.lite, func(o: bool): Save.d.lite = o; Save.put(); m.apply_lite()))
 	if touch or Input.get_connected_joypads().size(): L.append(UI.toggle("震动", 42, Save.d.buzz, func(o: bool): Save.d.buzz = o; Save.put(); if o: Input.vibrate_handheld(60, .7)))
 	if touch: L.append(UI.toggle("左右手对调", 42, Save.d.swap, func(o: bool): Save.d.swap = o; Save.put(); m.ctl.swap = o))
 	var cols := 2 if w > 940 else 1; var rows := ceili(L.size() / float(cols))

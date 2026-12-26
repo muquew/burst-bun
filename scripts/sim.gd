@@ -226,8 +226,8 @@ func _bodies() -> void:
 		if c.y != o.pos.y: o.vel.y *= -.35
 		o.pos = c
 
-func _doughs(dt: float) -> void:
-	var keep: Array[Dough] = []
+func _doughs(dt: float) -> void: # 一秒跑 120 遍，所以半径先算好存着，躺着不动的面团走近路
+	var keep: Array[Dough] = []; var br := [blobs[0].r(), blobs[1].r()]; var hot_k := exp(-.55 * dt); var cold_k := exp(-3.2 * dt); var open := posts.is_empty(); var w := size.x; var h := size.y
 	for d in doughs:
 		d.age += dt
 		if d.z > 0:
@@ -235,40 +235,44 @@ func _doughs(dt: float) -> void:
 			if d.z <= 0:
 				d.z = 0; events.append({ k = "land", pos = d.pos, m = d.m })
 				for b in blobs:
-					if b.pos.distance_to(d.pos) < b.r() + d.r() * .5: _hit(b, d, Vector2.ZERO); d.m = 0
+					if b.pos.distance_to(d.pos) < b.r() + d.r() * .5: _hit(b, d, Vector2.ZERO); d.m = 0; br = [blobs[0].r(), blobs[1].r()]
 			if d.m > 0: keep.append(d)
 			continue
-		d.vel *= exp(-(.55 if d.hot else 3.2) * dt)
+		d.vel *= hot_k if d.hot else cold_k
 		# 飞得快时分几小步走，免得穿过去
-		var n := maxi(1, ceili(d.vel.length() * dt / 14.0)); var gone := false
+		var n := maxi(1, ceili(d.vel.length() * dt / 14.0)); var gone := false; var dr := d.r()
 		for s in n:
-			d.pos += d.vel * dt / n
-			var w := _wall(d.pos, d.r())
-			if w != d.pos:
-				if w.x != d.pos.x: d.vel.x *= -1
-				if w.y != d.pos.y: d.vel.y *= -1
-				d.pos = w
-				if d.hot: _bounce(d, .8)
-			for p in posts:
-				var v: Vector2 = d.pos - p.pos; var l := v.length()
-				if l < p.r + d.r() and l > .01:
-					var nn := v / l; d.pos = p.pos + nn * (p.r + d.r() + .5)
-					if not d.hot and d.vel.length() < 90: continue # 躺着的面团只挪开，不弹
-					d.vel = d.vel.bounce(nn)
-					if p.k > 1.0: d.vel = d.vel.normalized() * maxf(d.vel.length() * 1.05, 700.0); d.hot = true; p.hit = 1.0; d.age = 0.0; events.append({ k = "boing", pos = d.pos })
-					elif d.hot: _bounce(d, .85)
-			for b in blobs:
-				if b.id == d.own and d.bounced == 0 and d.age < .5 and d.hot: continue
-				if b.pos.distance_to(d.pos) < b.r() + d.r() * .55:
-					if d.hot and d.own == b.id and b.ch.shot == "bounce": # 会玩弹墙的，自己的弹回来就吃回去
-						b.m += d.m; events.append({ k = "eat", b = b.id, m = d.m, pos = d.pos })
-					elif d.hot: _hit(b, d, d.vel)
-					elif d.age > .3:
-						if b.vacuum and b.charge > .15 and b.ammo < 40: b.ammo += d.m
-						else: b.m += d.m
-						events.append({ k = "eat", b = b.id, m = d.m, pos = d.pos })
-					else: continue
-					gone = true; break
+			var q := d.pos + d.vel * dt / n
+			if q.x < dr or q.y < dr or q.x > w - dr or q.y > h - dr:
+				var c := _wall(q, dr); d.pos = c
+				if c.x != q.x: d.vel.x *= -1
+				if c.y != q.y: d.vel.y *= -1
+				if c != q and d.hot: _bounce(d, .8)
+				q = c
+			else: d.pos = q
+			if not open:
+				for p in posts:
+					var v: Vector2 = d.pos - p.pos; var l := v.length()
+					if l < p.r + dr and l > .01:
+						var nn := v / l; d.pos = p.pos + nn * (p.r + dr + .5)
+						if not d.hot and d.vel.length() < 90: continue # 躺着的面团只挪开，不弹
+						d.vel = d.vel.bounce(nn)
+						if p.k > 1.0: d.vel = d.vel.normalized() * maxf(d.vel.length() * 1.05, 700.0); d.hot = true; p.hit = 1.0; d.age = 0.0; events.append({ k = "boing", pos = d.pos })
+						elif d.hot: _bounce(d, .85)
+				q = d.pos
+			for i in 2:
+				var b := blobs[i]
+				if b.pos.distance_to(q) >= br[i] + dr * .55: continue
+				if i == d.own and d.bounced == 0 and d.age < .5 and d.hot: continue
+				if d.hot and d.own == b.id and b.ch.shot == "bounce": # 会玩弹墙的，自己的弹回来就吃回去
+					b.m += d.m; events.append({ k = "eat", b = b.id, m = d.m, pos = d.pos })
+				elif d.hot: _hit(b, d, d.vel)
+				elif d.age > .3:
+					if b.vacuum and b.charge > .15 and b.ammo < 40: b.ammo += d.m
+					else: b.m += d.m
+					events.append({ k = "eat", b = b.id, m = d.m, pos = d.pos })
+				else: continue
+				gone = true; br = [blobs[0].r(), blobs[1].r()]; break
 			if gone: break
 		if gone: continue
 		if d.hot and d.vel.length() < 330: d.hot = false; d.age = 0.0

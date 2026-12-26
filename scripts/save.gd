@@ -5,7 +5,7 @@ var disk := true               # 测试时关掉，不碰玩家的存档
 var d := fresh()
 
 static func fresh() -> Dictionary:
-	return { stars = [0, 0, 0, 0, 0, 0, 0, 0], hot = [0, 0, 0, 0, 0, 0, 0, 0], music = true, sfx = true, mvol = .8, svol = .8, buzz = true, shake = true, swap = false, lite = false,
+	return { stars = [0, 0, 0, 0, 0, 0, 0, 0], hot = [0, 0, 0, 0, 0, 0, 0, 0], music = true, sfx = true, mvol = .8, svol = .8, buzz = true, shake = true, swap = false, lite = false, tier = 0,
 		who = 0, seen = {}, p1 = 0, p2 = 1, arena = 0, hat = "", h1 = "", h2 = "", hats = [], n = {}, cast = [], daily = {}, best = 0, run = {}, spicy = false }
 
 func _ready() -> void:
@@ -15,7 +15,8 @@ func _ready() -> void:
 			var v: Variant = c.get_value("s", k, d[k])
 			if typeof(v) == typeof(d[k]): d[k] = v # 存档坏了一项就用默认的，不连累别的
 	for k in ["stars", "hot"]: if d[k].size() != 8: d[k] = [0, 0, 0, 0, 0, 0, 0, 0]
-	d.who = clampi(d.who, 0, 7); d.p1 = clampi(d.p1, 0, 7); d.p2 = clampi(d.p2, 0, 7); d.arena = clampi(d.arena, -1, 7)
+	d.who = clampi(d.who, 0, 7); d.p1 = clampi(d.p1, 0, 7); d.p2 = clampi(d.p2, 0, 7); d.arena = clampi(d.arena, -1, 7); d.tier = clampi(d.tier, 0, 3)
+	if d.seen.has("lite"): d.seen.erase("lite"); d.lite = false # 旧版一卡就自动开了流畅优先，现在用不着了，还给玩家完整的画面
 	hats()
 
 func put() -> void:

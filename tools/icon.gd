@@ -1,6 +1,6 @@
 extends SceneTree
 # 画应用图标：xvfb-run godot --rendering-driver opengl3 --path . -s tools/icon.gd
-func _initialize() -> void: go.call_deferred()
+func _initialize() -> void: Ink.setup(root); go.call_deferred()
 
 func shot(n: String, px: int, bg: bool, blob: bool, r: float) -> void:
 	var v := SubViewport.new(); v.size = Vector2i(1024, 1024); v.transparent_bg = true; v.render_target_update_mode = SubViewport.UPDATE_ALWAYS; root.add_child(v)

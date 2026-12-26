@@ -11,9 +11,10 @@ uniform float flash = 0.0;
 uniform int pat = 0;
 uniform float px = 100.0;
 uniform float time = 0.0;
+uniform sampler2D noise : repeat_enable, filter_linear;
 float sst(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); } // 自带的 smoothstep 不许 a 大于 b，有的手机会画错
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return textureLod(noise, (i + f + .5) / 256.0, 0.0).r; } // 查表代替现算，手机上省一大半
 void fragment() {
 	vec2 p = (UV - .5) * 3.0;
 	float s = length(sq); vec2 d = s > .001 ? sq / s : vec2(1, 0);
@@ -23,6 +24,7 @@ void fragment() {
 	float R = 1.0 + wob.x * sin(2.0 * a + wph.x) + wob.y * sin(3.0 * a + wph.y) + wob.z * sin(4.0 * a + wph.z) + wob.w * sin(5.0 * a + wph.w);
 	R += over * .018 * sin(a * 9.0 + time * 31.0);
 	float l = length(q) / R; vec2 u = q / R;
+	if (l > 1.0) { COLOR = vec4(0.0); } else {
 	float aa = 3.2 / px;
 	float z = sqrt(max(0.0, 1.0 - l * l));
 	vec3 n = normalize(vec3(u * .95, z * .85 + .12));
@@ -57,4 +59,5 @@ void fragment() {
 	col = mix(col, vec3(1.0), flash * .55);
 	col = mix(col, c * vec3(.34, .19, .16), sst(1.0 - 5.5 / px - aa, 1.0 - 5.5 / px + aa, l) * .85);
 	COLOR = vec4(col, sst(1.0, 1.0 - aa * 2.0, l) * COLOR.a);
+	}
 }

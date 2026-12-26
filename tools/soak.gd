@@ -32,7 +32,8 @@ func go() -> void:
 			for k in int(a[2]):
 				m.pages.day = ""; S.d.run = Feast.open(k % 8, 100 + k + int(a[3]) * 50); m.pages.pick(); var r: Dictionary = S.d.run
 				while true:
-					var of := Feast.offers(r); Feast.take(r, of[k % of.size()].id); var over := false
+					var of := Feast.offers(r); if of.size(): Feast.take(r, of[k % of.size()].id)
+					var over := false
 					while true:
 						m.pages.fight(); m.skip = true
 						if not await until(func(): return m.stage.state == "fight"): print("卡住"); quit(1); return

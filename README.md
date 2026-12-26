@@ -48,7 +48,7 @@
 tools/build_web.sh
 ```
 
-结果在 `build/site`，整个文件夹放到任何静态网站上就能玩。发布到 GitHub Pages：
+结果在 `build/site`，整个文件夹放到任何静态网站上就能玩。发布到 GitHub Pages（线上只认发布过的包，光推代码不会变）：
 
 ```bash
 tools/publish_web.sh
@@ -71,6 +71,7 @@ tools/build_apps.sh
 | 电脑怎么打 | `scripts/brain.gd` |
 | 音效和音乐 | `tools/make_audio.py`（要 `numpy` 和 `ffmpeg`） |
 | 图标 | `tools/icon.gd`，直接用游戏里的角色画 |
+| 画法 | `scripts/ink.gd`。每帧都变的图形都走它，几百个合成一次画完。别在每帧重画的地方用 `draw_circle`、`draw_arc`、`StyleBoxFlat`，网页和手机会卡 |
 | 界面和文案 | `scripts/main.gd`、`scripts/pages.gd`，改完跑 `python3 tools/subset.py`，不然新字显示不出来 |
 
 规则和画面是分开的，所以能让电脑自己跟自己打来调平衡：

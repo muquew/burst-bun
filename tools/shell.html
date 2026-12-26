@@ -36,6 +36,17 @@ $GODOT_HEAD_INCLUDE
 <script>
 (() => {
   const conf = $GODOT_CONFIG, load = document.getElementById('load'), say = document.getElementById('say'), bun = document.getElementById('bun');
+  // 画布画多少像素：屏幕再细也不必全画满，游戏吃力时会叫它再降一档（见 scripts/main.gd 的 _sharp）
+  const own = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio') || {}, real = () => own.get ? own.get.call(window) : own.value || 1; let tier = 0;
+  const most = matchMedia('(pointer: coarse)').matches ? [1.5e6, 1e6, 7e5, 5e5] : [2.4e6, 1.5e6, 9e5, 6e5];
+  try { Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => Math.min(real(), Math.max(.6, Math.sqrt(most[tier] / Math.max(1, innerWidth * innerHeight)))) }); } catch (e) {}
+  // 音效直接交给浏览器放：引擎放一声要忙小半毫秒，打得热闹时就会卡一下
+  const bank = {}; let ringing = 0;
+  window.burstSnd = {
+    add(n, rate, ch, b64) { const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), v = new Int16Array(u.buffer), len = v.length / ch | 0, b = new AudioBuffer({ length: len, numberOfChannels: ch, sampleRate: rate }); for (let k = 0; k < ch; k++) { const d = b.getChannelData(k); for (let i = 0; i < len; i++) d[i] = v[i * ch + k] / 32768; } bank[n] = b; },
+    play(n, rate, vol) { const c = window.burstCtx; if (!c || c.state !== 'running' || !bank[n] || ringing > 20) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = bank[n]; s.playbackRate.value = rate; g.gain.value = vol; s.connect(g).connect(c.destination); ringing++; s.onended = () => { ringing--; g.disconnect(); }; s.start(); }
+  };
+  window.burstTier = n => { tier = Math.max(0, Math.min(3, n)); };
   const fail = m => { say.textContent = m; };
   document.addEventListener('contextmenu', e => e.preventDefault());
   const miss = Engine.getMissingFeatures({ threads: false });

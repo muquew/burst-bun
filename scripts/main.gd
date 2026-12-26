@@ -30,7 +30,7 @@ var mercy_at := -1
 var run := 0                     # 每开一局或离开对局加一，作废还在等的倒计时
 
 func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS
+	process_mode = Node.PROCESS_MODE_ALWAYS; Ink.setup(self); Ink.use(steam); tier = Save.d.tier
 	UI.font = load("res://assets/kuaile.ttf")
 	stage.font = UI.font; stage.ctl = ctl; hud.stage = stage; hud.ctl = ctl
 	stage.process_mode = Node.PROCESS_MODE_PAUSABLE; ctl.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -59,7 +59,9 @@ func _measure() -> void:
 func port() -> bool: return full.y > full.x
 
 func _resize() -> void:
-	_sharp(); _measure(); ctl.reset(); ctl.portrait = port()
+	var was := full; _sharp(); _measure()
+	if (was - full).length() < 12: stage.floor_key = ""; stage.wake = 3; return # 只是清晰度变了，手指按着的不能松
+	ctl.reset(); ctl.portrait = port()
 	if stage.sim and stage.sim.portrait != port(): stage.turn()
 	_margins()
 	match screen:
@@ -75,6 +77,7 @@ func _resize() -> void:
 	if paused: _pause_ui()
 
 func _margins() -> void:
+	stage.wake = 3
 	if stage.cfg.get("demo", false): stage.margins = Vector4(-60, -60, -60, -60) if not port() else Vector4(0, V.y * .22, 0, V.y * .2)
 	elif port(): stage.margins = Vector4(0, 126, 0, 126) if mode == "duo" else Vector4(0, 168, 0, 20)
 	else: stage.margins = Vector4(20, 112, 20, 14)
@@ -89,7 +92,7 @@ func page(n: String) -> void: # 菜单里的每一页都从这开始
 	_clear(); run += 1; ctl.enabled = false; screen = n; hud.visible = false; get_tree().paused = false; Snd.music("menu"); marks_off()
 	if n != "options": pages.sure = 0
 	if not stage.cfg.get("demo", false) or stage.state == "off": _demo()
-	_margins()
+	_margins(); stage.nap = n != "title"
 	if n != "title": shade_bg(.86)
 
 func marks_off() -> void: hud.task = {}; hud.adds = [{}, {}]; mode = "" if mode == "learn" else mode; study = null
@@ -97,7 +100,7 @@ func marks_off() -> void: hud.task = {}; hud.adds = [{}, {}]; mode = "" if mode 
 func _steam() -> void: # 掀笼盖那一下的白汽
 	if puff <= 0: return
 	var n := 7; var u := full.x / n; var m := ceili(full.y / u) + 1; var e := puff * puff
-	for y in m: for x in n + 1: var k := fposmod(sin(x * 12.9 + y * 78.2) * 437.5, 1.0); steam.draw_circle(Vector2((x + .5 * (y % 2)) * u, y * u - (1 - puff) * (120 + 160 * k)), u * 1.05 * clampf(e * (1.2 + k * .5) - .12, 0, 1), Color(1, .97, .9, minf(1, puff * 1.8)))
+	for y in m: for x in n + 1: var k := fposmod(sin(x * 12.9 + y * 78.2) * 437.5, 1.0); Ink.dot(steam, Vector2((x + .5 * (y % 2)) * u, y * u - (1 - puff) * (120 + 160 * k)), u * 1.05 * clampf(e * (1.2 + k * .5) - .12, 0, 1), Color(1, .97, .9, minf(1, puff * 1.8)))
 
 func toast(hat: String, s: String) -> void: # 一条一条排队落下来
 	var c := Control.new(); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; var w := UI.font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 46).x + (190.0 if hat else 100.0); c.size = Vector2(w, 128); tips.add_child(c); c.position = Vector2(V.x / 2 - w / 2, -240)
@@ -109,19 +112,33 @@ func toast(hat: String, s: String) -> void: # 一条一条排队落下来
 
 func gifts() -> void: for f in Save.hats(): toast(f.hat, "得到%s！" % f.name)
 
-func apply_lite() -> void: # 流畅优先：按设计尺寸画，不跟着高清屏放大
-	stage.lite = Save.d.lite; stage.floor_key = ""; stage.fx.cap = 160 if Save.d.lite else 420; stage.crowd.visible = not Save.d.lite
+func apply_lite() -> void: # 流畅优先：少放粒子，不画看热闹的，清晰度也低一档
+	var low: bool = Save.d.lite; stage.fx.cap = 110 if low or tier >= 2 else 260; stage.crowd.visible = not low
+	if stage.lite != low: stage.lite = low; stage.floor_key = ""; if stage.sim: stage._scene()
 	_sharp()
 
-func _sharp() -> void: # 屏幕比设计尺寸细很多时才有得省
-	var w := get_window(); var big := minf(w.size.x, w.size.y) > 900 * 1.25; var want := Window.CONTENT_SCALE_MODE_VIEWPORT if Save.d.lite and big else Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+var tier := 0                    # 清晰度降了几档
+func _sharp() -> void:
+	var t := maxi(tier, 1 if Save.d.lite else 0)
+	if OS.has_feature("web"): JavaScriptBridge.eval("window.burstTier&&burstTier(%d)" % t); return # 网页上直接让画布少画点像素，见 tools/shell.html
+	var w := get_window(); var big := minf(w.size.x, w.size.y) > 900 * 1.25; var want := Window.CONTENT_SCALE_MODE_VIEWPORT if t > 0 and big else Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	if w.content_scale_mode != want: w.content_scale_mode = want
 
-var _slow := 0.0
-func _pace(dt: float) -> void: # 手机吃力就自动切，只切一次，之后听玩家的
-	if Save.d.lite or Save.d.seen.has("lite") or stage.state != "fight" or paused: return
-	_slow = maxf(0, _slow + (dt if dt > .0265 else -dt * 1.5))
-	if _slow > 4.0: Save.d.lite = true; Save.d.seen["lite"] = true; Save.put(); apply_lite(); toast("", "切到流畅画面了，设置里能改回")
+# 对打时每两秒看一眼帧率。慢了就降一档清晰度；降了也没变快，说明不是画面的事（比如手机开了省电），就退回去不再动
+var _pt := -1.0
+var _pn := 0
+var _was := 0.0
+var _set := false
+func _pace(dt: float) -> void:
+	if _set or stage.state != "fight" or paused or stage.nap or dt > .25: _pt = -1.0; _pn = 0; return
+	_pt += dt
+	if _pt <= 0: return # 刚开打或刚换档，先不算
+	_pn += 1
+	if _pt < 2.0: return
+	var ms := _pt / _pn * 1000; _pt = -.6; _pn = 0
+	if _was > 0 and ms > _was * .93: tier -= 1; _set = true; _was = 0; apply_lite(); Save.d.tier = tier; Save.put(); return
+	_was = 0
+	if ms > 19.0 and tier < 3: _was = ms; tier += 1; apply_lite(); Save.d.tier = tier; Save.put()
 
 func put(c: Control, center: Vector2, parent: Control = root) -> Control:
 	parent.add_child(c); c.size = c.get_combined_minimum_size().max(c.size); c.position = center - c.size * .5; return c
@@ -305,12 +322,7 @@ func _say(s: String, t := 4.0) -> void: hud.hint = s; hud.hint_t = t
 func _hint(k: String) -> void: # 每条只教一次
 	if not mode in ["solo", "run"] or stage.cfg.get("demo", false) or Save.d.seen.has(k): return
 	Save.d.seen[k] = true; Save.put()
-	match k:
-		"hit": _say("打中他，他就胖。胖到撑不住就爆", 5)
-		"fat": _say("你快撑了！多开几炮减减肥", 4)
-		"over": _say("一秒内把肉吐出去，还能憋回来！", 3)
-		"empty": _say("没肉了，去地上捡点吃", 4)
-		"catch": _say("嘴里含着他的炮，松手还给他！", 4)
+	if Hud.TIPS.has(k): _say(Hud.TIPS[k][0], Hud.TIPS[k][1])
 
 func _round_over(w: int) -> void:
 	if stage.cfg.get("demo", false):

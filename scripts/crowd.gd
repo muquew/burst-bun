@@ -15,10 +15,11 @@ var hype := 0.0
 var time := 0.0
 var look := Vector2.ZERO
 var kind := 0
-var soft: Texture2D
+var under := Node2D.new()     # 影子不动，画一次就够
 
 func _init() -> void:
-	add_child(props); props.draw.connect(_props)
+	add_child(props); props.draw.connect(_props); add_child(under); under.show_behind_parent = true; props.show_behind_parent = true
+	under.draw.connect(func(): for f in folk: Ink.put(under, Rect2(f.p + Vector2(4 - f.r * 1.2, f.r * .4), Vector2(f.r * 2.4, f.r)), Ink.SOFT, Color(.12, .03, .02, .55)))
 	sheet.size = Vector2i(int(CELL) * 8, int(CELL) * 5 + 340); sheet.transparent_bg = true; sheet.disable_3d = true; sheet.render_target_update_mode = SubViewport.UPDATE_ONCE; add_child(sheet)
 	sheet.add_child(pen); pen.draw.connect(func():
 		for c in 8: for f in 5: _one_face(pen, Vector2(c + .5, f + .56) * CELL, c, f)
@@ -48,20 +49,19 @@ func seat(s: Vector2, k: int, sd: int) -> void:
 	for i in m:
 		if g.randf() < .9: folk.append(_one(g, Vector2(-104 - g.randf_range(0, 60), s.y * (i + .5) / m + g.randf_range(-22, 22))))
 		if g.randf() < .9: folk.append(_one(g, Vector2(s.x + 104 + g.randf_range(0, 60), s.y * (i + .5) / m + g.randf_range(-22, 22))))
-	folk.sort_custom(func(a, b): return a.p.y < b.p.y); props.queue_redraw(); pen.queue_redraw(); sheet.render_target_update_mode = SubViewport.UPDATE_ONCE
+	folk.sort_custom(func(a, b): return a.p.y < b.p.y); props.queue_redraw(); under.queue_redraw(); pen.queue_redraw(); sheet.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func _one(g: RandomNumberGenerator, p: Vector2) -> Dictionary: return { p = p, r = g.randf_range(27, 37), c = g.randi() % 8, ph = g.randf() * TAU, b = g.randf_range(0, 5) }
 
 func turn(was: bool, w: float, h: float) -> void:
 	for f in folk: f.p = Vector2(h - f.p.y, f.p.x) if was else Vector2(f.p.y, w - f.p.x)
-	size = Vector2(h, w); folk.sort_custom(func(a, b): return a.p.y < b.p.y); props.queue_redraw()
+	size = Vector2(h, w); folk.sort_custom(func(a, b): return a.p.y < b.p.y); props.queue_redraw(); under.queue_redraw()
 
 func cheer(k: float) -> void: hype = minf(1.6, hype + k)
 
 func tick(dt: float, at: Vector2) -> void: time += dt; hype = maxf(0, hype - dt * (.5 + hype * .5)); look = at; queue_redraw()
 
 func _draw() -> void:
-	if soft: for f in folk: draw_texture_rect(soft, Rect2(f.p + Vector2(4 - f.r * 1.2, f.r * .4), Vector2(f.r * 2.4, f.r * 1.0)), false)
 	var tex := sheet.get_texture()
 	for f in folk:
 		var hop := absf(sin(time * (2.0 + 6.5 * minf(hype, 1)) + f.ph)) * (3 + 26 * minf(hype, 1.2)); var sq := 1.0 + .05 * sin(time * 3 + f.ph); var u: float = f.r * CELL / 40.0; var d: float = look.x - f.p.x
