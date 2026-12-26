@@ -33,7 +33,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; Ink.setup(self); Ink.use(steam); tier = Save.d.tier
 	UI.font = load("res://assets/kuaile.ttf")
 	stage.font = UI.font; stage.ctl = ctl; hud.stage = stage; hud.ctl = ctl
-	stage.process_mode = Node.PROCESS_MODE_PAUSABLE; ctl.process_mode = Node.PROCESS_MODE_PAUSABLE
+	stage.process_mode = Node.PROCESS_MODE_PAUSABLE # ctl 不停：暂停时松开的键也要知道
 	add_child(ctl); add_child(stage); add_child(layer)
 	for n in [stage.over_fx, hud, root]: layer.add_child(n)
 	var top := CanvasLayer.new(); top.layer = 5; add_child(top)
@@ -423,8 +423,15 @@ func _resume() -> void:
 	if is_instance_valid(pause_box): pause_box.queue_free()
 
 func _notification(n: int) -> void:
-	if n == NOTIFICATION_APPLICATION_FOCUS_OUT and screen == "fight" and stage.state == "fight": _pause()
+	if n == NOTIFICATION_APPLICATION_FOCUS_OUT: _away()
+	if n == NOTIFICATION_WM_WINDOW_FOCUS_OUT and OS.has_feature("web") and is_inside_tree(): # 网页只报这个，而且常常只是闪一下，等一会儿再看
+		await get_tree().create_timer(.25, true, false, true).timeout
+		if not JavaScriptBridge.eval("document.hasFocus()"): _away()
 	if n == NOTIFICATION_WM_GO_BACK_REQUEST: _esc()
+
+func _away() -> void: # 切走了：键全松开，正打着就暂停，免得回来时人已经没了
+	ctl.let_go()
+	if screen == "fight" and stage.state == "fight": _pause()
 
 func _esc() -> void:
 	if paused: _resume()

@@ -49,6 +49,10 @@ $GODOT_HEAD_INCLUDE
   window.burstTier = n => { tier = Math.max(0, Math.min(3, n)); };
   const fail = m => { say.textContent = m; };
   document.addEventListener('contextmenu', e => e.preventDefault());
+  // 引擎只听画布上的键盘。页面还在前台、焦点却不在画布上时，把按键转给画布，再把焦点要回来，不然走着走着键就断了
+  const cv = document.getElementById('canvas'), back = () => { if (document.hasFocus() && document.activeElement !== cv) cv.focus({ preventScroll: true }); };
+  for (const t of ['keydown', 'keyup']) window.addEventListener(t, e => { if (e.target === cv || !e.isTrusted) return; e.preventDefault(); cv.dispatchEvent(new KeyboardEvent(t, { code: e.code, key: e.key, repeat: e.repeat, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, cancelable: true })); back(); }, true);
+  cv.addEventListener('blur', () => setTimeout(back)); window.addEventListener('focus', back); window.addEventListener('pointerdown', back, true);
   const miss = Engine.getMissingFeatures({ threads: false });
   if (miss.length) { fail('这个浏览器打不开它，换新版的 Chrome、Edge 或 Safari 试试'); return; }
   // 游戏包以文本形式存放（有的网页托管不给二进制包放行），这里解回来

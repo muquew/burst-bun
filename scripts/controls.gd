@@ -10,10 +10,13 @@ var touch_used := false
 var mouse := Vector2.ZERO
 var mouse_down := false
 var enabled := false
+var down := {}                # 正按着的键 -> 第几个按下的
+var _nth := 0
 const KEYS := [[KEY_W, KEY_S, KEY_A, KEY_D], [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]]
 const STICK := 74.0
 
-func reset() -> void: touches.clear(); mouse_down = false
+func reset() -> void: touches.clear(); mouse_down = false # 键盘不清：换局、转屏时手还按着，接着走
+func let_go() -> void: reset(); down.clear()               # 窗口真的切走了，才当作全松开
 
 func side_of(p: Vector2) -> int:
 	var v := get_viewport().get_visible_rect().size
@@ -24,9 +27,14 @@ var _touch_ms := -9999        # 上一次碰屏幕的时间
 
 # 抬手一定要收到：就算抬起时手指正压在按钮上，也不能留下一根“幽灵手指”
 func _input(e: InputEvent) -> void:
+	if e is InputEventKey: # 自己记，不问引擎：焦点闪一下引擎就全忘了；按住时的连发也算按着，丢了能自己接回来
+		var k: int = e.physical_keycode if e.physical_keycode else e.keycode
+		if not e.pressed: down.erase(k)
+		elif not down.has(k): _nth += 1; down[k] = _nth
 	if e is InputEventScreenTouch and not e.pressed: touches.erase(e.index); _touch_ms = Time.get_ticks_msec()
 
 func _unhandled_input(e: InputEvent) -> void:
+	if get_tree().paused: return
 	if e is InputEventScreenTouch:
 		if e.pressed: _press(e.index, e.position)
 	elif e is InputEventScreenDrag:
@@ -52,8 +60,9 @@ func stick(s: int) -> Variant:
 	for k in touches: if touches[k].side == s: return touches[k]
 	return null
 
-func _keys(i: int) -> Vector2:
-	var k: Array = KEYS[i]; return Vector2(float(Input.is_physical_key_pressed(k[3])) - float(Input.is_physical_key_pressed(k[2])), float(Input.is_physical_key_pressed(k[1])) - float(Input.is_physical_key_pressed(k[0])))
+# 左右（或上下）一起按着时听后按的那个。换方向时两根手指总会重叠一下，互相抵消的话人就会顿住
+func _axis(a: int, b: int) -> float: return signf(down.get(b, 0) - down.get(a, 0))
+func _keys(i: int) -> Vector2: var k: Array = KEYS[i]; return Vector2(_axis(k[2], k[3]), _axis(k[0], k[1]))
 
 func _pad(d: int) -> Dictionary:
 	if not Input.get_connected_joypads().has(d): return {}
@@ -69,7 +78,7 @@ func read(i: int, s: Sim, world: Transform2D) -> Dictionary:
 	var b := s.blobs[i]
 	if duo:
 		out.move = _keys(i); out.aim = auto(s, i)
-		out.hold = Input.is_physical_key_pressed(KEY_SPACE) or Input.is_physical_key_pressed(KEY_F) if i == 0 else Input.is_physical_key_pressed(KEY_ENTER) or Input.is_physical_key_pressed(KEY_KP_0) or Input.is_physical_key_pressed(KEY_SLASH)
+		out.hold = down.has(KEY_SPACE) or down.has(KEY_F) if i == 0 else down.has(KEY_ENTER) or down.has(KEY_KP_0) or down.has(KEY_SLASH)
 		var pads := Input.get_connected_joypads(); var d := i if pads.size() > 1 else (0 if i == 1 and pads.size() == 1 else -1)
 		if d >= 0: _mix(out, _pad(pads[d]))
 		var t: Variant = stick(i)
@@ -91,7 +100,7 @@ func read(i: int, s: Sim, world: Transform2D) -> Dictionary:
 			if b.charge >= 0 and _last_aim != Vector2.ZERO: out.aim = _last_aim
 			_last_aim = Vector2.ZERO
 	else:
-		var space := Input.is_physical_key_pressed(KEY_SPACE)
+		var space := down.has(KEY_SPACE)
 		if space: auto_aim = true
 		out.aim = auto(s, i) if auto_aim else world.affine_inverse() * mouse - b.pos
 		out.hold = mouse_down or space
