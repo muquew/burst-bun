@@ -92,14 +92,14 @@ func pick() -> void:
 
 func fight() -> void:
 	var r := run(); var T := Feast.table(r); m.mode = "run"
-	var wave: bool = T.mode == "wave"; m._match([r.who] if wave else [r.who, T.who], T.arena, { ai = T.skill, adds = [Feast.bag(r.adds), T.adds], hats = [Save.d.hat, T.hat], looks = [Save.look(r.who)], song = "wave" if wave else "boss" if T.boss else "", o = { mode = T.mode, boss = T.boss, waves = T.waves, tough = T.tough, dishes = r.n > 1, limit = 16.0, rush = .04 } })
+	var wave: bool = T.mode == "wave"; m._match([r.who] if wave else [r.who, T.who], T.arena, { ai = T.skill, adds = [Feast.bag(r.adds), T.adds], hats = [Save.d.hat, T.hat], looks = [Save.look(r.who)], song = "wave" if wave else "boss" if T.boss else "", o = { mode = T.mode, boss = T.boss, waves = T.waves, tough = T.tough, dishes = r.n > 1, limit = T.limit, rush = T.rush } })
 
 func done(w: int) -> void: # 一桌打完
 	var r := run(); var L: Dictionary = m.last_result
 	if w == 0:
 		Feast.won(r); L.best = _best(r.n); Save.top("run", r.n); L.coin = 6 + r.n
 	else:
-		L.eaten = Feast.lost(r); L.n = r.n; L.by = m.chars[1]
+		L.eaten = Feast.lost(r); L.n = r.n; L.by = m.chars[1] if m.chars.size() > 1 else -1
 		if L.eaten == "": _set_run({}, day != "")
 	Save.put()
 

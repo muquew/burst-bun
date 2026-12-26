@@ -3,21 +3,21 @@ class_name Data
 
 # ult 是绝活（规则在 ult.gd）；style 是电脑用它时的脾气：near 站多近，big 爱不爱憋大炮，eat 贪不贪吃，bank 爱打墙
 static var CHARS: Array = [
-	{ id = "tuanzi", name = "白团子", fill = "红豆馅", tip = "接面团最稳，好上手", skin = Color("fff6ea"), fillc = Color("a3242f"), limit = 181.0, speed = 1.0, shot = "normal", cheek = Color("ff9d94"), window = 1.45, line = "请多指教",
+	{ id = "tuanzi", name = "白团子", fill = "红豆馅", tip = "接面团最稳，好上手", skin = Color("fff6ea"), fillc = Color("a3242f"), limit = 178.0, speed = 1.0, shot = "normal", cheek = Color("ff9d94"), window = 1.45, line = "请多指教",
 		ult = "一口闷", ultt = "面团全吸进嘴，一口吐回去", style = {} },
 	{ id = "tangyuan", line = "追得上我吗", name = "汤圆", fill = "黑芝麻", tip = "跑得最快，炮也灵活", skin = Color("ff9fbb"), fillc = Color("2b2430"), limit = 184.0, speed = 1.22, shot = "normal", cheek = Color("f2557f"),
 		ult = "滚元宵", ultt = "滚成一团，撞到谁谁胖", style = { near = -110.0, big = -.12 }, lose = "露馅了……带上我吧" },
-	{ id = "baozi", line = "我分量足", name = "肉包", fill = "肉汁", tip = "皮厚炮重，就是跑不动", skin = Color("f6dfb8"), fillc = Color("d8691c"), limit = 178.0, speed = .88, shot = "heavy", cheek = Color("f0a070"),
+	{ id = "baozi", line = "我分量足", name = "肉包", fill = "肉汁", tip = "皮厚炮重，就是跑不动", skin = Color("f6dfb8"), fillc = Color("d8691c"), limit = 176.0, speed = .85, shot = "heavy", cheek = Color("f0a070"),
 		ult = "泰山压顶", ultt = "跳起来，砸在他头上", style = { near = 30.0, big = .25 }, lose = "痛快！算我一个" },
-	{ id = "takoyaki", line = "三发，数好了", name = "章鱼烧", fill = "章鱼", tip = "一炮三发，近身很疼", skin = Color("d98a3d"), fillc = Color("8d2b52"), limit = 170.0, speed = 1.0, shot = "triple", cheek = Color("b9482a"),
+	{ id = "takoyaki", line = "三发，数好了", name = "章鱼烧", fill = "章鱼", tip = "一炮三发，近身很疼", skin = Color("d98a3d"), fillc = Color("8d2b52"), limit = 179.0, speed = 1.0, shot = "triple", cheek = Color("b9482a"),
 		ult = "八爪乱打", ultt = "转着圈往四面八方吐", style = { near = -160.0 }, lose = "八只手都服了" },
-	{ id = "qingtuan", line = "墙也帮我", name = "青团", fill = "咸蛋黄", tip = "炮弹能在墙上弹三回", skin = Color("6f9f45"), fillc = Color("ffab1f"), limit = 177.0, speed = 1.02, shot = "bounce", cheek = Color("4f7f35"),
+	{ id = "qingtuan", line = "墙也帮我", name = "青团", fill = "咸蛋黄", tip = "炮弹会弹墙，弹过的更撑人", skin = Color("6f9f45"), fillc = Color("ffab1f"), limit = 186.0, speed = 1.07, shot = "bounce", cheek = Color("4f7f35"),
 		ult = "满堂弹", ultt = "一颗大丸子，越弹越多", style = { near = 70.0, bank = true }, lose = "没算准这一下" },
 	{ id = "maqiu", line = "碰我会掉渣", name = "麻球", fill = "豆沙", tip = "挨打会崩出一圈芝麻", skin = Color("dd9a45"), fillc = Color("5d2119"), limit = 166.0, speed = .98, shot = "normal", cheek = Color("b8612a"), thorns = true,
 		ult = "炸开锅", ultt = "连炸三圈芝麻，自己还瘦了", style = { near = -190.0, big = -.05 }, lose = "渣都不剩了" },
 	{ id = "liulian", line = "闻到了吗", name = "榴莲酥", fill = "榴莲肉", tip = "蓄力时吸来面团，一起打出去", skin = Color("e9c45a"), fillc = Color("ffe25c"), limit = 176.0, speed = .98, shot = "normal", cheek = Color("d18a2c"), vacuum = true,
 		ult = "臭气熏天", ultt = "扔一团臭气，待在里面就发胀", style = { near = 20.0, eat = 30.0, big = .15 }, lose = "你不嫌我臭？" },
-	{ id = "shoutao", line = "今天我过寿", name = "大寿桃", fill = "莲蓉", tip = "跺一脚，满地面团全飞起来", skin = Color("ffc2b8"), fillc = Color("f3d38a"), limit = 157.0, speed = .88, shot = "normal", cheek = Color("ff6f7d"), stomp = true,
+	{ id = "shoutao", line = "今天我过寿", name = "大寿桃", fill = "莲蓉", tip = "跺一脚，满地面团全飞起来", skin = Color("ffc2b8"), fillc = Color("f3d38a"), limit = 168.0, speed = .88, shot = "normal", cheek = Color("ff6f7d"), stomp = true,
 		ult = "天降寿桃", ultt = "寿桃一个个往他头上掉", style = { near = 60.0, big = .1 }, lose = "好久没这么热闹了" },
 ]
 

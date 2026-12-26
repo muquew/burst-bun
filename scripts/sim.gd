@@ -216,6 +216,7 @@ func _rules(o: Dictionary) -> void:
 		"glass": for q in blobs: q.limit *= .82
 		"rain": fixed = true; rain = 2.6
 		"hot": heat_k = 2.6
+	if blobs.size() > 1 and not coop and not o.get("boss", false): blobs[1].limit += o.get("limit", 0.0); blobs[1].rush = o.get("rush", 0.0)
 	if o.get("boss", false):
 		boss = b.ch.get("stomp", false); b.limit += o.get("limit", 20.0); b.m = 108.0; b.lives = o.get("lives", 1); b.rush = o.get("rush", .03); helper = o.get("helper", {}); help_t = 7.0; split = o.get("split", 0); raging = true
 
@@ -247,7 +248,7 @@ func add_dough(p: Vector2, m: float, z := 0.0) -> Dough:
 	var d := Dough.new(); d.pos = p; d.m = m; d.hot = false; d.own = -1; d.z = z; d.age = 1.0; uid += 1; d.uid = uid; doughs.append(d); return d
 
 func shoot(b: Blob, c: float) -> void:
-	var big: float = 1.15 if b.ch.shot == "heavy" else 1.0
+	var big: float = 1.09 if b.ch.shot == "heavy" else 1.0
 	var mass: float = minf(b.m * lerpf(.055, .235, c) * big * (.35 if b.caught else 1.0), b.m - MINM)
 	var back := b.caught; b.caught = false # 接住再还回去的，又快又撑人
 	if mass + b.ammo < 1.5:
@@ -351,7 +352,7 @@ func _blob(b: Blob, inp: Dictionary, dt: float) -> void:
 	if b.ch.get("stomp", false) and rest <= 0:
 		b.stomp -= dt
 		if b.stomp <= 0:
-			b.stomp = 5.5 if raged else 9.0 if boss else 10.0; events.append({ k = "stomp", b = b.id, pos = b.pos })
+			b.stomp = 5.5 if raged else 9.0 if boss else 8.0; events.append({ k = "stomp", b = b.id, pos = b.pos })
 			for d in doughs:
 				if not d.hot and d.z <= 0 and d.pos.distance_to(b.pos) < (620 if boss else 300):
 					var v := foe(b).pos - d.pos; d.vel = v.normalized().rotated(rng.randf_range(-.3, .3)) * 700.0; d.hot = true; d.own = b.id; d.g = .6; d.bounced = 0; d.maxb = 0; d.age = 0.0
@@ -492,7 +493,7 @@ func _hit(b: Blob, d: Dough, v: Vector2) -> void:
 	var foul := d.own >= 0 and d.own != b.id
 	if foul and (blobs[d.own].pepper or blobs[d.own].buff.has("pepper")): b.numb = .5
 	b.vel += v * d.m / b.m * 2.2
-	_gain(b, d.m * (1.5 if foul and d.bounced > 0 and blobs[d.own].bank else 1.0) * (d.g + (0.0 if calm else t * .016)) * b.gain, d.own, d.pos, v.normalized(), d.back, d.bounced)
+	_gain(b, d.m * ((1.5 if blobs[d.own].bank else 1.35 if blobs[d.own].ch.shot == "bounce" else 1.0) if foul and d.bounced > 0 else 1.0) * (d.g + (0.0 if calm else t * .016)) * b.gain, d.own, d.pos, v.normalized(), d.back, d.bounced)
 	if b.thorns and d.m > 5 and not over and not b.dead:
 		b.m -= 6 if b.ch.get("thorns", false) else 3
 		for i in 6:
@@ -541,7 +542,7 @@ func _stink(dt: float) -> void:
 			if o.mob():
 				o.m += 16 * dt
 				if o.m >= o.limit and o.doom <= 0: o.doom = .05
-			else: o.m += 6.0 * dt; o.flash = maxf(o.flash, .25)
+			else: o.m += 5.0 * dt; o.flash = maxf(o.flash, .25)
 	zones = zones.filter(func(z): return z.t > 0)
 
 const DISH := ["chili", "fire", "shell", "haw", "pepper"]

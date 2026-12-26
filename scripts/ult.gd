@@ -18,8 +18,8 @@ static func fire(s: Sim, b: Sim.Blob) -> void:
 	match id:
 		"tangyuan": b.vel = b.aim * ROLL
 		"baozi": b.land = f.pos
-		"qingtuan": var d := _shot(s, b, b.aim, 11.0, 1.7, 980.0, 8); d.magic = true
-		"liulian": s.zones.append({ pos = s._wall(f.pos + f.vel * .3, 90), r = 235.0, t = 5.0, own = b.id })
+		"qingtuan": var d := _shot(s, b, b.aim, 13.0, 1.9, 980.0, 8); d.magic = true
+		"liulian": s.zones.append({ pos = s._wall(f.pos + f.vel * .3, 90), r = 210.0, t = 4.2, own = b.id })
 
 static func tick(s: Sim, b: Sim.Blob, dt: float) -> void:
 	var id: String = b.ch.id; b.ult_t -= dt; b.ult_c -= dt; var f := s.foe(b); var end := b.ult_t <= 0
@@ -43,13 +43,13 @@ static func tick(s: Sim, b: Sim.Blob, dt: float) -> void:
 				b.air = 0.0; b.pos = s._wall(b.land, b.r()); s.events.append({ k = "slam", b = b.id, pos = b.pos })
 				for o in s.rivals(b):
 					var v: Vector2 = o.pos - b.pos; var l := maxf(0, v.length() - o.r() * .6)
-					if l < SLAM: var n: Vector2 = v.normalized() if v.length() > 1 else Vector2.RIGHT; o.vel += n * 900 * pow(100 / o.m, .4); s._gain(o, lerpf(46, 15, l / SLAM), b.id, o.pos - n * o.r(), n)
+					if l < SLAM: var n: Vector2 = v.normalized() if v.length() > 1 else Vector2.RIGHT; o.vel += n * 900 * pow(100 / o.m, .4); s._gain(o, lerpf(24, 6, l / SLAM), b.id, o.pos - n * o.r(), n)
 				for d in s.doughs:
 					var v := d.pos - b.pos
 					if not d.hot and d.z <= 0 and v.length() < 430: d.vel = v.normalized() * 820; d.hot = true; d.own = b.id; d.g = .8; d.bounced = 0; d.maxb = 0; d.age = 0.0
 		"takoyaki": # 八爪乱打
 			while b.ult_n < 12 and b.ult_t < T.takoyaki - b.ult_n * .1:
-				for k in 4: _shot(s, b, Vector2.from_angle(b.ult_n * .37 + k * PI / 2 + b.aim.angle()), 1.7, 1.7, 760)
+				for k in 4: _shot(s, b, Vector2.from_angle(b.ult_n * .37 + k * PI / 2 + b.aim.angle()), 1.7, 2.1, 760)
 				b.ult_n += 1; s.events.append({ k = "spray", b = b.id, pos = b.pos })
 		"maqiu": # 炸开锅：三圈芝麻
 			while b.ult_n < 3 and b.ult_t < T.maqiu - b.ult_n * .3 - .05:
@@ -57,5 +57,5 @@ static func tick(s: Sim, b: Sim.Blob, dt: float) -> void:
 				if b.m > 45: b.m -= 5
 				b.ult_n += 1; s.events.append({ k = "crack", b = b.id, pos = b.pos })
 		"shoutao": # 天降寿桃
-			while b.ult_n < 8 and b.ult_t < T.shoutao - b.ult_n * .17:
-				var d := s.add_dough(s._wall(f.pos + f.vel * .5 + Vector2.from_angle(s.rng.randf() * TAU) * s.rng.randf_range(0, 110), 40), 9.0, 560.0); d.own = b.id; d.g = 1.35; d.peach = true; b.ult_n += 1
+			while b.ult_n < 10 and b.ult_t < T.shoutao - b.ult_n * .14:
+				var d := s.add_dough(s._wall(f.pos + f.vel * .5 + Vector2.from_angle(s.rng.randf() * TAU) * s.rng.randf_range(0, 100), 40), 9.0, 560.0); d.own = b.id; d.g = 1.7; d.peach = true; b.ult_n += 1

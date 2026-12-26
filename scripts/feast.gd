@@ -17,12 +17,12 @@ static func _g(run: Dictionary, salt: int) -> RandomNumberGenerator: var g := Ra
 static func table(run: Dictionary) -> Dictionary:
 	var n: int = run.n; var g := _g(run, 1000 + n); var boss := n % 5 == 4
 	var who := 7 if boss else (int(run.who) + 1 + g.randi() % 7) % 8; var arena := 7 if boss else g.randi() % 8
-	var skill: float = minf(.03 + n * .043, .92) - .07 * run.taken.size(); var adds := {}; var left := n / 3 # 重打同一桌时手下留情
+	var skill: float = minf(.03 + n * .043, .92) - .07 * run.taken.size(); var adds := {}; var left := n / 3 if n < 9 else n / 2 - 1 # 重打同一桌时手下留情
 	while left > 0: _give(g, adds, who); left -= 1
 	for k in run.taken: adds[k] = int(adds.get(k, 0)) + int(run.taken[k])
 	var mode := "wave" if n % 5 == 2 and n > 1 else "duel"; var waves := [] # 每五桌有一桌是一窝小的
 	if mode == "wave": for k in 3: waves.append(Horde.wave(n / 2 + k, g))
-	return { mode = mode, waves = waves, tough = minf(1.6, .92 + n * .02) - .06 * run.taken.size(), name = "一窝小笼包", who = who, arena = arena, skill = skill, adds = adds, boss = boss, hat = Data.FEATS[g.randi() % Data.FEATS.size()].hat if g.randf() < .6 else "" }
+	return { mode = mode, waves = waves, limit = (16.0 if boss else 0.0) + 3.5 * maxi(0, n - 7) + 3.0 * maxi(0, n - 15), rush = (.04 if boss else 0.0) + .002 * maxi(0, n - 7), tough = minf(2.6, .92 + n * .02 + .03 * maxi(0, n - 9)) - .06 * run.taken.size(), name = "一窝小笼包", who = who, arena = arena, skill = skill, adds = adds, boss = boss, hat = Data.FEATS[g.randi() % Data.FEATS.size()].hat if g.randf() < .6 else "" }
 
 static func _give(g: RandomNumberGenerator, adds: Dictionary, who: int) -> void:
 	for t in 30:
