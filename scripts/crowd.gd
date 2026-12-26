@@ -42,7 +42,8 @@ func seat(s: Vector2, k: int, sd: int) -> void:
 	size = s; kind = k; folk.clear(); var g := RandomNumberGenerator.new(); g.seed = sd
 	var wide := s.x > s.y; var n := 11 if wide else 6; var m := 6 if wide else 11
 	for i in n:
-		if g.randf() < .86: folk.append(_one(g, Vector2(s.x * (i + .5) / n + g.randf_range(-22, 22), -100 - g.randf_range(0, 26))))
+		if g.randf() < .86 and not wide: # 横屏时上面是血条，不坐人
+			folk.append(_one(g, Vector2(s.x * (i + .5) / n + g.randf_range(-22, 22), -100 - g.randf_range(0, 26))))
 		if g.randf() < .86: folk.append(_one(g, Vector2(s.x * (i + .5) / n + g.randf_range(-22, 22), s.y + 104 + g.randf_range(0, 22))))
 	for i in m:
 		if g.randf() < .9: folk.append(_one(g, Vector2(-104 - g.randf_range(0, 60), s.y * (i + .5) / m + g.randf_range(-22, 22))))

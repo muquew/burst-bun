@@ -21,6 +21,8 @@ func go() -> void:
 	m = load("res://main.tscn").instantiate(); root.add_child(m); await wait(.4)
 	var tag := a[0] + "_" + a[2]
 	match a[0]:
+		"lite":
+			S.d.lite = true; m.apply_lite(); m.pick = 0; m._go_solo(); m.skip = true; await until(func(): return m.stage.state == "fight"); await wait(1); await snap(tag)
 		"menus": # 所有菜单页各拍一张
 			await wait(3); await snap("title_" + a[2])
 			m.ladder(); await wait(.8); await snap("ladder_" + a[2])
@@ -56,6 +58,8 @@ func go() -> void:
 			await wait(.25); await snap(tag + "_a%d_2over" % i)
 			while m.stage.state == "fight": await process_frame
 			await wait(.35); await snap(tag + "_a%d_3ko" % i); await wait(1.3); await snap(tag + "_a%d_4win" % i)
+		"duo": # 双人：选人页和开打
+			m.versus(); await wait(1); await snap(tag + "_pick"); m._go_duo(); m.skip = true; await until(func(): return m.stage.state == "fight"); m.stage.brains = [Brain.new(0, .7), Brain.new(1, .7)]; await wait(5); await snap(tag)
 		"result":
 			m.mode = "solo"; m.pick = 3; m.chars = [0, 4]; m.wins = [2, 0]; m.log = { lost = 0, hits = 9, shots = 40, saves = 1, catch = 0, max = 150.0, t = 60.0 }; m._result(0); await wait(1.8); await snap(tag)
 			m._result(1); await wait(.8); await snap(tag + "_lose")

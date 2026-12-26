@@ -21,6 +21,10 @@ func burst_dots(pos: Vector2, dir: Vector2, n: int, sp: float, c: Color, spread 
 func ring(pos: Vector2, r0: float, r1: float, c: Color, life := .4, w := 10.0) -> void: rings.append([pos, r0, r1, c, life, life, w])
 
 func say(pos: Vector2, s: String, c: Color, sz := 40, life := .9) -> void:
+	if not s.begins_with("+"): # 几句话挤在一处时往上摞，别互相压着
+		for i in range(texts.size() - 1, -1, -1):
+			var q: Array = texts[i]
+			if not q[1].begins_with("+") and absf(q[0].x - pos.x) < 190 and absf(q[0].y - pos.y) < 52: pos.y = q[0].y - 54 if q[0].y > 170 else q[0].y + 54
 	var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x * .5 + 20; texts.append([Vector2(clampf(pos.x, w, size.x - w), clampf(pos.y, sz + 50.0 * life, size.y - 20)), s, c, sz, life, life])
 
 # 黏糊糊的一摊：圆头的瓣、尖的谷，像真溅上去的

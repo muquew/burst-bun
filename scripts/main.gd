@@ -59,7 +59,7 @@ func _measure() -> void:
 func port() -> bool: return full.y > full.x
 
 func _resize() -> void:
-	_measure(); ctl.reset(); ctl.portrait = port()
+	_sharp(); _measure(); ctl.reset(); ctl.portrait = port()
 	if stage.sim and stage.sim.portrait != port(): stage.turn()
 	_margins()
 	match screen:
@@ -111,7 +111,11 @@ func gifts() -> void: for f in Save.hats(): toast(f.hat, "得到%s！" % f.name)
 
 func apply_lite() -> void: # 流畅优先：按设计尺寸画，不跟着高清屏放大
 	stage.lite = Save.d.lite; stage.floor_key = ""; stage.fx.cap = 160 if Save.d.lite else 420; stage.crowd.visible = not Save.d.lite
-	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT if Save.d.lite else Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	_sharp()
+
+func _sharp() -> void: # 屏幕比设计尺寸细很多时才有得省
+	var w := get_window(); var big := minf(w.size.x, w.size.y) > 900 * 1.25; var want := Window.CONTENT_SCALE_MODE_VIEWPORT if Save.d.lite and big else Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	if w.content_scale_mode != want: w.content_scale_mode = want
 
 var _slow := 0.0
 func _pace(dt: float) -> void: # 手机吃力就自动切，只切一次，之后听玩家的

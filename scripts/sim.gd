@@ -4,7 +4,7 @@ extends RefCounted
 
 const START := 100.0
 const MINM := 22.0            # 再瘦就没肉可打了
-const GAIN_TAP := 1.0         # 点射打进去几乎不发胖
+const GAIN_TAP := .92        # 点射打进去几乎不发胖
 const GAIN_FULL := 2.0        # 蓄满的大炮打进去胖得厉害，总重量越打越多
 const CHARGE := .85           # 蓄满要多久
 const HOLD_T := 1.0           # 超重后还能憋多久

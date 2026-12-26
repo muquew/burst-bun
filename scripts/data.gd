@@ -3,7 +3,7 @@ class_name Data
 
 static var CHARS: Array = [
 	{ id = "tuanzi", name = "白团子", fill = "红豆馅", tip = "接面团最稳，好上手", skin = Color("fff6ea"), fillc = Color("a3242f"), limit = 181.0, speed = 1.0, shot = "normal", cheek = Color("ff9d94"), window = 1.45, line = "请多指教" },
-	{ id = "tangyuan", line = "追得上我吗", name = "汤圆", fill = "黑芝麻", tip = "跑得最快，炮也灵活", skin = Color("ff9fbb"), fillc = Color("2b2430"), limit = 175.0, speed = 1.2, shot = "normal", cheek = Color("f2557f") },
+	{ id = "tangyuan", line = "追得上我吗", name = "汤圆", fill = "黑芝麻", tip = "跑得最快，炮也灵活", skin = Color("ff9fbb"), fillc = Color("2b2430"), limit = 184.0, speed = 1.22, shot = "normal", cheek = Color("f2557f") },
 	{ id = "baozi", line = "我分量足", name = "肉包", fill = "肉汁", tip = "皮厚炮重，就是跑不动", skin = Color("f6dfb8"), fillc = Color("d8691c"), limit = 178.0, speed = .88, shot = "heavy", cheek = Color("f0a070") },
 	{ id = "takoyaki", line = "三发，数好了", name = "章鱼烧", fill = "章鱼", tip = "一炮三发，近身很疼", skin = Color("d98a3d"), fillc = Color("8d2b52"), limit = 170.0, speed = 1.0, shot = "triple", cheek = Color("b9482a") },
 	{ id = "qingtuan", line = "墙也帮我", name = "青团", fill = "咸蛋黄", tip = "炮弹能在墙上弹三回", skin = Color("6f9f45"), fillc = Color("ffab1f"), limit = 177.0, speed = 1.02, shot = "bounce", cheek = Color("4f7f35") },

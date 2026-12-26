@@ -32,13 +32,13 @@ func _text() -> Array:
 		["光圈缩到身上那一下按住，接住他的炮", 2], ["你要爆了！快开炮，把肉吐出去", 1], ["他快撑爆了，送他一炮", 1]][step]
 
 func _go(k: int) -> void:
-	step = k; n = 0; rest = 0; gone.clear(); var s: Sim = m.stage.sim; var a := s.blobs[0]; var b := s.blobs[1]; m.stage.marks.clear(); foe.lob = false
+	step = k; n = 0; rest = 0; gone.clear(); var s: Sim = m.stage.sim; var a := s.blobs[0]; var b := s.blobs[1]; m.stage.marks.clear(); foe.lob = false; b.limit = b.ch.limit
 	match step:
 		0: for p in [Vector2(520, 220), Vector2(420, 690), Vector2(760, 450)]: m.stage.marks.append(p if not s.portrait else Vector2(p.y, 1600 - p.x))
 		2: a.m = minf(a.m, 62)
 		3: foe.lob = true; foe.gap = 1.6; a.window = .24
 		4: a.m = a.limit + 3; a.hold_t = 2.6; b.m = minf(b.m, 80)
-		5: a.m = minf(a.m, 110); b.m = b.limit * .93; b.pos = s.P(1180, 450) if not s.portrait else Vector2(450, 420)
+		5: s.doughs.assign(s.doughs.filter(func(d): return not d.hot)); a.m = minf(a.m, 110); b.over = 0.0; b.m = b.limit * .93; b.pos = s.P(1180, 450) if not s.portrait else Vector2(450, 420)
 	var t := _text(); m.hud.task = { s = t[0], n = 0, need = t[1] }
 
 func event(e: Dictionary) -> void: # 舞台把每件事都告诉我一声
@@ -67,7 +67,7 @@ func tick(dt: float) -> void:
 			for i in range(m.stage.marks.size() - 1, -1, -1): if a.pos.distance_to(m.stage.marks[i]) < 66 + a.r() * .4: m.stage.marks.remove_at(i); _tick()
 		2: if s.doughs.filter(func(d): return not d.hot).size() < 3: s.add_dough(s.P(s.rng.randf_range(300, 900), s.rng.randf_range(180, 720)) if not s.portrait else Vector2(s.rng.randf_range(180, 720), s.rng.randf_range(700, 1300)), 8.0, 500.0)
 		3, 5: if a.m > 135: a.m -= dt * 40
-	if step != 4 and step != 5 and b.m > 140: b.m -= dt * 60
+	if step != 5 and b.m > 112: b.m = minf(b.m - dt * 60, 130) # 没教到最后一步，先不许他爆
 	if step == 1 or step == 5: if a.m < 45: a.m += dt * 12
 	if step == 5 and b.fat < .85: b.m += dt * 10
 
