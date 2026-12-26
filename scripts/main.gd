@@ -329,7 +329,7 @@ func _go_solo() -> void: # 把地图上选中的这一关开起来
 func _match(c: Array, a: int, q := {}) -> void:
 	if screen != "fight": puff = 1.0
 	opt = OPT.duplicate(true); opt.merge(q, true); hand = null; marks_off(); arena_on()
-	chars = c; arena = a; wins = [0, 0]; round_no = 0; log = { lost = 0, hits = 0, shots = 0, saves = 0, catch = 0, ult = 0, combo = 0, miss = 0, against = 0, wave = 0, max = 100.0, t = 0.0 }
+	chars = c; arena = a; wins = [0, 0]; round_no = 0; log = { lost = 0, hits = 0, shots = 0, saves = 0, overs = 0, catch = 0, ult = 0, combo = 0, miss = 0, against = 0, wave = 0, max = 100.0, t = 0.0 }
 	stage.quiet = false; hud.wins = wins; hud.need = opt.need if opt.need > 1 else 0; hud.adds = opt.adds; hud.duo = mode == "duo"; ctl.duo = mode == "duo"; hud.names = c.map(func(i): return Data.CHARS[i].name); if c.size() < 2: hud.names.append("")
 	if opt.shadow: hud.names[1] = "影子"
 	Snd.music(opt.song if opt.song else "fight2" if a % 2 else "fight"); _round()
@@ -380,6 +380,7 @@ func _round_over(w: int) -> void:
 		return
 	wins[w] += 1; ctl.enabled = false; var st := stage.stats
 	for k in ["hits", "shots", "saves", "catch", "ult"]: log[k] += st[k][0]
+	log.overs += stage.sim.blobs[0].overs
 	for k in ["miss", "against"]: log[k] += st[k]
 	log.combo = maxi(log.combo, st.combo); log.wave = st.wave; log.max = maxf(log.max, st.max[0]); log.t += st.t; Save.add("rounds"); Save.top("combo", st.combo); Save.add("pops", stage.sim.pops)
 	if mode != "duo":

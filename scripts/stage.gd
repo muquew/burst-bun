@@ -13,6 +13,7 @@ var sim: Sim
 var cfg := {}
 var views: Array[BlobView] = []
 var brains: Array = [null, null]
+var vol := [0, 0]               # 上一次算过命中的是哪一炮
 var ctl: Controls
 var world := Node2D.new()
 var floor_n := TextureRect.new()
@@ -82,7 +83,7 @@ func _ready() -> void:
 func start(c: Dictionary) -> void:
 	cfg = c; sim = Sim.new(); sim.calm = c.get("calm", false); sim.setup(c.arena, c.chars, c.portrait, 0, c.get("adds", [{}, {}]), c.get("o", {})); marks.clear(); mode = c.get("o", {}).get("mode", "duel"); cam = 0; mid = sim.size * .5
 	if not c.get("keep", false) or crowd.size != sim.size: crowd.seat(sim.size, sim.arena.kind, randi())
-	brains = [null, null]; inp = [{}, {}]
+	brains = [null, null]; vol = [0, 0]; inp = [{}, {}]
 	for i in sim.blobs.size(): brains[i] = Brain.new(i, c.ai[i]) if c.ai[i] >= 0 else null
 	for v in views: v.queue_free()
 	views.clear()
@@ -222,7 +223,7 @@ func _events() -> void:
 			"empty": _snd("empty"); fx.say(sim.blobs[e.b].pos + Vector2(0, -70), "没肉了", Color("fff3dc"), 34); if not brains[e.b]: hint.emit("empty")
 			"hit":
 				var b := sim.blobs[e.b]; var v := views[e.b]; var big := clampf(e.m / 40.0, 0, 1); v.ouch = 1; v.kick(e.dir, 1.2 + big * 3); v.rv += 300 * big
-				if e.by >= 0 and e.by != e.b: stats.hits[e.by] += 1
+				if e.by >= 0 and e.by != e.b and e.vol != 0 and e.vol != vol[e.by]: stats.hits[e.by] += 1; vol[e.by] = e.vol
 				if Ult.rolling(b): v.ouch = 0
 				if e.back and e.by != e.b: fx.say(b.pos - Vector2(0, b.r() + 60), "还给你！", Color("8fe3ff"), 58, 1.0); crowd.cheer(.7)
 				crowd.cheer(big * .7)
@@ -262,7 +263,7 @@ func _events() -> void:
 			"fuse": _snd("fuse"); fx.say(e.pos - Vector2(0, 50), "滋滋滋", Color("ffb52e"), 34, .8)
 			"boom": shake = 24; _snd("burst", 1.5, -4); fx.ring(e.pos, 30, e.r + 40, Color("ff8a3d"), .4, 34); fx.burst_dots(e.pos, Vector2.UP, 24, 760, Color("ff6a3d"), 3, 11, .6)
 			"clang": fx.say(e.pos, "铛！", Color("dfe8f0"), 40, .5); _snd("clang", randf_range(.92, 1.1)); fx.burst_dots(e.pos, Vector2.UP, 6, 420, Color("ffe9a0"), 3, 4, .25)
-			"wave": fx.say(sim.size * .5 - Vector2(0, 60), "第 %d 波" % e.n if e.n != e.all else "最后一波！", Color("ffd84d"), 110, 1.3); _snd("go", .9); if mode == "wave": hint.emit("wave")
+			"wave": fx.say(sim.size * .5 - Vector2(0, 170), "第 %d 波" % e.n if e.n != e.all else "最后一波！", Color("ffd84d"), 110, 1.3); _snd("go", .9); if mode == "wave": hint.emit("wave")
 			"help": if mode == "duel": fx.say(e.pos - Vector2(0, 110), "来人！", Color("ff8a6a"), 60, .9); _snd("tick", .7)
 			"sit": hint.emit("serve"); _snd("tick", 1.5, -8); fx.ring(e.pos, 20, 100, Color("ffd84d"), .4, 8)
 			"plate": _snd("land", 1.3); fx.burst_dots(e.pos, Vector2.UP, 5, 260, Color("fff3dc"), 2, 6, .35)

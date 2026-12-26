@@ -56,42 +56,42 @@ static var ARENAS: Array = [
 static var STREET: Array = [
 	{ name = "蒸笼铺", arena = 0, who = 1, cloth = Color("d8371f"), nodes = [
 		{ t = "duel", who = 0, skill = .02, goals = ["ult", "catch:1"] },
-		{ t = "wave", waves = [{ xiao = 3 }, { xiao = 5 }, { xiao = 8 }], goals = ["combo:3", "nosave"] },
+		{ t = "wave", waves = [{ xiao = 4 }, { xiao = 7 }, { xiao = 10 }], goals = ["combo:3", "fast:36"] },
 		{ t = "serve", serve = { need = 7, live = 2, wait = 16.0, hi = 17.0 }, goals = ["nomiss", "fast:25"] },
 		{ t = "boss", who = 1, skill = .05, split = 3, limit = 0.0, rush = .02, goals = ["nosave", "fast:45"] }] },
 	{ name = "案板铺", arena = 1, who = 2, cloth = Color("2f7a5f"), nodes = [
 		{ t = "duel", who = 1, skill = .1, rule = "fat", goals = ["fast:20", "catch:1"] },
 		{ t = "ball", who = 1, skill = .06, goals = ["clean", "ult"] },
-		{ t = "wave", waves = [{ xiao = 5 }, { xiao = 5, pao = 2 }, { xiao = 7, pao = 3 }], goals = ["combo:5", "nosave"] },
+		{ t = "wave", waves = [{ xiao = 6, pao = 1 }, { xiao = 8, pao = 2, dou = 1 }, { xiao = 10, pao = 3, dou = 2 }], goals = ["combo:5", "fast:42"] },
 		{ t = "boss", who = 2, skill = .1, limit = 14.0, rush = .03, helper = { kinds = ["xiao"], n = 1, every = 8.0 }, goals = ["ult", "slim:165"] }] },
 	{ name = "圆桌铺", arena = 2, who = 3, cloth = Color("e0852a"), nodes = [
 		{ t = "serve", serve = { need = 9, live = 3, wait = 15.0 }, goals = ["nomiss", "fast:35"] },
 		{ t = "duel", who = 2, skill = .17, rule = "glass", dishes = true, goals = ["nosave", "fast:36"] },
-		{ t = "wave", pace = 1.05, waves = [{ xiao = 5, dou = 1 }, { xiao = 5, dou = 2, pao = 1 }, { xiao = 6, dou = 3, pao = 2 }], goals = ["combo:6", "slim:150"] },
+		{ t = "wave", pace = 1.05, waves = [{ xiao = 7, dou = 2 }, { xiao = 8, dou = 2, pao = 2 }, { xiao = 10, dou = 3, pao = 3 }], goals = ["combo:6", "fast:44"] },
 		{ t = "boss", who = 3, skill = .16, limit = 26.0, rush = .045, dishes = true, helper = { kinds = ["pao"], n = 1, every = 8.0 }, goals = ["catch:2", "nosave"] }] },
 	{ name = "果冻铺", arena = 5, who = 4, cloth = Color("8a5ac8"), nodes = [
 		{ t = "duel", who = 3, skill = .2, rule = "big", dishes = true, goals = ["ult", "fast:42"] },
 		{ t = "ball", who = 2, skill = .22, dishes = true, goals = ["clean", "fast:70"] },
-		{ t = "wave", pace = 1.07, waves = [{ xiao = 5, gai = 1 }, { xiao = 5, gai = 2, dou = 1 }, { xiao = 7, gai = 2, dou = 2, pao = 2 }], goals = ["combo:7", "nosave"] },
+		{ t = "wave", pace = 1.07, waves = [{ xiao = 7, gai = 2 }, { xiao = 8, gai = 2, dou = 2 }, { xiao = 10, gai = 3, dou = 2, pao = 2 }], goals = ["combo:7", "fast:54"] },
 		{ t = "boss", who = 4, skill = .22, limit = 28.0, rush = .045, dishes = true, helper = { kinds = ["gai"], n = 1, every = 11.0 }, goals = ["catch:2", "slim:170"] }] },
 	{ name = "冰粉摊", arena = 3, who = 5, cloth = Color("2f8fc0"), nodes = [
-		{ t = "wave", pace = 1.1, waves = [{ xiao = 6, pao = 1 }, { xiao = 6, pao = 3, dou = 1 }, { xiao = 8, pao = 3, dou = 2, gai = 1 }], goals = ["combo:8", "slim:150"] },
-		{ t = "serve", serve = { need = 11, live = 3, wait = 14.0 }, mix = [{ xiao = 2 }, { xiao = 2 }, { xiao = 3 }], goals = ["nomiss", "fast:42"] },
+		{ t = "wave", pace = 1.1, waves = [{ xiao = 8, pao = 2, dou = 1 }, { xiao = 8, pao = 4, dou = 2 }, { xiao = 11, pao = 4, dou = 3, gai = 2 }], goals = ["combo:8", "slim:145"] },
+		{ t = "serve", serve = { need = 10, live = 3, wait = 17.0 }, mix = [{ xiao = 2 }, { xiao = 2 }, { xiao = 3 }], goals = ["nomiss", "fast:42"] },
 		{ t = "duel", who = 4, skill = .28, rule = "hot", dishes = true, goals = ["ult", "nosave"] },
 		{ t = "boss", who = 5, skill = .27, limit = 34.0, rush = .05, dishes = true, helper = { kinds = ["dou"], n = 1, every = 9.0 }, goals = ["nosave", "fast:48"] }] },
 	{ name = "回转铺", arena = 4, who = 6, cloth = Color("c8a020"), nodes = [
-		{ t = "serve", serve = { need = 13, live = 4, wait = 15.0, every = 1.3 }, mix = [{ xiao = 2 }, { dou = 1, xiao = 2 }, { xiao = 4 }], goals = ["nomiss", "nosave"] },
+		{ t = "serve", serve = { need = 12, live = 4, wait = 18.5, every = 1.3 }, mix = [{ xiao = 2 }, { dou = 1, xiao = 1 }, { xiao = 3 }], goals = ["nomiss", "nosave"] },
 		{ t = "ball", who = 5, skill = .36, dishes = true, goals = ["clean", "ult"] },
-		{ t = "wave", pace = 1.1, waves = [{ xiao = 6, gao = 1 }, { xiao = 6, dou = 2, gao = 1 }, { xiao = 8, pao = 3, gao = 2 }], goals = ["combo:8", "nosave"] },
+		{ t = "wave", pace = 1.1, waves = [{ xiao = 8, gao = 1 }, { xiao = 8, dou = 3, gao = 1 }, { xiao = 10, pao = 4, dou = 1, gao = 2 }], goals = ["combo:8", "nosave"] },
 		{ t = "boss", who = 6, skill = .28, limit = 22.0, rush = .05, dishes = true, helper = { kinds = ["xiao", "pao"], n = 2, every = 10.0 }, goals = ["catch:2", "fast:36"] }] },
 	{ name = "炒锅铺", arena = 6, who = -1, cloth = Color("3a3040"), nodes = [
 		{ t = "duel", who = 6, skill = .36, rule = "rain", dishes = true, goals = ["nosave", "fast:32"] },
-		{ t = "wave", pace = 1.14, waves = [{ xiao = 6, pao = 4 }, { xiao = 7, pao = 4, gai = 2 }, { xiao = 8, pao = 5, dou = 2, gao = 1 }], goals = ["combo:10", "slim:155"] },
+		{ t = "wave", pace = 1.14, waves = [{ xiao = 8, pao = 5, dou = 1 }, { xiao = 9, pao = 5, gai = 2, dou = 2 }, { xiao = 10, pao = 6, dou = 3, gao = 1 }], goals = ["combo:10", "slim:150"] },
 		{ t = "ball", who = 3, skill = .45, dishes = true, goals = ["clean", "fast:80"] },
 		{ t = "boss", who = -1, skill = .32, limit = 8.0, lives = 2, rush = .045, dishes = true, goals = ["ult", "slim:175"] }] },
 	{ name = "寿宴", arena = 7, who = 7, cloth = Color("c4202a"), nodes = [
-		{ t = "wave", pace = 1.12, waves = [{ xiao = 7, dou = 2 }, { xiao = 7, gai = 2, pao = 3 }, { xiao = 8, dou = 2, gao = 2 }, { xiao = 10, pao = 4, gai = 2, dou = 2 }], goals = ["combo:12", "nosave"] },
-		{ t = "serve", serve = { need = 16, live = 4, wait = 15.5, every = 1.1 }, mix = [{ xiao = 3 }, { xiao = 2, dou = 1 }, { xiao = 4, pao = 1 }], goals = ["nomiss", "fast:42"] },
+		{ t = "wave", pace = 1.12, waves = [{ xiao = 9, dou = 2 }, { xiao = 9, gai = 3, pao = 3 }, { xiao = 10, dou = 3, gao = 2 }, { xiao = 12, pao = 5, gai = 2, dou = 3 }], goals = ["combo:12", "nosave"] },
+		{ t = "serve", serve = { need = 15, live = 4, wait = 18.0, every = 1.1 }, mix = [{ xiao = 3 }, { xiao = 2, dou = 1 }, { xiao = 4, pao = 1 }], goals = ["nomiss", "fast:42"] },
 		{ t = "duel", who = 2, skill = .3, rule = "big", dishes = true, goals = ["catch:2", "fast:45"] },
 		{ t = "boss", who = 7, skill = .34, limit = 16.0, lives = 2, rush = .045, dishes = true, helper = { kinds = ["xiao"], n = 2, every = 16.0 }, goals = ["nosave", "fast:42"] }] },
 ]
@@ -108,7 +108,7 @@ static func goal(id: String) -> String:
 	match a[0]:
 		"ult": return "放出一次绝活"
 		"catch": return "接住 %s 炮" % v
-		"nosave": return "没被逼到憋气"
+		"nosave": return "一次都没撑过头"
 		"combo": return "一串连爆 %s 个" % v
 		"nomiss": return "没气走客人"
 		"fast": return "%s 秒内赢下" % v
@@ -121,7 +121,7 @@ static func met(id: String, g: Dictionary) -> bool: # g 是 main 里这一场的
 	match a[0]:
 		"ult": return g.ult > 0
 		"catch": return g.catch >= v
-		"nosave": return g.saves == 0 and g.lost == 0
+		"nosave": return g.overs == 0 and g.lost == 0
 		"combo": return g.combo >= v
 		"nomiss": return g.miss == 0
 		"fast": return g.t <= v

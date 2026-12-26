@@ -3,7 +3,7 @@ class_name Horde
 
 # m 开局多重，top 撑到多重会爆，r 多大，v 跑多快
 const K := {
-	xiao = { m = 26.0, top = 50.0, r = 31.0, v = 215.0 },  # 小笼包：扑到你身上，你就胖
+	xiao = { m = 26.0, top = 54.0, r = 31.0, v = 240.0 },  # 小笼包：扑到你身上，你就胖
 	dou = { m = 22.0, top = 40.0, r = 28.0, v = 150.0 },   # 花生：躲远处吐你
 	pao = { m = 22.0, top = 34.0, r = 29.0, v = 180.0 },   # 爆竹：凑近了自己炸；先打爆它能炸翻一片
 	gao = { m = 80.0, top = 150.0, r = 58.0, v = 95.0 },   # 年糕：又大又慢，爆了掉出三个小笼包
@@ -56,11 +56,19 @@ static func step(s: Sim, dt: float) -> void:
 	s.newborn.clear()
 	if s.hunt and s.mobs.is_empty() and s.queue.is_empty() and s.wave >= s.waves.size() and not s.endless and not s.over: s.over = true; s.winner = 0; s.events.append({ k = "clear" })
 
+static func _foes(s: Sim) -> int: # 客人不算
+	var n := 0; for q in s.mobs: n += int(q.kind != "ke")
+	return n
+
+static func _camp(s: Sim) -> float: # 他站着不动，就都扑上来
+	var c := 9.0; for b in s.blobs: if not b.dead: c = minf(c, b.still)
+	return clampf((c - .8) / 1.6, 0, 1)
+
 static func _waves(s: Sim, dt: float) -> void:
 	if s.queue.size():
 		s.gap -= dt
-		if s.gap <= 0: s.gap = .34; spawn(s, s.queue.pop_back(), edge(s))
-	elif (s.wave < s.waves.size() or s.endless) and s.mobs.size() <= (1 if not s.endless else 1 + s.wave / 3):
+		if s.gap <= 0: s.gap = .34 - .2 * _camp(s); spawn(s, s.queue.pop_back(), edge(s))
+	elif (s.wave < s.waves.size() or s.endless) and _foes(s) <= (1 if not s.endless else 1 + s.wave / 3):
 		s.gap -= dt
 		if s.gap <= 0:
 			if s.endless and s.wave >= s.waves.size(): s.waves.append(wave(s.wave, s.rng))
@@ -68,12 +76,14 @@ static func _waves(s: Sim, dt: float) -> void:
 			for k in w: for i in w[k]: s.queue.append(k)
 			for i in range(s.queue.size() - 1, 0, -1): var j := s.rng.randi() % (i + 1); var x: String = s.queue[i]; s.queue[i] = s.queue[j]; s.queue[j] = x
 			if s.endless: s.pace = 1.0 + s.wave * .025; s.tough = 1.0 + s.wave * .03 # 一波比一波快，皮也越来越厚
-			s.gap = 1.1; s.events.append({ k = "wave", n = s.wave, all = 0 if s.endless else s.waves.size() })
+			s.gap = 1.1 if s.serve.is_empty() else 8.0; s.events.append({ k = "wave", n = s.wave, all = 0 if s.endless else s.waves.size() })
 	else: s.gap = maxf(s.gap, .9)
 
 static func _one(s: Sim, q: Sim.Mob, dt: float) -> void:
 	q.flash = maxf(0, q.flash - dt * 4); q.t += dt; q.cool -= dt
-	if q.kind == "ke": return
+	if q.kind == "ke": # 滚过去也能往盘子里蹭一块
+		for b in s.blobs: if Ult.rolling(b) and q.cool <= 0 and b.pos.distance_to(q.pos) < q.r() + b.r(): q.cool = .5; s.events.append({ k = "plate", pos = q.pos, m = 12.0 }); plate(s, q, 14.0)
+		return
 	if q.doom > 0:
 		q.doom -= dt
 		if q.doom <= 0: pop(s, q); return
@@ -87,7 +97,8 @@ static func _one(s: Sim, q: Sim.Mob, dt: float) -> void:
 		var v := to
 		match q.kind:
 			"dou": v = to * clampf((l - 430) / 120, -1, 1) + to.orthogonal() * (.7 if q.uid % 2 else -.7)
-			"xiao", "gai", "tang": v = to.rotated(sin(q.t * 2.3 + q.uid) * .5)
+			"xiao": v = to.rotated(sin(q.t * 3.1 + q.uid) * (1.0 if l > 240 else .3)) # 远处左右晃，近了直扑
+			"gai", "tang": v = to.rotated(sin(q.t * 2.3 + q.uid) * .5)
 		if q.kind == "pao" and q.fuse > 0: v = to * .4
 		for o in s.mobs:
 			if o == q or o.kind == "ke": continue
@@ -95,7 +106,7 @@ static func _one(s: Sim, q: Sim.Mob, dt: float) -> void:
 			if d < need: v += w / maxf(d, 1) * 1.6
 		for p in s.posts: var w: Vector2 = q.pos - p.pos; if w.length() < p.r + r + 26: v += w.normalized() * 1.5
 		q.want = v.limit_length(1); q.aim = q.aim.slerp(to, .25) if q.aim.dot(to) > -.99 else to
-	q.vel = q.vel.lerp(q.want * q.speed * (1 - .35 * q.fat) * (.45 if q.numb > 0 else 1.0) * s.pace, 1 - exp(-6 * dt)); q.pos += q.vel * dt; q.numb = maxf(0, q.numb - dt)
+	q.vel = q.vel.lerp(q.want * q.speed * (1 - .35 * q.fat) * (.45 if q.numb > 0 else 1.0) * s.pace * (1 + .8 * clampf((f.still - .8) / 1.6, 0, 1)), 1 - exp(-6 * dt)); q.pos += q.vel * dt; q.numb = maxf(0, q.numb - dt)
 	var inside := Rect2(Vector2(r, r), s.size - Vector2(r, r) * 2)
 	if inside.has_point(q.pos): q.came = true
 	elif q.came: q.pos = s._wall(q.pos, r)
@@ -103,9 +114,9 @@ static func _one(s: Sim, q: Sim.Mob, dt: float) -> void:
 	match q.kind:
 		"dou":
 			if q.cool <= .45 and q.charge < 0 and q.came: q.charge = 0.0
-			if q.charge >= 0: q.charge = minf(1, q.charge + dt * 2.2)
+			if q.charge >= 0: q.charge = minf(1, q.charge + dt * 2.2); q.cool = minf(q.cool, .9) if f.still > 1.0 else q.cool
 			if q.cool <= 0 and q.came:
-				q.cool = s.rng.randf_range(2.0, 3.0); q.charge = -1.0; var d := Sim.Dough.new(); s.uid += 1; d.uid = s.uid; d.own = -2; d.m = 4.5; d.g = 1.5; d.pos = q.pos + to * (r + 10); d.vel = (f.pos + f.vel * l / 700.0 * .6 - q.pos).normalized() * 620; s._spawn.append(d); s.events.append({ k = "pea", pos = d.pos, dir = to })
+				var camp := f.still > 1.0; q.cool = s.rng.randf_range(2.0, 3.0) * (.3 if camp else 1.0); q.charge = -1.0; var d := Sim.Dough.new(); s.uid += 1; d.uid = s.uid; d.own = -2; d.m = 4.5 if not camp else 9.0; d.g = 1.5; d.pos = q.pos + to * (r + 10); d.vel = (f.pos + f.vel * l / 700.0 * .6 - q.pos).normalized() * 620; s._spawn.append(d); s.events.append({ k = "pea", pos = d.pos, dir = to })
 		"pao":
 			if q.fuse <= 0 and l < 190: q.fuse = .95; s.events.append({ k = "fuse", pos = q.pos })
 			elif q.fuse > 0:
@@ -146,9 +157,7 @@ static func pop(s: Sim, q: Sim.Mob) -> void:
 # 面团撞上小怪。返回真就是面团用完了
 static func hit(s: Sim, q: Sim.Mob, d: Sim.Dough) -> bool:
 	if q.kind == "ke":
-		q.m += d.m * 1.1; q.flash = 1.0; s.events.append({ k = "plate", pos = q.pos, m = d.m })
-		if q.m >= q.limit: q.dead = true; s.serve.done += 1; s.events.append({ k = "served", pos = q.pos, n = s.serve.done }); _tip(s, q)
-		return true
+		s.events.append({ k = "plate", pos = q.pos, m = d.m }); plate(s, q, d.m * 1.1); return true
 	var dir := d.vel.normalized()
 	if q.kind == "gai" and d.bounced == 0 and d.m < 14 and not d.magic and q.aim.dot(dir) < -.45:
 		d.vel = d.vel.bounce(-dir.rotated(s.rng.randf_range(-.5, .5))) * .45; d.hot = false; d.age = 0.0; q.vel += dir * 160; s.events.append({ k = "clang", pos = q.pos + q.aim * q.r() }); return false
@@ -157,6 +166,11 @@ static func hit(s: Sim, q: Sim.Mob, d: Sim.Dough) -> bool:
 	feed(s, q, d.m * d.g, dir); return true
 
 # ---- 上菜 ----
+static func plate(s: Sim, q: Sim.Mob, m: float) -> void: # 往盘子里装
+	if q.dead: return
+	q.m += m; q.flash = 1.0
+	if q.m >= q.limit: q.dead = true; s.serve.done += 1; s.events.append({ k = "served", pos = q.pos, n = s.serve.done }); _tip(s, q)
+
 static func _tip(s: Sim, q: Sim.Mob) -> void: # 吃饱的客人往场子里回赠一团，喂得越快越有得喂
 	for b in s.blobs: b.heat = minf(1, b.heat + .09 * s.heat_k)
 	var to := (s.size * .5 - q.pos).normalized(); var d := s.add_dough(q.pos + to * 70, 15.0); d.vel = to.rotated(s.rng.randf_range(-.4, .4)) * 560; d.age = 0.0
@@ -178,5 +192,5 @@ static func _serve(s: Sim, dt: float) -> void:
 	if v.gap <= 0 and here.size() < v.live and v.done + here.size() < v.need + 1:
 		var free := slots(s).filter(func(p): return here.all(func(q): return q.pos.distance_to(p) > 60) and s.blobs.all(func(b): return b.pos.distance_to(p) > 150))
 		if free.size():
-			var q := spawn(s, "ke", free[s.rng.randi() % free.size()]); q.m = 0.0; q.limit = s.rng.randf_range(v.lo, v.hi); q.wait = v.wait; q.wait0 = v.wait; q.came = true; q.look = s.rng.randi() % 8; s.events.append({ k = "sit", pos = q.pos })
+			var q := spawn(s, "ke", free[s.rng.randi() % free.size()]); q.m = 0.0; q.limit = s.rng.randf_range(v.lo, v.hi); q.wait = v.wait; q.wait0 = v.wait; q.came = true; q.cool = 0.0; q.look = s.rng.randi() % 8; s.events.append({ k = "sit", pos = q.pos })
 		v.gap = v.every

@@ -3,6 +3,7 @@ extends RefCounted
 # 电脑玩家。skill 0~1：反应、准头、会不会躲、懂不懂该胖还是该瘦。
 
 var skill := .5
+var base := .5            # 平时的本事。对面站着不动时会打得更准更狠
 var me := 0
 var want_c := .4
 var strafe := 1.0
@@ -20,12 +21,13 @@ var lazy := false         # 教学里的木头人
 var habit := ""   # 只给测试用：强迫电脑用某种死板打法
 
 func _init(id: int, s: float, seed_v := 0) -> void:
-	me = id; skill = s
+	me = id; skill = s; base = s
 	if seed_v: rng.seed = seed_v
 	else: rng.randomize()
 
 func act(s: Sim, dt: float) -> Dictionary:
 	var b := s.blobs[me]; var f := s.foe(b) if s.serve.is_empty() else _guest(s, b); var to := f.pos - b.pos; var dist := to.length()
+	var camp := clampf((f.still - .8) / 1.8, 0, 1) if not f.mob() else 0.0; skill = lerpf(base, minf(.95, base + .3 + base), camp)
 	flip -= dt; think -= dt; wait -= dt; guard -= dt
 	if s.ball: return _kick(s, b, dt)
 	var st: Dictionary = b.ch.get("style", {})
@@ -52,7 +54,7 @@ func act(s: Sim, dt: float) -> Dictionary:
 		if b.m > Sim.MINM + 6:
 			hold = true
 			# 胖就憋大炮，瘦就省着打
-			want_c = clampf(rng.randf_range(.05, .5) + b.fat * .5 + (.25 if f.fat > .6 else 0.0) + float(st.get("big", 0.0)), .03, 1.0)
+			want_c = clampf(rng.randf_range(.05, .5) + b.fat * .5 + (.25 if f.fat > .6 else 0.0) + .35 * camp + float(st.get("big", 0.0)), .03, 1.0)
 			if b.heat >= 1 and rng.randf() < .12 + skill * .9: want_c = 1.0 # 火候到了，憋到底放绝活
 	elif hold:
 		var clear := _clear(s, b.pos, lead) or b.heat >= 1 or st.has("bank")

@@ -26,6 +26,8 @@ class Blob:
 	var over := 0.0           # 超重计时
 	var dead := false
 	var stomp := 6.0
+	var still := 0.0          # 站着不动多久了，站久了大家都来欺负
+	var overs := 0            # 撑过头几回
 	var flash := 0.0
 	var saves := 0
 	var ammo := 0.0           # 榴莲酥蓄力时吸进嘴里、还没吐出去的
@@ -104,6 +106,7 @@ class Dough:
 	var back := false         # 接住后还回来的
 	var magic := false        # 青团的绝活：越弹越多
 	var peach := false
+	var volley := 0           # 哪一炮打出来的，一炮几颗也只算一炮
 	func r() -> float: return 9.0 + 4.4 * sqrt(m)
 
 var size := Vector2(1600, 900)
@@ -155,6 +158,7 @@ var helper := {}              # 掌柜喊帮手：{kinds, n, every}
 var help_t := 6.0
 var split := 0                # 汤圆掌柜爆了会裂成几个
 var heat_k := 1.0
+var volley := 0
 var rain := 1.0
 var fixed := false            # 天上掉面团的快慢不随时间变
 var tick := 0
@@ -254,12 +258,12 @@ func shoot(b: Blob, c: float) -> void:
 	if mass + b.ammo < 1.5:
 		events.append({ k = "empty", b = b.id }); b.cool = .18; return
 	b.m -= mass; b.cool = .2 + .12 * c; mass += b.ammo; b.ammo = 0.0
-	var n := 3 if b.ch.shot == "triple" else 1
+	var n := 3 if b.ch.shot == "triple" else 1; volley += 1
 	for i in n:
 		var d := Dough.new(); uid += 1; d.uid = uid; d.own = b.id; d.m = mass / n; d.g = lerpf(GAIN_TAP, GAIN_FULL * b.power, c) * (1.2 if back else 1.0); d.back = back
 		var dir := b.aim.rotated((i - (n - 1) * .5) * .2)
 		d.pos = b.pos + dir * (b.r() + d.r() * .6); d.vel = dir * SHOT_V * (1.12 - .36 * c) * (1.3 if back else 1.0) * (.94 if b.ch.shot == "heavy" else 1.0) * b.shot_v + b.vel * .15
-		d.maxb = b.bounce
+		d.maxb = b.bounce; d.volley = volley
 		doughs.append(d)
 	if b.side and c > .25: # 葱花：两边各带一粒，不花自己的肉
 		for k in [-1, 1]:
@@ -289,7 +293,7 @@ func step(dt: float, inputs: Array) -> void:
 			for i in 14:
 				var d := Dough.new(); uid += 1; d.uid = uid; d.own = 1; d.m = 4.0; d.g = 1.3; d.vel = Vector2.from_angle(TAU * i / 14) * 640; d.pos = b.pos + d.vel.normalized() * (b.r() + 14); d.maxb = 1; _spawn.append(d)
 		if b.m >= b.limit:
-			if b.over <= 0.0: events.append({ k = "over", b = b.id })
+			if b.over <= 0.0: b.overs += 1; events.append({ k = "over", b = b.id })
 			b.over += dt
 			if b.over >= b.hold_t: _burst(b)
 		elif b.over > 0.0:
@@ -317,11 +321,12 @@ func _burst(b: Blob) -> void:
 func _wake(b: Blob, dt: float) -> void: # 重新揉一个
 	if b.back_t <= 0: return
 	b.back_t -= dt
-	if b.back_t <= 0: b.dead = false; b.m = START; b.vel = Vector2.ZERO; b.pos = seat(b.id, blobs.size()); b.numb = 0.0; b.shell = true; events.append({ k = "back", b = b.id, pos = b.pos })
+	if b.back_t <= 0: b.dead = false; b.m = START; b.ammo = 0.0; b.caught = false; b.gape = 0.0; b.vel = Vector2.ZERO; b.pos = seat(b.id, blobs.size()); b.numb = 0.0; b.shell = true; events.append({ k = "back", b = b.id, pos = b.pos })
 
 func _blob(b: Blob, inp: Dictionary, dt: float) -> void:
 	b.cool -= dt; b.flash = maxf(0, b.flash - dt * 4); b.gape = maxf(0, b.gape - dt); b.numb = maxf(0, b.numb - dt)
 	if b.charge < 0: b.idle += dt
+	b.still = b.still + dt if inp.move.length_squared() < .06 else maxf(0, b.still - dt * 5)
 	if b.digest > 0 and b.fat > .2: b.m -= b.digest * dt
 	if inp.aim.length_squared() > .01: b.aim = inp.aim.normalized()
 	b.heat = minf(1, b.heat + dt * (.007 + b.rush) * heat_k)
@@ -402,7 +407,12 @@ func _doughs(dt: float) -> void: # 一秒跑 120 遍，所以半径先算好存�
 				for b in blobs:
 					if b.dead or b.air > 0 or b.id == d.own or d.m <= 0 or coop and d.own >= 0: continue
 					if b.pos.distance_to(d.pos) < b.r() + d.r() * .5: _hit(b, d, Vector2.ZERO); d.m = 0; br[b.id] = b.r()
-				if d.own >= 0 and mobs.size(): for q in mobs: if d.m > 0 and q.pos.distance_to(d.pos) < q.r() + d.r(): Horde.feed(self, q, d.m * d.g, Vector2.ZERO); d.m = 0
+				if d.own >= 0 and mobs.size():
+					for q in mobs:
+						if d.m <= 0 or q.pos.distance_to(d.pos) >= q.r() + d.r(): continue
+						if q.kind == "ke": Horde.hit(self, q, d)
+						else: Horde.feed(self, q, d.m * d.g, Vector2.ZERO)
+						d.m = 0
 			if d.m > 0: keep.append(d)
 			continue
 		if not d.magic: d.vel *= hot_k if d.hot else cold_k
@@ -493,19 +503,19 @@ func _hit(b: Blob, d: Dough, v: Vector2) -> void:
 	var foul := d.own >= 0 and d.own != b.id
 	if foul and (blobs[d.own].pepper or blobs[d.own].buff.has("pepper")): b.numb = .5
 	b.vel += v * d.m / b.m * 2.2
-	_gain(b, d.m * ((1.5 if blobs[d.own].bank else 1.35 if blobs[d.own].ch.shot == "bounce" else 1.0) if foul and d.bounced > 0 else 1.0) * (d.g + (0.0 if calm else t * .016)) * b.gain, d.own, d.pos, v.normalized(), d.back, d.bounced)
+	_gain(b, d.m * ((1.5 if blobs[d.own].bank else 1.35 if blobs[d.own].ch.shot == "bounce" else 1.0) if foul and d.bounced > 0 else 1.0) * (d.g + (0.0 if calm else t * .016)) * b.gain, d.own, d.pos, v.normalized(), d.back, d.bounced, d.volley)
 	if b.thorns and d.m > 5 and not over and not b.dead:
 		b.m -= 6 if b.ch.get("thorns", false) else 3
 		for i in 6:
 			var s := Dough.new(); uid += 1; s.uid = uid; s.own = b.id; s.m = 1.0; s.vel = Vector2.from_angle(TAU * i / 6 + t) * 720; s.pos = b.pos + s.vel.normalized() * (b.r() + 8); s.maxb = 0; _spawn.append(s)
 
 # 长肉。打中、撞上、绝活砸到，都从这儿走
-func _gain(b: Blob, g: float, by: int, pos: Vector2, dir := Vector2.ZERO, back := false, bounced := 0) -> void:
+func _gain(b: Blob, g: float, by: int, pos: Vector2, dir := Vector2.ZERO, back := false, bounced := 0, vol := 0) -> void:
 	if b.mob(): Horde.feed(self, b, g, dir); return
 	if b.dead or over: return
 	b.m += g; b.flash = 1.0; b.heat = minf(1, b.heat + g * .0016 * heat_k)
 	if by >= 0 and by != b.id: var a := blobs[by]; a.heat = minf(1, a.heat + g * .0040 * heat_k)
-	events.append({ k = "hit", b = b.id, by = by, back = back, m = g, pos = pos, dir = dir, bounced = bounced })
+	events.append({ k = "hit", b = b.id, by = by, back = back, m = g, pos = pos, dir = dir, bounced = bounced, vol = vol })
 	if b.over > 0: _burst(b) # 憋着的时候再挨一下，直接爆
 
 func _ball(dt: float) -> void:
@@ -539,7 +549,8 @@ func _stink(dt: float) -> void:
 		z.t -= dt; var b: Blob = blobs[z.own]
 		for o in rivals(b): if o.air <= 0 and z.t < 4.7 and o.pos.distance_to(z.pos) < z.r + o.r() * .3:
 			o.numb = maxf(o.numb, .12)
-			if o.mob():
+			if o.mob() and o.kind == "ke": Horde.plate(self, o, 5.0 * dt)
+			elif o.mob():
 				o.m += 16 * dt
 				if o.m >= o.limit and o.doom <= 0: o.doom = .05
 			else: o.m += 5.0 * dt; o.flash = maxf(o.flash, .25)
