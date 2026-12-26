@@ -121,7 +121,7 @@ func vs(host: Control) -> void:
 			g.draw_colored_polygon(a, col)
 			for k in 12: var q := (Vector2(V.x * .5, V.y * (.8 if i == 0 else .2)) if p else Vector2(V.x * (.24 if i == 0 else .76), V.y * .47)); var an := TAU * k / 12; var t0 := Vector2.from_angle(an) * 900; var t1 := Vector2.from_angle(an + .2) * 900; var tri := Geometry2D.intersect_polygons(PackedVector2Array([q, q + t0, q + t1]), a); for t in tri: g.draw_colored_polygon(t, Color(1, 1, 1, .07))
 			g.draw_line(a[2] if p else a[1], a[3] if p else a[2], UI.INK, 26); g.draw_line(a[2] if p else a[1], a[3] if p else a[2], UI.PAPER, 12))
-		var c := Vector2(V.x * .5, V.y * (.77 if i == 0 else .2 if not m.facing() else .23)) if p else Vector2(V.x * (.25 if i == 0 else .75), V.y * .42); var R := 170.0
+		var c := Vector2(V.x * .5, V.y * (.77 if i == 0 else .2 if not m.facing() else .23)) if p else Vector2(V.x * (.25 if i == 0 else .75), V.y * .42); var R := 170.0 if not p else 150.0
 		var v: BlobView = BlobView.new().init(ch); v.rd = R * .8; v.set_meta("r", R); g.add_child(v); v.position = c; m._live.append(v); v.hat = o.hats[i]; v.aim = Vector2(.55 if i == 0 else -.55, 0) if not p else Vector2(0, -.4 if i == 0 else .4)
 		var over: bool = i == 1 and m.facing(); var nl := UI.label(m.hud.names[i], 92, UI.YOLK if i == 0 else UI.PAPER); m.put(nl, c + Vector2(0, R + 84) * (-1 if over else 1), g); if over: nl.pivot_offset = nl.size / 2; nl.rotation = PI; v.rotation = PI; v.aim = Vector2(0, -.4)
 		if i == 1 and m.mode != "duo": m.put(UI.label("“%s”" % (ch.line if not o.shadow else "没人要的那个你"), 46, SUB), c + Vector2(0, R + 164), g)
@@ -135,7 +135,11 @@ func vs(host: Control) -> void:
 func brief(host: Control) -> void: # 没有对手的关：一块大牌子写清楚要干什么
 	var V: Vector2 = m.full; var p: bool = m.port(); var off := -Vector2(m.inset.x, m.inset.y); var o: Dictionary = m.opt.o; var coop: bool = o.get("coop", false); var g := Control.new(); g.mouse_filter = Control.MOUSE_FILTER_IGNORE; host.add_child(g); g.size = V; var h := 560.0 if not p else 760.0; var tone: Color = Data.STREET[m.at.x].cloth if m.mode == "solo" else Color("c9402a")
 	g.draw.connect(func(): g.draw_rect(Rect2(Vector2.ZERO, V), Color(.1, .02, .04, .5)); g.draw_rect(Rect2(0, V.y / 2 - h / 2 - 16, V.x, h + 32), UI.INK); g.draw_rect(Rect2(0, V.y / 2 - h / 2, V.x, h), UI.YOLK); g.draw_rect(Rect2(0, V.y / 2 - h / 2 + 14, V.x, h - 28), tone); for k in 14: g.draw_colored_polygon(PackedVector2Array([Vector2(k * 200 - 200, V.y / 2 + h / 2 - 14), Vector2(k * 200 - 110, V.y / 2 + h / 2 - 14), Vector2(k * 200 + 90, V.y / 2 - h / 2 + 14), Vector2(k * 200, V.y / 2 - h / 2 + 14)]), Color(1, 1, 1, .05)))
-	var c := V / 2; m.art_icon(g, o.mode, c + Vector2(0, -h / 2 + 118), 92); m.put(UI.label(Data.KIND[o.mode] if not coop else "一起扛", 150, UI.YOLK), c + Vector2(0, -h / 2 + 270), g); m.put(UI.label(Data.HOW[o.mode] if not coop else "背靠背，看能扛到第几波", 50 if not p else 40), c + Vector2(0, -h / 2 + 390), g)
+	var c := V / 2
+	if coop and m.facing(): # 面对面坐，两头各写一遍
+		m.art_icon(g, o.mode, c, 80)
+		for i in 2: var half := Control.new(); half.mouse_filter = Control.MOUSE_FILTER_IGNORE; g.add_child(half); half.position = c; half.rotation = PI * i; m.put(UI.label("一起扛", 130, UI.YOLK), Vector2(0, 170), half); m.put(UI.label("背靠背，看能扛到第几波", 40), Vector2(0, 284), half)
+	else: m.art_icon(g, o.mode, c + Vector2(0, -h / 2 + 118), 92); m.put(UI.label(Data.KIND[o.mode] if not coop else "一起扛", 150, UI.YOLK), c + Vector2(0, -h / 2 + 270), g); m.put(UI.label(Data.HOW[o.mode] if not coop else "背靠背，看能扛到第几波", 50 if not p else 40), c + Vector2(0, -h / 2 + 390), g)
 	if m.mode == "solo": var L: Dictionary = Data.STREET[m.at.x].nodes[m.at.y]; m.put(UI.label("小目标  %s，%s" % [Data.goal(L.goals[0]), Data.goal(L.goals[1])], 40, SUB), c + Vector2(0, -h / 2 + 474), g)
 	g.position = off + Vector2(V.x, 0); var t := g.create_tween(); t.tween_property(g, "position", off, .3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); t.tween_interval(1.55); t.tween_property(g, "position", off - Vector2(V.x, 0), .22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
