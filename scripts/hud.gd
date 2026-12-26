@@ -12,6 +12,9 @@ var show_m := [100.0, 100.0]
 var show_l := [170.0, 170.0]
 var hint := ""
 var hint_t := 0.0
+var hint2 := []                # 双人头一回：两边各看各的键
+var clock := 0                 # 限时的小目标是几秒，0 就是没有
+var up := false                # 横屏时自己走到底边，提示条就挪到上面去
 var touch_help := 0.0
 var task := {}                 # 教学里正在做的事
 var adds := [{}, {}]           # 流水席两边各带了什么配料
@@ -43,10 +46,16 @@ func _process(dt: float) -> void:
 		show_m[i] = lerpf(show_m[i], bs[i].m if not bs[i].dead else 0.0, 1 - exp(-10 * dt)); show_l[i] = lerpf(show_l[i], bs[i].limit, 1 - exp(-6 * dt)); show_h[i] = lerpf(show_h[i], bs[i].heat, 1 - exp(-9 * dt)); key.append_array([roundi(show_m[i]), roundi(show_l[i]), bs[i].over > 0 and _blink(), bs[i].heat >= 1 and _slow()])
 	if s.ball: wins = s.score; need = s.goals
 	elif s.raging: lives = bs[1].lives if not bs[1].dead else 0
-	var a := hash([size, wins, names, need, duo, adds, task, lives, _goal(), count]); if a != kb: kb = a; kn = 0; base.queue_redraw()
+	if clock > 0: key.append(mini(ceili(stage.stats.t), 999))
+	if size.x > size.y:
+		var lo := 0.0; var hi := 1.0
+		for i in count: if not bs[i].dead and (i == 0 or duo): var y := bs[i].pos.y / s.size.y; lo = maxf(lo, y); hi = minf(hi, y)
+		if lo > .74 and hi > .32: up = true
+		elif lo < .5 or hi < .24: up = false
+	var a := hash([size, up and not task.is_empty(), wins, names, need, duo, adds, task, lives, _goal(), count]); if a != kb: kb = a; kn = 0; base.queue_redraw()
 	key.append(touch_help > 0 and ctl.touches.is_empty()); var b := hash(key); if b != kn: kn = b; nums.queue_redraw()
 	bars.queue_redraw(); tip.modulate.a = minf(1, hint_t * 3) if task.is_empty() else 0.0; tip.visible = tip.modulate.a > 0
-	if tip.visible and said != hint + str(size): said = hint + str(size); tip.queue_redraw()
+	if tip.visible and said != hint + str(size, up, hint2): said = hint + str(size, up, hint2); tip.queue_redraw()
 
 func _blink() -> bool: return fmod(time, .16) < .08
 func _slow() -> bool: return fmod(time, .5) < .25
@@ -60,7 +69,7 @@ func _goal() -> Array: # 这一场要干什么，写在右上角：[大字, 小�
 	var s := stage.sim
 	if s.serve.size(): return ["上菜 %d/%d" % [s.serve.done, s.serve.need], "", s.serve.hearts - s.serve.miss, s.serve.hearts]
 	if s.endless: return ["第 %d 波" % maxi(1, s.wave), "", 0, 0]
-	if s.waves.size() and s.hunt and stage.mode == "wave": return ["第 %d/%d 波" % [maxi(1, s.wave), s.waves.size()], "还有 %d 个" % (s.mobs.size() + s.queue.size()), 0, 0]
+	if s.waves.size() and s.hunt and stage.mode == "wave": return ["第 %d/%d 波" % [maxi(1, s.wave), s.waves.size()], "还有 %d 个" % (s.mobs.size() + s.queue.size()) if s.mobs.size() + s.queue.size() else "来了！", 0, 0]
 	return []
 
 # 每边的条：起点、多宽、往哪边长。两人面对面坐时，上面那条倒过来给对面的人看
@@ -97,8 +106,8 @@ func _base() -> void:
 			if adds[i][id] > 1: UI.text(base, p + Vector2(17, 24), str(adds[i][id]), 26, UI.YOLK)
 			k += 1
 	if not task.is_empty():
-		var sz := 44 if not port else 40; var w: float = UI.font.get_string_size(task.s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x + 80; var y := v.y - 74.0 if not port else 250.0; base.draw_style_box(UI.box(UI.PAPER, 30, 5), Rect2(v.x / 2 - w / 2, y - 58, w, 88)); base.draw_string(UI.font, Vector2(v.x / 2 - w / 2 + 40, y), task.s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, UI.INK)
-		for k in task.need: var p := Vector2(v.x / 2 + (k - (task.need - 1) * .5) * 46, y - 88); base.draw_circle(p, 18, UI.INK, true, -1, true); base.draw_circle(p, 13, UI.YOLK if k < task.n else Color("6b3a2c"), true, -1, true)
+		var sz := 44 if not port else 40; var w: float = UI.font.get_string_size(task.s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x + 80 + task.need * 44; var y := 236.0 if up or port else v.y - 74.0; base.draw_style_box(UI.box(UI.PAPER, 30, 5), Rect2(v.x / 2 - w / 2, y - 58, w, 88)); base.draw_string(UI.font, Vector2(v.x / 2 - w / 2 + 40, y), task.s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, UI.INK)
+		for k in task.need: var p := Vector2(v.x / 2 + w / 2 - 46 - (task.need - 1 - k) * 44, y - 16); base.draw_circle(p, 17, UI.INK, true, -1, true); base.draw_circle(p, 12, UI.YOLK if k < task.n else Color("cdbb9f"), true, -1, true) # 做到几次了
 
 func _heart(n: CanvasItem, p: Vector2, r: float, on: bool) -> void:
 	for q in [[r + 5, UI.INK], [r, UI.RED if on else Color("6b3a2c")]]:
@@ -129,10 +138,18 @@ func _nums() -> void:
 		UI.text(nums, Vector2(o.x + s * full, o.y + 34) if w > 420 else Vector2(o.x, o.y + 140), "%d 克" % roundi(show_m[i]), 32, _tint(i), (-1 if rev else 1) if w > 420 else (1 if rev else -1))
 		if stage.sim.blobs[i].heat >= 1: UI.text(nums, Vector2(o.x + s * (minf(w, 330.0) + 14), o.y + 108) if w > 420 else Vector2(o.x + s * w, o.y + 140), "绝活！", 30, Color("fff3c8") if _slow() else Color("ff9a2f"), (1 if rev else -1) if w > 420 else (-1 if rev else 1))
 	nums.draw_set_transform(Vector2.ZERO)
+	if clock > 0: # 暂停键底下的表：要几秒内赢下的关才有
+		var t := mini(ceili(stage.stats.t), 999); var late := t > clock; var plate := StyleBoxFlat.new(); plate.bg_color = Color(.16, .05, .04, .72); plate.set_corner_radius_all(20); nums.draw_style_box(plate, Rect2(size.x / 2 - 74, 116, 148, 44))
+		UI.text(nums, Vector2(size.x / 2, 149), "%d/%d 秒" % [t, clock], 30, Color("b59a88") if late else Color("ff8a5a") if clock - t < 6 else UI.PAPER)
 	if touch_help > 0 and ctl.touches.is_empty(): for s in _spots(): UI.text(nums, s[0] + Vector2(0, 20), s[1], 58, Color.WHITE, 0, 0)
 
 func _tip() -> void:
-	var v := size; var both := duo and v.y > v.x; var y := v.y - 190.0 if both else (226.0 if (adds[0].size() + adds[1].size() == 0) else 330.0) if v.y > v.x else v.y - 60 if stage.mode != "serve" else v.y * .56; var sz := 46; var w := UI.font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x + 80; 
+	var v := size; var both := duo and v.y > v.x; var y := v.y - 190.0 if both else (226.0 if (adds[0].size() + adds[1].size() == 0) else 330.0) if v.y > v.x else (v.y - 60 if not up else 226.0) if stage.mode != "serve" else v.y * .56; var sz := 46; var w := UI.font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x + 80; 
+	if hint2.size(): # 两边各写各的：面对面坐的朝着自己，并排坐的分左右
+		for i in 2:
+			var s: String = hint2[mini(i, hint2.size() - 1)]; w = UI.font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x + 64; var c := v.x / 2 if both else v.x * (.25 + .5 * i)
+			tip.draw_set_transform_matrix(Transform2D(PI, v) if both and i else Transform2D()); tip.draw_style_box(UI.box(UI.PAPER, 30, 5), Rect2(c - w / 2, y - 54, w, 80)); tip.draw_string(UI.font, Vector2(c - w / 2 + 32, y - 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, UI.INK)
+		tip.draw_set_transform(Vector2.ZERO); return
 	for i in 2 if both else 1: # 面对面坐，两头各写一遍
 		if i: tip.draw_set_transform_matrix(Transform2D(PI, v))
 		tip.draw_style_box(UI.box(UI.PAPER, 30, 5), Rect2(v.x / 2 - w / 2, y - 56, w, 84)); tip.draw_string(UI.font, Vector2(v.x / 2 - w / 2 + 40, y), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, UI.INK)

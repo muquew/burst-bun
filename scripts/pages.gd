@@ -7,6 +7,7 @@ var day := ""                    # 正在吃哪一席："" 是流水席，不然
 var look := ""                   # 行头页正看着哪件
 var see := -1                    # 点心谱翻到谁
 var from := ""                   # 从哪页翻进点心谱的
+var note := ""                   # 流水席那页临时要说的一句
 var sure := 0                    # 清空记录要点两次
 const SUB := Color("ffd9a0")
 
@@ -40,7 +41,7 @@ func _today() -> Dictionary: # 换了一天就换新席
 
 func feast() -> void:
 	m.page("feast"); _head("流水席", func(): m.title(true)); var V: Vector2 = m.V; var p: bool = m.port(); _today()
-	m.put(UI.label("赢一桌，挑一样配料。输一桌，被他吃掉一样", 38, SUB), Vector2(V.x / 2, 168))
+	m.put(UI.label(note if note != "" else "赢一桌，挑一样配料。输一桌，被他吃掉一样", 38, SUB if note == "" else UI.YOLK), Vector2(V.x / 2, 168)); note = ""
 	for k in 2:
 		var c := Vector2(V.x / 2, V.y * (.34 if k == 0 else .74) + 20) if p else Vector2(V.x / 2 + (k * 2 - 1) * minf(V.x * .235, 420), V.y * .57); var sz := Vector2(minf(V.x - 70, 800), V.y * .37) if p else Vector2(minf(V.x * .45, 780), V.y * .7)
 		var today := k == 1; var r: Dictionary = Save.d.daily.run if today else Save.d.run; var on: bool = not r.is_empty(); var t := Save.today()
@@ -55,9 +56,29 @@ func feast() -> void:
 		if on: m.put(UI.label("第 %d 桌" % (r.n + 1), 44, UI.YOLK), Vector2(c.x, my + 112)); _bag(Vector2(c.x, my + (158 if p else 168)), Feast.bag(r.adds), 24.0, sz.x - 50)
 		else: m.put(UI.label(Data.CHARS[who].name, 44), Vector2(c.x, my + 112))
 		if best > 0: m.put(UI.label("最多 %d 桌" % best, 34, SUB), Vector2(c.x + sz.x * .5 - 120, y + 58) if not p else Vector2(c.x + sz.x * .5 - 120, y + 60))
-		var go: Button = UI.btn("接着吃" if on else "开  席", 56, UI.YOLK, func(): _sit(today)); go.custom_minimum_size = Vector2(300, 118); m.put(go, Vector2(c.x + (0 if not on else 80), y + sz.y - 88))
-		if on: var again := UI.btn("重开", 40, UI.PAPER, func(): _set_run({}, today); feast()); m.put(again, Vector2(c.x - 170, y + sz.y - 88))
+		var go: Button = UI.btn("接着吃" if on else "开  席", 56, UI.YOLK, func(): _sit(today)); go.custom_minimum_size = Vector2(300, 118); var brag := today and not on and best > 0; m.put(go, Vector2(c.x + (0 if not on and not brag else 95), y + sz.y - 88))
+		if on: _again(Vector2(c.x - 170, y + sz.y - 88), today)
+		elif brag: var s := share_btn(38); s.custom_minimum_size = Vector2(190, 96); m.put(s, Vector2(c.x - 165, y + sz.y - 88))
 		if k == 0: m.root.set_meta("main", go)
+
+func _again(at: Vector2, today: bool) -> void: # 重开要点两下：一整席呢
+	var b := UI.btn("重开", 40, UI.PAPER, func(): pass); b.custom_minimum_size = Vector2(170, 96); m.put(b, at)
+	b.pressed.connect(func(): if b.text == "重开": b.text = "真重开？" else: _set_run({}, today); feast())
+
+# ---------------- 今日席的战绩，复制出去给朋友比 ----------------
+func brag() -> String:
+	var D: Dictionary = Save.d.daily; var t: String = D.day; var s: String = D.get("trace", "")
+	return "《撑爆》今日席 %d 月 %d 日\n%s吃了 %d 桌\n%s\n%s" % [int(t.substr(5, 2)), int(t.substr(8, 2)), Data.CHARS[int(D.get("who", 0))].name, D.best, s.replace("o", "🥟").replace("x", "💥"), Data.SITE]
+
+func share_btn(sz: int) -> Button:
+	var b := UI.btn("复制战绩", sz, UI.PAPER, func(): pass)
+	b.pressed.connect(func():
+		var ok := true
+		if OS.has_feature("web"):
+			JavaScriptBridge.eval("burstCopy(%s)" % JSON.stringify(brag())); await m.get_tree().create_timer(.35).timeout; ok = bool(JavaScriptBridge.eval("!!window.burstCopied"))
+		else: DisplayServer.clipboard_set(brag())
+		if is_instance_valid(b): b.text = "复制好了" if ok else "没复制上")
+	return b
 
 func _set_run(r: Dictionary, today: bool) -> void:
 	if today: Save.d.daily.run = r
@@ -67,7 +88,10 @@ func _set_run(r: Dictionary, today: bool) -> void:
 func _sit(today: bool) -> void:
 	var t := Save.today(); day = t if today else ""; _today()
 	if run().is_empty(): _set_run(Feast.daily(t) if today else Feast.open(Save.d.who, randi()), today)
-	if today and Save.d.n.get("last_day", "") != t: Save.d.n["last_day"] = t; Save.add("days"); Save.put()
+	if today and run().get("fight", false): # 人人同一席，中途关掉再来也得算数，不然没法比
+		var r := run(); var e := Feast.lost(r); r.fight = false; r.trace = r.get("trace", "") + "x"
+		if e == "": _set_run({}, true); note = "上回没打完，算输，已经散席了"; feast(); return
+		fight(); m._say("上回没打完算输，被吃掉一样%s" % Data.add_of(e).name, 7.0); return
 	if run().pick: pick()
 	else: fight()
 
@@ -92,16 +116,18 @@ func pick() -> void:
 	if not mine.is_empty(): m.put(UI.label("我的配料", 34, SUB), Vector2(V.x / 2 if p else V.x * .26, (V.y - 150.0 if p else y - 42))); _bag(Vector2(V.x / 2 if p else V.x * .26, V.y - 88.0 if p else y + 24), mine, 26 if mine.size() < 11 else 20)
 
 func fight() -> void:
-	var r := run(); var T := Feast.table(r); m.mode = "run"
-	var wave: bool = T.mode == "wave"; m._match([r.who] if wave else [r.who, T.who], T.arena, { ai = T.skill, adds = [Feast.bag(r.adds), T.adds], hats = [Save.d.hat, T.hat], looks = [Save.look(r.who)], song = "wave" if wave else "boss" if T.boss else "", o = { mode = T.mode, boss = T.boss, waves = T.waves, tough = T.tough, dishes = r.n > 1, limit = T.limit, rush = T.rush } })
+	var r := run(); var T := Feast.table(r); m.mode = "run"; r.fight = true; Save.put()
+	var wave: bool = T.mode == "wave"; m._match([r.who] if wave else [r.who, T.who], T.arena, { ai = maxf(.02, T.skill), adds = [Feast.bag(r.adds), T.adds], hats = [Save.d.hat, T.hat], looks = [Save.look(r.who)], song = "wave" if wave else "boss" if T.boss else "", o = { mode = T.mode, boss = T.boss, waves = T.waves, tough = T.tough, dishes = r.n > 1, limit = T.limit, rush = T.rush } })
 
 func done(w: int) -> void: # 一桌打完
-	var r := run(); var L: Dictionary = m.last_result
+	var r := run(); var L: Dictionary = m.last_result; r.fight = false; r.trace = r.get("trace", "") + ("o" if w == 0 else "x")
 	if w == 0:
+		var t := Save.today(); if day != "" and Save.d.n.get("last_day", "") != t: Save.d.n["last_day"] = t; Save.add("days") # 吃下一桌才算来过
 		Feast.won(r); L.best = _best(r.n); Save.top("run", r.n); L.coin = 6 + r.n
 	else:
 		L.eaten = Feast.lost(r); L.n = r.n; L.by = m.chars[1] if m.chars.size() > 1 else -1
 		if L.eaten == "": _set_run({}, day != "")
+	if day != "" and r.n == int(Save.d.daily.best): Save.d.daily.trace = r.trace; Save.d.daily.who = r.who
 	Save.put()
 
 func _best(n: int) -> bool:
@@ -124,7 +150,7 @@ func vs(host: Control) -> void:
 		var c := Vector2(V.x * .5, V.y * (.77 if i == 0 else .2 if not m.facing() else .23)) if p else Vector2(V.x * (.25 if i == 0 else .75), V.y * .42); var R := 170.0 if not p else 150.0
 		var v: BlobView = BlobView.new().init(ch); v.rd = R * .8; v.set_meta("r", R); g.add_child(v); v.position = c; m._live.append(v); v.hat = o.hats[i]; v.aim = Vector2(.55 if i == 0 else -.55, 0) if not p else Vector2(0, -.4 if i == 0 else .4)
 		var over: bool = i == 1 and m.facing(); var nl := UI.label(m.hud.names[i], 92, UI.YOLK if i == 0 else UI.PAPER); m.put(nl, c + Vector2(0, R + 84) * (-1 if over else 1), g); if over: nl.pivot_offset = nl.size / 2; nl.rotation = PI; v.rotation = PI; v.aim = Vector2(0, -.4)
-		if i == 1 and m.mode != "duo": m.put(UI.label("“%s”" % (ch.line if not o.shadow else "没人要的那个你"), 46, SUB), c + Vector2(0, R + 164), g)
+		if i == 1 and m.mode != "duo": m.put(UI.label("“%s”" % ("没人要的那个你" if o.shadow else "点到为止啊" if o.pal else ch.line), 46, SUB), c + Vector2(0, R + 164), g)
 		var bag: Dictionary = o.adds[i]
 		if not bag.is_empty(): var n := Control.new(); n.mouse_filter = Control.MOUSE_FILTER_IGNORE; g.add_child(n); n.position = c + Vector2(0, R + (226 if i == 1 else 164)); n.draw.connect(func(): var k := 0; for id in bag: Art.add(n, id, Vector2((k - (bag.size() - 1) * .5) * 62, 0), 26); k += 1)
 		var from := (Vector2(0, V.y * .6) if p else Vector2(-V.x * .6, 0)) * (1 if i == 0 else -1); g.position = off + from; var t := g.create_tween(); t.tween_property(g, "position", off, .32).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); t.tween_interval(1.25); t.tween_property(g, "position", off + from * 1.8, .22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -155,9 +181,9 @@ func book() -> void:
 			if not ok:
 				var at := range(8).filter(func(q: int): return Data.STREET[q].who == i)
 				var tone := Color("a57a64") if i != see else UI.INK; UI.text(b, Vector2(b.size.x / 2, 92), "?", 78, tone, 0, 0); UI.text(b, Vector2(b.size.x / 2, 136), "第 %d 摊" % (at[0] + 1), 28, tone.lightened(.15) if i != see else tone, 0, 0)
-			elif i == Save.d.who: UI.text(b, Vector2(b.size.x / 2, 140), "用着", 30, UI.INK, 0, 0))
+			elif i == Save.d.who: UI.text(b, Vector2(b.size.x / 2, 138), "用着", 26, UI.INK, 0, 0))
 		UI.press(b); b.pressed.connect(func(): see = i; Snd.play("eat"); book()); m.put(b, Vector2(120 + (i % 2) * 182, 236 + (i / 2) * 172) if not p else Vector2(V.x / 2 + (i % 4 - 1.5) * 210, 246 + (i / 4) * 172))
-		if ok: var v: BlobView = m._portrait(b, i, b.custom_minimum_size * .5 + Vector2(0, 2 if i != Save.d.who else -8), 46)
+		if ok: var v: BlobView = m._portrait(b, i, b.custom_minimum_size * .5 + Vector2(0, 2 if i != Save.d.who else -20), 46 if i != Save.d.who else 40)
 		if i == see: m.root.set_meta("main", b)
 	var c := Vector2(630, 370) if not p else Vector2(236, 760); var R := 118.0; _draw(c + Vector2(0, 12), Vector2(R * 3.2, R * 3.2), func(n: Control): m._basket(n, R * 1.42, true, false)); var big := _face(see, c, R * .92, Save.d.hat if own else "")
 	if not own: big.tint(Color(.13, .06, .08))

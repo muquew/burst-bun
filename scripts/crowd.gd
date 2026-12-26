@@ -39,23 +39,18 @@ func _one_face(n: Node2D, o: Vector2, i: int, f: int) -> void:
 	if f == CHEER: n.draw_circle(e + Vector2(0, r * .3), r * .19, Color("a3242f"), true, -1, true)
 	else: n.draw_arc(e + Vector2(0, r * .16), r * .12, .3, PI - .3, 8, ink, 3.5, true)
 
-func seat(s: Vector2, k: int, sd: int) -> void:
-	size = s; kind = k; folk.clear(); var g := RandomNumberGenerator.new(); g.seed = sd
+var both := false              # 面对面坐时上下两头都是体重条
+func seat(s: Vector2, k: int, sd: int, two := false) -> void: # 体重条后面不坐人
+	size = s; kind = k; both = two; folk.clear(); var g := RandomNumberGenerator.new(); g.seed = sd
 	var wide := s.x > s.y; var n := 11 if wide else 6; var m := 6 if wide else 11
 	for i in n:
-		if g.randf() < .86 and not wide: # 横屏时上面是血条，不坐人
-			folk.append(_one(g, Vector2(s.x * (i + .5) / n + g.randf_range(-22, 22), -100 - g.randf_range(0, 26))))
-		if g.randf() < .86: folk.append(_one(g, Vector2(s.x * (i + .5) / n + g.randf_range(-22, 22), s.y + 104 + g.randf_range(0, 22))))
+		if g.randf() < .86 and (wide or not both): folk.append(_one(g, Vector2(s.x * (i + .5) / n + g.randf_range(-22, 22), s.y + 104 + g.randf_range(0, 22))))
 	for i in m:
 		if g.randf() < .9: folk.append(_one(g, Vector2(-104 - g.randf_range(0, 60), s.y * (i + .5) / m + g.randf_range(-22, 22))))
 		if g.randf() < .9: folk.append(_one(g, Vector2(s.x + 104 + g.randf_range(0, 60), s.y * (i + .5) / m + g.randf_range(-22, 22))))
 	folk.sort_custom(func(a, b): return a.p.y < b.p.y); props.queue_redraw(); under.queue_redraw(); pen.queue_redraw(); sheet.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func _one(g: RandomNumberGenerator, p: Vector2) -> Dictionary: return { p = p, r = g.randf_range(27, 37), c = g.randi() % 8, ph = g.randf() * TAU, b = g.randf_range(0, 5) }
-
-func turn(was: bool, w: float, h: float) -> void:
-	for f in folk: f.p = Vector2(h - f.p.y, f.p.x) if was else Vector2(f.p.y, w - f.p.x)
-	size = Vector2(h, w); folk.sort_custom(func(a, b): return a.p.y < b.p.y); props.queue_redraw(); under.queue_redraw()
 
 func cheer(k: float) -> void: hype = minf(1.6, hype + k)
 

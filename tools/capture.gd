@@ -33,7 +33,7 @@ func go() -> void:
 			m.versus(); await wait(.8); await snap("versus_" + a[2]); m.title(); m.pages.book(); await wait(.8); await snap("book_" + a[2]); m.pages.see = 6; m.pages.book(); await wait(.5); await snap("book2_" + a[2])
 			m.pages.closet(); await wait(.8); await snap("closet_" + a[2]); m.pages.options(); await wait(.8); await snap("options_" + a[2])
 			S.d.run = { seed = 5, who = 0, n = 4, picks = 5, adds = ["chili", "fire", "yeast", "yeast", "scallion"], taken = {}, day = "", pick = true, lost = 1 }
-			m.pages.feast(); await wait(.8); await snap("feast_" + a[2]); m.pages.pick(); await wait(1); await snap("pick_" + a[2])
+			S.d.daily = { day = S.today(), best = 7, run = {}, trace = "ooxoooo", who = 3 }; m.pages.feast(); await wait(.8); await snap("feast_" + a[2]); m.pages.pick(); await wait(1); await snap("pick_" + a[2])
 		"story": # story 目录 尺寸 哪段
 			m.story.play(a[3], m.market); await wait(1.4); await snap(tag + "_" + a[3] + "_0"); var k := 1
 			while m.screen == "story" and k < 12: m.story.tap(); m.story.tap(); await wait(1.6 if a[3] != "end" else 2.2); if m.screen == "story": await snap(tag + "_" + a[3] + "_%d" % k); k += 1
@@ -57,6 +57,12 @@ func go() -> void:
 			m.pages.fight(); await wait(1.0); await snap(tag); await wait(3.4); m.stage.brains[0] = Brain.new(0, .8); await wait(4); await snap(tag + "_run"); m._pause(); await wait(.4); await snap(tag + "_pause"); m._resume()
 		"duo": # duo 目录 尺寸 玩法
 			S.d.duo = int(a[3]); m._go_duo(); await wait(1); await snap(tag + a[3] + "_pick"); await play.call(.7); await wait(6); await snap(tag + a[3]); await wait(6); await snap(tag + a[3] + "_2")
+		"first": # 双人头一回的说明，和没拿全星的结果页
+			S.d.duo = 0; m._go_duo(); m.skip = true; await until(func(): return m.stage.state == "fight"); await wait(1); await snap(tag + "_duo"); m.stage.state = "off"
+			S.d.n.duo = 5; upto.call(1, 2); m.at = Vector2i(1, 2); m._go_solo(); await play.call(.4); await wait(8); await snap(tag + "_clock"); for q in 60: m.stage.sim.t += 1.0
+			m.stage.sim.top = 3; m.stage.sim.mobs.clear(); m.stage.sim.queue.clear(); m.stage.sim.waves.clear(); m.log.combo = 0; await until(func(): return m.screen == "result", 60 * 60); await wait(2); await snap(tag + "_star")
+			m.at = Vector2i(2, 1); m.market(); await wait(1.2); await snap(tag + "_pal"); m._go_solo(); await wait(1); await snap(tag + "_palvs"); m.stage.state = "off"
+			S.d.daily = { day = S.today(), best = 0, run = { seed = 5, who = 3, n = 2, picks = 3, adds = [], taken = {}, day = S.today(), pick = false, lost = 1, trace = "oo" } }; m.pages._sit(true); m.skip = true; await until(func(): return m.stage.state == "fight"); m._result(1); await wait(2); await snap(tag + "_out")
 		"facing": # 两个人面对面：结果页和进球
 			S.d.duo = int(a[3]); m._go_duo(); await wait(1); await snap(tag + "_vs"); await play.call(.5); m.stage.brains = [null, null]; m._say(m.hud.TIPS.ball[0], 6); m.stage.sim.events.append({ k = "goal", by = 1, pos = Vector2(450, 100) }); await wait(.4); await snap(tag + "_goal"); m.tally = [2, 1]; m.wins = [2, 1]; m._result(1); await wait(1.2); await snap(tag + "_end")
 		"result":

@@ -82,7 +82,7 @@ func _ready() -> void:
 
 func start(c: Dictionary) -> void:
 	cfg = c; sim = Sim.new(); sim.calm = c.get("calm", false); sim.setup(c.arena, c.chars, c.portrait, 0, c.get("adds", [{}, {}]), c.get("o", {})); marks.clear(); mode = c.get("o", {}).get("mode", "duel"); cam = 0; mid = sim.size * .5
-	if not c.get("keep", false) or crowd.size != sim.size: crowd.seat(sim.size, sim.arena.kind, randi())
+	if not c.get("keep", false) or crowd.size != sim.size: crowd.seat(sim.size, sim.arena.kind, randi(), facing())
 	brains = [null, null]; vol = [0, 0]; inp = [{}, {}]
 	for i in sim.blobs.size(): brains[i] = Brain.new(i, c.ai[i]) if c.ai[i] >= 0 else null
 	for v in views: v.queue_free()
@@ -191,7 +191,7 @@ func _floor(vp: Vector2, tr: Transform2D) -> void:
 	floor_v.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func turn() -> void:
-	var p := sim.portrait; var w := sim.size.x; var h := sim.size.y; sim.turn(); fx.size = sim.size; crowd.turn(p, w, h)
+	var p := sim.portrait; var w := sim.size.x; var h := sim.size.y; sim.turn(); fx.size = sim.size; crowd.seat(sim.size, sim.arena.kind, randi(), facing())
 	for i in marks.size(): marks[i] = Vector2(h - marks[i].y, marks[i].x) if p else Vector2(marks[i].y, w - marks[i].x)
 	for s in fx.splats: s[0] = Vector2(h - s[0].y, s[0].x) if p else Vector2(s[0].y, w - s[0].x)
 	fx.parts.clear(); fx.eyes.clear(); pegs.queue_redraw(); _scene()
@@ -307,8 +307,10 @@ func _events() -> void:
 			"stomp": shake = 20; fx.ring(e.pos, 60, 620 if sim.boss else 300, Color("ffd0c4"), .6, 30); _snd("stomp"); views[e.b].kick(Vector2.DOWN, 5)
 			"vent": fx.ring(e.pos, 20, 170, Color(1, .8, .5), .45, 26); _snd("vent"); for i in 14: fx.p(e.pos + Vector2.from_angle(randf() * TAU) * 30, Vector2.from_angle(randf() * TAU) * randf_range(120, 420), randf_range(18, 34), Color(1, 1, 1, .5), .6, 2, -200)
 			"burst":
-				Snd.duck = 1.0 if not quiet else Snd.duck; crowd.cheer(1.6); var b := sim.blobs[e.b]; fx.pop(b); views[e.b].visible = false; ko.emit(); shake = 46; zoom = .32; focus = b.pos; stop = .11; state = "ko"; st = 0; acc = 0; _snd("burst"); _snd("cheer", 1, -3); _buzz(260, 1.0)
-				fx.say(b.pos + Vector2(0, -60), "撑爆！", Color("ffd84d"), 150, 1.7)
+				var sad: bool = e.b == 0 and (sim.blobs.size() < 2 or brains[1] != null) # 爆的是自己，就别拿庆祝的样子对着他
+				Snd.duck = 1.0 if not quiet else Snd.duck; crowd.cheer(1.6 if not sad else .5); var b := sim.blobs[e.b]; fx.pop(b); views[e.b].visible = false; ko.emit(); shake = 46; zoom = .32; focus = b.pos; stop = .11; state = "ko"; st = 0; acc = 0; _snd("burst"); _buzz(260, 1.0)
+				if not sad: _snd("cheer", 1, -3)
+				fx.say(b.pos + Vector2(0, -60), "撑爆！" if not sad else "爆了……", Color("ffd84d") if not sad else Color("ff7a5a"), 150, 1.7)
 				var vp := get_viewport_rect().size
 				for i in 7: lens.append([randf_range(46, 120), Vector2(randf_range(.04, .96) * vp.x, randf_range(.05, .8) * vp.y), b.ch.fillc, randf() * TAU, 2.6, randf_range(10, 34), 2.6, randi() % 250])
 	sim.events.clear()

@@ -61,7 +61,7 @@ static var STREET: Array = [
 		{ t = "boss", who = 1, skill = .05, split = 3, limit = 0.0, rush = .02, goals = ["nosave", "fast:45"] }] },
 	{ name = "案板铺", arena = 1, who = 2, cloth = Color("2f7a5f"), nodes = [
 		{ t = "duel", who = 1, skill = .1, rule = "fat", goals = ["fast:20", "catch:1"] },
-		{ t = "ball", who = 1, skill = .06, goals = ["clean", "ult"] },
+		{ t = "ball", who = 0, skill = .06, goals = ["clean", "ult"] },
 		{ t = "wave", waves = [{ xiao = 6, pao = 1 }, { xiao = 8, pao = 2, dou = 1 }, { xiao = 10, pao = 3, dou = 2 }], goals = ["combo:5", "fast:42"] },
 		{ t = "boss", who = 2, skill = .1, limit = 14.0, rush = .03, helper = { kinds = ["xiao"], n = 1, every = 8.0 }, goals = ["ult", "slim:165"] }] },
 	{ name = "圆桌铺", arena = 2, who = 3, cloth = Color("e0852a"), nodes = [
@@ -71,7 +71,7 @@ static var STREET: Array = [
 		{ t = "boss", who = 3, skill = .16, limit = 26.0, rush = .045, dishes = true, helper = { kinds = ["pao"], n = 1, every = 8.0 }, goals = ["catch:2", "nosave"] }] },
 	{ name = "果冻铺", arena = 5, who = 4, cloth = Color("8a5ac8"), nodes = [
 		{ t = "duel", who = 3, skill = .2, rule = "big", dishes = true, goals = ["ult", "fast:42"] },
-		{ t = "ball", who = 2, skill = .22, dishes = true, goals = ["clean", "fast:70"] },
+		{ t = "ball", who = 1, skill = .22, dishes = true, goals = ["clean", "fast:70"] },
 		{ t = "wave", pace = 1.07, waves = [{ xiao = 7, gai = 2 }, { xiao = 8, gai = 2, dou = 2 }, { xiao = 10, gai = 3, dou = 2, pao = 2 }], goals = ["combo:7", "fast:54"] },
 		{ t = "boss", who = 4, skill = .22, limit = 28.0, rush = .045, dishes = true, helper = { kinds = ["gai"], n = 1, every = 11.0 }, goals = ["catch:2", "slim:170"] }] },
 	{ name = "冰粉摊", arena = 3, who = 5, cloth = Color("2f8fc0"), nodes = [
@@ -99,8 +99,9 @@ const KIND := { duel = "对打", wave = "群殴", serve = "上菜", ball = "抢�
 const HOW := { duel = "喂胖他，撑爆他", wave = "把扑上来的全打爆，挤在一起能连爆", serve = "把面团吐进盘子里，别让客人等急", ball = "把丸子顶进他的碗，先进三个", boss = "掌柜皮更厚，还有帮手" }
 const RULE := { fat = "开局就胖", big = "他大一圈", glass = "皮都特别薄", rain = "满天掉面团", hot = "火候涨得飞快" }
 
-static func node_name(L: Dictionary, me := 0) -> String:
+static func node_name(L: Dictionary, me := 0, pal := false) -> String: # pal：对面是已经入伙的，那就是切磋
 	if not L.t in ["duel", "boss"]: return KIND[L.t]
+	if pal and L.t == "duel": return "和%s切磋" % CHARS[L.who].name
 	return (rival(L.who, me) if L.who >= 0 else "影子" + CHARS[me].name) + ("掌柜" if L.t == "boss" else "")
 
 static func rival(who: int, me: int) -> String: return ("隔壁" if who == me else "") + (CHARS[who].name.trim_prefix("白") if who == me else CHARS[who].name) # 同一种点心撞上了
@@ -117,6 +118,16 @@ static func goal(id: String) -> String:
 		"clean": return "自己碗里没进"
 		"slim": return "没胖过 %s 克" % v
 	return id
+
+static func did(id: String, g: Dictionary) -> String: # 没拿到星的那条，这回实际是多少
+	match id.split(":")[0]:
+		"catch": return "接住 %d 炮" % g.catch
+		"combo": return "最多连爆 %d 个" % g.combo
+		"nomiss": return "气走 %d 位" % g.miss
+		"fast": return "用了 %d 秒" % ceili(g.t)
+		"clean": return "丢了 %d 个" % g.against
+		"slim": return "最胖 %d 克" % ceili(g.max)
+	return ""
 
 static func met(id: String, g: Dictionary) -> bool: # g 是 main 里这一场的记录
 	var a := id.split(":"); var v := float(a[1]) if a.size() > 1 else 0.0
@@ -150,6 +161,7 @@ static var ADDS: Array = [
 	{ id = "pepper", name = "花椒", tip = "打中他，他会麻一下", max = 1 },
 	{ id = "shell", name = "糖壳", tip = "每局头一下不长肉", max = 1 },
 ]
+const SITE := "https://muquew.github.io/burst-bun/"
 static func add_of(id: String) -> Dictionary:
 	for a in ADDS: if a.id == id: return a
 	return {}

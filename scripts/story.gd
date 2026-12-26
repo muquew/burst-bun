@@ -74,6 +74,7 @@ func _at(w: int) -> Vector2: # 站位：自己在左，别人在右，后来的�
 	if not p: return Vector2(V.x * [.055, .165, .415, .505, .595, .835, .935][k], gy + (130.0 if k < 2 or k > 4 else 50.0))
 	return Vector2(V.x * [.13, .38, .62, .5, .87, .13, .87][k], gy + [40.0, 40.0, 40.0, 225.0, 40.0, 380.0, 380.0][k])
 
+func _side() -> float: return .17 if not m.port() else .36 # 蒸笼离白团子多远
 func _enter(w: int, now := false) -> void:
 	var v: BlobView = m.street.actor(w); m.street.folk.append(v); who[w] = v; v.set_meta("R", 118.0 if not m.port() else 104.0)
 	if who.size() > 2: v.set_meta("R", 74.0)
@@ -81,7 +82,7 @@ func _enter(w: int, now := false) -> void:
 	if now: return
 	var t := v.create_tween()
 	if not pot: t.tween_property(v, "position", to, .5).from(to + Vector2(m.full.x * (.7 if to.x > m.full.x / 2 else -.7), 0)).set_trans(Tween.TRANS_SINE); return
-	var up := to + Vector2(m.full.x * .17, -40.0 if not m.port() else 40.0); v.z_index = 1 # 从笼里蹦出来：弓着身子窜高，翻一圈落到边上
+	var up := to + Vector2(m.full.x * _side(), -40.0 if not m.port() else 40.0); v.z_index = 1 # 从笼里蹦出来：弓着身子窜高，翻一圈落到边上
 	t.tween_method(func(u: float): v.position = up.lerp(to, u) - Vector2(0, sin(u * PI) * 330 + 60 * (1 - u)); v.scale = Vector2.ONE * minf(1, .35 + u * 1.6); v.rotation = -TAU * smoothstep(.15, .95, u), 0.0, 1.0, .85); t.tween_callback(func(): v.rotation = 0; v.z_index = 0; v.set_meta("hop", 1.0); Snd.play("land"))
 
 func _next() -> void:
@@ -133,7 +134,7 @@ func show() -> void: # 摆这一句。转屏时也走这里
 func _prop() -> void:
 	var V: Vector2 = m.full
 	if pot: # 那只蒸笼
-		var o := _at(0) + Vector2(V.x * .17, -20 if not m.port() else 60); var r := 190.0
+		var o := _at(0) + Vector2(V.x * _side(), -20 if not m.port() else 60); var r := 190.0
 		for k in 2: var y := o.y + 30 - k * 60; prop.draw_style_box(UI.box(Color("e0b46a"), 20, 0), Rect2(o.x - r, y, r * 2, 66)); prop.draw_rect(Rect2(o.x - r + 8, y + 40, r * 2 - 16, 8), Color("b5813c"))
 		if lid < 1:
 			prop.draw_set_transform(o + Vector2(lid * 420, -34 - sin(lid * PI) * 300 + lid * 130), lid * 5); prop.draw_colored_polygon(MobArt.arc_poly(Vector2.ZERO, r * 1.02), UI.INK); prop.draw_colored_polygon(MobArt.arc_poly(Vector2(0, -6), r * .95), Color("f2d49a"))

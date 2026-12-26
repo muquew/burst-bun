@@ -12,6 +12,7 @@ var mouse_down := false
 var enabled := false
 var down := {}                # 正按着的键 -> 第几个按下的
 var _nth := 0
+var pad_used := false         # 最近在用手柄，教学里说手柄的话
 const KEYS := [[KEY_W, KEY_S, KEY_A, KEY_D], [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]]
 const STICK := 74.0
 
@@ -27,6 +28,7 @@ var _touch_ms := -9999        # 上一次碰屏幕的时间
 
 # 抬手一定要收到：就算抬起时手指正压在按钮上，也不能留下一根“幽灵手指”
 func _input(e: InputEvent) -> void:
+	if e is InputEventKey or e is InputEventMouseButton or e is InputEventScreenTouch: pad_used = false
 	if e is InputEventKey: # 自己记，不问引擎：焦点闪一下引擎就全忘了；按住时的连发也算按着，丢了能自己接回来
 		var k: int = e.physical_keycode if e.physical_keycode else e.keycode
 		if not e.pressed: down.erase(k)
@@ -70,7 +72,7 @@ func _pad(d: int) -> Dictionary:
 	return { move = l if l.length() > .2 else Vector2.ZERO, aim = r if r.length() > .35 else Vector2.ZERO, hold = Input.get_joy_axis(d, JOY_AXIS_TRIGGER_RIGHT) > .4 or Input.is_joy_button_pressed(d, JOY_BUTTON_A) or Input.is_joy_button_pressed(d, JOY_BUTTON_RIGHT_SHOULDER) }
 
 func auto(s: Sim, i: int) -> Vector2:
-	var b := s.blobs[i]; var f := s.foe(b); var d := f.pos.distance_to(b.pos); return (f.pos + f.vel * d / (Sim.SHOT_V * (1.12 - .36 * maxf(b.charge, 0))) * .55 - b.pos).normalized()
+	var b := s.blobs[i]; var f := s.mark(b); var d := f.pos.distance_to(b.pos); return (f.pos + f.vel * d / (Sim.SHOT_V * (1.12 - .36 * maxf(b.charge, 0))) * .55 - b.pos).normalized()
 
 func read(i: int, s: Sim, world: Transform2D) -> Dictionary:
 	var out := { move = Vector2.ZERO, aim = Vector2.ZERO, hold = false }
@@ -107,7 +109,7 @@ func read(i: int, s: Sim, world: Transform2D) -> Dictionary:
 	var pads := Input.get_connected_joypads()
 	if pads.size():
 		var p := _pad(pads[0])
-		if p.move != Vector2.ZERO or p.aim != Vector2.ZERO or p.hold: auto_aim = true
+		if p.move != Vector2.ZERO or p.aim != Vector2.ZERO or p.hold: auto_aim = true; pad_used = true
 		_mix(out, p)
 	return out
 

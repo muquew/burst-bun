@@ -336,8 +336,9 @@ func _blob(b: Blob, inp: Dictionary, dt: float) -> void:
 	if hold and b.charge < 0 and b.cool <= 0:
 		b.charge = 0.0; b.gape = b.window if b.idle >= REST and not inp.get("mum", false) else 0.0; b.idle = 0.0; events.append({ k = "charge", b = b.id })
 	elif hold and b.charge >= 0:
-		if b.heat >= 1 and b.charge < 1 and b.charge + dt / CHARGE >= 1: events.append({ k = "primed", b = b.id })
-		b.charge = minf(1.0, b.charge + dt / (CHARGE * b.charge_t * (.6 if b.buff.has("fire") else 1.0)))
+		var up := dt / (CHARGE * b.charge_t * (.6 if b.buff.has("fire") else 1.0))
+		if b.heat >= 1 and b.charge < 1 and b.charge + up >= 1: events.append({ k = "primed", b = b.id })
+		b.charge = minf(1.0, b.charge + up)
 	elif not hold and b.charge >= 0:
 		var c := b.charge; b.charge = -1.0
 		if c >= 1.0 and b.heat >= 1.0: Ult.fire(self, b)
@@ -626,7 +627,7 @@ func turn() -> void:
 	var w := size.x; var h := size.y; size = Vector2(h, w)
 	var f := func(p: Vector2) -> Vector2: return Vector2(p.y, w - p.x) if portrait else Vector2(h - p.y, p.x)
 	var g := func(v: Vector2) -> Vector2: return Vector2(v.y, -v.x) if portrait else Vector2(-v.y, v.x)
-	for b in blobs: b.pos = f.call(b.pos); b.vel = g.call(b.vel); b.aim = g.call(b.aim)
+	for b in blobs: b.pos = f.call(b.pos); b.land = f.call(b.land); b.vel = g.call(b.vel); b.aim = g.call(b.aim)
 	for d in doughs: d.pos = f.call(d.pos); d.vel = g.call(d.vel)
 	for p in posts: p.pos = f.call(p.pos)
 	for v in vents: v.pos = f.call(v.pos)

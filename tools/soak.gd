@@ -138,8 +138,23 @@ func go() -> void:
 			S.d.seen.erase("join2"); m.market(); ok.append(["戏没看完就关掉，回来会补上", m.screen == "story" and m.story.id == "join2"]); m.story.skip(); m.story._done(); ok.append(["补完接着走", m.screen == "market"])
 			S.d.run = { seed = 5, who = 0, n = 4, picks = 5, adds = ["chili", "fire"], taken = {}, day = "", pick = false, lost = 1 }; m.pages.day = ""; m.pages.fight(); m.skip = true; await until(func(): return m.stage.state == "fight", 600); m._pause(); (m.pause_box.get_children().filter(func(q): return q is Button and q.text == "认输")[0]).pressed.emit(); await create_timer(2.5).timeout
 			ok.append(["流水席中途认输，照样被吃掉一样", m.screen == "result" and S.d.run.adds == ["chili"] and S.d.run.taken.has("fire")])
+			S.d.run = { seed = 5, who = 0, n = 0, picks = 1, adds = [], taken = { chili = 1 }, day = "", pick = false, lost = 1 }; m.pages.day = ""; m.pages.fight(); m.skip = true; await until(func(): return m.stage.state == "fight", 600); ok.append(["第一桌输了再战，对面还是电脑在打", m.stage.brains[1] != null])
+			var t0 := Save_today(); S.d.daily = { day = t0, best = 0, run = { seed = 5, who = 0, n = 0, picks = 1, adds = ["chili"], taken = {}, day = t0, pick = false, lost = 0, fight = true } }; m.pages._sit(true); ok.append(["今日席打一半关掉，回来算输一桌", S.d.daily.run.get("taken", {}).has("chili") and m.screen == "fight"])
+			m.stage.state = "off"; S.d.daily.run.fight = true; m.pages._sit(true); ok.append(["再关一次就散席", S.d.daily.run.is_empty() and m.screen == "feast"])
+			S.d.daily.best = 7; S.d.daily.trace = "ooxo"; S.d.daily.who = 3; ok.append(["战绩那段话写得出来", m.pages.brag().contains("章鱼烧吃了 7 桌") and m.pages.brag().contains("🥟🥟💥🥟")])
+			m.at = Vector2i(4, 1); S.d.spicy = false; m._go_solo(); m.skip = true; await until(func(): return m.stage.state == "fight", 600); m.stage.sim.blobs[0].m = 400.0; await until(func(): return m.screen == "result", 60 * 30); ok.append(["上菜时自己爆了，不赖客人", m._popped() and texts().has("你被撑爆了")])
+			m.at = Vector2i(1, 1); m._go_solo(); m.skip = true; await until(func(): return m.stage.state == "fight", 600); var sm: Sim = m.stage.sim; sm.ball.pos = sm.size * Vector2(.5, .1); sm.ball.vel = Vector2.ZERO; ok.append(["抢丸子时自动瞄丸子", m.ctl.auto(sm, 0).dot((sm.ball.pos - sm.blobs[0].pos).normalized()) > .98]); m.stage.state = "off"
+			S.d.map = {}; S.d.seen = { learn = true }; m._first(m.market); ok.append(["先学过再进夜市，照样先看开场", m.screen == "story"]); m.story.skip(); m.story._done(); ok.append(["看完接着进夜市", m.screen == "market"])
+			var died := 0
+			for k in 6: # 接完炮就撒手：保命那一步不能被上一步的炮打死
+				m.lesson(); await until(func(): return m.stage.state == "fight", 300); m.study._go(3); await create_timer(1.2 + k * .35).timeout; m.study.rest = .9; await until(func(): return m.study.step == 4, 200); var was: Sim = m.stage.sim; await create_timer(2.2).timeout; died += int(was.blobs[0].dead or m.stage.sim != was); m._leave_lesson()
+			ok.append(["保命那步不会一上来就爆（%d/6）" % died, died == 0])
+			S.d.n.duo = 0; S.d.duo = 0; m._go_duo(); m.skip = true; await until(func(): return m.stage.state == "fight", 600); ok.append(["双人头一回两边都有说明", m.hud.hint2.size() == 2 and m.hud.hint_t > 0])
 			for x in ok: print("过  " if x[1] else "没过 ", x[0])
 	quit()
+
+func Save_today() -> String: return root.get_node("/root/Save").today()
+func texts() -> Array: return m.root.find_children("*", "Label", true, false).map(func(l): return l.text)
 
 class Puppet extends Brain:
 	var o: Dictionary

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>撑爆</title>
-<meta name="claude:search" content="撑爆：一对一的点心大乱斗小游戏。子弹是自己身上的肉，打中对手他就变胖，胖到撑不住就爆开。八个点心角色、八个会动的场地，可以单人闯八关，也可以两个人在同一块屏幕上对打，手机、键盘、手柄都能玩。画面是圆滚滚的面团、蒸笼和飞溅的馅。A one-on-one arena duel game with dumpling characters, made in Godot.">
+<meta name="claude:search" content="撑爆：点心大乱斗小游戏。子弹是自己身上的肉，打中对手他就变胖，胖到撑不住就爆开。八个点心角色、八样绝活，一条有故事的夜市共三十二关，还有越吃越难的流水席和每天一套的今日席，也可以两个人在同一块屏幕上对打、抢丸子、一起扛，手机、键盘、手柄都能玩。画面是圆滚滚的面团、蒸笼和飞溅的馅。An arena brawler with dumpling characters: 32-stage story, endless mode, daily run and same-screen two-player. Made in Godot.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <link rel="icon" type="image/png" href="icon.png">
 <style>
@@ -45,6 +45,11 @@ $GODOT_HEAD_INCLUDE
   window.burstSnd = {
     add(n, rate, ch, b64) { const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), v = new Int16Array(u.buffer), len = v.length / ch | 0, b = new AudioBuffer({ length: len, numberOfChannels: ch, sampleRate: rate }); for (let k = 0; k < ch; k++) { const d = b.getChannelData(k); for (let i = 0; i < len; i++) d[i] = v[i * ch + k] / 32768; } bank[n] = b; },
     play(n, rate, vol) { const c = window.burstCtx; if (!c || c.state !== 'running' || !bank[n] || ringing > 20) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = bank[n]; s.playbackRate.value = rate; g.gain.value = vol; s.connect(g).connect(c.destination); ringing++; s.onended = () => { ringing--; g.disconnect(); }; s.start(); }
+  };
+  // 今日席的战绩：先走新接口，不让用就退回老办法
+  window.burstCopy = s => {
+    window.burstCopied = 0; const old = () => { const t = document.createElement('textarea'); t.value = s; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select(); try { window.burstCopied = +document.execCommand('copy'); } catch (e) {} t.remove(); back(); };
+    try { navigator.clipboard.writeText(s).then(() => { window.burstCopied = 1; }, old); } catch (e) { old(); }
   };
   window.burstTier = n => { tier = Math.max(0, Math.min(3, n)); };
   const fail = m => { say.textContent = m; };

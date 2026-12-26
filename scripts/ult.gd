@@ -49,13 +49,13 @@ static func tick(s: Sim, b: Sim.Blob, dt: float) -> void:
 					if not d.hot and d.z <= 0 and v.length() < 430: d.vel = v.normalized() * 820; d.hot = true; d.own = b.id; d.g = .8; d.bounced = 0; d.maxb = 0; d.age = 0.0
 		"takoyaki": # 八爪乱打
 			while b.ult_n < 12 and b.ult_t < T.takoyaki - b.ult_n * .1:
-				for k in 4: _shot(s, b, Vector2.from_angle(b.ult_n * .37 + k * PI / 2 + b.aim.angle()), 1.7, 2.1, 760)
+				for k in 4: _shot(s, b, Vector2.from_angle(b.ult_n * .37 + k * PI / 2 + b.aim.angle()), 2.3, 2.1, 760)
 				b.ult_n += 1; s.events.append({ k = "spray", b = b.id, pos = b.pos })
 		"maqiu": # 炸开锅：三圈芝麻
 			while b.ult_n < 3 and b.ult_t < T.maqiu - b.ult_n * .3 - .05:
-				for k in 15: _shot(s, b, Vector2.from_angle(TAU * (k + .5 * (b.ult_n % 2)) / 15), 1.5, 1.7, 820, 1)
+				for k in 15: _shot(s, b, Vector2.from_angle(TAU * (k + .5 * (b.ult_n % 2)) / 15), 1.9, 1.7, 820, 1)
 				if b.m > 45: b.m -= 5
 				b.ult_n += 1; s.events.append({ k = "crack", b = b.id, pos = b.pos })
-		"shoutao": # 天降寿桃
+		"shoutao": # 天降寿桃：三个里头有一个正对着脑袋
 			while b.ult_n < 10 and b.ult_t < T.shoutao - b.ult_n * .14:
-				var d := s.add_dough(s._wall(f.pos + f.vel * .5 + Vector2.from_angle(s.rng.randf() * TAU) * s.rng.randf_range(0, 100), 40), 9.0, 560.0); d.own = b.id; d.g = 1.7; d.peach = true; b.ult_n += 1
+				var d := s.add_dough(s._wall(f.pos + f.vel * .5 + Vector2.from_angle(s.rng.randf() * TAU) * (s.rng.randf_range(0, 70) if b.ult_n % 3 else 0.0), 40), 9.5, 560.0); d.own = b.id; d.g = 1.7; d.peach = true; b.ult_n += 1
