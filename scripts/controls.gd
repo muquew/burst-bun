@@ -1,0 +1,102 @@
+class_name Controls
+extends Node
+# 键鼠、手柄、触屏，全部翻译成 {move, aim, hold}。
+
+var duo := false
+var portrait := false
+var touches := {}             # 手指编号 -> {side, start, pos, t}
+var touch_used := false
+var mouse := Vector2.ZERO
+var mouse_down := false
+var enabled := false
+const KEYS := [[KEY_W, KEY_S, KEY_A, KEY_D], [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]]
+const STICK := 74.0
+
+func reset() -> void: touches.clear(); mouse_down = false
+
+func side_of(p: Vector2) -> int:
+	var v := get_viewport().get_visible_rect().size
+	if duo and portrait: return 0 if p.y > v.y * .5 else 1
+	return 0 if p.x < v.x * .5 else 1
+
+func _unhandled_input(e: InputEvent) -> void:
+	if not enabled: return
+	if e is InputEventScreenTouch:
+		touch_used = true
+		if e.pressed:
+			var s := side_of(e.position)
+			for k in touches: if touches[k].side == s: return
+			touches[e.index] = { side = s, start = e.position, pos = e.position }
+		else: touches.erase(e.index)
+	elif e is InputEventScreenDrag:
+		if touches.has(e.index):
+			var t: Dictionary = touches[e.index]; t.pos = e.position
+			var v: Vector2 = t.pos - t.start # 摇杆底座跟着手指走，不会拖出界
+			if v.length() > STICK * 1.35: t.start = t.pos - v.normalized() * STICK * 1.35
+	elif e is InputEventMouse and e.device != InputEvent.DEVICE_ID_EMULATION:
+		mouse = e.position; auto_aim = false
+		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT: mouse_down = e.pressed
+		touch_used = false
+
+func stick(s: int) -> Variant:
+	for k in touches: if touches[k].side == s: return touches[k]
+	return null
+
+func _keys(i: int) -> Vector2:
+	var k: Array = KEYS[i]; return Vector2(float(Input.is_physical_key_pressed(k[3])) - float(Input.is_physical_key_pressed(k[2])), float(Input.is_physical_key_pressed(k[1])) - float(Input.is_physical_key_pressed(k[0])))
+
+func _pad(d: int) -> Dictionary:
+	if not Input.get_connected_joypads().has(d): return {}
+	var l := Vector2(Input.get_joy_axis(d, JOY_AXIS_LEFT_X), Input.get_joy_axis(d, JOY_AXIS_LEFT_Y)); var r := Vector2(Input.get_joy_axis(d, JOY_AXIS_RIGHT_X), Input.get_joy_axis(d, JOY_AXIS_RIGHT_Y))
+	return { move = l if l.length() > .2 else Vector2.ZERO, aim = r if r.length() > .35 else Vector2.ZERO, hold = Input.get_joy_axis(d, JOY_AXIS_TRIGGER_RIGHT) > .4 or Input.is_joy_button_pressed(d, JOY_BUTTON_A) or Input.is_joy_button_pressed(d, JOY_BUTTON_RIGHT_SHOULDER) }
+
+func auto(s: Sim, i: int) -> Vector2:
+	var b := s.blobs[i]; var f := s.foe(b); var d := f.pos.distance_to(b.pos); return (f.pos + f.vel * d / (Sim.SHOT_V * (1.12 - .36 * maxf(b.charge, 0))) * .55 - b.pos).normalized()
+
+func read(i: int, s: Sim, world: Transform2D) -> Dictionary:
+	var out := { move = Vector2.ZERO, aim = Vector2.ZERO, hold = false }
+	if not enabled: return out
+	var b := s.blobs[i]
+	if duo:
+		out.move = _keys(i); out.aim = auto(s, i)
+		out.hold = Input.is_physical_key_pressed(KEY_SPACE) or Input.is_physical_key_pressed(KEY_F) if i == 0 else Input.is_physical_key_pressed(KEY_ENTER) or Input.is_physical_key_pressed(KEY_KP_0) or Input.is_physical_key_pressed(KEY_SLASH)
+		var pads := Input.get_connected_joypads(); var d := i if pads.size() > 1 else (0 if i == 1 and pads.size() == 1 else -1)
+		if d >= 0: _mix(out, _pad(pads[d]))
+		var t: Variant = stick(i)
+		if t != null: # 一根手指就够：按住走，松手打
+			var v: Vector2 = t.pos - t.start; out.move = (v / STICK).limit_length(1) if v.length() > 10 else Vector2.ZERO; out.hold = true
+		return out
+	out.move = (_keys(0) + _keys(1)).limit_length(1)
+	if touch_used:
+		var l: Variant = stick(0); var r: Variant = stick(1)
+		if l != null:
+			var v: Vector2 = l.pos - l.start
+			if v.length() > 8: out.move = (v / STICK).limit_length(1)
+		out.aim = auto(s, i) # 不拖就自动瞄，拖了就听手指的
+		if r != null:
+			var v: Vector2 = r.pos - r.start
+			out.hold = true; _last_aim = v if v.length() > 18 else Vector2.ZERO
+			if _last_aim != Vector2.ZERO: out.aim = v
+		else:
+			if b.charge >= 0 and _last_aim != Vector2.ZERO: out.aim = _last_aim
+			_last_aim = Vector2.ZERO
+	else:
+		var space := Input.is_physical_key_pressed(KEY_SPACE)
+		if space: auto_aim = true
+		out.aim = auto(s, i) if auto_aim else world.affine_inverse() * mouse - b.pos
+		out.hold = mouse_down or space
+	var pads := Input.get_connected_joypads()
+	if pads.size():
+		var p := _pad(pads[0])
+		if p.move != Vector2.ZERO or p.aim != Vector2.ZERO or p.hold: auto_aim = true
+		_mix(out, p)
+	return out
+
+var auto_aim := false         # 只用键盘或手柄时自动瞄准
+var _last_aim := Vector2.ZERO
+
+func _mix(o: Dictionary, p: Dictionary) -> void:
+	if p.is_empty(): return
+	if p.move != Vector2.ZERO: o.move = p.move
+	if p.aim != Vector2.ZERO: o.aim = p.aim
+	o.hold = o.hold or p.hold

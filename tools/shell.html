@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>撑爆</title>
+<meta name="claude:search" content="撑爆：一对一的点心大乱斗小游戏。子弹是自己身上的肉，打中对手他就变胖，胖到撑不住就爆开。八个点心角色、八个会动的场地，可以单人闯八关，也可以两个人在同一块屏幕上对打，手机、键盘、手柄都能玩。画面是圆滚滚的面团、蒸笼和飞溅的馅。A one-on-one arena duel game with dumpling characters, made in Godot.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>
+html, body { margin: 0; height: 100%; background: #c7331f; overflow: hidden; overscroll-behavior: none; }
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif; }
+#canvas { display: block; position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; outline: none; }
+#load { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 28px; background: #c7331f; color: #fff1d6; transition: opacity .35s; }
+#load.done { opacity: 0; pointer-events: none; }
+#bun { width: 200px; height: 200px; display: grid; place-items: center; }
+#bun svg { width: 100%; transform: scale(calc(.32 + .68 * var(--p, 0))); transition: transform .3s cubic-bezier(.3, 1.8, .5, 1); overflow: visible; }
+#fill { opacity: calc(var(--p, 0) * var(--p, 0) * .85); }
+#say { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 0; text-align: center; max-width: 80vw; line-height: 1.6; }
+@media (prefers-reduced-motion: reduce) { #bun svg { transition: none; } }
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="load" role="status">
+  <div id="bun"><svg viewBox="0 0 200 200" aria-hidden="true">
+    <ellipse cx="74" cy="184" rx="20" ry="12" fill="#d8c4a4" stroke="#3a1712" stroke-width="5"/><ellipse cx="126" cy="184" rx="20" ry="12" fill="#d8c4a4" stroke="#3a1712" stroke-width="5"/>
+    <circle cx="100" cy="100" r="86" fill="#fff6ea" stroke="#3a1712" stroke-width="6"/><circle id="fill" cx="100" cy="102" r="70" fill="#a3242f"/>
+    <ellipse cx="60" cy="116" rx="13" ry="8" fill="#ff9d94"/><ellipse cx="140" cy="116" rx="13" ry="8" fill="#ff9d94"/>
+    <ellipse cx="78" cy="96" rx="8" ry="11" fill="#2b1412"/><ellipse cx="122" cy="96" rx="8" ry="11" fill="#2b1412"/><circle cx="75" cy="91" r="3" fill="#fff"/><circle cx="119" cy="91" r="3" fill="#fff"/>
+    <path d="M90 118q5 7 10 0q5 7 10 0" fill="none" stroke="#2b1412" stroke-width="4" stroke-linecap="round"/>
+  </svg></div>
+  <p id="say">正在发面 0%</p>
+</div>
+<script src="$GODOT_URL"></script>
+<script>
+(() => {
+  const conf = $GODOT_CONFIG, load = document.getElementById('load'), say = document.getElementById('say'), bun = document.getElementById('bun');
+  const fail = m => { say.textContent = m; };
+  document.addEventListener('contextmenu', e => e.preventDefault());
+  const miss = Engine.getMissingFeatures({ threads: false });
+  if (miss.length) { fail('这个浏览器打不开它，换新版的 Chrome、Edge 或 Safari 试试'); return; }
+  // 游戏包以文本形式存放（有的网页托管不给二进制包放行），这里解回来
+  const PACK = 'pack.txt', sizes = conf.fileSizes || {}, wasm = sizes['index.wasm'] || 32e6, pck = (sizes['index.pck'] || 1e6) * 4 / 3;
+  let a = 0, b = 0;
+  const show = () => { const p = Math.min(1, (a + b) / (wasm + pck)); bun.style.setProperty('--p', p.toFixed(3)); say.textContent = p < .995 ? `正在发面 ${Math.floor(p * 100)}%` : '出笼！'; };
+  conf.canvas = document.getElementById('canvas');
+  conf.onProgress = n => { a = n; show(); };
+  const engine = new Engine(conf);
+  const pack = async () => {
+    const r = await fetch(PACK); if (!r.ok) throw new Error('pack ' + r.status);
+    const rd = r.body.getReader(), dec = new TextDecoder(); let t = '';
+    for (;;) { const { done, value } = await rd.read(); if (done) break; b += value.length; t += dec.decode(value, { stream: true }); show(); }
+    const s = atob(t.trim()), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer;
+  };
+  Promise.all([engine.init(conf.executable), pack()])
+    .then(([, buf]) => engine.preloadFile(buf, 'index.pck'))
+    .then(() => engine.start({ args: ['--main-pack', 'index.pck'].concat(conf.args || []) }))
+    .then(() => { load.classList.add('done'); setTimeout(() => load.remove(), 500); conf.canvas.focus(); })
+    .catch(e => { console.error(e); fail('没加载成功，刷新一下再试'); });
+})();
+</script>
+</body>
+</html>
