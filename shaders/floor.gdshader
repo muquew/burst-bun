@@ -9,7 +9,7 @@ float h(vec2 p) { p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); 
 float n2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
 float fb(vec2 p) { return n2(p) * .5 + n2(p * 2.1 + 7.0) * .3 + n2(p * 4.3 + 3.0) * .2; }
 float box(vec2 p, vec2 b, float r) { vec2 q = abs(p) - b + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
-float st(float a, float b, float x) { return smoothstep(a, b, x); }
+float st(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); } // 自带的 smoothstep 不许 a 大于 b，有的手机会画错
 vec3 wood(vec2 p, vec3 a, vec3 b) { float g = fb(vec2(p.x * .004, p.y * .05)); float r = sin(p.y * .09 + g * 13.0) * .5 + .5; return mix(a, b, r * .45 + n2(vec2(p.x * .02, p.y * .7)) * .35); }
 vec3 weave(vec2 p, vec3 a, vec3 b) { vec2 g = p / 46.0; vec2 i = floor(g), f = fract(g); bool hz = mod(i.x + i.y, 2.0) < 1.0; float u = hz ? f.y : f.x; float v = hz ? f.x : f.y; float s = sin(u * 3.1416); float e = st(.0, .1, u) * st(1.0, .9, u); vec3 c = mix(a, b, .35 + .5 * s * (.72 + .28 * sin(v * 3.1416))); c *= .9 + .16 * n2(hz ? vec2(p.x * .03, p.y * .5) : vec2(p.x * .5, p.y * .03)); return c * mix(.6, 1.0, e); }
 float ring(float d, float r, float t) { return st(t, t * .4, abs(d - r)); }
