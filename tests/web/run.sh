@@ -1,0 +1,15 @@
+#!/bin/bash
+# 打一份带探头的网页包，在真浏览器里把手机、电脑、两种语言的流程都走一遍。要先装好 playwright
+#   tests/web/run.sh           全部
+#   tests/web/run.sh lang en   只跑一个流程：流程名 [语言] [宽] [高]
+set -e; cd "$(dirname "$0")/../.."; repo=$PWD; box=$PWD/build/web_test; rm -rf "$box"; mkdir -p "$box" build; touch build/.gdignore
+git ls-files -co --exclude-standard | while read -r f; do [ -f "$f" ] && printf '%s\n' "$f"; done | tar cf - -T - | tar xf - -C "$box"; [ -d .godot ] && cp -r .godot "$box/"
+python3 tests/web/probe.py "$box"; bash "$box/tools/build_web.sh" >/dev/null; site=$box/build/site
+run() { NODE_PATH=${NODE_PATH:-$(npm root -g)} timeout 110 node "$repo/tests/web/flow.js" "$site" "$@"; }
+if [ -n "$1" ]; then run "${3:-390}" "${4:-844}" "$1" "${2:-zh}" "${5:-old}"; exit; fi
+code=0; wave() { local ids=(); while [ $# -gt 0 ]; do run $1 & ids+=($!); shift; done; for i in "${ids[@]}"; do wait "$i" || code=1; done; }
+# 一波四个：开多了机器忙不过来，会把慢当成错
+wave "390 844 first zh" "844 390 solo en old" "390 844 duo en old" "1280 720 pc zh old"
+wave "390 844 lang zh old" "1280 720 pcduo en old" "390 844 pages en old,all" "390 844 move en old"
+wave "844 390 lang en old" "844 390 spar zh old" "390 844 solo zh old,swap" "1280 720 pcfull en old"
+[ $code = 0 ] && echo "网页全过" || echo "网页有没过的"; exit $code

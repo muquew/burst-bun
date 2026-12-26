@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh">
 <head>
 <meta charset="utf-8">
-<title>撑爆</title>
+<title>撑爆 Burst Bun</title>
 <meta name="claude:search" content="撑爆：点心大乱斗小游戏。子弹是自己身上的肉，打中对手他就变胖，胖到撑不住就爆开。八个点心角色、八样绝活，一条有故事的夜市共三十二关，还有越吃越难的流水席和每天一套的今日席，也可以两个人在同一块屏幕上对打、抢丸子、一起扛，手机、键盘、手柄都能玩。画面是圆滚滚的面团、蒸笼和飞溅的馅。An arena brawler with dumpling characters: 32-stage story, endless mode, daily run and same-screen two-player. Made in Godot.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#c7331f">
@@ -38,11 +38,17 @@ $GODOT_HEAD_INCLUDE
     <ellipse cx="78" cy="96" rx="8" ry="11" fill="#2b1412"/><ellipse cx="122" cy="96" rx="8" ry="11" fill="#2b1412"/><circle cx="75" cy="91" r="3" fill="#fff"/><circle cx="119" cy="91" r="3" fill="#fff"/>
     <path d="M90 118q5 7 10 0q5 7 10 0" fill="none" stroke="#2b1412" stroke-width="4" stroke-linecap="round"/>
   </svg></div>
-  <p id="say">正在发面 0%</p>
+  <p id="say"></p>
 </div>
 <script src="$GODOT_URL"></script>
 <script>
 (() => {
+  // 引擎还没醒时要说的话，来自 lang/text.txt 里 web. 开头的那几条，打包时由 tools/tune_web.py 填进来。先用上回玩的语言，没有就看浏览器的
+  const WORDS = {/*words*/}, tongues = Object.keys(WORDS); let tongue = '';
+  const w = (k, n) => ((WORDS[tongue] || {})[k] || (n === undefined ? '' : '%d%%')).replace('%d', n).replace('%%', '%');
+  const talk = l => { tongue = tongues.includes(l) ? l : tongues.includes('en') ? 'en' : tongues[0]; document.documentElement.lang = tongue || 'en'; const m = document.getElementById('app'); if (m) m.href = `app.${tongue}.webmanifest`; };
+  let old = ''; try { old = localStorage.burstLang || ''; } catch (e) {} talk(old || (navigator.language || '').slice(0, 2).toLowerCase());
+  window.burstLang = (l, title) => { talk(l); document.title = title; try { localStorage.burstLang = l; } catch (e) {} };
   const conf = $GODOT_CONFIG, load = document.getElementById('load'), say = document.getElementById('say'), bun = document.getElementById('bun');
   // 画布画多少像素：屏幕再细也不必全画满，游戏吃力时会叫它再降一档（见 scripts/main.gd 的 _sharp）
   const own = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio') || {}, real = () => own.get ? own.get.call(window) : own.value || 1; let tier = 0;
@@ -62,11 +68,11 @@ $GODOT_HEAD_INCLUDE
   // 存档搬家：弹个框，让人把另一台设备上复制的那串码贴进来
   let asking = null;
   window.burstAsk = text => { // 不给字是贴进来，给了字是把字亮出来让人自己复制。用 dialog 是因为全屏时只有它能盖在画布上面
-    if (asking) return; window.burstAnswer = ''; window.burstAsking = 1; asking = document.createElement('dialog'); asking.id = 'ask'; asking.setAttribute('aria-label', '存档码');
-    asking.innerHTML = '<label for="code">' + (text ? '这是你的存档码' : '把存档码贴在这儿') + '</label><textarea id="code" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea><div><button type="button">' + (text ? '关掉' : '算了') + '</button><button type="button">' + (text ? '复制' : '贴好了') + '</button></div>';
+    if (asking) return; window.burstAnswer = ''; window.burstAsking = 1; asking = document.createElement('dialog'); asking.id = 'ask'; asking.setAttribute('aria-label', w('code'));
+    const say = (...a) => w(...a).replace(/[&<>]/g, c => '&#' + c.charCodeAt() + ';'); asking.innerHTML = '<label for="code">' + say(text ? 'mine' : 'paste') + '</label><textarea id="code" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea><div><button type="button">' + say(text ? 'close' : 'cancel') + '</button><button type="button">' + say(text ? 'copy' : 'done') + '</button></div>';
     const t = asking.querySelector('textarea'), [no, yes] = asking.querySelectorAll('button'), shut = s => { window.burstAnswer = s; asking.remove(); asking = null; window.burstAsking = 0; back(); };
     no.onclick = () => shut(''); asking.oncancel = e => { e.preventDefault(); shut(''); }; window.burstShut = () => asking && shut('');
-    yes.onclick = async () => { if (!text) return shut(t.value.trim()); t.select(); let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { ok = document.execCommand('copy'); } yes.textContent = ok ? '复制好了' : '长按上面的字来复制'; };
+    yes.onclick = async () => { if (!text) return shut(t.value.trim()); t.select(); let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { ok = document.execCommand('copy'); } yes.textContent = w(ok ? 'copied' : 'hold'); };
     if (text) { t.value = text; t.readOnly = true; } document.body.append(asking); asking.showModal(); t.focus(); if (text) t.select();
   };
   // 限帧：屏幕每刷新一次来问一遍，还没到点就不画。引擎自己的限帧不看屏幕节拍，60 的屏选 60 也会时不时漏一帧
@@ -92,12 +98,12 @@ $GODOT_HEAD_INCLUDE
   for (const t of ['keydown', 'keyup']) window.addEventListener(t, e => { if (e.target === cv || !e.isTrusted || asking) return; e.preventDefault(); cv.dispatchEvent(new KeyboardEvent(t, { code: e.code, key: e.key, repeat: e.repeat, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, cancelable: true })); back(); }, true);
   cv.addEventListener('blur', () => setTimeout(back)); window.addEventListener('focus', back); window.addEventListener('pointerdown', back, true);
   const miss = Engine.getMissingFeatures({ threads: false });
-  if (miss.length) { fail('这个浏览器打不开它，换新版的 Chrome、Edge 或 Safari 试试'); return; }
+  if (miss.length) { fail(w('old')); return; }
   // Q 是版本号，发布到 GitHub Pages 时由 tools/pages_site.py 填上，别处留空
   // 游戏包以文本形式存放（有的网页托管不给二进制包放行），这里解回来
   const Q = '', PACK = 'pack.txt' + Q, sizes = conf.fileSizes || {}, wasm = sizes['index.wasm'] || 32e6, pck = (sizes['index.pck'] || 1e6) * 4 / 3;
   let a = 0, b = 0;
-  const show = () => { const p = Math.min(1, (a + b) / (wasm + pck)); bun.style.setProperty('--p', p.toFixed(3)); say.textContent = p < .995 ? `正在发面 ${Math.floor(p * 100)}%` : '出笼！'; };
+  const show = () => { const p = Math.min(1, (a + b) / (wasm + pck)); bun.style.setProperty('--p', p.toFixed(3)); say.textContent = p < .995 ? w('load', Math.floor(p * 100)) : w('ready'); }; show();
   if (Q) { const f = window.fetch; window.fetch = (u, o) => {
     if (typeof u !== 'string' || !/index\.wasm$|pack\.txt/.test(u)) return f(u, o); if (!u.includes('?')) u += Q;
     return f(u, o);
@@ -117,7 +123,7 @@ $GODOT_HEAD_INCLUDE
     .then(([, buf]) => engine.preloadFile(buf, 'index.pck'))
     .then(() => engine.start({ args: ['--main-pack', 'index.pck'].concat(conf.args || []) }))
     .then(() => { keep(); load.classList.add('done'); setTimeout(() => load.remove(), 500); conf.canvas.focus(); })
-    .catch(e => { console.error(e); fail('没加载成功，刷新一下再试'); });
+    .catch(e => { console.error(e); fail(w('fail')); });
 })();
 </script>
 </body>

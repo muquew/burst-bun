@@ -1,5 +1,6 @@
 extends SceneTree
 # 截图用：xvfb-run godot --fixed-fps 60 --path . -s tools/capture.gd -- <场景> <输出目录> <宽x高> [参数]
+# 前面加 BUN_LANG=en 就拍英文的
 var m: Node
 var S: Node
 func _initialize() -> void: go.call_deferred()
@@ -22,7 +23,7 @@ func go() -> void:
 		S.d.map.clear()
 		for i in s * 4 + k: S.d.map["%d-%d" % [i / 4, i % 4]] = [7, 3, 5, 7, 1][i % 5]
 		S.d.at = "%d-%d" % [s, k]
-	upto.call(2, 1); m = load("res://main.tscn").instantiate(); root.add_child(m); await wait(.4)
+	S.d.lang = OS.get_environment("BUN_LANG") if OS.get_environment("BUN_LANG") else "zh"; upto.call(2, 1); m = load("res://main.tscn").instantiate(); root.add_child(m); await wait(.4)
 	var tag := a[0] + "_" + a[2]; var play := func(sk: float) -> void: # 让电脑替真人打
 		m.skip = true; await until(func(): return m.stage.state == "fight")
 		for i in m.stage.sim.blobs.size(): if m.stage.brains[i] == null: m.stage.brains[i] = Brain.new(i, sk)
@@ -77,7 +78,12 @@ func go() -> void:
 			m.at = Vector2i(2, 1); m.market(); await wait(1.2); await snap(tag + "_pal"); m._go_solo(); await wait(1); await snap(tag + "_palvs"); m.stage.state = "off"
 			S.d.daily = { day = S.today(), best = 0, run = { seed = 5, who = 3, n = 2, picks = 3, adds = [], taken = {}, day = S.today(), pick = false, lost = 1, trace = "oo" } }; m.pages._sit(true); m.skip = true; await until(func(): return m.stage.state == "fight"); m._result(1); await wait(2); await snap(tag + "_out")
 		"facing": # 两个人面对面：结果页和进球
-			S.d.duo = int(a[3]); m._go_duo(); await wait(1); await snap(tag + "_vs"); await play.call(.5); m.stage.brains = [null, null]; m._say(m.hud.TIPS.ball[0], 6); m.stage.sim.events.append({ k = "goal", by = 1, pos = Vector2(450, 100) }); await wait(.4); await snap(tag + "_goal"); m.tally = [2, 1]; m.wins = [2, 1]; m._result(1); await wait(1.2); await snap(tag + "_end")
+			S.d.duo = int(a[3]); m._go_duo(); await wait(1); await snap(tag + "_vs"); await play.call(.5); m.stage.brains = [null, null]; m._say(Lang.t("tip.ball"), 6); m.stage.sim.events.append({ k = "goal", by = 1, pos = Vector2(450, 100) }); await wait(.4); await snap(tag + "_goal"); m.tally = [2, 1]; m.wins = [2, 1]; m._result(1); await wait(1.2); await snap(tag + "_end")
+		"cover": # 标题和地图，文档配图用
+			await wait(2.5); await snap(a[0] + "_title"); m.at = S.at(); m.market(); await wait(1.5); await snap(a[0] + "_market")
+		"chain": # 群殴时一串全炸，文档配图用
+			upto.call(3, 0); m.at = Vector2i(3, range(4).filter(func(k): return Data.STREET[3].nodes[k].t == "wave")[0]); S.d.who = 3; m._go_solo(); await play.call(.6)
+			await until(func(): return m.stage.sim.combo >= 4 or m.screen == "result", 60 * 60); await wait(.12); await snap(tag)
 		"result":
 			upto.call(3, 3); m.at = Vector2i(3, 2); m._go_solo(); await play.call(.5); m.stage.stats.combo = 8; m._round_over(0); await wait(1.8); await snap(tag); m._go_solo(); await play.call(.5); m._round_over(1); await wait(.8); await snap(tag + "_lose")
 			m.at = Vector2i(3, 3); m._go_solo(); await play.call(.5); m._round_over(0); await wait(1.8); await snap(tag + "_boss")

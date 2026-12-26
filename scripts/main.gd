@@ -34,7 +34,7 @@ var run := 0                     # 每开一局或离开对局加一，作废还
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; Ink.setup(self); Ink.use(steam); tier = Save.d.tier
-	UI.font = load("res://assets/kuaile.ttf")
+	UI.speak(Save.d.lang); _title_bar.call_deferred()
 	stage.font = UI.font; stage.ctl = ctl; hud.stage = stage; hud.ctl = ctl
 	stage.process_mode = Node.PROCESS_MODE_PAUSABLE # ctl 不停：暂停时松开的键也要知道
 	add_child(ctl); add_child(stage); add_child(layer); _warm()
@@ -131,13 +131,13 @@ func _toasts() -> void:
 		return
 	if busy or queue.is_empty(): return
 	var q: Array = queue.pop_front(); var hat: String = q[0]; var s: String = q[1]; var art: String = q[2]
-	var c := Control.new(); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; var w := UI.font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 46).x + (190.0 if hat or art else 100.0); c.size = Vector2(w, 128); tips.add_child(c); c.position = Vector2(V.x / 2 - w / 2 if port() else V.x - w - 24, -240)
+	var c := Control.new(); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; var pad := 190.0 if hat or art else 100.0; var z := UI.fit(s, 46, V.x - 40 - pad); var w := UI.wide(s, z) + pad; c.size = Vector2(w, 128); tips.add_child(c); c.position = Vector2(V.x / 2 - w / 2 if port() else V.x - w - 24, -240)
 	c.draw.connect(func():
 		c.draw_style_box(UI.box(UI.PAPER, 40, 7), Rect2(Vector2.ZERO, c.size))
-		UI.text(c, Vector2(150 if hat or art else 50, 76), s, 46, UI.INK, -1, 0))
+		UI.text(c, Vector2(150 if hat or art else 50, 76), s, z, UI.INK, -1, 0))
 	if art and not hat: UI.badge(c, art, Vector2(82, 59), 40)
 	if hat: var v := _portrait(c, Save.d.who, Vector2(80, 74), 42); v.hat = hat; v.joy = 1
-	var t := c.create_tween(); Snd.play("gift"); t.tween_property(c, "position:y", 24.0, .4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); t.tween_interval(1.7); t.tween_property(c, "position:y", -240.0, .2); t.tween_callback(c.queue_free)
+	var t := c.create_tween(); Snd.play("gift"); t.tween_property(c, "position:y", 24.0 if port() or screen != "result" else 224.0, .4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); t.tween_interval(1.7); t.tween_property(c, "position:y", -240.0, .2); t.tween_callback(c.queue_free)
 	slip = c; c.set_meta("s", s); c.set_meta("t", t)
 
 func gifts() -> void: # 刚拿到的成就，太多了就并成一条
@@ -145,8 +145,8 @@ func gifts() -> void: # 刚拿到的成就，太多了就并成一条
 	if l.is_empty(): return
 	Save.put()
 	for i in l.size():
-		if queue.size() >= 2 and l.size() - i > 1: toast("", "还有 %d 个成就，去看看" % (l.size() - i), "medal"); break
-		var f: Dictionary = l[i]; toast(f.hat, "成就  " + f.name, f.art)
+		if queue.size() >= 2 and l.size() - i > 1: toast("", Lang.t("wall.more", l.size() - i), "medal"); break
+		var f: Dictionary = l[i]; toast(f.hat, Lang.t("wall.got", f.name), f.art)
 
 func apply_lite() -> void: # 流畅优先：少放粒子，不画看热闹的，清晰度也低一档
 	var low: bool = Save.d.lite; stage.fx.cap = 110 if low or tier >= 2 else 260; stage.crowd.visible = not low
@@ -207,8 +207,8 @@ func _pace(dt: float) -> void:
 	screen_hz(); var want := goal()
 	if ms > 1140.0 / want and tier < (3 if want <= 60 else 2): _was = ms; tier += 1; apply_lite(); Save.d.tier = tier; Save.put()
 
-func put(c: Control, center: Vector2, parent: Control = root) -> Control:
-	parent.add_child(c); c.size = c.get_combined_minimum_size().max(c.size); c.position = center - c.size * .5; return c
+func put(c: Control, center: Vector2, parent: Control = root, most := 0.0) -> Control: # most 是最多能占多宽，不给就是整屏
+	UI.snug(c, most if most > 0 else full.x - 40); parent.add_child(c); c.size = c.get_combined_minimum_size().max(c.size); c.position = center - c.size * .5; return c
 
 func pop_in(c: Control, delay := 0.0) -> void:
 	c.pivot_offset = c.size * .5; c.scale = Vector2.ONE * .01; var t := c.create_tween(); t.tween_interval(delay); t.tween_property(c, "scale", Vector2.ONE, .55).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
@@ -225,12 +225,21 @@ func _can_full() -> bool: # 手机 App 本来就全屏；有的页面框架不�
 func _full() -> void:
 	var on := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN; DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if on else DisplayServer.WINDOW_MODE_FULLSCREEN)
 
+# ---------------- 语言 ----------------
+func speak(code: String) -> void: # 换一种语言：记下来，眼前这页重新摆一遍
+	Save.d.lang = code; Save.put(); UI.speak(code); _title_bar(); street.shown = -1; street.refresh()
+
+func _title_bar() -> void: # 窗口和网页的标题也跟着换；网页记下来，下次加载时那几句话就用这种语言
+	if OS.has_feature("web"): JavaScriptBridge.eval("window.burstLang&&burstLang(%s,%s)" % [JSON.stringify(Lang.code()), JSON.stringify(Lang.t("title.name"))])
+	get_window().title = Lang.t("title.name")
+
 # ---------------- 标题 ----------------
 func title(keep := false) -> void:
 	page("title"); mode = ""; tally = [0, 0]; paused = false; street.refresh()
 	var l := Logo.new(); l.sz = 250.0; root.add_child(l); l.poked.connect(func(): Save.top("poke", 1); Save.put(); stage._buzz(120, .8); gifts())
-	var s := UI.label("子弹是你身上的肉，喂胖他，撑爆他", 44); var a := UI.btn("夜  市", 68, UI.YOLK, func(): _first(market)); var c := UI.btn("流水席", 60, UI.LEAF, func(): _first(pages.feast)); var b := UI.btn("切  磋", 60, UI.RED, func(): versus()); var d := UI.btn("点心谱", 60, UI.PAPER, func(): pages.book())
+	var s := UI.label(Lang.t("title.sub"), 44 if not port() else 42); var a := UI.btn(Lang.t("title.market"), 68, UI.YOLK, func(): _first(market)); var c := UI.btn(Lang.t("title.feast"), 60, UI.LEAF, func(): _first(pages.feast)); var b := UI.btn(Lang.t("title.versus"), 60, UI.RED, func(): versus()); var d := UI.btn(Lang.t("title.book"), 60, UI.PAPER, func(): pages.book())
 	for k in [b, c, d]: k.custom_minimum_size = Vector2(396 if port() else 300, 132)
+	UI.even([b, c, d])
 	a.custom_minimum_size = Vector2(816 if port() else 380, 156)
 	var cup := UI.icon("medal", 92, _cup); cup.draw.connect(func(): if Save.due().size(): cup.draw_circle(Vector2(84, 10), 19, UI.INK, true, -1, true); cup.draw_circle(Vector2(84, 10), 15, UI.RED, true, -1, true))
 	var side := [UI.icon("gear", 92, pages.options), cup]
@@ -264,7 +273,7 @@ var wall := Wall.new(self)
 func arena_on() -> void: street.show_as(""); stage.visible = true
 
 func lesson() -> void:
-	run += 1; puff = 1.0; hand = null; mode = "learn"; screen = "fight"; paused = false; hud.duo = false; ctl.duo = false; ctl.portrait = port(); ctl.reset(); hud.adds = [{}, {}]; hud.wins = [0, 0]; hud.need = 0; hud.clock = 0; hud.names = ["我", "陪练"]; Snd.music("fight"); Save.d.seen["learn"] = true; Save.put(); opt = OPT.duplicate(true); arena_on()
+	run += 1; puff = 1.0; hand = null; mode = "learn"; screen = "fight"; paused = false; hud.duo = false; ctl.duo = false; ctl.portrait = port(); ctl.reset(); hud.adds = [{}, {}]; hud.wins = [0, 0]; hud.need = 0; hud.clock = 0; hud.names = [Lang.t("hud.me"), Lang.t("hud.dummy")]; Snd.music("fight"); Save.d.seen["learn"] = true; Save.put(); opt = OPT.duplicate(true); arena_on()
 	study = Lesson.new(self); study.start(); _margins(); _fight_ui()
 
 func _learned() -> void: Save.top("learn", 1); Save.put(); _leave_lesson(); gifts()
@@ -319,23 +328,23 @@ func market() -> void:
 	# 顶上一排
 	put(UI.icon("back", 92, func(): title(true)), Vector2(80, 80)); var x := V.x - 26
 	x -= chip(Vector2(x, 60), str(Save.d.coin), "coin") + 14; chip(Vector2(x, 60), "%d/96" % Save.stars(hot), "star" if not hot else "chili")
-	put(UI.icon("book", 92, pages.book), Vector2(190, 80)); put(UI.label("点心谱", 28), Vector2(190, 146))
+	put(UI.icon("book", 92, pages.book), Vector2(190, 80)); var bl := UI.label(Lang.t("market.book"), 28); put(bl, Vector2(190, 146 + 14 * bl.text.count("\n")), root, 130)
 	var hotb: Button
-	if Save.reached() == 8: var h := UI.btn("不要辣" if hot else "加辣", 42, UI.PAPER if hot else UI.RED, func(): Save.d.spicy = not hot; Save.put(); Snd.play("fire"); at = _next_node(); market()); h.custom_minimum_size = Vector2(180, 92); put(h, Vector2(344, 80) if not port() else Vector2(V.x - 134, V.y - 514 + 66)); hotb = h
+	if Save.reached() == 8: var h := UI.btn(Lang.t("market.mild" if hot else "market.spicy"), 42, UI.PAPER if hot else UI.RED, func(): Save.d.spicy = not hot; Save.put(); Snd.play("fire"); at = _next_node(); market()); h.custom_minimum_size = Vector2(180, 92); put(h, Vector2(344, 80) if not port() else Vector2(V.x - 134, V.y - 514 + 66)); hotb = h
 	for d in [-1, 1]: if s + d >= 0 and s + d < 8 and Save.open(s + d, 0): put(UI.icon("left" if d < 0 else "right", 96, func(): _stall(d)), Vector2(V.x / 2 + d * (V.x / 2 - 66), street.gy - inset.y - (150 if not port() else 250)))
 	# 下面一张卡：这一关是什么、我用谁
 	var sz := Vector2(V.x - 32, 208) if not port() else Vector2(V.x - 32, 500); var y0 := V.y - sz.y - 14; var card := Panel.new(); card.mouse_filter = Control.MOUSE_FILTER_IGNORE; card.add_theme_stylebox_override("panel", UI.box(UI.PAPER, 34, 8)); root.add_child(card); card.size = sz; card.position = Vector2(16, y0)
 	if hotb and port(): root.move_child(hotb, -1)
-	var got := Save.got(s, at.y); var who: int = Save.d.who; var goals := ["赢下来", Data.goal(L.goals[0]), Data.goal(L.goals[1])]; var name := Data.node_name(L, who, _pal(L, who)); var sub: String = Data.HOW[L.t] + ("。" + Data.RULE[L.rule] if L.get("rule", "") != "" else "")
-	var tx := 392.0 if not port() else 40.0; var face := Control.new(); face.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(face); var me := Control.new(); me.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(me)
+	var tx := 392.0 if not port() else 40.0; var got := Save.got(s, at.y); var who: int = Save.d.who; var goals := [Lang.t("goal.win"), Data.goal(L.goals[0]), Data.goal(L.goals[1])]; var name := Data.node_name(L, who, _pal(L, who)); var sub := Lang.t("how." + L.t) if L.get("rule", "") == "" else Lang.t("how.rule", [Lang.t("how." + L.t), Lang.t("rule." + L.rule)]); var wide := V.x - tx - 500 if not port() else V.x - 300
+	var face := Control.new(); face.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(face); var me := Control.new(); me.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(me)
 	var info := Control.new(); info.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(info); info.position = Vector2(16 + tx, y0); info.draw.connect(func():
-		UI.text(info, Vector2(0, 66), "%d-%d  %s" % [s + 1, at.y + 1, name], 52, UI.INK, -1, 0); UI.text(info, Vector2(0, 114), sub, 34, Color("7a4a38"), -1, 0)
-		for j in 3: var p := Vector2(20 + j * 300, 164) if not port() else Vector2(20, 164 + j * 52); UI.star(info, p, 18, (got >> j) & 1 == 1); UI.text(info, p + Vector2(34, 12), goals[j], 32, UI.INK, -1, 0))
+		UI.text(info, Vector2(0, 66), "%d-%d  %s" % [s + 1, at.y + 1, name], 52, UI.INK, -1, 0, wide); UI.text(info, Vector2(0, 114), sub, 34, Color("7a4a38"), -1, 0, wide if not port() else V.x - 110 - (190 if hotb else 0))
+		for j in 3: var p := Vector2(20 + j * 284, 164) if not port() else Vector2(20, 164 + j * 52); UI.star(info, p, 18, (got >> j) & 1 == 1); UI.text(info, p + Vector2(34, 12), goals[j], 32, UI.INK, -1, 0, 236 if not port() else 460))
 	var mc := Vector2(196, y0 + 88) if not port() else Vector2(214, y0 + 384); var v := _portrait(me, who, mc, 58); v.hat = Save.d.hat
 	for d in [-1, 1]: put(UI.icon("left" if d < 0 else "right", 80, func(): swap_who(d); market()), mc + Vector2(d * 122, 4))
-	var nm := UI.label(Data.CHARS[who].name, 34, UI.INK, false); put(nm, mc + Vector2(0, 80))
+	var nm := UI.label(Data.CHARS[who].name, 34, UI.INK, false); put(nm, mc + Vector2(0, 80), root, 300)
 	if L.t in ["duel", "boss", "ball"]: var o := _portrait(face, 0, Vector2(V.x - 130, y0 + (210 if not hotb else 232)) if port() else Vector2(V.x - 392, y0 + 66), 66 if port() else 42, _foe_look(L, who)); if L.who < 0: o.tint(Color(.35, .28, .5))
-	var go := UI.btn("开  打" if L.t != "serve" else "开  张", 66, UI.YOLK, _go_solo); go.custom_minimum_size = Vector2(290, 132) if not port() else Vector2(400, 140); put(go, Vector2(V.x - 188, y0 + 100) if not port() else Vector2(V.x - 250, y0 + 402)); root.set_meta("main", go); root.set_meta("node", main)
+	var go := UI.btn(Lang.t("market.fight" if L.t != "serve" else "market.open"), 66, UI.YOLK, _go_solo); go.custom_minimum_size = Vector2(290, 132) if not port() else Vector2(400, 140); put(go, Vector2(V.x - 188, y0 + 100) if not port() else Vector2(V.x - 250, y0 + 402)); root.set_meta("main", go); root.set_meta("node", main)
 
 func _foe_look(L: Dictionary, who: int) -> Dictionary: return Save.look(who) if L.who < 0 else Data.twin(Data.CHARS[L.who]) if L.who == who else Data.CHARS[L.who]
 
@@ -369,29 +378,28 @@ func _process(dt: float) -> void:
 	_pace(dt); _count(dt); _toasts(); _pad_nav(dt); cursor.queue_redraw()
 
 # ---------------- 双人 ----------------
-const VERSUS := ["朋友", "电脑（易）", "电脑（中）", "电脑（难）"]
-const DUO := [["对打", "互相喂，先撑爆对面两回"], ["抢丸子", "把丸子顶进对面的碗，先进三个"], ["一起扛", "背靠背，看能扛到第几波"]]
+const DUO := ["duel", "ball", "coop"]
 func versus() -> void:
 	page("versus"); var coop: bool = Save.d.duo == 2
 	put(UI.icon("back", 92, func(): title(true)), Vector2(80, 80)); var touch := DisplayServer.is_touchscreen_available(); var bw := 224.0
-	for i in 3: var b := UI.btn(DUO[i][0], 46, UI.YOLK if Save.d.duo == i else UI.PAPER, func(): Save.d.duo = i; Save.put(); versus()); b.custom_minimum_size = Vector2(bw, 96); put(b, Vector2(V.x / 2 + (i - 1) * (bw + 14) + (60 if port() else 0), 80))
-	put(UI.label(DUO[Save.d.duo][1] + ("。最多 %d 波" % Save.d.coop if coop and Save.d.coop > 0 else ""), 38, Color("ffd9a0")), Vector2(V.x / 2, 172))
+	for i in 3: var b := UI.btn(Lang.t("versus." + DUO[i]), 46, UI.YOLK if Save.d.duo == i else UI.PAPER, func(): Save.d.duo = i; Save.put(); versus()); b.custom_minimum_size = Vector2(bw, 96); put(b, Vector2(V.x / 2 + (i - 1) * (bw + 14) + (60 if port() else 0), 80))
+	put(UI.label(Lang.t("versus.%s.how" % DUO[Save.d.duo]) if not coop or Save.d.coop == 0 else Lang.t("versus.coop.best", Save.d.coop), 38, Color("ffd9a0")), Vector2(V.x / 2, 172))
 	for i in 2:
 		var key := "p1" if i == 0 else "p2"; var ch: Dictionary = Data.CHARS[Save.d[key]]
-		var c := Vector2(V.x / 2, V.y * (.285 if i == 0 else .6)) if port() else Vector2(V.x * (.25 if i == 0 else .75), V.y * .46); var r := 108.0 if port() else 112.0
+		var c := Vector2(V.x / 2, V.y * (.6 if i == 0 else .285)) if port() else Vector2(V.x * (.25 if i == 0 else .75), V.y * .46); var r := 108.0 if port() else 112.0
 		var h := Control.new(); h.size = Vector2(r * 3, r * 3); h.position = c - Vector2(r * 1.5, r * 1.5 + 14); h.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(h); h.draw.connect(func(): _basket(h, r * 1.42, true, false)); _portrait(h, Save.d[key], Vector2(r * 1.5, r * 1.42 + 14), r * .82).hat = Save.d["h%d" % (i + 1)]
 		for s in [-1, 1]: put(UI.icon("left" if s < 0 else "right", 92, func(): Save.d[key] = posmod(Save.d[key] + s, 8); Save.put(); versus()), c + Vector2(s * r * 2.05, 0))
 		if Save.d.hats.size(): put(UI.icon("hat", 76, func(): _next_hat("h%d" % (i + 1)); versus()), c + Vector2(r * 1.2, r * 1.12))
-		put(UI.label(ch.name, 50), c + Vector2(0, r * 1.42 + 38)); put(UI.label("绝活 %s：%s" % [ch.ult, ch.ultt], 34, Color("ffd9a0")), c + Vector2(0, r * 1.42 + 90))
-		var how := ("左半边：按住走，松手打" if i == 0 else "右半边：按住走，松手打") if touch else ("WASD 走，空格打" if i == 0 else "方向键走，回车打")
-		if Save.d.versus > 0: how = "你" if i == 0 else ""
-		elif touch and port(): how = "坐下面：按住走，松手打" if i == 0 else "坐对面：按住走，松手打"
-		if how: put(UI.label(how, 32, UI.YOLK), c + Vector2(0, -r * 1.42 - 34))
-	var ar: Dictionary = Data.ARENAS[Save.d.arena] if Save.d.arena >= 0 else { name = "随便哪", note = "每场换一个" }; var ay := V.y - (276.0 if port() else 112.0); var ax := V.x / 2 if port() else V.x * .33
+		put(UI.label(ch.name, 50), c + Vector2(0, r * 1.42 + 38)); put(UI.label(Lang.t("ult.line", [ch.ult, ch.ultt]), 34, Color("ffd9a0")), c + Vector2(0, r * 1.42 + 90), root, V.x * .47 if not port() else 0.0)
+		var how := Lang.t("versus." + (["touch_l", "touch_r"] if touch else ["keys_l", "keys_r"])[i])
+		if Save.d.versus > 0: how = Lang.t("word.you") if i == 0 else ""
+		elif touch and port(): how = Lang.t("versus." + ["touch_near", "touch_far"][i])
+		if how: put(UI.label(how, 32, UI.YOLK), c + Vector2(0, -r * 1.42 - 34), root, V.x * .27 if not port() else 0.0)
+	var ar: Dictionary = Data.ARENAS[Save.d.arena] if Save.d.arena >= 0 else { name = Lang.t("arena.any"), note = Lang.t("arena.any.note") }; var ay := V.y - (276.0 if port() else 112.0); var ax := V.x / 2 if port() else V.x * .33
 	for s in [-1, 1]: put(UI.icon("left" if s < 0 else "right", 88, func(): Save.d.arena = posmod(Save.d.arena + 1 + s, 9) - 1; Save.put(); versus()), Vector2(ax + s * 270, ay))
-	put(UI.label(ar.name, 54), Vector2(ax, ay - (20 if ar.note else 0))); if ar.note: put(UI.label(ar.note, 32, Color("ffd9a0")), Vector2(ax, ay + 36))
-	var vb := UI.btn(("搭档：" if Save.d.duo == 2 else "对手：") + VERSUS[Save.d.versus], 38, UI.LEAF if Save.d.versus else UI.PAPER, func(): Save.d.versus = (Save.d.versus + 1) % 4; tally = [0, 0]; Save.put(); versus()); vb.custom_minimum_size = Vector2(350, 84); put(vb, Vector2(V.x * .25, V.y - 120) if port() else Vector2(V.x / 2, 262))
-	var go := UI.btn("开  打", 72, UI.YOLK, _go_duo); go.custom_minimum_size = Vector2(380, 136); root.set_meta("main", go); put(go, Vector2(V.x * .73, V.y - 120) if port() else Vector2(V.x * .75, V.y - 112))
+	put(UI.label(ar.name, 54), Vector2(ax, ay - (20 if ar.note else 0)), root, 430); if ar.note: put(UI.label(ar.note, 32, Color("ffd9a0")), Vector2(ax, ay + 36))
+	var vb := UI.btn(Lang.t("versus.mate" if Save.d.duo == 2 else "versus.rival", Lang.t("versus.%d" % Save.d.versus)), 38, UI.LEAF if Save.d.versus else UI.PAPER, func(): Save.d.versus = (Save.d.versus + 1) % 4; tally = [0, 0]; Save.put(); versus()); vb.custom_minimum_size = Vector2(350, 84); put(vb, Vector2(V.x * .25, V.y - 120) if port() else Vector2(V.x / 2, 262))
+	var go := UI.btn(Lang.t("market.fight"), 72, UI.YOLK, _go_duo); go.custom_minimum_size = Vector2(380, 136); root.set_meta("main", go); put(go, Vector2(V.x * .73, V.y - 120) if port() else Vector2(V.x * .75, V.y - 112))
 
 # ---------------- 对局 ----------------
 func _next_hat(k: String) -> void: var l: Array = [""] + Save.d.hats; Save.d[k] = l[(l.find(Save.d[k]) + 1) % l.size()]; Save.put(); Snd.play("eat")
@@ -421,10 +429,10 @@ func _match(c: Array, a: int, q := {}) -> void:
 	chars = c; arena = a; wins = [0, 0]; round_no = 0; log = { lost = 0, hits = 0, shots = 0, saves = 0, overs = 0, catch = 0, ult = 0, combo = 0, miss = 0, against = 0, wave = 0, max = 100.0, t = 0.0 }
 	stage.quiet = false; hud.wins = wins; hud.clock = 0; hud.hint2 = []; hud.need = opt.need if opt.need > 1 else 0; hud.adds = opt.adds; hud.duo = mode == "duo"; ctl.duo = mode == "duo"; hud.names = c.map(func(i): return Data.CHARS[i].name); if c.size() < 2: hud.names.append("")
 	if mode != "duo":
-		hud.names[0] = "我"
+		hud.names[0] = Lang.t("hud.me")
 		if c.size() > 1: hud.names[1] = Data.rival(c[1], c[0])
-	elif hud.names[0] == hud.names[1]: hud.names = ["左边", "右边"] if not port() else ["下面", "上面"]
-	if opt.shadow: hud.names[1] = "影子"
+	elif hud.names[0] == hud.names[1]: hud.names = (["versus.left", "versus.right"] if not port() else ["versus.near", "versus.far"]).map(func(k): return Lang.t(k))
+	if opt.shadow: hud.names[1] = Lang.t("word.shadow")
 	if mode == "solo": for g in Data.STREET[at.x].nodes[at.y].goals: if g.begins_with("fast:"): hud.clock = int(g.substr(5))
 	Snd.music(opt.song if opt.song else "fight2" if a % 2 else "fight"); _round()
 
@@ -447,13 +455,13 @@ func _round() -> void:
 		if is_instance_valid(host): host.queue_free()
 	if touch and mode != "duo" and round_no == 1 and Save.num("rounds") < 3: hud.touch_help = 7.0
 	if opt.need > 1:
-		var n := _shout("第%s局" % ["一", "二", "三", "四", "五"][mini(round_no - 1, 4)], 130, UI.PAPER); Snd.play("tick")
+		var n := _shout(Lang.t("call.%d" % mini(round_no, 5)), 130, UI.PAPER); Snd.play("tick")
 		await get_tree().create_timer(.7, false).timeout
 		if f != run: return
 		if is_instance_valid(n): n.queue_free()
-	var g := _shout("开打！" if opt.o.get("mode", "") != "serve" else "开张！", 190, UI.YOLK); Snd.play("go"); stage.go(); ctl.enabled = true
+	var g := _shout(Lang.t("call.fight" if opt.o.get("mode", "") != "serve" else "call.open"), 190, UI.YOLK); Snd.play("go"); stage.go(); ctl.enabled = true
 	var t := g.create_tween(); t.tween_interval(.45); t.tween_property(g, "modulate:a", 0.0, .25); t.tween_callback(g.queue_free)
-	if mode == "duo" and round_no == 1 and Save.num("duo") < 2: _say("", 7.0); hud.hint2 = ["手指按住拖着走，松手就打"] if touch else ["WASD 走，按住空格再松开就打", "方向键走，按住回车再松开就打"]
+	if mode == "duo" and round_no == 1 and Save.num("duo") < 2: _say("", 7.0); hud.hint2 = [Lang.t("tip.touch")] if touch else [Lang.t("tip.keys_l"), Lang.t("tip.keys_r")]
 	elif opt.o.get("mode", "") == "ball": _hint("ball")
 
 func facing() -> bool: return port() and mode == "duo" # 两个人面对面坐，一人看一头
@@ -478,7 +486,7 @@ func _hint(k: String) -> void: # 每条只教一次
 		log.told = true; Save.d.seen.erase(k)
 	if Save.d.seen.has(k): return
 	Save.d.seen[k] = true; Save.put()
-	if Hud.TIPS.has(k): _say(Hud.TIPS[k][0], Hud.TIPS[k][1])
+	if Hud.TIPS.has(k): _say(Lang.t("tip." + k), Hud.TIPS[k])
 
 var idle := false
 func _round_over(w: int) -> void:
@@ -540,45 +548,45 @@ func _result(w: int) -> void:
 func _result_ui(anim := false) -> void:
 	if facing() and not opt.o.get("coop", false): _result_facing(anim); return
 	_clear(); hud.visible = false; shade_bg(.62); var R := last_result; var w: int = R.w; var coop: bool = opt.o.get("coop", false); var win := w == 0 or mode == "duo" or coop; var cx := V.x / 2; var cy := V.y / 2 + (0 if port() else 10); var o: Dictionary = opt.o; var kind: String = o.get("mode", "duel"); var popped := _popped()
-	var head: String = ["左边赢了！", "右边赢了！"][w] if mode == "duo" else { wave = "一个不剩！", serve = "菜上齐了！", ball = "丸子归你！" }.get(kind, "撑爆他了") if win else "你被撑爆了" if popped else { serve = "客人走光了", ball = "被他抢走了" }.get(kind, "你被撑爆了")
-	if coop: head = "扛到第 %d 波" % log.wave
-	elif mode == "run" and not win and R.eaten == "": head = "散席了"
+	var head := Lang.t("end." + (["left", "right"][w] if mode == "duo" else kind if win else "popped" if popped else { serve = "gone", ball = "stolen" }.get(kind, "popped")))
+	if coop: head = Lang.t("end.coop", log.wave)
+	elif mode == "run" and not win and R.eaten == "": head = Lang.t("end.feast")
 	var h := UI.label(head, 124 if port() else 136, UI.YOLK if win else UI.PAPER); put(h, Vector2(cx, cy - (318 if not port() else 350)))
 	var hold := Control.new(); hold.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(hold)
 	for i in 2 if coop else 1: var k := i if coop else w if w < chars.size() else 0; var v := _portrait(hold, chars[k], Vector2(cx + ((i * 2 - 1) * 130 if coop else 0), cy - 58), 112, stage.sim.blobs[k].ch); v.hat = opt.hats[k]; v.joy = 1 if win or w < chars.size() else 0; if not win and w >= chars.size(): v.ouch = 9
 	root.move_child(h, -1)
 	if opt.shadow and w == 1: for v in hold.get_children(): v.tint(Color(.45, .36, .65))
 	if mode == "solo" and win:
-		var L: Dictionary = Data.STREET[at.x].nodes[at.y]; var names := ["赢下来", Data.goal(L.goals[0]), Data.goal(L.goals[1])]
+		var L: Dictionary = Data.STREET[at.x].nodes[at.y]; var names := [Lang.t("goal.win"), Data.goal(L.goals[0]), Data.goal(L.goals[1])]
 		for k in 3:
-			var on: bool = (R.got >> k) & 1 == 1; var had: bool = (R.was >> k) & 1 == 1; var real := "" if on or k == 0 else Data.did(L.goals[k - 1], log); var c := Control.new(); c.size = Vector2(280, 130); root.add_child(c); c.position = Vector2(cx + (k - 1) * 286 - 140, cy + 82); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.draw.connect(func(): UI.star(c, Vector2(140, 44), 38, on or had); UI.text(c, Vector2(140, 124), names[k], 32, UI.PAPER if on else Color("ecd0b4")); if real != "": UI.text(c, Vector2(140, 158), real, 28, Color("ffb27a")))
+			var on: bool = (R.got >> k) & 1 == 1; var had: bool = (R.was >> k) & 1 == 1; var real := "" if on or k == 0 else Data.did(L.goals[k - 1], log); var c := Control.new(); c.size = Vector2(280, 130); root.add_child(c); c.position = Vector2(cx + (k - 1) * 286 - 140, cy + 82); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.draw.connect(func(): UI.star(c, Vector2(140, 44), 38, on or had); UI.text(c, Vector2(140, 124), names[k], 32, UI.PAPER if on else Color("ecd0b4"), 0, .28, 276); if real != "": UI.text(c, Vector2(140, 158), real, 28, Color("ffb27a"), 0, .28, 276))
 			if anim: pop_in(c, .25 + k * .22); if on: var t := c.create_tween(); t.tween_interval(.3 + k * .22); t.tween_callback(func(): Snd.play("full", 1.0 + k * .2, 6))
 	elif mode == "run":
 		if win:
-			put(UI.label("吃下第 %d 桌" % _table_no(), 60), Vector2(cx, cy + 110))
-			if R.best: put(UI.label("新纪录！", 50, Color("9be37a")), Vector2(cx, cy + 180))
+			put(UI.label(Lang.t("end.table", _table_no()), 60), Vector2(cx, cy + 110))
+			if R.best: put(UI.label(Lang.t("end.best"), 50, Color("9be37a")), Vector2(cx, cy + 180))
 		elif R.eaten != "":
-			var a := Data.add_of(R.eaten); var n := Control.new(); n.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(n); n.position = Vector2(cx - 220, cy + 150); n.draw.connect(func(): Art.add(n, a.id, Vector2.ZERO, 58)); put(UI.label("%s吃掉了你的%s" % [Data.CHARS[chars[1]].name if chars.size() > 1 else "它们", a.name], 48, UI.YOLK), Vector2(cx + 60, cy + 126)); put(UI.label("他这桌会用上，小心" if chars.size() > 1 else "换个打法再来", 36), Vector2(cx + 60, cy + 184))
-		else: put(UI.label("一共吃了 %d 桌" % R.n, 64), Vector2(cx, cy + 114)); put(UI.label("最多 %d 桌" % (Save.d.daily.best if pages.day != "" else Save.d.best), 40, Color("ffd9a0")), Vector2(cx, cy + 182))
-	elif mode == "solo": put(UI.label({ wave = "打到第 %d 波    最长连爆 %d 个" % [log.wave, log.combo], serve = "上了 %d 盘    气走 %d 位客人" % [stage.sim.serve.get("done", 0), log.miss], ball = "他进了 %d 个" % log.against }.get(kind, "最胖 %d 克    命中 %d%%    接住 %d 次" % [roundi(log.max), 100 * log.hits / maxi(1, log.shots), log.catch]), 42), Vector2(cx, cy + 114)); put(UI.label(_advice(), 40, UI.YOLK), Vector2(cx, cy + 186))
+			var a := Data.add_of(R.eaten); var n := Control.new(); n.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(n); n.draw.connect(func(): Art.add(n, a.id, Vector2.ZERO, 58)); var l1 := UI.label(Lang.t("end.eaten", [Data.CHARS[chars[1]].name if chars.size() > 1 else Lang.t("end.they"), a.name]), 48, UI.YOLK); var l2 := UI.label(Lang.t("end.eaten.foe" if chars.size() > 1 else "end.eaten.wave"), 36); put(l1, Vector2(cx + 60, cy + 126), root, V.x - 220); put(l2, Vector2(cx + 60, cy + 184), root, V.x - 220); n.position = Vector2(cx - 26 - maxf(l1.size.x, l2.size.x) / 2, cy + 150)
+		else: put(UI.label(Lang.t("end.total", R.n), 64), Vector2(cx, cy + 114)); put(UI.label(Lang.t("feast.best", Save.d.daily.best if pages.day != "" else Save.d.best), 40, Color("ffd9a0")), Vector2(cx, cy + 182))
+	elif mode == "solo": put(UI.label(Lang.t("end.stat." + kind, { wave = [log.wave, log.combo], serve = [stage.sim.serve.get("done", 0), log.miss], ball = [log.against] }.get(kind, [roundi(log.max), 100 * log.hits / maxi(1, log.shots), log.catch])), 42), Vector2(cx, cy + 114)); put(UI.label(_advice(), 40, UI.YOLK), Vector2(cx, cy + 186))
 	elif coop:
-		put(UI.label("爆了 %d 个    最长连爆 %d 个" % [stage.sim.pops, log.combo], 46), Vector2(cx, cy + 110))
-		if R.get("best", false): put(UI.label("新纪录！", 50, Color("9be37a")), Vector2(cx, cy + 180))
-		if idle: put(UI.label("光让搭档打，这局不算数", 40, UI.YOLK), Vector2(cx, cy + 180))
-	else: put(UI.label("%d : %d" % ([stage.sim.score[0], stage.sim.score[1]] if kind == "ball" else [wins[0], wins[1]]), 90), Vector2(cx, cy + 120)); if tally[0] + tally[1] > 1: put(UI.label("一共 %d : %d" % tally, 46, Color("ffd9a0")), Vector2(cx, cy + 204))
+		put(UI.label(Lang.t("end.stat.coop", [stage.sim.pops, log.combo]), 46), Vector2(cx, cy + 110))
+		if R.get("best", false): put(UI.label(Lang.t("end.best"), 50, Color("9be37a")), Vector2(cx, cy + 180))
+		if idle: put(UI.label(Lang.t("end.idle"), 40, UI.YOLK), Vector2(cx, cy + 180))
+	else: put(UI.label("%d : %d" % ([stage.sim.score[0], stage.sim.score[1]] if kind == "ball" else [wins[0], wins[1]]), 90), Vector2(cx, cy + 120)); if tally[0] + tally[1] > 1: put(UI.label(Lang.t("end.sum", tally), 46, Color("ffd9a0")), Vector2(cx, cy + 204))
 	if R.coin > 0: var c := Control.new(); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(c); c.position = Vector2(cx, cy + 270); c.draw.connect(func(): UI.coin(c, Vector2(-40, 0), 21); UI.text(c, Vector2(-8, 14), "+%d" % R.coin, 40, UI.YOLK, -1)); if anim: pop_in(c, .9); var t := c.create_tween(); t.tween_interval(.95); t.tween_callback(func(): Snd.play("coin"))
 	var y := cy + (390 if port() else 364); var bs := []
-	bs.append(UI.btn("回去", 54, UI.PAPER, _home))
+	bs.append(UI.btn(Lang.t("word.back"), 54, UI.PAPER, _home))
 	if mode == "run":
-		if win: bs.append(UI.btn("挑配料", 54, UI.YOLK, pages.pick))
-		elif R.eaten != "": bs.append(UI.btn("再战", 54, UI.YOLK, pages.fight))
+		if win: bs.append(UI.btn(Lang.t("end.pick"), 54, UI.YOLK, pages.pick))
+		elif R.eaten != "": bs.append(UI.btn(Lang.t("end.rematch"), 54, UI.YOLK, pages.fight))
 		else:
 			if pages.day != "": bs.append(pages.share_btn(54))
-			bs.append(UI.btn("再开一席", 54, UI.YOLK, func(): pages._sit(pages.day != "")))
-	elif R.scene != "": bs = [UI.btn("继续", 60, UI.YOLK, _scene_next)]
+			bs.append(UI.btn(Lang.t("end.new"), 54, UI.YOLK, func(): pages._sit(pages.day != "")))
+	elif R.scene != "": bs = [UI.btn(Lang.t("word.go_on"), 60, UI.YOLK, _scene_next)]
 	else:
-		bs.append(UI.btn("再来", 54, UI.YOLK if not (mode == "solo" and win) else UI.PAPER, _again))
-		if mode == "solo" and win and at != Vector2i(7, 3): bs.append(UI.btn("下一关", 54, UI.YOLK, func(): _step_on(); market()))
+		bs.append(UI.btn(Lang.t("word.again"), 54, UI.YOLK if not (mode == "solo" and win) else UI.PAPER, _again))
+		if mode == "solo" and win and at != Vector2i(7, 3): bs.append(UI.btn(Lang.t("word.next"), 54, UI.YOLK, func(): _step_on(); market()))
 	root.set_meta("main", bs[-1])
 	for i in bs.size(): bs[i].custom_minimum_size = Vector2(240, 116); put(bs[i], Vector2(cx + (i - (bs.size() - 1) * .5) * 268, y))
 	if anim: pop_in(h)
@@ -588,11 +596,11 @@ func _result_facing(anim: bool) -> void: # 面对面坐：各看各的那一半
 	_clear(); hud.visible = false; shade_bg(.62); var w: int = last_result.w; var s := stage.sim; var ball: bool = s.ball != null; var pts: Array = s.score if ball else wins; var c := Vector2(V.x / 2, V.y / 2)
 	for i in 2:
 		var g := Control.new(); g.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(g); g.position = c; g.rotation = PI * i; var won := i == w
-		var h := UI.label("你赢了！" if won else "丸子被抢了" if ball else "你爆了", 120, UI.YOLK if won else UI.PAPER); put(h, Vector2(0, 162), g); if anim: pop_in(h, .1 * i)
+		var h := UI.label(Lang.t("end.you." + ("win" if won else "ball" if ball else "burst")), 120, UI.YOLK if won else UI.PAPER); put(h, Vector2(0, 162), g); if anim: pop_in(h, .1 * i)
 		var v := _portrait(g, chars[i], Vector2(0, 412), 118, s.blobs[i].ch); g.move_child(h, -1); v.hat = opt.hats[i]; v.joy = 1.0 if won else 0.0; if not won: v.ouch = 9
 		put(UI.label("%d : %d" % [pts[i], pts[1 - i]], 90), Vector2(0, 592), g)
-		if tally[0] + tally[1] > 1: put(UI.label("一共 %d : %d" % [tally[i], tally[1 - i]], 46, Color("ffd9a0")), Vector2(0, 672), g)
-	var b := UI.btn("回去", 54, UI.PAPER, _home); var a := UI.btn("再来", 54, UI.YOLK, _again); root.set_meta("main", a)
+		if tally[0] + tally[1] > 1: put(UI.label(Lang.t("end.sum", [tally[i], tally[1 - i]]), 46, Color("ffd9a0")), Vector2(0, 672), g)
+	var b := UI.btn(Lang.t("word.back"), 54, UI.PAPER, _home); var a := UI.btn(Lang.t("word.again"), 54, UI.YOLK, _again); root.set_meta("main", a)
 	for q in [[b, -150], [a, 150]]: q[0].custom_minimum_size = Vector2(260, 116); put(q[0], c + Vector2(q[1], 0))
 
 func _step_on() -> void: at = Vector2i(at.x, at.y + 1) if at.y < 3 else Vector2i(mini(at.x + 1, 7), 0)
@@ -610,16 +618,17 @@ func _home() -> void:
 func _again() -> void: (_go_solo if mode == "solo" else _go_duo).call()
 func _popped() -> bool: return opt.o.get("mode", "") == "serve" and stage.sim.blobs[0].dead # 上菜时是自己爆的，不是客人走光
 func _advice() -> String: # 输了给一句有用的
-	if _popped(): return "只要有盘子就往里吐，别攒着肉"
+	var k := "slim"
 	match opt.o.get("mode", "duel"):
-		"wave": return "绕着跑，等它们挤成一团再开大炮" if log.combo < 4 else "快撑爆时先往空地吐两炮"
-		"serve": return "圈子快转完的那盘先喂" if log.miss else "离盘子近一点，一炮就满"
-		"ball": return "大炮顶得更远；站在丸子和自己的碗中间"
-	if log.ult == 0 and log.t > 25: return "火候条满了就鼓到底，放绝活"
-	if log.shots < 14: return "多开炮，别把肉都留在自己身上"
-	if 100 * log.hits < 22 * log.shots: return "离他近一点再松手，更容易中"
-	if log.catch == 0: return "他一鼓腮帮子，就准备接他的炮"
-	return "胖了先开几炮减肥，再找他算账"
+		"wave": k = "wave_low" if log.combo < 4 else "wave_full"
+		"serve": k = "serve_burst" if _popped() else "serve_late" if log.miss else "serve_far"
+		"ball": k = "ball"
+		_:
+			if log.ult == 0 and log.t > 25: k = "ult"
+			elif log.shots < 14: k = "more"
+			elif 100 * log.hits < 22 * log.shots: k = "near"
+			elif log.catch == 0: k = "catch"
+	return Lang.t("advice." + k)
 
 # ---------------- 暂停 ----------------
 var pause_box: Control
@@ -630,9 +639,9 @@ func _pause() -> void:
 func _pause_ui() -> void:
 	if is_instance_valid(pause_box): pause_box.queue_free()
 	var keep := root; pause_box = Control.new(); pause_box.position = Vector2(inset.x, inset.y); pause_box.size = V; layer.add_child(pause_box); root = pause_box; shade_bg(.8); var c := V / 2
-	put(UI.label("歇会儿", 110, UI.YOLK), Vector2(c.x, V.y * .13)); pages.knobs(Vector2(c.x, V.y * .45), V.x)
-	var a := UI.btn("继续", 60, UI.YOLK, _resume); var b := UI.btn("不打了" if mode != "run" else "认输", 52, UI.PAPER, func(): _resume(); stage.state = "off"; if mode == "run": run += 1; _result(1) else: _home())
-	if mode == "run": put(UI.label("这桌算输，会被吃掉一样配料", 34, Color("ffd9a0")), Vector2(c.x, V.y * .84 + 92))
+	put(UI.label(Lang.t("pause.title"), 110, UI.YOLK), Vector2(c.x, V.y * .13)); pages.knobs(Vector2(c.x, V.y * .45), V.x)
+	var a := UI.btn(Lang.t("word.go_on"), 60, UI.YOLK, _resume); var b := UI.btn(Lang.t("pause.quit" if mode != "run" else "pause.give"), 52, UI.PAPER, func(): _resume(); stage.state = "off"; if mode == "run": run += 1; _result(1) else: _home())
+	if mode == "run": put(UI.label(Lang.t("pause.cost"), 34, Color("ffd9a0")), Vector2(c.x, V.y * .84 + 92))
 	for k in [a, b]: k.custom_minimum_size = Vector2(320, 122)
 	put(b, Vector2(c.x - 180, V.y * .84)); put(a, Vector2(c.x + 180, V.y * .84)); root.set_meta("main", a); root = keep; hand = null
 

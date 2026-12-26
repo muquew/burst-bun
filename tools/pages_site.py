@@ -1,6 +1,6 @@
 # 给 GitHub Pages 的那份网站加上版本号、后台缓存和“装到桌面”：python3 tools/pages_site.py <网站目录>
 # 每个大文件的网址都带上内容的指纹：换了新版，网址就变，绝不会新旧混着用；没换，就直接用存好的
-import sys, os, json, hashlib
+import sys, os, json, hashlib, html
 from PIL import Image
 d = sys.argv[1]; f = lambda n: os.path.join(d, n); big = ['index.js', 'index.wasm', 'pack.txt']
 v = hashlib.md5(b''.join(open(f(n), 'rb').read() for n in big + ['index.html'])).hexdigest()[:10]; q = '?v=' + v
@@ -9,13 +9,26 @@ def swap(a, b):
     global s
     if s.count(a) != 1: sys.exit('pages_site: index.html 里找不到：' + a)
     s = s.replace(a, b)
+rows = [l.split('|') for l in open(os.path.join(os.path.dirname(__file__), '../lang/text.txt'), encoding='utf8').read().splitlines() if l and l[0] != '#']; codes = rows[0][1:]; say = {r[0]: r[1:] for r in rows}
+name = '撑爆 Burst Bun'; about = html.escape(' '.join(x for x in say['title.sub'] if x)) # 预览卡片不知道看的人用什么语言，几种都写上
 swap('<script src="index.js">', f'<script src="index.js{q}">'); swap("const Q = ''", f"const Q = '{q}'")
-swap('<!--pages-->', '<link rel="manifest" href="app.webmanifest">\n<link rel="apple-touch-icon" href="icon192.png">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-title" content="撑爆">\n<meta name="apple-mobile-web-app-status-bar-style" content="black">')
+swap('<!--pages-->', f'''<link rel="manifest" id="app" href="app.en.webmanifest">
+<link rel="apple-touch-icon" href="icon192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="description" content="{about}">
+<meta property="og:title" content="{name}">
+<meta property="og:description" content="{about}">
+<meta property="og:image" content="https://muquew.github.io/burst-bun/cover.jpg">
+<meta name="twitter:card" content="summary_large_image">''')
 open(f('index.html'), 'w').write(s)
 im = Image.open(os.path.join(os.path.dirname(__file__), '../assets/icon/icon.png')).convert('RGBA')
 for z in (192, 512): im.resize((z, z), Image.LANCZOS).save(f(f'icon{z}.png'))
-json.dump({'name': '撑爆', 'short_name': '撑爆', 'description': '子弹是你身上的肉，喂胖他，撑爆他', 'lang': 'zh-CN', 'start_url': './', 'scope': './', 'display': 'fullscreen', 'background_color': '#c7331f', 'theme_color': '#c7331f', 'icons': [{'src': f'icon{z}.png', 'sizes': f'{z}x{z}', 'type': 'image/png', 'purpose': 'any'} for z in (192, 512)]}, open(f('app.webmanifest'), 'w'), ensure_ascii=False)
-files = ['./', 'icon.png', 'icon192.png', 'icon512.png', 'app.webmanifest', 'index.audio.worklet.js', 'index.audio.position.worklet.js'] + [n + q for n in big]
+Image.open(os.path.join(os.path.dirname(__file__), '../docs/images/zh/title.jpg')).save(f('cover.jpg'), quality=88) # 发链接时的预览图
+for i, c in enumerate(codes): # 每种语言一份“装到桌面”的说明，页面按正在用的语言挑
+    json.dump({'name': say['title.name'][i], 'short_name': say['title.name'][i], 'description': say['title.sub'][i], 'lang': c, 'start_url': './', 'scope': './', 'display': 'fullscreen', 'background_color': '#c7331f', 'theme_color': '#c7331f', 'icons': [{'src': f'icon{z}.png', 'sizes': f'{z}x{z}', 'type': 'image/png', 'purpose': 'any'} for z in (192, 512)]}, open(f(f'app.{c}.webmanifest'), 'w'), ensure_ascii=False)
+files = ['./', 'icon.png', 'icon192.png', 'icon512.png', 'index.audio.worklet.js', 'index.audio.position.worklet.js'] + [f'app.{c}.webmanifest' for c in codes] + [n + q for n in big]
 open(f('sw.js'), 'w').write('''// 后台缓存。网页本身有网就拿最新的，三秒拿不到、或者网站出错，就用存好的；带版本号的大文件存一次就够
 const V = 'bun-%s', FILES = %s;
 // 换新版时，页面自己也正在下这几个大文件，旧的后台脚本会替它存进来；先等一会儿，别下两遍

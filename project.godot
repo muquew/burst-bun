@@ -2,7 +2,14 @@ config_version=5
 
 [application]
 config/name="撑爆"
-config/version="1.1.0"
+config/name_localized={
+"en": "Burst Bun",
+"zh": "撑爆",
+"zh_CN": "撑爆",
+"zh_HK": "撑爆",
+"zh_TW": "撑爆"
+}
+config/version="1.2.0"
 config/icon="res://assets/icon/icon.png"
 config/quit_on_go_back=false
 run/main_scene="res://main.tscn"
@@ -11,8 +18,8 @@ boot_splash/bg_color=Color(0.78, 0.2, 0.13, 1)
 boot_splash/show_image=false
 
 [autoload]
-Snd="*res://scripts/snd.gd"
-Save="*res://scripts/save.gd"
+Snd="*res://scripts/base/snd.gd"
+Save="*res://scripts/base/save.gd"
 
 [display]
 window/size/viewport_width=1600

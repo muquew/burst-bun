@@ -1,0 +1,113 @@
+# 开发说明
+
+## 目录
+
+```
+main.tscn            入口，只挂着 scripts/main.gd
+lang/text.txt        游戏里所有的字，一行一条
+scripts/
+  main.gd            流程：标题、地图、对局、结算，页面怎么切换
+  rules/             规则和数值，不碰画面，能在命令行里成千上万局地跑
+  stage/             对局时看到的一切
+  pages/             菜单、夜市街景、故事、教学
+  base/              存档、声音、语言、操作
+shaders/             团子、地面和小图形的着色器
+assets/              字体、图标、音效、音乐
+tools/               打包、发布、截图、生成素材
+tests/               自动测试和调平衡
+engine/              瘦身过的网页版引擎，和重编它的脚本
+```
+
+`rules/` 里的 `Sim` 是整局的规则，一秒走 120 步。`stage/` 里的 `Stage` 每帧推它往前走，再照着它的状态画。规则从不反过来问画面，所以电脑能自己跟自己打，也能不画面地测。
+
+## 想改什么，去哪改
+
+| 想改 | 去哪 |
+|---|---|
+| 文案 | `lang/text.txt`。改完跑 `python3 tools/check_text.py` |
+| 加一种语言 | 见 [translating.md](translating.md) |
+| 角色、场地、配料、行头、花色、三十二关 | `scripts/rules/data.gd`，名字和说明在 `lang/text.txt` |
+| 规则和节奏 | `scripts/rules/sim.gd` 开头几行常量 |
+| 绝活 | `scripts/rules/ult.gd`（规则）、`scripts/stage/cutin.gd`（特写） |
+| 小怪、一波一波怎么来、上菜的客人 | `scripts/rules/horde.gd` |
+| 电脑怎么打 | `scripts/rules/brain.gd` |
+| 流水席怎么越来越难 | `scripts/rules/feast.gd` |
+| 成就 | `scripts/rules/feats.gd`（名目）、`scripts/pages/wall.gd`（页面） |
+| 爆开的样子 | `scripts/stage/fx.gd` |
+| 故事 | `scripts/pages/story.gd`（谁说、发生什么），台词在 `lang/text.txt` 的 `story.` |
+| 夜市的街景 | `scripts/pages/street.gd` |
+| 教学 | `scripts/pages/lesson.gd` |
+| 音效和音乐 | `tools/make_audio.py`（要 `numpy` 和 `ffmpeg`） |
+| 图标 | `tools/icon.gd`，直接用游戏里的角色画 |
+| 帧率档位 | `scripts/main.gd` 的 `CAPS`、`goal()` 和 `_pace()`。网页的限帧在 `tools/shell.html` 的 `burstRaf` |
+
+## 几条规矩
+
+- **给玩家看的字不写在代码里。** 写进 `lang/text.txt`，代码里用 `Lang.t("键")` 取。`hash(day + "撑爆")` 是例外：它是今日席的随机种子，翻译了各人就不是同一席了。
+- **每帧都变的图形走 `scripts/stage/ink.gd`。** 它把几百个小图形合成一次画完。在每帧重画的地方用 `draw_circle`、`draw_arc` 或 `StyleBoxFlat`，网页和手机上会卡。
+- **舞台外面要改位置，先调 `stage._back()`。** 高刷屏上，画面会在两步规则之间补位。
+- **瘦身引擎里没有的类不能用。** 关掉了哪些见 `engine/profile.json`。用了的话编辑器里正常，网页版会报“找不到这个类”。
+
+## 打包
+
+网页版。要先装好 Godot 的导出模板，命令行里能用 `godot`，Python 装了 `fonttools` 和 `Pillow`：
+
+```bash
+tools/build_web.sh
+```
+
+结果在 `build/site`，整个文件夹放到任何静态网站上就能玩。
+
+发布到 GitHub Pages。线上只认发布过的包，光推代码不会变：
+
+```bash
+tools/publish_web.sh
+```
+
+Windows 和安卓版。安卓要 Android SDK 和自己的签名钥匙，要设的变量写在脚本开头：
+
+```bash
+tools/build_apps.sh
+```
+
+重编瘦身引擎。换 Godot 版本，或者要用 `engine/profile.json` 里关掉的类时才需要，四核电脑大约十分钟：
+
+```bash
+engine/build.sh
+```
+
+## 测试
+
+一次跑完词条检查和各种场景，大约一分钟：
+
+```bash
+tests/run.sh
+```
+
+在真浏览器里把手机、电脑、两种语言的流程走一遍，大约一分多钟，要先装好 [Playwright](https://playwright.dev)：
+
+```bash
+tests/web/run.sh
+```
+
+单独跑一个场景：
+
+```bash
+godot --headless --fixed-fps 60 --path . -s tests/play.gd -- street .4 0 8
+```
+
+这一条让一个水平 0.4 的电脑把夜市从头打到尾，报每关试了几次、拿了几颗星。能换成别的场景，写法在 `tests/play.gd` 开头。前面加 `BUN_LANG=en` 就用英文跑。改了画面或教学，把 `60` 换成 `144` 再跑一遍，有些毛病只在高刷屏上出现。
+
+调平衡：
+
+```bash
+godot --headless --path . -s tests/balance.gd -- len 24 .5
+```
+
+这一条看一局多长、翻盘几次。`chars 10 3` 看第 3 个角色的胜率，`adds 40 0 1 2` 看配料值不值，`street 16 7 3 .4` 单看 8-4 这一关的过关率。
+
+给任何一页或一关拍照：
+
+```bash
+xvfb-run godot --rendering-driver opengl3 --fixed-fps 60 --path . -s tools/capture.gd -- menus /tmp/shots 1600x900
+```

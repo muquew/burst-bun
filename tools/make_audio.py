@@ -1,6 +1,6 @@
 # 全部音效和音乐都由这里合成：python3 tools/make_audio.py
 import numpy as np, subprocess, os, wave
-SR=32000; out=os.path.join(os.path.dirname(__file__),'..','assets'); rng=np.random.default_rng(4)
+SR=32000; out=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','assets','sounds'); songs=os.path.join(out,'..','music'); rng=np.random.default_rng(4)
 T=lambda d:np.arange(int(SR*d))/SR
 def sweep(f0,f1,d,k=1.0): t=T(d); f=f0*(f1/f0)**((t/d)**k); return np.sin(2*np.pi*np.cumsum(f)/SR)
 def env(n,a=.003,p=3.0): t=np.arange(n)/n; e=(1-t)**p; m=max(1,int(a*SR)); e[:m]*=np.linspace(0,1,m); return e
@@ -71,7 +71,7 @@ def out_song(name,y,L):
     y=y.copy(); y[:SR*2]+=y[L:L+SR*2]; y=y[:L]; y=np.tanh(y*.95); return y
 def write(name,y):
     p=f'{out}/_{name}.wav'; w=wave.open(p,'wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(y,-1,1)*32767).astype('<i2').tobytes()); w.close()
-    subprocess.run(['ffmpeg','-y','-loglevel','error','-i',p,'-c:a','libvorbis','-q:a','2',f'{out}/{name}.ogg'],check=True); os.remove(p); print(name,round(len(y)/SR,1),'s',os.path.getsize(f'{out}/{name}.ogg')//1024,'KB')
+    subprocess.run(['ffmpeg','-y','-loglevel','error','-i',p,'-c:a','libvorbis','-q:a','2',f'{songs}/{name}.ogg'],check=True); os.remove(p); print(name,round(len(y)/SR,1),'s',os.path.getsize(f'{songs}/{name}.ogg')//1024,'KB')
 # 一首曲子分两层：平时只放底下那层；打急了，锣鼓和高音那层跟着响起来。两层一样长，对得上拍
 def song(name,bpm,bars,chords,mel,kind):
     b=60/bpm; L=int(bars*4*b*SR); lay=[np.zeros(L+SR*3),np.zeros(L+SR*3)]
