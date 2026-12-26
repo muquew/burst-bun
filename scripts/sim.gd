@@ -10,6 +10,8 @@ const CHARGE := .85           # 蓄满要多久
 const HOLD_T := 1.0           # 超重后还能憋多久
 const SKIN_LOSS := 12.0       # 每憋回去一次，皮松一点
 const SHOT_V := 1080.0
+const GAPE := .14              # 张嘴头这么一会儿，飞来的面团能接住
+const REST := .42              # 嘴得先闭上这么久，连点不算
 
 class Blob:
 	var id := 0
@@ -28,6 +30,28 @@ class Blob:
 	var saves := 0
 	var ammo := 0.0           # 榴莲酥蓄力时吸进嘴里、还没吐出去的
 	var fat := 0.0            # 0~1，离撑爆多近
+	var gape := 0.0           # >0 时正张着嘴，能接
+	var idle := 1.0           # 闭着嘴多久了
+	var caught := false       # 嘴里是刚接住的，下一炮几乎不费自己的肉
+	var numb := 0.0
+	var shell := false
+	# 角色底子加配料，开局由 dress() 算好
+	var adds := {}
+	var speed := 1.0
+	var charge_t := 1.0
+	var gain := 1.0
+	var power := 1.0
+	var shot_v := 1.0
+	var hold_t := HOLD_T
+	var loss := SKIN_LOSS
+	var window := GAPE
+	var digest := 0.0
+	var bounce := 1
+	var bank := false         # 弹过墙的更撑人
+	var side := false
+	var thorns := false
+	var vacuum := false
+	var pepper := false
 	func r() -> float: return 62.0 * pow(m / 100.0, .8)
 
 class Dough:
@@ -42,6 +66,7 @@ class Dough:
 	var age := 0.0
 	var z := 0.0              # 从天上掉下来的高度
 	var uid := 0
+	var back := false         # 接住后还回来的
 	func r() -> float: return 9.0 + 4.4 * sqrt(m)
 
 var size := Vector2(1600, 900)
@@ -60,16 +85,26 @@ var rng := RandomNumberGenerator.new()
 var uid := 0
 var spin := 0.0
 var boss := false             # 最后一关的寿桃跺脚管大半场
+var calm := false             # 教学用：天上不掉东西，也不会越打越狠
+var lit := false              # 加火了没有
+var raged := false            # 寿桃半饱以后会发一次飙
 
 # 场地用横屏坐标写，竖屏时整体转置
 func P(x: float, y: float) -> Vector2: return Vector2(y, x) if portrait else Vector2(x, y)
 
-func setup(a: int, c: Array, port := false, seed_v := 0) -> void:
+func dress(b: Blob) -> void:
+	var c := b.ch; var n := func(k: String) -> float: return float(b.adds.get(k, 0))
+	b.limit = c.limit + 18.0 * n.call("yeast"); b.speed = c.speed * (1.0 + .11 * n.call("chili")); b.charge_t = pow(.76, n.call("fire")); b.gain = pow(.87, n.call("vinegar")); b.power = 1.0 + .16 * n.call("leaven")
+	b.shot_v = 1.0 + .17 * n.call("sugar"); b.hold_t = HOLD_T + .5 * n.call("mint"); b.digest = 1.0 * n.call("haw"); b.loss = 0.0 if n.call("lard") > 0 else SKIN_LOSS
+	b.bounce = (3 if c.shot == "bounce" else 1) + int(n.call("tapioca")); b.bank = n.call("tapioca") > 0; b.side = n.call("scallion") > 0; b.thorns = c.get("thorns", false) or n.call("sesame") > 0; b.vacuum = c.get("vacuum", false) or n.call("malt") > 0
+	b.window = GAPE * c.get("window", 1.0) * (1.8 if n.call("osmanthus") > 0 else 1.0); b.pepper = n.call("pepper") > 0; b.shell = n.call("shell") > 0
+
+func setup(a: int, c: Array, port := false, seed_v := 0, adds: Array = [{}, {}]) -> void:
 	arena = Data.ARENAS[a]; portrait = port; size = Vector2(900, 1600) if port else Vector2(1600, 900)
 	if seed_v: rng.seed = seed_v
 	else: rng.randomize()
 	for i in c.size():
-		var b := Blob.new(); b.id = i; b.ch = Data.CHARS[c[i]]; b.limit = b.ch.limit
+		var b := Blob.new(); b.id = i; b.ch = Data.CHARS[c[i]]; b.adds = adds[i]; dress(b)
 		b.pos = P(340 if i == 0 else 1260, 450)
 		# 竖屏时自己在下面
 		if port: b.pos = Vector2(450, 1260 if i == 0 else 340)
@@ -92,19 +127,23 @@ func add_dough(p: Vector2, m: float, z := 0.0) -> Dough:
 
 func shoot(b: Blob, c: float) -> void:
 	var big: float = 1.15 if b.ch.shot == "heavy" else 1.0
-	var mass: float = minf(b.m * lerpf(.055, .235, c) * big, b.m - MINM)
-	if mass < 1.5:
+	var mass: float = minf(b.m * lerpf(.055, .235, c) * big * (.35 if b.caught else 1.0), b.m - MINM)
+	var back := b.caught; b.caught = false # 接住再还回去的，又快又撑人
+	if mass + b.ammo < 1.5:
 		events.append({ k = "empty", b = b.id }); b.cool = .18; return
 	b.m -= mass; b.cool = .2 + .12 * c; mass += b.ammo; b.ammo = 0.0
 	var n := 3 if b.ch.shot == "triple" else 1
 	for i in n:
-		var d := Dough.new(); uid += 1; d.uid = uid; d.own = b.id; d.m = mass / n; d.g = lerpf(GAIN_TAP, GAIN_FULL, c)
+		var d := Dough.new(); uid += 1; d.uid = uid; d.own = b.id; d.m = mass / n; d.g = lerpf(GAIN_TAP, GAIN_FULL * b.power, c) * (1.2 if back else 1.0); d.back = back
 		var dir := b.aim.rotated((i - (n - 1) * .5) * .2)
-		d.pos = b.pos + dir * (b.r() + d.r() * .6); d.vel = dir * SHOT_V * (1.12 - .36 * c) * (.94 if b.ch.shot == "heavy" else 1.0) + b.vel * .15
-		d.maxb = 3 if b.ch.shot == "bounce" else 1
+		d.pos = b.pos + dir * (b.r() + d.r() * .6); d.vel = dir * SHOT_V * (1.12 - .36 * c) * (1.3 if back else 1.0) * (.94 if b.ch.shot == "heavy" else 1.0) * b.shot_v + b.vel * .15
+		d.maxb = b.bounce
 		doughs.append(d)
+	if b.side and c > .25: # 葱花：两边各带一粒，不花自己的肉
+		for k in [-1, 1]:
+			var d := Dough.new(); uid += 1; d.uid = uid; d.own = b.id; d.m = .8 + c; var dir := b.aim.rotated(k * .3); d.pos = b.pos + dir * (b.r() + 12); d.vel = dir * SHOT_V * b.shot_v; d.maxb = 0; doughs.append(d)
 	b.vel -= b.aim * mass / b.m * 900.0
-	events.append({ k = "shoot", b = b.id, c = c, m = mass, pos = b.pos + b.aim * b.r(), dir = b.aim })
+	events.append({ k = "shoot", b = b.id, back = back, c = c, m = mass, pos = b.pos + b.aim * b.r(), dir = b.aim })
 
 # inputs: 每人一份 {move:Vector2, aim:Vector2, hold:bool}
 func step(dt: float, inputs: Array) -> void:
@@ -116,12 +155,16 @@ func step(dt: float, inputs: Array) -> void:
 	_arena(dt)
 	for b in blobs:
 		b.fat = clampf((b.m - START) / (b.limit - START), 0, 1)
+		if boss and not raged and b.id == 1 and b.fat > .55: # 一圈寿桃炸开，之后跺得更勤
+			raged = true; b.m -= 16; b.stomp = 2.4; events.append({ k = "rage", b = 1, pos = b.pos })
+			for i in 14:
+				var d := Dough.new(); uid += 1; d.uid = uid; d.own = 1; d.m = 4.0; d.g = 1.3; d.vel = Vector2.from_angle(TAU * i / 14) * 640; d.pos = b.pos + d.vel.normalized() * (b.r() + 14); d.maxb = 1; _spawn.append(d)
 		if b.m >= b.limit:
 			if b.over <= 0.0: events.append({ k = "over", b = b.id })
 			b.over += dt
-			if b.over >= HOLD_T: _burst(b)
+			if b.over >= b.hold_t: _burst(b)
 		elif b.over > 0.0:
-			b.over = 0.0; b.saves += 1; b.limit = maxf(b.limit - SKIN_LOSS, 116.0); events.append({ k = "saved", b = b.id, pos = b.pos })
+			b.over = 0.0; b.saves += 1; b.limit = maxf(b.limit - b.loss, 116.0); events.append({ k = "saved", b = b.id, pos = b.pos })
 		if over: return
 
 func _burst(b: Blob) -> void:
@@ -129,22 +172,25 @@ func _burst(b: Blob) -> void:
 	b.dead = true; over = true; winner = 1 - b.id; events.append({ k = "burst", b = b.id, pos = b.pos, r = b.r() })
 
 func _blob(b: Blob, inp: Dictionary, dt: float) -> void:
-	b.cool -= dt; b.flash = maxf(0, b.flash - dt * 4)
+	b.cool -= dt; b.flash = maxf(0, b.flash - dt * 4); b.gape = maxf(0, b.gape - dt); b.numb = maxf(0, b.numb - dt)
+	if b.charge < 0: b.idle += dt
+	if b.digest > 0 and b.fat > .2: b.m -= b.digest * dt
 	if inp.aim.length_squared() > .01: b.aim = inp.aim.normalized()
 	var hold: bool = inp.hold
-	if hold and b.charge < 0 and b.cool <= 0: b.charge = 0.0; events.append({ k = "charge", b = b.id })
+	if hold and b.charge < 0 and b.cool <= 0:
+		b.charge = 0.0; b.gape = b.window if b.idle >= REST and not inp.get("mum", false) else 0.0; b.idle = 0.0; events.append({ k = "charge", b = b.id })
 	elif hold and b.charge >= 0:
-		b.charge = minf(1.0, b.charge + dt / CHARGE)
+		b.charge = minf(1.0, b.charge + dt / (CHARGE * b.charge_t))
 	elif not hold and b.charge >= 0:
 		var c := b.charge; b.charge = -1.0; shoot(b, c)
 	var slow := 1.0 - .52 * maxf(b.charge, 0)
-	var top: float = 430.0 * pow(100.0 / b.m, .42) * b.ch.speed * slow
+	var top: float = 430.0 * pow(100.0 / b.m, .42) * b.speed * slow * (.5 if b.numb > 0 else 1.0)
 	var grip := 8.5 * pow(100.0 / b.m, .5)
 	if arena.id == "ice": grip *= .2
 	var want: Vector2 = inp.move.limit_length(1.0) * top
 	b.vel = b.vel.lerp(want, 1.0 - exp(-grip * dt))
 	b.pos += b.vel * dt
-	if b.ch.get("vacuum", false) and b.charge > .15:
+	if b.vacuum and b.charge > .15:
 		for d in doughs:
 			if not d.hot and d.z <= 0:
 				var v := b.pos - d.pos; var l := v.length()
@@ -152,7 +198,7 @@ func _blob(b: Blob, inp: Dictionary, dt: float) -> void:
 	if b.ch.get("stomp", false):
 		b.stomp -= dt
 		if b.stomp <= 0:
-			b.stomp = 9.0 if boss else 10.0; events.append({ k = "stomp", b = b.id, pos = b.pos })
+			b.stomp = 5.5 if raged else 9.0 if boss else 10.0; events.append({ k = "stomp", b = b.id, pos = b.pos })
 			for d in doughs:
 				if not d.hot and d.z <= 0 and d.pos.distance_to(b.pos) < (620 if boss else 300):
 					var v := foe(b).pos - d.pos; d.vel = v.normalized().rotated(rng.randf_range(-.3, .3)) * 700.0; d.hot = true; d.own = b.id; d.g = .6; d.bounced = 0; d.maxb = 0; d.age = 0.0
@@ -214,9 +260,11 @@ func _doughs(dt: float) -> void:
 			for b in blobs:
 				if b.id == d.own and d.bounced == 0 and d.age < .5 and d.hot: continue
 				if b.pos.distance_to(d.pos) < b.r() + d.r() * .55:
-					if d.hot: _hit(b, d, d.vel)
+					if d.hot and d.own == b.id and b.ch.shot == "bounce": # 会玩弹墙的，自己的弹回来就吃回去
+						b.m += d.m; events.append({ k = "eat", b = b.id, m = d.m, pos = d.pos })
+					elif d.hot: _hit(b, d, d.vel)
 					elif d.age > .3:
-						if b.ch.get("vacuum", false) and b.charge > .15 and b.ammo < 40: b.ammo += d.m
+						if b.vacuum and b.charge > .15 and b.ammo < 40: b.ammo += d.m
 						else: b.m += d.m
 						events.append({ k = "eat", b = b.id, m = d.m, pos = d.pos })
 					else: continue
@@ -246,18 +294,23 @@ func _bounce(d: Dough, k: float) -> void:
 	else: d.vel *= 1.0 if d.maxb > 1 else k
 
 func _hit(b: Blob, d: Dough, v: Vector2) -> void:
-	var g := d.m * (d.g + t * .016); b.m += g; b.flash = 1.0; b.vel += v * d.m / b.m * 2.2
-	events.append({ k = "hit", b = b.id, by = d.own, m = g, pos = d.pos, dir = v.normalized(), bounced = d.bounced })
+	if b.gape > 0 and d.own != b.id: # 接住了：不长肉，含在嘴里，下一炮连本带利顶回去
+		b.gape = 0; b.caught = true; b.ammo = minf(b.ammo + d.m, 60.0); b.charge = maxf(b.charge, .8); events.append({ k = "catch", b = b.id, m = d.m, pos = d.pos }); return
+	if b.shell and d.m > 3: b.shell = false; events.append({ k = "shell", b = b.id, pos = d.pos }); return
+	if d.own >= 0 and d.own != b.id and blobs[d.own].pepper: b.numb = .5
+	var g := d.m * (1.5 if d.own >= 0 and d.own != b.id and d.bounced > 0 and blobs[d.own].bank else 1.0) * (d.g + (0.0 if calm else t * .016)) * b.gain; b.m += g; b.flash = 1.0; b.vel += v * d.m / b.m * 2.2
+	events.append({ k = "hit", b = b.id, by = d.own, back = d.back, m = g, pos = d.pos, dir = v.normalized(), bounced = d.bounced })
 	if b.over > 0: _burst(b) # 憋着的时候再挨一下，直接爆
-	if b.ch.get("thorns", false) and d.m > 5 and not over:
-		b.m -= 6
+	if b.thorns and d.m > 5 and not over:
+		b.m -= 6 if b.ch.get("thorns", false) else 3
 		for i in 6:
 			var s := Dough.new(); uid += 1; s.uid = uid; s.own = b.id; s.m = 1.0; s.vel = Vector2.from_angle(TAU * i / 6 + t) * 720; s.pos = b.pos + s.vel.normalized() * (b.r() + 8); s.maxb = 0; _spawn.append(s)
 
 func _arena(dt: float) -> void:
 	for p in posts: p.hit = maxf(0, p.hit - dt * 3)
 	# 打得越久，天上掉的越多，不会没完没了
-	sky -= dt
+	if not calm: sky -= dt
+	if t > 30 and not lit and not calm: lit = true; events.append({ k = "fire" })
 	if sky <= 0:
 		sky = clampf(4.6 - t * .085, .7, 4.0)
 		if arena.id == "feast": sky *= .6

@@ -41,6 +41,12 @@ save('vent',lp(noise(.55),np.linspace(5200,900,int(SR*.55)))*env(int(SR*.55),.03
 save('empty',mix((pop(200,150,.06),0),(pop(170,120,.08),.08)),.4)
 save('click',mix((pop(620,880,.05),0),(pop(880,1100,.05)*.5,.03)),.45)
 save('tick',pop(660,655,.12),.5); save('go',mix((pop(988,985,.32,1.8),0),(pop(1318,1314,.3,1.8)*.7,0)),.6)
+t=T(.5); save('catch',mix((pop(260,1040,.1)*.9,0),(wet(.07,5200)*.5,0),(pop(1568,1560,.3,2.2)*.45,.05),(pop(2093,2085,.34,2.2)*.35,.09)),.75)
+save('back',mix((sweep(1500,240,.26,.6)*env(int(SR*.26),.002,2)*.7,0),(pop(160,60,.22)*1.1,0),(wet(.22,4200)*.8,0)),.85)
+save('fire',mix((lp(noise(.9),np.linspace(500,5200,int(SR*.9)))*env(int(SR*.9),.35,1.6)*1.6,0),(pop(392,392,.16,2),.1),(pop(523,523,.16,2),.24),(pop(784,784,.34,1.6),.38)),.7)
+save('gift',mix(*[(pop(f,f*.998,.34,1.8)*.7,i*.075) for i,f in enumerate([784,988,1175,1568,2093])]),.6)
+save('shell',mix((noise(.012)*1.1,0),*[(pop(rng.uniform(2200,4600),rng.uniform(1800,3000),.05)*rng.uniform(.3,.6),rng.uniform(0,.16)) for _ in range(12)]),.6)
+save('full',mix((pop(740,745,.05),0),(pop(990,995,.07)*.8,.03)),.3)
 # ---- 乐器 ----
 hz=lambda m:440*2**((m-69)/12)
 def marimba(m,d=.5,v=1): t=T(d); f=hz(m); return v*(np.sin(2*np.pi*f*t)*np.exp(-6.5*t)+.35*np.sin(2*np.pi*f*3.93*t)*np.exp(-22*t)+.12*np.sin(2*np.pi*f*9.2*t)*np.exp(-60*t))
@@ -55,24 +61,62 @@ def kick(v=1): return v*pop(150,45,.2,2.5)
 def clap(v=1): x=noise(.12); return v*(lp(x,3400)-lp(x,900))*env(len(x),.001,3)*2.2
 save('win',mix(*[(marimba(m,.7)+.5*pluck(m,.7),i*.105) for i,m in enumerate([72,76,79,84,79,84,88])]),.75)
 save('lose',mix(*[(marimba(m,.6)+.6*tuba(m-24,.6),i*.2) for i,m in enumerate([67,65,64,60])]),.65)
-def song(name,bpm,bars,chords,mel,busy):
-    b=60/bpm; L=int(bars*4*b*SR); y=np.zeros(L+SR*2)
-    def put(x,beat): i=int(beat*b*SR); y[i:i+len(x)]+=x
+def er(m,d=.5,v=1): # 二胡似的长音，带点揉弦
+    t=T(d); f=hz(m)*(1+.007*np.sin(2*np.pi*5.6*t)*np.minimum(1,t*5)); ph=2*np.pi*np.cumsum(f)/SR; x=sum(np.sin(k*ph)/k**1.25 for k in (1,2,3,4,5,7)); return v*x*np.interp(t,[0,.05,d*.75,d],[0,1,.8,0])*.6
+def suona(m,d=.3,v=1): t=T(d); ph=2*np.pi*hz(m)*t+.09*np.sin(2*np.pi*6.5*t); x=np.sin(ph)+.8*np.sin(2*ph)+.65*np.sin(3*ph)+.4*np.sin(4*ph)+.25*np.sin(6*ph); return v*x*np.interp(t,[0,.012,d*.7,d],[0,1,.75,0])*.32
+def gong(d=1.4,v=1): t=T(d); return v*sum(np.sin(2*np.pi*f*t*(1-.02*t))*np.exp(-k*t) for f,k in ((196,2),(311,2.6),(437,3.3),(618,4.4),(903,6)))*.35
+def cym(v=1): x=noise(.2); return v*(x-lp(x,4200))*env(len(x),.001,3)*1.4
+def drum(v=1): return v*mix((pop(170,78,.24,2.6),0),(wet(.05,1500)*.35,0))
+def out_song(name,y,L):
+    y=y.copy(); y[:SR*2]+=y[L:L+SR*2]; y=y[:L]; y=np.tanh(y*.95); return y
+def write(name,y):
+    p=f'{out}/_{name}.wav'; w=wave.open(p,'wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((np.clip(y,-1,1)*32767).astype('<i2').tobytes()); w.close()
+    subprocess.run(['ffmpeg','-y','-loglevel','error','-i',p,'-c:a','libvorbis','-q:a','2',f'{out}/{name}.ogg'],check=True); os.remove(p); print(name,round(len(y)/SR,1),'s',os.path.getsize(f'{out}/{name}.ogg')//1024,'KB')
+# 一首曲子分两层：平时只放底下那层；打急了，锣鼓和高音那层跟着响起来。两层一样长，对得上拍
+def song(name,bpm,bars,chords,mel,kind):
+    b=60/bpm; L=int(bars*4*b*SR); lay=[np.zeros(L+SR*3),np.zeros(L+SR*3)]
+    def put(x,beat,h=0): i=int(beat*b*SR); lay[h][i:i+len(x)]+=x
+    busy=kind!='menu'
     for k in range(bars):
-        r,th=chords[k%len(chords)]; o=k*4; put(tuba(r-24,.3,.55),o); put(tuba(r-24+(7 if th!='d' else 5),.3,.5),o+2)
-        tri=[r,r+(3 if th=='m' else 4),r+7]
-        for s in (1,3): [put(pluck(n,.35,.20),o+s) for n in tri]
-        if busy: [put(pluck(n,.25,.13),o+s) for s in (1.5,3.5) for n in tri]
+        r,th=chords[k%len(chords)]; o=k*4; tri=[r,r+(3 if th=='m' else 4),r+7]
+        if kind=='boss':
+            for s,v in ((0,.6),(.75,.4),(1.5,.5),(2,.55),(2.75,.4),(3.5,.45)): put(tuba(r-24+(12 if s in(1.5,3.5) else 0),.22,v),o+s)
+            for s,v in ((0,.8),(.5,.35),(1,.45),(1.5,.6),(2,.8),(2.75,.45),(3,.6),(3.5,.5)): put(drum(v*.6),o+s)
+            for s in (.5,1.5,2.5,3.5): [put(pluck(n,.22,.15),o+s) for n in tri]
+        else:
+            put(tuba(r-24,.3,.55),o); put(tuba(r-24+7,.3,.5),o+2)
+            if kind=='fight2': put(tuba(r-12,.18,.3),o+1.5); put(tuba(r-12,.18,.3),o+3.5)
+            for s in (1,3): [put(pluck(n,.35,.20),o+s) for n in tri]
+            if busy: [put(pluck(n,.25,.13),o+s) for s in (1.5,3.5) for n in tri]
+            put(kick(.55 if busy else .3),o); put(kick(.5 if busy else .25),o+2)
         for s in range(8): put(shake(.10 if s%2 else .06),o+s*.5)
-        put(kick(.55 if busy else .3),o); put(kick(.5 if busy else .25),o+2)
-        if busy: put(clap(.28),o+1); put(clap(.28),o+3); put(kick(.3),o+2.5)
+        if busy: put(clap(.26),o+1); put(clap(.26),o+3); put(kick(.3),o+2.5)
         if k%2: put(block(1500,.16),o+3); put(block(1150,.16),o+3.5)
-        for beat,m in mel[k%len(mel)]: put(marimba(m,.55,.42),o+beat); put(pluck(m+(12 if busy and k>=bars//2 else 0),.4,.13),o+beat)
-    y[:SR*2]+=y[L:L+SR*2]; y=y[:L]; y=np.tanh(y*.95); y=y/np.max(np.abs(y))*.8
-    p=f'{out}/_{name}.wav'; w=wave.open(p,'wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((y*32767).astype('<i2').tobytes()); w.close()
-    subprocess.run(['ffmpeg','-y','-loglevel','error','-i',p,'-c:a','libvorbis','-q:a','3',f'{out}/{name}.ogg'],check=True); os.remove(p); print(name,round(L/SR,1),'s')
+        m=mel[k%len(mel)]
+        for j,(beat,n) in enumerate(m):
+            nx=m[j+1][0] if j+1<len(m) else 4
+            if kind=='boss': put(er(n-12,min((nx-beat)*b*1.05,1.2),.34),o+beat); put(marimba(n,.4,.2),o+beat)
+            elif kind=='fight2': put(pluck(n,.6,.5),o+beat); put(marimba(n-12,.4,.18),o+beat)
+            else: put(marimba(n,.55,.42),o+beat); put(pluck(n+(12 if busy and k>=bars//2 else 0),.4,.13),o+beat)
+            if busy: put(suona(n+(0 if kind=='boss' else 12 if n<77 else 0),min((nx-beat)*b*.9,.5),.30),o+beat,1) # 热闹层：唢呐跟着唱
+        if busy:
+            for s in range(16):
+                a=(.55,.18,.3,.22)[s%4]; put(drum(a*.5),o+s*.25,1)
+            put(cym(.4),o,1); put(cym(.3),o+1.5,1); put(cym(.34),o+3,1)
+            if k%4==0: put(gong(1.3,.5),o,1)
+    a,h=[out_song(name,y,L) for y in lay]; g=.8/np.max(np.abs(a)); write(name,a*g)
+    if busy: write(name+'_hot',h*min(g*1.0,.62/np.max(np.abs(h))))
 C=[(60,'M'),(57,'m'),(65,'M'),(67,'M')]; D=[(65,'M'),(64,'m'),(62,'m'),(67,'M')]
 A=[[(0,79),(.5,76),(1,79),(1.5,81),(2.5,79),(3,76)],[(0,72),(.5,74),(1,76),(2,74),(2.5,72),(3,69)],[(0,69),(.5,72),(1,74),(1.5,77),(2.5,76),(3,74)],[(0,74),(.5,76),(1,74),(2,79),(3,79),(3.5,79)]]
 B=[[(0,84),(1,81),(1.5,79),(2,81),(3,77)],[(0,79),(.5,76),(1,79),(2,76),(3,74)],[(0,74),(.5,77),(1,81),(1.5,77),(2,74),(3,72)],[(0,74),(1,79),(1.5,81),(2,83),(3,79)]]
-song('fight',152,16,C+C+D+C,A+[A[0],A[1],A[2],[(0,74),(.5,76),(1,79),(2,72),(3,72)]]+B+[A[0],A[1],A[2],[(0,79),(.5,76),(1,74),(2,72)]],True)
-song('menu',108,8,C+D,A+B,False)
+song('fight',152,16,C+C+D+C,A+[A[0],A[1],A[2],[(0,74),(.5,76),(1,79),(2,72),(3,72)]]+B+[A[0],A[1],A[2],[(0,79),(.5,76),(1,74),(2,72)]],'fight')
+song('menu',108,8,C+D,A+B,'menu')
+# 第二首走小调五声，拨弦主奏
+E=[(57,'m'),(57,'m'),(65,'M'),(67,'M')]; F=[(62,'m'),(57,'m'),(65,'M'),(64,'m')]
+G=[[(0,81),(.75,79),(1.5,76),(2,79),(3,76)],[(0,74),(.5,76),(1,72),(2,69),(3,72),(3.5,74)],[(0,77),(.75,76),(1.5,74),(2,72),(3,74)],[(0,76),(.5,79),(1,76),(2,74),(3,71)]]
+H=[[(0,74),(.5,77),(1,81),(2,79),(3,77)],[(0,76),(1,81),(1.5,79),(2,76),(3,72)],[(0,72),(.5,74),(1,77),(1.5,81),(2,84),(3,81)],[(0,83),(1,80),(2,76),(3,80)]]
+song('fight2',164,16,E+E+F+E,G+G[:3]+[[(0,76),(.5,74),(1,72),(2,69),(3,69)]]+H+G[:3]+[[(0,79),(.5,76),(1,74),(2,69)]],'fight2')
+# 寿宴：低音鼓打头，二胡拉主旋律
+I=[(50,'m'),(50,'m'),(58,'M'),(57,'M'),(50,'m'),(55,'m'),(57,'M'),(50,'m')]
+J=[[(0,74),(1,77),(1.5,76),(2,74),(3,81)],[(0,79),(.5,77),(1,76),(2,74)],[(0,74),(.5,77),(1,82),(2,81),(3,77)],[(0,76),(1,73),(2,69),(3,73)],[(0,86),(1,84),(1.5,82),(2,81),(3,77)],[(0,79),(.5,82),(1,79),(2,77),(3,74)],[(0,73),(.5,76),(1,81),(2,79),(3,76)],[(0,74),(2,74),(3,77)]]
+song('boss',144,16,I+I,J+J[:4]+[[(0,81),(.5,82),(1,84),(2,86),(3,82)],[(0,82),(1,79),(2,77),(3,79)],[(0,81),(1,85),(2,81),(3,76)],[(0,86),(1,81),(2,74)]],'boss')

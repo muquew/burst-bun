@@ -4,6 +4,7 @@ extends Node
 
 var duo := false
 var portrait := false
+var swap := false             # 左撇子：左右两只手对调
 var touches := {}             # 手指编号 -> {side, start, pos, t}
 var touch_used := false
 var mouse := Vector2.ZERO
@@ -17,7 +18,7 @@ func reset() -> void: touches.clear(); mouse_down = false
 func side_of(p: Vector2) -> int:
 	var v := get_viewport().get_visible_rect().size
 	if duo and portrait: return 0 if p.y > v.y * .5 else 1
-	return 0 if p.x < v.x * .5 else 1
+	return int(p.x >= v.x * .5) if duo or not swap else int(p.x < v.x * .5)
 
 var _touch_ms := -9999        # 上一次碰屏幕的时间
 

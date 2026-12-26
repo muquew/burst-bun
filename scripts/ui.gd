@@ -38,6 +38,27 @@ static func icon(kind: String, d: float, f: Callable) -> Button:
 	for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, box(PAPER if k != "hover" else Color.WHITE, int(d * .34), 5, Vector2.ZERO))
 	b.draw.connect(func(): _icon(b, b.get_meta("k", kind), Vector2(d * .5, d * .5 - 3), d * .5)); b.set_meta("k", kind); press(b); b.pressed.connect(f); return b
 
+static func toggle(text: String, sz: int, on: bool, f: Callable) -> Button: # 开关：右边一颗灯
+	var b := Button.new(); b.set_meta("on", on); b.custom_minimum_size = Vector2(430, 84)
+	for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, box(PAPER if k != "hover" else Color.WHITE, 26, 5, Vector2(20, 8)))
+	b.draw.connect(func(): var o: bool = b.get_meta("on"); var y := b.size.y * .5 - 3; UI.text(b, Vector2(30, y + sz * .36), text, sz, INK, -1, 0); var x := b.size.x - 74; b.draw_style_box(_pill(LEAF if o else Color("b9a48c")), Rect2(x - 34, y - 20, 78, 40)); b.draw_circle(Vector2(x + (22 if o else -12), y), 25, INK, true, -1, true); b.draw_circle(Vector2(x + (22 if o else -12), y), 20, Color.WHITE, true, -1, true))
+	press(b); b.pressed.connect(func(): b.set_meta("on", not b.get_meta("on")); b.queue_redraw(); f.call(b.get_meta("on"))); return b
+
+static func _pill(c: Color) -> StyleBoxFlat: var s := StyleBoxFlat.new(); s.bg_color = c; s.set_corner_radius_all(20); s.set_border_width_all(4); s.border_color = INK; return s
+
+static func steps(text: String, sz: int, v: float, f: Callable) -> Button: # 音量：五格，点哪格就到哪格；用键盘时按一下加一格
+	var b := Button.new(); b.set_meta("v", roundi(v * 5)); b.custom_minimum_size = Vector2(430, 84)
+	for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, box(PAPER if k != "hover" else Color.WHITE, 26, 5, Vector2(20, 8)))
+	b.draw.connect(func():
+		var y := b.size.y * .5 - 3; UI.text(b, Vector2(30, y + sz * .36), text, sz, INK, -1, 0)
+		for i in 5: var h := 14.0 + i * 7; b.draw_rect(Rect2(b.size.x - 230 + i * 40 - 3, y + 24 - h - 3, 32, h + 6), INK); b.draw_rect(Rect2(b.size.x - 230 + i * 40, y + 24 - h, 26, h), YOLK if i < b.get_meta("v") else Color("cdbb9f")))
+	press(b); b.pressed.connect(func():
+		var x := b.get_local_mouse_position().x - (b.size.x - 230); var was: int = b.get_meta("v"); var to := (was + 1) % 6
+		if b.has_meta("tap"): to = 0 if x < -4 else mini(5, int(x / 40) + 1); to = to - 1 if to == was and to == 1 else to
+		b.remove_meta("tap"); b.set_meta("v", to); b.queue_redraw(); f.call(to / 5.0))
+	b.gui_input.connect(func(e: InputEvent): if e is InputEventMouseButton and e.pressed: b.set_meta("tap", true))
+	return b
+
 static func _icon(n: Control, k: String, c: Vector2, r: float) -> void:
 	var w := r * .15; var off := k.ends_with("_off"); var a := Color(INK, .4 if off else 1.0)
 	match k.trim_suffix("_off"):
@@ -53,6 +74,12 @@ static func _icon(n: Control, k: String, c: Vector2, r: float) -> void:
 		"pause":
 			for s in [-1, 1]: n.draw_rect(Rect2(c + Vector2(s * .2 - .1, -.36) * r, Vector2(.2, .72) * r), a)
 		"back", "left": n.draw_polyline(PackedVector2Array([c + Vector2(.16, -.36) * r, c + Vector2(-.2, 0) * r, c + Vector2(.16, .36) * r]), a, w * 1.5, true)
+		"gear":
+			for i in 8: var q := Vector2.from_angle(TAU * i / 8); n.draw_line(c + q * r * .26, c + q * r * .52, a, r * .2)
+			n.draw_circle(c, r * .37, a, true, -1, true); n.draw_circle(c, r * .16, PAPER, true, -1, true)
+		"hat": n.draw_colored_polygon(PackedVector2Array([c + Vector2(-.42, .3) * r, c + Vector2(-.48, -.22) * r, c + Vector2(-.2, .0) * r, c + Vector2(0, -.42) * r, c + Vector2(.2, .0) * r, c + Vector2(.48, -.22) * r, c + Vector2(.42, .3) * r]), a); n.draw_rect(Rect2(c + Vector2(-.42, .36) * r, Vector2(.84, .1) * r), a)
+		"skip":
+			for s in [-.32, .06]: n.draw_polyline(PackedVector2Array([c + Vector2(s, -.32) * r, c + Vector2(s + .3, 0) * r, c + Vector2(s, .32) * r]), a, w * 1.3, true)
 		"right": n.draw_polyline(PackedVector2Array([c + Vector2(-.16, -.36) * r, c + Vector2(.2, 0) * r, c + Vector2(-.16, .36) * r]), a, w * 1.5, true)
 	if off: n.draw_line(c + Vector2(-.42, -.42) * r, c + Vector2(.42, .42) * r, RED, w * 1.3, true)
 

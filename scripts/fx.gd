@@ -3,6 +3,7 @@ extends Node2D
 # 粒子、飞溅、飘字。数组加 _draw，够用也够快。
 
 var parts: Array = []
+var cap := 420                # 流畅优先时少放点
 var rings: Array = []
 var texts: Array = []
 var eyes: Array = []          # 爆掉以后滚出来的两只眼珠
@@ -12,7 +13,7 @@ var font: Font
 var size := Vector2(1600, 900)
 
 func p(pos: Vector2, vel: Vector2, r: float, c: Color, life: float, kind := 0, grav := 0.0, drag := 2.0) -> void:
-	if parts.size() < 420: parts.append([pos, vel, r, c, life, life, kind, grav, drag, randf() * TAU, randf_range(-9, 9)])
+	if parts.size() < cap: parts.append([pos, vel, r, c, life, life, kind, grav, drag, randf() * TAU, randf_range(-9, 9)])
 
 func burst_dots(pos: Vector2, dir: Vector2, n: int, sp: float, c: Color, spread := .6, r := 7.0, life := .5) -> void:
 	for i in n: p(pos, dir.rotated(randfn(0, spread)) * sp * randf_range(.3, 1.1), r * randf_range(.5, 1.3), c.lightened(randf() * .15), life * randf_range(.6, 1.3))

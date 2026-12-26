@@ -27,6 +27,9 @@ var walk := 0.0
 var time := 0.0
 var blink := 2.0
 var hop := 0.0
+var hat := ""                 # 戴着什么行头
+var gape := 0.0               # 张大嘴等着接
+var full := false             # 嘴里含着刚接住的
 
 func init(c: Dictionary) -> BlobView:
 	ch = c; mat.shader = BODY; body.material = mat; body.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -38,7 +41,7 @@ func kick(dir: Vector2, k: float) -> void:
 	pha = Vector4(PI / 2 - 2 * a, PI / 2 - 3 * a, PI / 2 - 4 * a, PI / 2 - 5 * a); ampv += Vector4(-3.4, 2.2, -1.5, 1.0) * k
 
 func sync(b: Sim.Blob, dt: float, r: float) -> void:
-	position = b.pos; fat = b.fat; over = clampf(b.over / Sim.HOLD_T, 0, 1); charge = b.charge; aim = aim.slerp(b.aim, 1 - exp(-18 * dt)) if aim.dot(b.aim) > -.99 else b.aim; vel = b.vel
+	position = b.pos; fat = b.fat; over = clampf(b.over / b.hold_t, 0, 1); charge = b.charge; aim = aim.slerp(b.aim, 1 - exp(-18 * dt)) if aim.dot(b.aim) > -.99 else b.aim; vel = b.vel; gape = 1.0 if b.gape > 0 else maxf(0, gape - dt * 6); full = b.caught
 	animate(dt, r)
 	mat.set_shader_parameter("flash", b.flash)
 
@@ -77,8 +80,9 @@ func _face() -> void:
 	var ink := Color("2b1412") if ch.skin.get_luminance() > .3 else Color("1c0d0c")
 	if fat > .55: ink = Color("1c0a0a")
 	_hat(R)
+	if hat != "" and hat != "shades": Art.hat(face, hat, R, time)
 	# 腮红；蓄力时腮帮子鼓起来
-	var puff := maxf(charge, 0)
+	var puff := maxf(charge, 0) if not full else 1.25
 	for k in [-1, 1]:
 		var cp := o + Vector2(k * .43 * turn, .13) * R
 		if puff > 0: _ell(cp + Vector2(k * .03, .02) * R, Vector2(.17, .16) * R * (.7 + puff * .7), ch.skin.lerp(ch.cheek, .35).lightened(.08))
@@ -100,7 +104,8 @@ func _face() -> void:
 		if puff > .1 or scared > .3:
 			var t: float = (.35 if scared > .3 else -.5) * k; var bp := e + Vector2(0, -.215 - scared * .03) * R; var bd := Vector2(cos(t), sin(t)) * .09 * R; face.draw_line(bp - bd, bp + bd, ink, maxf(2.5, .05 * R), true)
 	var m := o + Vector2(0, .185) * R
-	if spit > 0: _ell(m, Vector2(.12, .13) * R * (.6 + spit), ink); _ell(m + Vector2(0, .05) * R, Vector2(.07, .05) * R * (.6 + spit), Color("d2434a"))
+	if gape > .3 and spit <= 0: _ell(m, Vector2(.19, .2) * R * gape, ink); _ell(m + Vector2(0, .07) * R, Vector2(.13, .09) * R * gape, Color("d2434a"))
+	elif spit > 0: _ell(m, Vector2(.12, .13) * R * (.6 + spit), ink); _ell(m + Vector2(0, .05) * R, Vector2(.07, .05) * R * (.6 + spit), Color("d2434a"))
 	elif puff > 0: _ell(m, Vector2(.045, .04) * R, ink)
 	elif over > 0: # 咬牙憋着
 		var hw := .19 * R; var hh := .07 * R; face.draw_rect(Rect2(m - Vector2(hw, hh) - Vector2.ONE * R * .018, Vector2(hw, hh) * 2 + Vector2.ONE * R * .036), ink); face.draw_rect(Rect2(m - Vector2(hw, hh), Vector2(hw, hh) * 2), Color.WHITE)
@@ -112,6 +117,7 @@ func _face() -> void:
 		face.draw_polyline(pts, ink, maxf(2.5, .045 * R), true)
 	else:
 		for k in [-1, 1]: face.draw_arc(m + Vector2(k * .05 * R, -.02 * R), .052 * R, .1, PI - .1, 9, ink, maxf(2.2, .038 * R), true)
+	if hat == "shades": Art.hat(face, hat, R, time, o)
 	if scared > .3: # 汗
 		for i in 3:
 			var ph := fposmod(time * 1.4 + i * .37, 1.0); var a := -PI / 2 + (i - 1) * .85; var p := Vector2.from_angle(a) * R * (1.0 + ph * .45) + Vector2(0, ph * ph * R * .35); _ell(p, Vector2(.045, .065) * R, Color(.55, .85, 1, 1 - ph))
