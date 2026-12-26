@@ -4,27 +4,30 @@
 
 **[点开就玩](https://muquew.github.io/burst-bun/)**，手机电脑都行，第一次要加载大约 32 MB。
 
-![标题画面](docs/title.jpg)
-![撑爆的一刻](docs/burst.jpg)
-![流水席挑配料](docs/feast.jpg)
+![夜市](docs/title.jpg)
+![绝活](docs/ult.jpg)
+![群殴，连爆](docs/wave.jpg)
+![地图](docs/market.jpg)
 
-一对一的点心大乱斗，用 Godot 4.8 做的。
+用 Godot 4.8 做的点心大乱斗。
 
 - 开炮吐的是自己的肉，打出去你就瘦，打中他他就胖
 - 胖过头有一秒能憋住：赶紧吐肉就活，再挨一下就炸
 - 没打中的面团留在地上，谁都能捡回来吃
 - 炮飞到眼前那一下按住，能一口接住，还回去的更快更撑人
+- 火候攒满以后憋到底，放绝活，八个角色八样
 
 ## 怎么玩
 
 | 模式 | |
 |---|---|
-| 闯关 | 八笼对手，打赢谁就能用谁；全过之后可以加辣再来一遍 |
+| 夜市 | 八个摊、三十二关，一路打一路收伙伴，有头有尾有故事。五种关：对打、群殴、上菜、抢丸子、掌柜。每关三颗星，全过之后可以加辣再来一遍 |
 | 流水席 | 一桌接一桌，赢了挑一样配料，输了被对手吃掉一样，看能吃到第几桌 |
 | 今日席 | 流水席的每日版，同一天所有人的角色、对手和配料都一样 |
-| 双人 | 同一块屏幕或同一个键盘，三局两胜 |
+| 双人 | 同一块屏幕或同一个键盘：对打、抢丸子、一起扛 |
+| 点心谱 | 八个角色的本事、绝活和花色，还有靠战绩解锁的行头。铜板打赢了就有 |
 
-8 个角色、8 个场地、16 样配料、14 样靠战绩解锁的行头。第一次玩会先带你走一遍教学。
+第一次玩会先带你走一遍教学。
 
 ## 操作
 
@@ -64,7 +67,11 @@ tools/build_apps.sh
 
 | 想改 | 去哪 |
 |---|---|
-| 角色、场地、配料、行头、八关难度 | `scripts/data.gd` |
+| 角色、场地、配料、行头、花色、三十二关 | `scripts/data.gd` |
+| 绝活 | `scripts/ult.gd`（规则）、`scripts/cutin.gd`（特写） |
+| 小怪、一波一波怎么来、上菜的客人 | `scripts/horde.gd` |
+| 故事 | `scripts/story.gd` |
+| 夜市的街景 | `scripts/street.gd` |
 | 流水席怎么越来越难 | `scripts/feast.gd` |
 | 教学 | `scripts/lesson.gd` |
 | 规则和节奏 | `scripts/sim.gd` 开头几行常量 |
@@ -72,7 +79,7 @@ tools/build_apps.sh
 | 音效和音乐 | `tools/make_audio.py`（要 `numpy` 和 `ffmpeg`） |
 | 图标 | `tools/icon.gd`，直接用游戏里的角色画 |
 | 画法 | `scripts/ink.gd`。每帧都变的图形都走它，几百个合成一次画完。别在每帧重画的地方用 `draw_circle`、`draw_arc`、`StyleBoxFlat`，网页和手机会卡 |
-| 界面和文案 | `scripts/main.gd`、`scripts/pages.gd`，改完跑 `python3 tools/subset.py`，不然新字显示不出来 |
+| 界面和文案 | `scripts/main.gd`、`scripts/pages.gd`、`scripts/hud.gd`，改完跑 `python3 tools/subset.py`，不然新字显示不出来 |
 
 规则和画面是分开的，所以能让电脑自己跟自己打来调平衡：
 
@@ -81,11 +88,14 @@ godot --headless --path . -s tools/balance.gd -- len 24 .5
 ```
 
 ```bash
-godot --headless --fixed-fps 20 --path . -s tools/soak.gd -- ladder .3 0 7
+godot --headless --fixed-fps 60 --path . -s tools/soak.gd -- street .4 0 8
 ```
 
-第一条看一局多长、翻盘几次；第二条让一个水平 0.3 的电脑从第一关打到最后。
-把 `len 24 .5` 换成 `chars 10 0 1 2 3 4 5 6 7` 看角色胜率，换成 `adds 40 0 1 2` 看配料值不值；把 `ladder .3 0 7` 换成 `abuse` 会专门找茬：连点、中途退出、暂停时转屏。
+第一条看一局多长、翻盘几次；第二条让一个水平 0.4 的电脑把夜市从头打到尾，报每关试了几次、拿了几颗星。
+
+- `balance.gd` 还能换成 `chars 10 3` 看第 3 个角色的胜率，`adds 40 0 1 2` 看配料值不值，`street 16 7 3 .4` 单看 8-4 这一关的过关率
+- `soak.gd` 还能换成 `run .5 2 0` 看流水席能吃到第几桌，`learn` 走一遍教学，`save` 查存档，`nav` 只用键盘逛菜单，`abuse` 专门找茬：连点、中途退出、暂停时转屏
+- `tools/capture.gd` 给任何一页或一关拍照，写法在文件开头
 
 ## 字体
 

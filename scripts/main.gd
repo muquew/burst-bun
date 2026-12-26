@@ -316,10 +316,15 @@ func _go_duo() -> void:
 func _go_solo() -> void: # 把地图上选中的这一关开起来
 	var hot: bool = Save.d.spicy; var L: Dictionary = Data.hot(at.x, at.y) if hot else Data.STREET[at.x].nodes[at.y].duplicate(true); var who: int = Save.d.who; mode = "solo"
 	if mercy_at != at: mercy_at = at; mercy = 0
-	var o := L.duplicate(true); o.mode = "duel" if L.t == "boss" else L.t; o.boss = L.t == "boss"; o.erase("goals"); var solo: bool = L.t in ["wave", "serve"]; var foe: int = L.get("who", 0); var ease_off := mini(mercy, 6)
+	var o := L.duplicate(true); o.mode = "duel" if L.t == "boss" else L.t; o.boss = L.t == "boss"; o.erase("goals"); var solo: bool = L.t in ["wave", "serve"]; var foe: int = L.get("who", 0); var ease_off := mini(mercy, 8); var gear: Dictionary = L.get("adds", {}).duplicate()
+	if ease_off >= 3 and gear.size(): gear.erase(gear.keys()[0]) # 连输三场，少带一样配料；五场，一样都不带
+	if ease_off >= 5: gear = {}
 	if L.t == "ball": o.goals = 3
 	if ease_off and solo: o.tough = o.get("tough", 1.0) - .05 * ease_off; o.pace = o.get("pace", 1.0) - .05 * ease_off
-	_match([who] if solo else [who, foe if foe >= 0 else who], Data.STREET[at.x].arena, { ai = maxf(.02, L.get("skill", 0.0) - .05 * ease_off), adds = [{}, L.get("adds", {})], hats = [Save.d.hat, "crown" if L.t == "boss" and at.x == 7 else "chef" if L.t == "boss" else ""], o = o, looks = [Save.look(who)], shadow = foe < 0, song = { wave = "wave", serve = "fight2", ball = "fight", boss = "boss" }.get(L.t, "") })
+	if ease_off and o.boss:
+		o.limit -= 5.0 * ease_off; o.rush *= 1 - .1 * ease_off
+		if o.has("helper"): o.helper.every *= 1 + .12 * ease_off
+	_match([who] if solo else [who, foe if foe >= 0 else who], Data.STREET[at.x].arena, { ai = maxf(.02, L.get("skill", 0.0) - .05 * ease_off), adds = [{}, gear], hats = [Save.d.hat, "crown" if L.t == "boss" and at.x == 7 else "chef" if L.t == "boss" else ""], o = o, looks = [Save.look(who)], shadow = foe < 0, song = { wave = "wave", serve = "fight2", ball = "fight", boss = "boss" }.get(L.t, "") })
 
 func _match(c: Array, a: int, q := {}) -> void:
 	if screen != "fight": puff = 1.0

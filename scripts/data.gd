@@ -88,7 +88,7 @@ static var STREET: Array = [
 		{ t = "duel", who = 6, skill = .36, rule = "rain", dishes = true, goals = ["nosave", "fast:32"] },
 		{ t = "wave", pace = 1.14, waves = [{ xiao = 6, pao = 4 }, { xiao = 7, pao = 4, gai = 2 }, { xiao = 8, pao = 5, dou = 2, gao = 1 }], goals = ["combo:10", "slim:155"] },
 		{ t = "ball", who = 3, skill = .45, dishes = true, goals = ["clean", "fast:80"] },
-		{ t = "boss", who = -1, skill = .34, limit = 14.0, lives = 2, rush = .05, dishes = true, goals = ["ult", "slim:175"] }] },
+		{ t = "boss", who = -1, skill = .32, limit = 8.0, lives = 2, rush = .045, dishes = true, goals = ["ult", "slim:175"] }] },
 	{ name = "寿宴", arena = 7, who = 7, cloth = Color("c4202a"), nodes = [
 		{ t = "wave", pace = 1.12, waves = [{ xiao = 7, dou = 2 }, { xiao = 7, gai = 2, pao = 3 }, { xiao = 8, dou = 2, gao = 2 }, { xiao = 10, pao = 4, gai = 2, dou = 2 }], goals = ["combo:12", "nosave"] },
 		{ t = "serve", serve = { need = 16, live = 4, wait = 15.5, every = 1.1 }, mix = [{ xiao = 3 }, { xiao = 2, dou = 1 }, { xiao = 4, pao = 1 }], goals = ["nomiss", "fast:42"] },
@@ -173,7 +173,7 @@ static var FEATS: Array = [
 # 加辣：整条街走完再来一遍，对手更凶，还自带配料
 static func hot(s: int, k: int) -> Dictionary:
 	var L: Dictionary = STREET[s].nodes[k].duplicate(true); var n := s * 4 + k
-	L.skill = minf(.86, L.get("skill", 0.0) * .6 + .34 + n * .006); L.tough = 1.12 + s * .02; L.pace = 1.14; L.dishes = true
+	L.skill = minf(.86, L.get("skill", 0.0) * .6 + .3 + n * .006); L.tough = 1.12 + s * .02; L.pace = 1.14; L.dishes = true
 	if L.t in ["boss", "duel"]:
 		var a := {}
 		for i in 1 + int(s > 2): a[ADDS[(n * 5 + i * 7) % ADDS.size()].id] = 1
