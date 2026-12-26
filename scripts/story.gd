@@ -29,11 +29,18 @@ const S := {
 		[1, "寿星先动筷子！", { party = true, joy = 1 }],
 		[7, "……好久没这么热闹了。", { joy = 7 }],
 		[N, "那天晚上，谁也没有撑爆谁。", { all = true }]],
+	hot = [
+		[7, "加了这么多辣，你还撑得住？", {}],
+		[0, "嘴早就麻了，没感觉。", {}],
+		[7, "……我也是。再来一碗？", { joy = 7 }],
+		[0, "再来一碗！都来！", { enter = [1, 2, 3, 4, 5, 6, -1], party = true, joy = 0 }],
+		[N, "那一夜，整条街都在吸溜吸溜。", { all = true }]],
 }
 const PITCH := { 0: 1.15, 1: 1.45, 2: .72, 3: 1.0, 4: .92, 5: 1.3, 6: .8, 7: .62, -1: .9 }
 
 var m: Node
 var id := ""
+var again := false               # 从点心谱里点进来重看的
 var i := 0
 var then: Callable
 var card := false                # 演完了，正在亮结尾那张卡
@@ -50,11 +57,12 @@ var prop: Control
 
 func _init(main: Node) -> void: m = main
 
-func play(what: String, go: Callable) -> void:
-	id = what; then = go; i = -1; card = false; who.clear(); letter = 0; pot = false; lid = 0; dark = false; m.page("story"); m.street.show_as("story"); m.street.cast([]); m.street.party = false; Snd.music("story")
-	if id != "open": m.street.go(7.0 if id == "end" else float(id.substr(4)), true); for w in [0, S[id][0][0] if S[id][0][0] != 0 else S[id][1][0]]: _enter(w, true)
+func play(what: String, go: Callable, re := false) -> void:
+	id = what; again = re; then = go; i = -1; card = false; who.clear(); letter = 0; pot = false; lid = 0; dark = false; m.page("story"); m.street.show_as("story"); m.street.cast([]); m.street.party = false; Snd.music("story")
+	if id != "open": m.street.go(7.0 if _feast() else float(id.substr(4)), true); for w in [0, S[id][0][0] if S[id][0][0] != 0 else S[id][1][0]]: _enter(w, true)
 	_next()
 
+func _feast() -> bool: return id in ["end", "hot"] # 收尾是一大桌人的那两段
 func _line() -> Array: return S[id][i]
 func _at(w: int) -> Vector2: # 站位：自己在左，别人在右，后来的站后排
 	var V: Vector2 = m.full; var gy: float = m.street.gy; var p: bool = m.port(); var y := gy + (110.0 if not p else 210.0)
@@ -70,7 +78,11 @@ func _enter(w: int, now := false) -> void:
 	var v: BlobView = m.street.actor(w); m.street.folk.append(v); who[w] = v; v.set_meta("R", 118.0 if not m.port() else 104.0)
 	if who.size() > 2: v.set_meta("R", 74.0)
 	var to := _at(w); v.position = to; v.set_meta("hop", 1.0)
-	if not now: var t := v.create_tween(); t.tween_property(v, "position", to, .5).from(to + Vector2(m.full.x * (.7 if to.x > m.full.x / 2 else -.7), 0) if not pot else to + Vector2(m.full.x * .17, 30)).set_trans(Tween.TRANS_SINE)
+	if now: return
+	var t := v.create_tween()
+	if not pot: t.tween_property(v, "position", to, .5).from(to + Vector2(m.full.x * (.7 if to.x > m.full.x / 2 else -.7), 0)).set_trans(Tween.TRANS_SINE); return
+	var up := to + Vector2(m.full.x * .17, -40.0 if not m.port() else 40.0); v.z_index = 1 # 从笼里蹦出来：弓着身子窜高，翻一圈落到边上
+	t.tween_method(func(u: float): v.position = up.lerp(to, u) - Vector2(0, sin(u * PI) * 330 + 60 * (1 - u)); v.scale = Vector2.ONE * minf(1, .35 + u * 1.6); v.rotation = -TAU * smoothstep(.15, .95, u), 0.0, 1.0, .85); t.tween_callback(func(): v.rotation = 0; v.z_index = 0; v.set_meta("hop", 1.0); Snd.play("land"))
 
 func _next() -> void:
 	i += 1
@@ -160,20 +172,20 @@ func skip() -> void:
 
 func _finish() -> void: # 入伙和结局最后有一张卡；开场没有
 	if id == "open": _done(); return
-	card = true; if id == "end": m.street.party = true; Snd.music("party"); for w in [0, 7, 1, 2, 3, 4, 5, 6, -1]: if not who.has(w): _enter(w, true)
+	card = true; if _feast(): m.street.party = true; Snd.music("party"); for w in [0, 7, 1, 2, 3, 4, 5, 6, -1]: if not who.has(w): _enter(w, true)
 	for w in who: who[w].joy = 1.0
-	if id != "end": Snd.play("win")
+	if not _feast(): Snd.play("win")
 	show()
 
 func _done() -> void: m.street.party = false; m.street.cast([]); who.clear(); var go := then; id = ""; m.screen = ""; go.call()
 
 func _card() -> void:
 	var V: Vector2 = m.V; var p: bool = m.port(); var c := V / 2; var a: Button
-	if id == "end": # 完
+	if _feast(): # 完
 		m.shade_bg(.42)
-		var h := UI.label("大  团  圆", 170 if not p else 140, UI.YOLK); m.put(h, Vector2(c.x, V.y * (.2 if not p else .16))); m.pop_in(h)
-		m.put(UI.label("撑爆 %d 个    连爆最多 %d 个    接住 %d 炮    %d 颗星" % [Save.num("wins") + Save.num("pops"), Save.num("combo"), Save.num("catch"), Save.stars()], 44 if not p else 34), Vector2(c.x, V.y * (.2 if not p else .16) + 140)); m.put(UI.label("回到夜市，可以“加辣”再走一遍", 40, Color("ffd9a0")), Vector2(c.x, V.y * (.2 if not p else .16) + 206))
-		a = UI.btn("谢谢你来吃席", 56, UI.YOLK, _done); m.put(UI.label("《撑爆》  字体：站酷快乐体  引擎：Godot", 28, UI.PAPER), Vector2(c.x, V.y - 26))
+		var h := UI.label("大  团  圆" if id == "end" else "辣  遍  街", 170 if not p else 140, UI.YOLK); m.put(h, Vector2(c.x, V.y * (.2 if not p else .16))); m.pop_in(h)
+		m.put(UI.label("撑爆 %d 个    连爆最多 %d 个    接住 %d 炮    %d 颗星" % [Save.num("wins") + Save.num("pops"), Save.num("combo"), Save.num("catch"), Save.stars(id == "hot")], 44 if not p else 34), Vector2(c.x, V.y * (.2 if not p else .16) + 140)); m.put(UI.label("回到夜市，可以“加辣”再走一遍" if id == "end" else "皇冠归你了", 40, Color("ffd9a0")), Vector2(c.x, V.y * (.2 if not p else .16) + 206))
+		a = UI.btn("谢谢你来吃席" if not again else "回去", 56, UI.YOLK, _done); m.put(UI.label("《撑爆》  字体：站酷快乐体  引擎：Godot", 28, UI.PAPER), Vector2(c.x, V.y - 26))
 	else:
 		m.shade_bg(.8); var s := int(id.substr(4)); var w: int = Data.STREET[s].who; var ch: Dictionary = Data.CHARS[maxi(w, 0)]; var rays := Control.new(); rays.mouse_filter = Control.MOUSE_FILTER_IGNORE; m.root.add_child(rays); var o := Vector2(c.x, V.y * (.33 if not p else .34)); rays.position = o
 		rays.draw.connect(func(): for k in 14: rays.draw_colored_polygon(PackedVector2Array([Vector2.ZERO, Vector2.from_angle(TAU * k / 14) * 1100, Vector2.from_angle(TAU * (k + .5) / 14) * 1100]), Color(1, .75, .3, .13))); var t := rays.create_tween().set_loops(); t.tween_property(rays, "rotation", TAU, 40.0).from(0.0)
@@ -181,5 +193,5 @@ func _card() -> void:
 		var h := UI.label("%s入伙了！" % ch.name if w >= 0 else "影子跟上来了！", 104, UI.YOLK); m.put(h, Vector2(c.x, o.y + 235)); m.pop_in(h, .1)
 		if w >= 0: m.put(UI.label(ch.tip, 44), Vector2(c.x, o.y + 325)); m.put(UI.label("绝活 %s：%s" % [ch.ult, ch.ultt], 44, Color("ffd9a0")), Vector2(c.x, o.y + 388))
 		else: m.put(UI.label("白团子多了一样花色：影子", 44), Vector2(c.x, o.y + 325)); m.put(UI.label("去点心谱里换上", 40, Color("ffd9a0")), Vector2(c.x, o.y + 388))
-		a = UI.btn("走，下一摊", 56, UI.YOLK, _done)
+		a = UI.btn("走，下一摊" if not again else "回去", 56, UI.YOLK, _done)
 	a.custom_minimum_size = Vector2(400, 124); m.put(a, Vector2(c.x, V.y - (104 if not p else 200))); m.root.set_meta("main", a)

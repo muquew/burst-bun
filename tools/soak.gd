@@ -10,6 +10,7 @@ func until(f: Callable, cap := 60 * 400) -> bool:
 	return false
 func go() -> void:
 	var a := OS.get_cmdline_user_args(); S = root.get_node("/root/Save"); S.disk = false; S.d = S.fresh(); S.d.seen["learn"] = true; S.d.seen["open"] = true
+	if a[0] in ["nav", "abuse"]: for k in 7: S.d.seen["join%d" % k] = true; S.d.seen["end"] = true
 	m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame
 	match a[0]:
 		"street": # 从第几摊打到第几摊，看每关要几次。street 水平 从 到 [hot]。剧情也照常点过去
@@ -76,7 +77,8 @@ func go() -> void:
 				var o := { move = Vector2.ZERO, aim = f.pos - b.pos, hold = false }
 				match L.step:
 					0: if m.stage.marks.size(): o.move = (m.stage.marks[0] - b.pos).normalized()
-					1, 5: o.hold = b.charge < .8
+					1, 6: o.hold = b.charge < .8
+					5: o.hold = b.charge < 1.0
 					2: for d in s.doughs: if not d.hot: o.move = (d.pos - b.pos).normalized()
 					3:
 						var d := Brain._incoming(s, b); o.hold = b.charge >= 0 and b.charge < .95 or d != null and Brain._eta(b, d) < .1
@@ -133,6 +135,9 @@ func go() -> void:
 				m.story.play(id, m.market); m._resize(); m.story.tap(); m._resize(); m.story.skip(); m._resize(); await create_timer(.2).timeout
 				if m.screen == "story": m.story._done()
 				ok.append(["剧情 %s 转屏、跳过" % id, m.screen == "market"])
+			S.d.seen.erase("join2"); m.market(); ok.append(["戏没看完就关掉，回来会补上", m.screen == "story" and m.story.id == "join2"]); m.story.skip(); m.story._done(); ok.append(["补完接着走", m.screen == "market"])
+			S.d.run = { seed = 5, who = 0, n = 4, picks = 5, adds = ["chili", "fire"], taken = {}, day = "", pick = false, lost = 1 }; m.pages.day = ""; m.pages.fight(); m.skip = true; await until(func(): return m.stage.state == "fight", 600); m._pause(); (m.pause_box.get_children().filter(func(q): return q is Button and q.text == "认输")[0]).pressed.emit(); await create_timer(2.5).timeout
+			ok.append(["流水席中途认输，照样被吃掉一样", m.screen == "result" and S.d.run.adds == ["chili"] and S.d.run.taken.has("fire")])
 			for x in ok: print("过  " if x[1] else "没过 ", x[0])
 	quit()
 

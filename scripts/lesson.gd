@@ -1,6 +1,6 @@
 class_name Lesson
 extends RefCounted
-# 边玩边学：走、打、捡、接、憋、撑爆。每一步都要真做到才往下走，做错了就再来，不会输。
+# 边玩边学：走、打、捡、接、吐、绝活、撑爆。每一步都要真做到才往下走，做错了就再来，不会输。
 
 class Dummy extends Brain: # 陪练：站着，或者隔一会儿慢慢吐一炮
 	var lob := false
@@ -28,8 +28,8 @@ func _touch() -> bool: return m.ctl.touch_used or DisplayServer.is_touchscreen_a
 
 func _text() -> Array:
 	var t := _touch(); var l := "右" if Save.d.swap else "左"; var r := "左" if Save.d.swap else "右"
-	return [["%s手按住屏幕，拖着走进圈里" % l if t else "按 WASD 走进圈里", 3], ["%s手按住憋气，松手开炮" % r if t else "按住鼠标憋气，松开就打", 2], ["打出去的是你身上的肉，捡回来", 4],
-		["光圈缩到身上那一下按住，接住他的炮", 2], ["你要爆了！快开炮，把肉吐出去", 1], ["他快撑爆了，送他一炮", 1]][step]
+	return [["%s手按住屏幕，拖着走进圈里" % l if t else "按 WASD 走进圈里", 3], ["%s手按住鼓劲，松手开炮" % r if t else "按住鼠标鼓劲，松开就打", 2], ["打出去的是你身上的肉，捡回来", 4],
+		["光圈缩到身上那一下按住，接住他的炮", 2], ["你要爆了！快开炮，把肉吐出去", 1], ["火候条满了！鼓到底再松手，放绝活", 1], ["他快撑爆了，送他一炮", 1]][step]
 
 func _go(k: int) -> void:
 	step = k; n = 0; rest = 0; gone.clear(); var s: Sim = m.stage.sim; var a := s.blobs[0]; var b := s.blobs[1]; m.stage.marks.clear(); foe.lob = false; b.limit = b.ch.limit
@@ -38,17 +38,22 @@ func _go(k: int) -> void:
 		2: a.m = minf(a.m, 62)
 		3: foe.lob = true; foe.gap = 1.6; a.window = .24
 		4: a.m = a.limit + 3; a.hold_t = 2.6; b.m = minf(b.m, 80)
-		5: s.doughs.assign(s.doughs.filter(func(d): return not d.hot)); a.m = minf(a.m, 110); b.over = 0.0; b.m = b.limit * .93; b.pos = s.P(1180, 450) if not s.portrait else Vector2(450, 420)
+		5:
+			a.m = 100; a.heat = 1.0; b.m = 60; for i in 7: s.add_dough(a.pos + Vector2.from_angle(TAU * i / 7) * 210, 6.0, 300.0)
+		6: a.heat = 0.0; s.doughs.assign(s.doughs.filter(func(d): return not d.hot)); a.m = minf(a.m, 110); b.over = 0.0; b.m = b.limit * .93; b.pos = s.P(1180, 450) if not s.portrait else Vector2(450, 420)
 	var t := _text(); m.hud.task = { s = t[0], n = 0, need = t[1] }
 
 func event(e: Dictionary) -> void: # 舞台把每件事都告诉我一声
 	match step:
-		1: if e.k == "hit" and e.b == 1 and e.by == 0: _tick() if e.m > 9 else m.stage.fx.say(m.stage.sim.blobs[1].pos - Vector2(0, 130), "憋久一点！", Color("ffd84d"), 46)
+		1: if e.k == "hit" and e.b == 1 and e.by == 0: _tick() if e.m > 9 else m.stage.fx.say(m.stage.sim.blobs[1].pos - Vector2(0, 130), "鼓久一点！", Color("ffd84d"), 46)
 		2: if e.k == "eat" and e.b == 0: _tick()
 		3:
 			if e.k == "catch" and e.b == 0: _tick()
 			elif e.k == "hit" and e.b == 0: m.stage.fx.say(m.stage.sim.blobs[0].pos - Vector2(0, 130), "再等等，别按太早", Color("ffd84d"), 42)
 		4: if e.k == "saved" and e.b == 0: _tick()
+		5:
+			if e.k == "ult" and e.b == 0: _tick(); rest = 2.2
+			elif e.k == "shoot" and e.b == 0 and n == 0: m.stage.fx.say(m.stage.sim.blobs[0].pos - Vector2(0, 130), "鼓到底再松！", Color("ffd84d"), 46)
 
 func _tick() -> void:
 	n += 1; m.hud.task.n = n; Snd.play("full", 1.0 + n * .12)
@@ -66,10 +71,11 @@ func tick(dt: float) -> void:
 		0:
 			for i in range(m.stage.marks.size() - 1, -1, -1): if a.pos.distance_to(m.stage.marks[i]) < 66 + a.r() * .4: m.stage.marks.remove_at(i); _tick()
 		2: if s.doughs.filter(func(d): return not d.hot).size() < 3: s.add_dough(s.P(s.rng.randf_range(300, 900), s.rng.randf_range(180, 720)) if not s.portrait else Vector2(s.rng.randf_range(180, 720), s.rng.randf_range(700, 1300)), 8.0, 500.0)
-		3, 5: if a.m > 135: a.m -= dt * 40
-	if step != 5 and b.m > 112: b.m = minf(b.m - dt * 60, 130) # 没教到最后一步，先不许他爆
-	if step == 1 or step == 5: if a.m < 45: a.m += dt * 12
-	if step == 5 and b.fat < .85: b.m += dt * 10
+		3, 5, 6: if a.m > 135: a.m -= dt * 40
+	if step == 5: a.heat = 1.0 if n == 0 else a.heat
+	if step != 6 and b.m > 112: b.m = minf(b.m - dt * 60, 130) # 没教到最后一步，先不许他爆
+	if step in [1, 5, 6]: if a.m < 45: a.m += dt * 12
+	if step == 6 and b.fat < .85: b.m += dt * 10
 
 func over(w: int) -> bool: # 撑爆他就毕业；自己爆了就从这一步重来
 	if w == 0 and step >= 4: return true

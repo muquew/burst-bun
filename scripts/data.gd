@@ -101,7 +101,9 @@ const RULE := { fat = "开局就胖", big = "他大一圈", glass = "皮都特�
 
 static func node_name(L: Dictionary, me := 0) -> String:
 	if not L.t in ["duel", "boss"]: return KIND[L.t]
-	return (CHARS[L.who].name if L.who >= 0 else "影子" + CHARS[me].name) + ("掌柜" if L.t == "boss" else "")
+	return (rival(L.who, me) if L.who >= 0 else "影子" + CHARS[me].name) + ("掌柜" if L.t == "boss" else "")
+
+static func rival(who: int, me: int) -> String: return ("隔壁" if who == me else "") + (CHARS[who].name.trim_prefix("白") if who == me else CHARS[who].name) # 同一种点心撞上了
 
 static func goal(id: String) -> String:
 	var a := id.split(":"); var v := a[1] if a.size() > 1 else ""
@@ -166,6 +168,11 @@ static var FEATS: Array = [
 	{ hat = "lantern", name = "灯笼", tip = "吃过 3 天今日席", key = "days", need = 3 },
 	{ hat = "cracker", name = "鞭炮", tip = "和朋友对打 5 场", key = "duo", need = 5 },
 	{ hat = "scallion", name = "一根葱", tip = "八个角色都赢过", key = "cast", need = 8 },
+	{ hat = "tanghulu", name = "糖葫芦", tip = "夜市拿到 24 颗星", key = "stars", need = 24 },
+	{ hat = "mill", name = "风车", tip = "夜市拿到 48 颗星", key = "stars", need = 48 },
+	{ hat = "horns", name = "龙角", tip = "夜市拿到 72 颗星", key = "stars", need = 72 },
+	{ hat = "halo", name = "满天星", tip = "夜市 96 颗星全拿", key = "stars", need = 96 },
+	{ hat = "wok", name = "铁锅", tip = "一起扛到第 8 波", key = "coop", need = 8 },
 	{ hat = "tiger", name = "虎头帽", tip = "走完一条街", key = "ladder", need = 8 },
 	{ hat = "crown", name = "皇冠", tip = "加辣走完一条街", key = "hot", need = 8 },
 ]

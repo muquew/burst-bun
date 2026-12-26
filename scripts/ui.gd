@@ -79,6 +79,7 @@ static func _icon(n: Control, k: String, c: Vector2, r: float) -> void:
 			n.draw_circle(c, r * .37, a, true, -1, true); n.draw_circle(c, r * .16, PAPER, true, -1, true)
 		"hat": n.draw_colored_polygon(PackedVector2Array([c + Vector2(-.42, .3) * r, c + Vector2(-.48, -.22) * r, c + Vector2(-.2, .0) * r, c + Vector2(0, -.42) * r, c + Vector2(.2, .0) * r, c + Vector2(.48, -.22) * r, c + Vector2(.42, .3) * r]), a); n.draw_rect(Rect2(c + Vector2(-.42, .36) * r, Vector2(.84, .1) * r), a)
 		"book": n.draw_rect(Rect2(c + Vector2(-.42, -.4) * r, Vector2(.84, .8) * r), a); n.draw_rect(Rect2(c + Vector2(-.33, -.31) * r, Vector2(.66, .62) * r), PAPER); n.draw_circle(c + Vector2(0, .02) * r, r * .22, a, true, -1, true); n.draw_circle(c + Vector2(0, .02) * r, r * .14, YOLK, true, -1, true)
+		"tale": n.draw_style_box(_pill(a), Rect2(c + Vector2(-.44, -.36) * r, Vector2(.88, .58) * r)); n.draw_colored_polygon(PackedVector2Array([c + Vector2(-.2, .16) * r, c + Vector2(.08, .16) * r, c + Vector2(-.22, .46) * r]), a); for j in 3: n.draw_circle(c + Vector2((j - 1) * .22, -.07) * r, r * .075, PAPER, true, -1, true)
 		"skip":
 			for s in [-.32, .06]: n.draw_polyline(PackedVector2Array([c + Vector2(s, -.32) * r, c + Vector2(s + .3, 0) * r, c + Vector2(s, .32) * r]), a, w * 1.3, true)
 		"right": n.draw_polyline(PackedVector2Array([c + Vector2(-.16, -.36) * r, c + Vector2(.2, 0) * r, c + Vector2(-.16, .36) * r]), a, w * 1.5, true)

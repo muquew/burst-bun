@@ -47,7 +47,7 @@ func _ready() -> void:
 		var S: Dictionary = Data.STREET[i]; var n := Control.new(); var a := Control.new(); var b := Control.new(); var v := BlobView.new().init(Data.CHARS[S.who] if S.who >= 0 else Data.twin(Data.CHARS[0], Color("2a1a3a"), .72))
 		for q in [n, a, b]: q.mouse_filter = MOUSE_FILTER_IGNORE
 		n.add_child(a); n.add_child(v); n.add_child(b); row.add_child(n); v.position = Vector2(0, -196); v.rd = 62; v.aim = Vector2(0, .3)
-		a.draw.connect(_back.bind(a, i)); b.material = Ink.lay; b.draw.connect(func(): b.draw_texture_rect_region(sheet.get_texture(), Rect2(-FO, FC), Rect2(Vector2(i % 4, i / 4) * Vector2(Vector2i(FC * FZ)), FC * FZ)))
+		a.draw.connect(_back.bind(a, i)); b.material = Ink.lay; b.draw.connect(func(): var top := Vector2(0, 81 if kind == "title" else 0); b.draw_texture_rect_region(sheet.get_texture(), Rect2(top - FO, FC - top), Rect2(Vector2(i % 4, i / 4) * Vector2(Vector2i(FC * FZ)) + top * FZ, (FC - top) * FZ))) # 标题页不画招牌，免得跟大字打架
 		var f := Control.new(); f.mouse_filter = MOUSE_FILTER_IGNORE; f.position = Vector2(i % 4, i / 4) * Vector2(Vector2i(FC * FZ)) + FO * FZ; f.scale = Vector2(FZ, FZ); f.draw.connect(_front.bind(f, i)); sheet.add_child(f); stalls.append({ node = n, back = a, front = b, keeper = v })
 
 func lay(sz: Vector2) -> void: # 按屏幕大小摆一遍
@@ -62,6 +62,7 @@ func _spot() -> void:
 		_: k = 1.05 if wide else 1.45; gy = size.y * .72
 	for i in 8: stalls[i].node.position = Vector2(size.x / 2 + i * gap, gy); stalls[i].node.scale = Vector2(k, k)
 	for n in [far, stars, roofs, ground, glow]: n.queue_redraw()
+	for q in stalls: q.front.queue_redraw()
 	if kind == "title" and folk.size(): seats()
 	_step(0)
 

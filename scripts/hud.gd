@@ -23,7 +23,7 @@ var base := Control.new()
 var bars := Control.new()
 var nums := Control.new()
 const TIPS := { hit = ["打中他，他就胖。胖到撑不住就爆", 5], fat = ["你快撑了！多开几炮减减肥", 4], over = ["一秒内把肉吐出去，还能憋回来！", 3], empty = ["没肉了，去地上捡点吃", 4], catch = ["嘴里含着他的炮，松手还给他！", 4],
-	heat = ["火候满了！憋到底再松手，放绝活", 6], wave = ["喂胖它们。挤在一起时能一串全爆", 5], serve = ["把面团吐进盘子里，装满就上菜", 5], ball = ["用炮顶、用身子撞，把丸子送进他的碗", 5], dish = ["地上的小碟，踩到就归你", 4], split = ["裂开了！把小的也撑爆", 4], revive = ["他还有一条命，更凶了", 4] }
+	heat = ["火候满了！鼓到底再松手，放绝活", 6], wave = ["喂胖它们。挤在一起时能一串全爆", 5], serve = ["把面团吐进盘子里，装满就上菜", 5], ball = ["用炮顶、用身子撞，把丸子送进他的碗", 5], dish = ["地上的小碟，踩到就归你", 4], split = ["裂开了！把小的也撑爆", 4], revive = ["他还有一条命，更凶了", 4] }
 var tip := Control.new()       # 冒出来的提示，靠整体透明度淡掉
 var kb := 0
 var kn := 0
@@ -87,11 +87,11 @@ func _base() -> void:
 	var g := _goal()
 	if not g.is_empty(): # 右上角：这一场的进度。一起扛时放中间
 		var mid := count > 1; var z := 50; var w: float = maxf(UI.font.get_string_size(g[0], HORIZONTAL_ALIGNMENT_LEFT, -1, z).x, 210) + 60; var x := v.x - 26 - w if not mid else v.x / 2 - w / 2; var y := 6.0 if not mid else 124.0 if not port else v.y / 2 - 40; var plate := StyleBoxFlat.new(); plate.bg_color = Color(.16, .05, .04, .62); plate.set_corner_radius_all(22)
-		if mid and port: x = 10
+		if mid and port: base.draw_style_box(plate, Rect2(10, v.y / 2 - 28, 150, 56)); UI.text(base, Vector2(85, v.y / 2 + 13), g[0], 34, UI.YOLK)
 		if not mid or not port: base.draw_style_box(plate, Rect2(x, y, w, 122.0 if g[1] != "" or g[3] > 0 else 76.0)); UI.text(base, Vector2(x + w / 2, y + 54), g[0], z, UI.YOLK); UI.text(base, Vector2(x + w / 2, y + 104), g[1], 32, UI.PAPER)
 		for k in g[3]: _heart(base, Vector2(x + w / 2 + (k - (g[3] - 1) * .5) * 50, y + 92), 19, k < g[2])
 	for i in count: # 配料排在体重条下面，叠了几层就标几
-		var x := (44.0 if i == 0 else v.x - 44.0) if not port else (36.0 if i == 0 else v.x - 36.0); var y := 130.0 if not port else 178.0; var s := 1.0 if i == 0 else -1.0; var k := 0
+		var x := (44.0 if i == 0 else v.x - 44.0) if not port else (36.0 if i == 0 else v.x - 36.0); var y := 162.0 if not port else 214.0; var s := 1.0 if i == 0 else -1.0; var k := 0
 		for id in adds[i]:
 			var p := Vector2(x + s * (22 + (k % 7) * 50), y + (k / 7) * 52); Art.add(base, id, p, 21)
 			if adds[i][id] > 1: UI.text(base, p + Vector2(17, 24), str(adds[i][id]), 26, UI.YOLK)
@@ -132,4 +132,8 @@ func _nums() -> void:
 	if touch_help > 0 and ctl.touches.is_empty(): for s in _spots(): UI.text(nums, s[0] + Vector2(0, 20), s[1], 58, Color.WHITE, 0, 0)
 
 func _tip() -> void:
-	var v := size; var y := 226.0 if v.y > v.x else v.y - 60 if stage.mode != "serve" else v.y * .56; var sz := 46; var w := UI.font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x + 80; tip.draw_style_box(UI.box(UI.PAPER, 30, 5), Rect2(v.x / 2 - w / 2, y - 56, w, 84)); tip.draw_string(UI.font, Vector2(v.x / 2 - w / 2 + 40, y), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, UI.INK)
+	var v := size; var both := duo and v.y > v.x; var y := v.y - 190.0 if both else (226.0 if (adds[0].size() + adds[1].size() == 0) else 330.0) if v.y > v.x else v.y - 60 if stage.mode != "serve" else v.y * .56; var sz := 46; var w := UI.font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x + 80; 
+	for i in 2 if both else 1: # 面对面坐，两头各写一遍
+		if i: tip.draw_set_transform_matrix(Transform2D(PI, v))
+		tip.draw_style_box(UI.box(UI.PAPER, 30, 5), Rect2(v.x / 2 - w / 2, y - 56, w, 84)); tip.draw_string(UI.font, Vector2(v.x / 2 - w / 2 + 40, y), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, UI.INK)
+	tip.draw_set_transform(Vector2.ZERO)

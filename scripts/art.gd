@@ -59,6 +59,25 @@ static func hat(n: CanvasItem, id: String, R: float, t: float, face := Vector2.Z
 		"scallion":
 			for i in 3: var tip := o + Vector2((i - 1) * .26 + sw * .06, -.78 + absf(i - 1) * .14) * R; var b := o + Vector2((i - 1) * .05, 0) * R; n.draw_line(b, tip, INK, .13 * R); n.draw_line(b, tip, Color("4fa33a").lightened(.12 * i), .075 * R)
 			n.draw_line(o + Vector2(0, .08) * R, o + Vector2(0, -.26) * R, INK, .2 * R); n.draw_line(o + Vector2(0, .06) * R, o + Vector2(0, -.25) * R, Color("f6ffe8"), .13 * R)
+		"tanghulu":
+			n.draw_line(o + Vector2(.02, .1) * R, o + Vector2(.26, -1.14) * R, INK, w * 2.6); n.draw_line(o + Vector2(.02, .1) * R, o + Vector2(.255, -1.11) * R, Color("e6bd78"), w * 1.3)
+			for k in 3: var c := o + Vector2(.075 + k * .06, -.24 - k * .31) * R; n.draw_circle(c, .19 * R + w, INK, true, -1, true); n.draw_circle(c, .19 * R, Color("e2202c"), true, -1, true); n.draw_circle(c + Vector2(-.06, -.07) * R, .05 * R, Color(1, 1, 1, .85), true, -1, true)
+		"mill": # 纸风车
+			var c := o + Vector2(0, -.62) * R; n.draw_line(o + Vector2(0, .08) * R, c, INK, w * 2.6); n.draw_line(o + Vector2(0, .06) * R, c, Color("e6bd78"), w * 1.3)
+			for k in 4: var u := Vector2.from_angle(k * PI / 2 + .3); var v := u.orthogonal(); _poly(n, [Vector2.ZERO, u * .46, u * .4 - v * .24, -v * .06], c, R, [Color("ff4f5e"), Color("ffc62e"), Color("49b6e8"), Color("7cc14a")][k])
+			n.draw_circle(c, .07 * R + w * .6, INK, true, -1, true); n.draw_circle(c, .07 * R, Color("fff3dc"), true, -1, true)
+		"horns": # 龙角
+			for s in [-1, 1]: _poly(n, [Vector2(s * .2, .1), Vector2(s * .3, -.24), Vector2(s * .2, -.5), Vector2(s * .38, -.36), Vector2(s * .52, -.78), Vector2(s * .56, -.36), Vector2(s * .74, -.44), Vector2(s * .54, -.12), Vector2(s * .44, .16)], o, R, Color("ffc62e")); n.draw_line(o + Vector2(s * .37, -.02) * R, o + Vector2(s * .48, -.5) * R, Color("fff0a8"), w * .9, true)
+		"halo": # 头顶一圈星星
+			_e(n, o + Vector2(0, -.26) * R, Vector2(.72, .2) * R + Vector2.ONE * w, INK); _e(n, o + Vector2(0, -.26) * R, Vector2(.72, .2) * R, Color("ffc62e")); _e(n, o + Vector2(0, -.26) * R, Vector2(.6, .12) * R + Vector2.ONE * w * .4, INK); _e(n, o + Vector2(0, -.26) * R, Vector2(.6, .12) * R, Color("6a3a8a"))
+			for q in [[-.66, -.3, .15], [-.36, -.46, .12], [.36, -.46, .12], [.66, -.3, .15], [0, -.14, .21]]:
+				var st := []
+				for i in 10: st.append(Vector2.from_angle(-PI / 2 + PI * i / 5) * (q[2] if i % 2 == 0 else q[2] * .5))
+				_poly(n, st, o + Vector2(q[0], q[1]) * R, R, Color("ffe36a"))
+		"wok":
+			for s in [-1, 1]: n.draw_arc(o + Vector2(s * .74, .0) * R, .12 * R, 0, TAU, 20, INK, w * 2.2, true)
+			var p: Array = [Vector2(-.78, .06)]; for i in 13: var a := PI + PI * i / 12.0; p.append(Vector2(cos(a) * .7, sin(a) * .46))
+			p.append(Vector2(.78, .06)); _poly(n, p, o, R, Color("5a5560")); n.draw_arc(o, .44 * R, PI * 1.15, PI * 1.42, 12, Color(1, 1, 1, .35), w * 1.6, true); n.draw_line(o + Vector2(-.78, .06) * R, o + Vector2(.78, .06) * R, INK, w * 2.2)
 		"tiger":
 			for k in [-1, 1]: n.draw_circle(o + Vector2(k * .46, .02) * R, .17 * R + w, INK, true, -1, true); n.draw_circle(o + Vector2(k * .46, .02) * R, .17 * R, Color("ffa01f"), true, -1, true); n.draw_circle(o + Vector2(k * .46, .02) * R, .08 * R, Color("fff3dc"), true, -1, true)
 			var p := []; for i in 15: var a := lerpf(-PI * .9, -PI * .1, i / 14.0); p.append(Vector2(cos(a) * .84, sin(a) * .98))

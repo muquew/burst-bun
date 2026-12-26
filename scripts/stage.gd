@@ -206,6 +206,13 @@ func _buzz(ms: int, amp: float) -> void: # 只有真人在玩才震
 	Input.vibrate_handheld(ms, amp)
 	for d in Input.get_connected_joypads(): Input.start_joy_vibration(d, amp * .5, amp, ms / 1000.0)
 
+func facing() -> bool: return sim.portrait and brains[1] == null and brains[0] == null and sim.blobs.size() > 1
+
+func _call_out(a: String, b: String, sz: int, life: float) -> void: # 正中间的大字。面对面坐时对面那句倒过来写
+	var col := func(s: String) -> Color: return Color("ffd84d") if s != "被进了" else Color("ff8a6a")
+	if not facing(): fx.say(sim.size * .5 - Vector2(0, 40), a, col.call(a), sz, life); return
+	fx.say(sim.size * .5 + Vector2(0, 170), a, col.call(a), sz, life); fx.say(sim.size * .5 - Vector2(0, 170), b, col.call(b), sz, life, true)
+
 func _snd(n: String, pitch := 1.0, vol := 0.0) -> void:
 	if not quiet: Snd.play(n, pitch, vol)
 
@@ -271,7 +278,7 @@ func _events() -> void:
 			"angry": _snd("angry"); shake = 14; fx.say(e.pos, "不等了！", Color("ff5a3d"), 56, 1.0); stats.miss += 1
 			"knock": if e.m > .4: _snd("knock", randf_range(.9, 1.1) - minf(.25, e.m * .01), -4); fx.ring(e.pos, 10, 50 + e.m * 3, Color(1, .95, .85, .8), .22, 8)
 			"goal":
-				_snd("cheer"); _snd("goal"); shake = 26; zoom = .1; focus = e.pos; stop = .08; crowd.cheer(1.5); fx.say(sim.size * .5 - Vector2(0, 40), "进了！" if e.by == 0 or brains[1] == null else "被进了", Color("ffd84d") if e.by == 0 or brains[1] == null else Color("ff8a6a"), 150, 1.3); fx.ring(e.pos, 40, 400, Color("ffd84d"), .6, 30)
+				_snd("cheer"); _snd("goal"); shake = 26; zoom = .1; focus = e.pos; stop = .08; crowd.cheer(1.5); _call_out("进了！" if e.by == 0 or not facing() and brains[1] == null else "被进了", "进了！" if e.by == 1 else "被进了", 150, 1.3); fx.ring(e.pos, 40, 400, Color("ffd84d"), .6, 30)
 				for i in 40: fx.p(e.pos, Vector2.from_angle(randf() * TAU) * randf_range(200, 1100), randf_range(9, 18), [Color("ffd84d"), Color("ff6a3d"), Color("8fe3ff"), Color("9be37a")][i % 4], 1.2, 1, 300)
 				if e.by == 1: stats.against += 1
 			"dish": hint.emit("dish"); _snd("land", 1.5); fx.ring(e.pos, 20, 110, Color("fff3dc"), .35, 10)

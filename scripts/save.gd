@@ -54,9 +54,9 @@ func open(s: int, k: int) -> bool: # 前一关过了才开
 func reached() -> int: # 收服了几个摊位
 	for i in 8: if int(d.map.get("%d-3" % i, 0)) == 0: return i
 	return 8
-func stars() -> int:
-	var n := 0
-	for k in d.map: n += count(d.map[k])
+func stars(hot := false) -> int:
+	var n := 0; var b: Dictionary = d.hot if hot else d.map
+	for k in b: n += count(b[k])
 	return n
 func at() -> Vector2i: var a: PackedStringArray = d.at.split("-"); return Vector2i(int(a[0]), int(a[1]))
 
@@ -73,6 +73,8 @@ func top(k: String, v: int) -> void: d.n[k] = maxi(int(d.n.get(k, 0)), v)
 func num(k: String) -> int:
 	match k:
 		"ladder": return reached()
+		"stars": return stars()
+		"coop": return d.coop
 		"cast": return d.cast.size()
 		"hot": return range(8).filter(func(i): return int(d.hot.get("%d-3" % i, 0)) > 0).size()
 	return int(d.n.get(k, 0))

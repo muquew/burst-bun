@@ -8,7 +8,7 @@ static var mat: ShaderMaterial
 static var noise: ImageTexture      # 随机格子，别的着色器查它，不用自己一遍遍算
 static var sheet: SubViewport       # 行头和头顶的叶子，开场画一次，之后只贴图
 static var lay: CanvasItemMaterial  # 贴 SubViewport 里画好的图要用它，不然边上发黑
-const HATS := ["qingtuan", "shoutao", "liulian", "takoyaki", "tangyuan", "chef", "flower", "shades", "band", "scarf", "duck", "balloon", "lid", "ingot", "lantern", "cracker", "scallion", "tiger", "crown"]
+const HATS := ["qingtuan", "shoutao", "liulian", "takoyaki", "tangyuan", "chef", "flower", "shades", "band", "scarf", "duck", "balloon", "lid", "ingot", "lantern", "cracker", "scallion", "tiger", "crown", "tanghulu", "mill", "horns", "halo", "wok"]
 const HR := 96.0                    # 图上一个团子的半径
 const HC := Vector2(264, 356)       # 一格多大，头心在 (132, 236)
 const HO := Vector2(132, 236)
@@ -20,7 +20,7 @@ static func setup(host: Node) -> void:
 		var g := RandomNumberGenerator.new(); g.seed = 7; var q := PackedInt32Array(); q.resize(16384)
 		for i in 16384: q[i] = g.randi()
 		noise = ImageTexture.create_from_image(Image.create_from_data(256, 256, false, Image.FORMAT_R8, q.to_byte_array()))
-	sheet = SubViewport.new(); sheet.size = Vector2i(int(HC.x) * 7, int(HC.y) * 3); sheet.transparent_bg = true; sheet.disable_3d = true; sheet.render_target_update_mode = SubViewport.UPDATE_ONCE; host.add_child(sheet)
+	sheet = SubViewport.new(); sheet.size = Vector2i(int(HC.x) * 7, int(HC.y) * 4); sheet.transparent_bg = true; sheet.disable_3d = true; sheet.render_target_update_mode = SubViewport.UPDATE_ONCE; host.add_child(sheet)
 	for i in HATS.size():
 		var n := Node2D.new(); n.position = Vector2(i % 7, i / 7) * HC + HO; sheet.add_child(n); var id: String = HATS[i]; n.draw.connect(func(): if i < 5: Art.head(n, id, HR) else: Art.hat(n, id, HR, 0.0))
 

@@ -83,7 +83,7 @@ func _feet() -> void:
 func _cap() -> void: # 头上长的和戴的，都是现成的图
 	var sw := sin(time * 2.4)
 	if Ink.HATS.find(ch.id) >= 0: Ink.hat(cap, ch.id, rd, sw * .03 if ch.id == "takoyaki" else 0.0)
-	if hat != "": Ink.hat(cap, hat, rd, 0.0 if hat in ["shades", "band", "scarf", "tiger"] else sw * (.05 if hat == "balloon" else .02), Vector2(aim.x * .30, aim.y * .22 - .03) * rd if hat == "shades" else Vector2.ZERO)
+	if hat != "": Ink.hat(cap, hat, rd, 0.0 if hat in ["shades", "band", "scarf", "tiger"] else sw * (.05 if hat in ["balloon", "tanghulu"] else .02), Vector2(aim.x * .30, aim.y * .22 - .03) * rd if hat == "shades" else Vector2.ZERO)
 
 func _face() -> void:
 	var n := face; var R := rd; var o := Vector2(aim.x * .30, aim.y * .22 - .03) * R; var turn := 1.0 - absf(aim.x) * .16

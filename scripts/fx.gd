@@ -23,12 +23,12 @@ func burst_dots(pos: Vector2, dir: Vector2, n: int, sp: float, c: Color, spread 
 
 func ring(pos: Vector2, r0: float, r1: float, c: Color, life := .4, w := 10.0) -> void: rings.append([pos, r0, r1, c, life, life, w])
 
-func say(pos: Vector2, s: String, c: Color, sz := 40, life := .9) -> void:
-	if not s.begins_with("+"): # 几句话挤在一处时往上摞，别互相压着
+func say(pos: Vector2, s: String, c: Color, sz := 40, life := .9, flip := false) -> void:
+	if not s.begins_with("+") and not flip: # 几句话挤在一处时往上摞，别互相压着
 		for i in range(texts.size() - 1, -1, -1):
 			var q: Array = texts[i]
 			if not q[1].begins_with("+") and absf(q[0].x - pos.x) < 190 and absf(q[0].y - pos.y) < 52: pos.y = q[0].y - 54 if q[0].y > 170 else q[0].y + 54
-	var ww := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x * sz / 48.0; var w := ww * .5 + 20; texts.append([Vector2(clampf(pos.x, w, size.x - w), clampf(pos.y, sz + 50.0 * life, size.y - 20)), s, c, sz, life, life, ww])
+	var ww := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 48).x * sz / 48.0; var w := ww * .5 + 20; texts.append([Vector2(clampf(pos.x, w, size.x - w), clampf(pos.y, sz + 50.0 * life, size.y - 20)), s, c, sz, life, life, ww, flip])
 
 func splat(pos: Vector2, r: float, c: Color) -> void:
 	splats.append([pos, r, c, randi() % 250])
@@ -59,7 +59,7 @@ func tick(dt: float) -> void:
 	parts = k; k = []
 	for a in rings: a[4] -= dt; if a[4] > 0: k.append(a)
 	rings = k; k = []
-	for a in texts: a[4] -= dt; a[0].y -= 60 * dt; if a[4] > 0: k.append(a)
+	for a in texts: a[4] -= dt; a[0].y -= 60 * dt * (-1 if a[7] else 1); if a[4] > 0: k.append(a)
 	texts = k
 	for e in eyes: # 眼珠：弹两下再滚走
 		e[4] += 1500 * dt; e[3] -= e[4] * dt; 
@@ -88,7 +88,7 @@ static func size_for(sz: float) -> int: return 48 if sz <= 60 else 120
 func _draw() -> void:
 	for a in texts:
 		var t: float = a[4] / a[5]; var z := size_for(a[3]); var s: float = a[3] * (1.0 + .5 * maxf(0, t - .8) * 5) / z; var w: float = a[6] / a[3] * z; var al := minf(1, t * 3)
-		draw_set_transform(a[0], 0, Vector2(s, s)); var q := Vector2(-w * .5, 0); draw_string_outline(font, q, a[1], HORIZONTAL_ALIGNMENT_LEFT, -1, z, int(z * .28), Color(.2, .05, .04, al)); draw_string(font, q, a[1], HORIZONTAL_ALIGNMENT_LEFT, -1, z, Color(a[2], al))
+		draw_set_transform(a[0], PI if a[7] else 0.0, Vector2(s, s)); var q := Vector2(-w * .5, 0); draw_string_outline(font, q, a[1], HORIZONTAL_ALIGNMENT_LEFT, -1, z, int(z * .28), Color(.2, .05, .04, al)); draw_string(font, q, a[1], HORIZONTAL_ALIGNMENT_LEFT, -1, z, Color(a[2], al))
 	draw_set_transform(Vector2.ZERO)
 	if warm > 0: # 亮相时先把会用到的字描好，免得炸开那一下才描
 		warm -= 1
