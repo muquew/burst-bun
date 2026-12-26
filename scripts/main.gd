@@ -14,7 +14,9 @@ var round_no := 0
 var chars := [0, 1]
 var arena := 0
 var paused := false
-var V := Vector2(1600, 900)
+var V := Vector2(1600, 900)      # 能放东西的范围（手机上已扣掉刘海）
+var full := Vector2(1600, 900)   # 整块屏幕
+var inset := Vector4.ZERO        # 左上右下各让开多少
 var log := { held = 0, lost = 0, hits = 0, shots = 0, saves = 0, max = 100.0, t = 0.0 }
 var told := {}
 var last_result := {}
@@ -37,10 +39,14 @@ func _measure() -> void:
 	var w := get_window(); var port := w.size.y > w.size.x
 	var want := Vector2i(900, 1600) if port else Vector2i(1600, 900)
 	if w.content_scale_size != want: w.content_scale_size = want
-	V = get_viewport().get_visible_rect().size
-	for n in [stage.over_fx, hud, root]: n.size = V
+	full = get_viewport().get_visible_rect().size; inset = Vector4.ZERO
+	if OS.has_feature("mobile"):
+		var s := Rect2(DisplayServer.get_display_safe_area()); var k := full / Vector2(w.size)
+		inset = Vector4(s.position.x * k.x, s.position.y * k.y, (w.size.x - s.end.x) * k.x, (w.size.y - s.end.y) * k.y).clamp(Vector4.ZERO, Vector4.ONE * 160)
+	V = full - Vector2(inset.x + inset.z, inset.y + inset.w); stage.over_fx.size = full
+	for n in [hud, root]: n.position = Vector2(inset.x, inset.y); n.size = V
 
-func port() -> bool: return V.y > V.x
+func port() -> bool: return full.y > full.x
 
 func _resize() -> void:
 	_measure(); ctl.reset(); ctl.portrait = port()
@@ -58,6 +64,7 @@ func _margins() -> void:
 	if stage.cfg.get("demo", false): stage.margins = Vector4(-60, -60, -60, -60) if not port() else Vector4(0, V.y * .22, 0, V.y * .2)
 	elif port(): stage.margins = Vector4(0, 126, 0, 126) if mode == "duo" else Vector4(0, 168, 0, 20)
 	else: stage.margins = Vector4(20, 112, 20, 14)
+	if not stage.cfg.get("demo", false): stage.margins += inset
 
 func _clear() -> void:
 	for c in root.get_children(): root.remove_child(c); c.queue_free()
@@ -69,7 +76,7 @@ func pop_in(c: Control, delay := 0.0) -> void:
 	c.pivot_offset = c.size * .5; c.scale = Vector2.ONE * .01; var t := c.create_tween(); t.tween_interval(delay); t.tween_property(c, "scale", Vector2.ONE, .55).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
 func shade_bg(a: float) -> void:
-	var r := ColorRect.new(); r.color = Color(.20, .04, .03, a); r.size = V; r.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(r)
+	var r := ColorRect.new(); r.color = Color(.20, .04, .03, a); r.size = full; r.position = -Vector2(inset.x, inset.y); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(r)
 
 func toggles(p: Vector2, step: Vector2) -> void:
 	var a := UI.icon("music" if Save.d.music else "music_off", 84, func(): pass); a.pressed.connect(func(): Save.d.music = not Save.d.music; Save.put(); Snd.refresh(); a.set_meta("k", "music" if Save.d.music else "music_off"); a.queue_redraw()); put(a, p)
@@ -263,7 +270,7 @@ func _pause() -> void:
 
 func _pause_ui() -> void:
 	if is_instance_valid(pause_box): pause_box.queue_free()
-	var keep := root; pause_box = Control.new(); pause_box.size = V; layer.add_child(pause_box); root = pause_box; shade_bg(.7)
+	var keep := root; pause_box = Control.new(); pause_box.position = Vector2(inset.x, inset.y); pause_box.size = V; layer.add_child(pause_box); root = pause_box; shade_bg(.7)
 	var c := V / 2; put(UI.label("歇会儿", 120, UI.YOLK), c - Vector2(0, 270)); var a := UI.btn("继续", 64, UI.YOLK, _resume); a.custom_minimum_size = Vector2(360, 130); put(a, c - Vector2(0, 80))
 	var b := UI.btn("不打了", 54, UI.PAPER, func(): _resume(); stage.state = "off"; (ladder if mode == "solo" else versus).call()); b.custom_minimum_size = Vector2(360, 116); put(b, c + Vector2(0, 75)); toggles(c + Vector2(-104, 220), Vector2(104, 0)); root = keep
 
@@ -279,6 +286,8 @@ func _esc() -> void:
 	if paused: _resume()
 	elif screen == "fight": _pause()
 	elif screen in ["ladder", "versus"]: title(true)
+	elif screen == "result": (ladder if mode == "solo" else versus).call()
+	elif screen == "title" and OS.has_feature("mobile"): get_tree().quit()
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	if not e.pressed or e.is_echo(): return

@@ -2,6 +2,8 @@
 
 子弹是你身上的肉。喂胖他，撑爆他。
 
+**[点开就玩](https://muquew.github.io/burst-bun/)**，手机电脑都行，第一次要加载大约 32 MB。
+
 ![标题画面](docs/title.jpg)
 ![撑爆的一刻](docs/burst.jpg)
 
@@ -32,7 +34,17 @@
 tools/build_web.sh
 ```
 
-结果在 `build/site`，整个文件夹放到任何静态网站上就能玩。
+结果在 `build/site`，整个文件夹放到任何静态网站上就能玩。发布到 GitHub Pages：
+
+```bash
+tools/publish_web.sh
+```
+
+打 Windows 和安卓版（安卓要 Android SDK 和自己的签名钥匙，变量写在脚本开头）：
+
+```bash
+tools/build_apps.sh
+```
 
 ## 改东西
 
@@ -42,6 +54,7 @@ tools/build_web.sh
 | 规则和节奏 | `scripts/sim.gd` 开头几行常量 |
 | 电脑怎么打 | `scripts/brain.gd` |
 | 音效和音乐 | `tools/make_audio.py`（要 `numpy` 和 `ffmpeg`） |
+| 图标 | `tools/icon.gd`，直接用游戏里的角色画 |
 | 界面文案 | `scripts/main.gd`，改完跑 `python3 tools/subset.py`，不然新字显示不出来 |
 
 规则和画面是分开的，所以能让电脑自己跟自己打来调平衡：

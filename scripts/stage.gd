@@ -149,6 +149,9 @@ func _lens() -> void:
 			pts.append(l[1] + v); hi.append(l[1] + v * .86 - Vector2(2, 4))
 		over_fx.draw_colored_polygon(pts, Color(l[2].darkened(.4), a * .95)); over_fx.draw_colored_polygon(hi, Color(l[2], a * .95)); over_fx.draw_circle(l[1] - Vector2(.3, .36) * l[0] * grow, l[0] * .14 * grow, Color(1, 1, 1, .5 * a))
 
+func _buzz(ms: int, amp: float) -> void: # 只有真人在玩才震，跟音效开关一起关
+	if not quiet and Save.d.sfx: Input.vibrate_handheld(ms, amp)
+
 func _snd(n: String, pitch := 1.0, vol := 0.0) -> void:
 	if not quiet: Snd.play(n, pitch, vol)
 
@@ -170,7 +173,9 @@ func _events() -> void:
 				if e.m >= 3: fx.say(b.pos + Vector2(randf_range(-.7, .7) * b.r(), -b.r() * randf_range(1.0, 1.35)), "+%d" % roundi(e.m), Color("ffd84d") if big < .6 else Color("ff6a3d"), int(34 + 42 * big))
 				_snd("hit_big" if big > .45 else "hit", 1.15 - big * .3 + randf_range(-.06, .06)); shake = maxf(shake, 4 + big * 18); stop = maxf(stop, .025 + big * .06)
 				if e.by >= 0 and not brains[e.by]: hint.emit("hit")
-				if not brains[e.b] and b.m / b.limit > .8: hint.emit("fat")
+				if not brains[e.b]:
+					_buzz(18 + int(big * 40), .3 + big * .6)
+					if b.m / b.limit > .8: hint.emit("fat")
 			"eat":
 				views[e.b].gulp = 1; views[e.b].kick(Vector2.UP, .5); _snd("eat", randf_range(.92, 1.1)); fx.say(e.pos + Vector2(0, -40), "+%d" % maxi(1, roundi(e.m)), Color("fff3dc"), 28, .6)
 			"over":
@@ -183,7 +188,7 @@ func _events() -> void:
 			"stomp": shake = 20; fx.ring(e.pos, 60, 620 if sim.boss else 300, Color("ffd0c4"), .6, 30); _snd("stomp"); views[e.b].kick(Vector2.DOWN, 5)
 			"vent": fx.ring(e.pos, 20, 170, Color(1, .8, .5), .45, 26); _snd("vent"); for i in 14: fx.p(e.pos + Vector2.from_angle(randf() * TAU) * 30, Vector2.from_angle(randf() * TAU) * randf_range(120, 420), randf_range(18, 34), Color(1, 1, 1, .5), .6, 2, -200)
 			"burst":
-				var b := sim.blobs[e.b]; fx.pop(b); views[e.b].visible = false; ko.emit(); shake = 46; zoom = .32; focus = b.pos; stop = .11; state = "ko"; st = 0; acc = 0; _snd("burst"); _snd("cheer", 1, -3)
+				var b := sim.blobs[e.b]; fx.pop(b); views[e.b].visible = false; ko.emit(); shake = 46; zoom = .32; focus = b.pos; stop = .11; state = "ko"; st = 0; acc = 0; _snd("burst"); _snd("cheer", 1, -3); _buzz(260, 1.0)
 				fx.say(b.pos + Vector2(0, -60), "撑爆！", Color("ffd84d"), 150, 1.7)
 				var vp := get_viewport_rect().size
 				for i in 7: lens.append([randf_range(46, 120), Vector2(randf_range(.04, .96) * vp.x, randf_range(.05, .8) * vp.y), b.ch.fillc, randf() * TAU, 2.6, randf_range(10, 34), 2.6, Fx.goo(1.0)])

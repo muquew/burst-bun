@@ -44,7 +44,7 @@ func _draw() -> void:
 	elif port: bar(0, Vector2(36, 26), v.x * .5 - 100, false); bar(1, Vector2(v.x - 36, 26), v.x * .5 - 100, true)
 	else: bar(0, Vector2(44, 20), v.x * .5 - 130, false); bar(1, Vector2(v.x - 44, 20), v.x * .5 - 130, true)
 	for k in ctl.touches:
-		var t: Dictionary = ctl.touches[k]; var a := Color(1, 1, 1, .26); draw_circle(t.start, Controls.STICK, a); draw_arc(t.start, Controls.STICK, 0, TAU, 40, Color(1, 1, 1, .7), 5, true); draw_circle(t.start + (t.pos - t.start).limit_length(Controls.STICK), 34, Color(1, 1, 1, .85), true, -1, true)
+		var t: Dictionary = ctl.touches[k]; var at: Vector2 = t.start - position; var to: Vector2 = t.pos - position; var a := Color(1, 1, 1, .26); draw_circle(at, Controls.STICK, a); draw_arc(at, Controls.STICK, 0, TAU, 40, Color(1, 1, 1, .7), 5, true); draw_circle(at + (to - at).limit_length(Controls.STICK), 34, Color(1, 1, 1, .85), true, -1, true)
 	if touch_help > 0 and ctl.touches.is_empty():
 		var a := minf(1, touch_help) * (.75 + .25 * sin(time * 5)); var spots := [[Vector2(v.x * .22, v.y - 190), "走"], [Vector2(v.x * .78, v.y - 190), "打"]]
 		for s in spots: draw_circle(s[0], 82, Color(1, 1, 1, .22 * a)); draw_arc(s[0], 82, 0, TAU, 40, Color(1, 1, 1, .8 * a), 6, true); UI.text(self, s[0] + Vector2(0, 20), s[1], 58, Color(1, 1, 1, a), 0, 0)

@@ -98,7 +98,7 @@ func _face() -> void:
 			_ell(e, Vector2(.085, .115) * R, ink); _ell(e + Vector2(-.026, -.045) * R, Vector2.ONE * .032 * R, Color.WHITE); _ell(e + Vector2(.022, .04) * R, Vector2.ONE * .016 * R, Color(1, 1, 1, .7))
 		# 眉毛：蓄力时皱起来，胖了变八字
 		if puff > .1 or scared > .3:
-			var t: float = (-.35 if scared > .3 else .5) * k; var bp := e + Vector2(0, -.215 - scared * .03) * R; var bd := Vector2(cos(t), sin(t)) * .09 * R; face.draw_line(bp - bd, bp + bd, ink, maxf(2.5, .05 * R), true)
+			var t: float = (.35 if scared > .3 else -.5) * k; var bp := e + Vector2(0, -.215 - scared * .03) * R; var bd := Vector2(cos(t), sin(t)) * .09 * R; face.draw_line(bp - bd, bp + bd, ink, maxf(2.5, .05 * R), true)
 	var m := o + Vector2(0, .185) * R
 	if spit > 0: _ell(m, Vector2(.12, .13) * R * (.6 + spit), ink); _ell(m + Vector2(0, .05) * R, Vector2(.07, .05) * R * (.6 + spit), Color("d2434a"))
 	elif puff > 0: _ell(m, Vector2(.045, .04) * R, ink)
