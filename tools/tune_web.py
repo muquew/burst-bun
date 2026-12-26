@@ -9,4 +9,6 @@ def swap(a, b):
 swap('if(contextAttributes.explicitSwapControl&&!contextAttributes.renderViaOffscreenBackBuffer){contextAttributes.renderViaOffscreenBackBuffer=true}', 'contextAttributes.renderViaOffscreenBackBuffer=false;')
 # 把声音的出口交给 shell.html 里的 burstSnd，音效不绕引擎
 swap('GodotAudio.ctx=ctx;', 'GodotAudio.ctx=window.burstCtx=ctx;')
+# 每一帧先问过 shell.html 里的 burstRaf：选了 30、60 这些档，就由它按屏幕的节拍挑着放行
+swap('MainLoop_scheduler_rAF(){MainLoop.requestAnimationFrame(MainLoop.runner)}', 'MainLoop_scheduler_rAF(){window.burstRaf(MainLoop.runner)}')
 open(p, 'w').write(s)

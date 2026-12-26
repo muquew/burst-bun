@@ -41,6 +41,9 @@ func go() -> void:
 			for g in 8: m.wall.group = g; m.wall.show(); await wait(.7); await snap(tag + "_%d" % g)
 			m.wall.nums = true; m.wall.show(); await wait(.5); await snap(tag + "_nums"); S.d.by = {}; S.d.n = {}; m.wall.show(); await wait(.5); await snap(tag + "_nums0")
 			m.pages.move(); await wait(.5); await snap(tag + "_move"); m.pages.code = S.pack(); m.pages.move(); await wait(.5); await snap(tag + "_move2"); S.d.fps = true; m.pages.options(); m.meter(); await wait(1.2); await snap(tag + "_opt"); S.d.versus = 2; m.versus(); await wait(.5); await snap(tag + "_vs")
+		"fps": # 设置和暂停页，手机上的开关全露出来
+			Input.emulate_touch_from_mouse = true; S.d.fps = true; S.d.cap = 60; m.meter(); m.pages.options(); await wait(1.2); await snap(tag + "_opt")
+			S.d.cap = 0; m.mode = "duo"; m._go_duo(); await play.call(.4); m._pause(); await wait(.8); await snap(tag + "_pause")
 		"boom": # 七种爆法。boom 目录 尺寸 [只看哪种]
 			for k in 7 if a.size() < 4 else [int(a[3])]:
 				m.mode = "duo"; S.d.duo = 0; S.d.boom = k; S.d.arena = 0; m._go_duo(); await play.call(.4); await wait(.6); m.stage.sim.blobs[1].pos = Vector2(1050, 420); m.stage.brains = [null, null]; m.stage.sim.blobs[1].m = 200.0; m.stage.sim._burst(m.stage.sim.blobs[1]); await wait(.35); await snap(tag + "_%d" % k); await wait(.45); await snap(tag + "_%db" % k); await wait(.45); await snap(tag + "_%dc" % k); await wait(.5); await snap(tag + "_%dd" % k)

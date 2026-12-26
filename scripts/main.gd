@@ -153,19 +153,35 @@ func apply_lite() -> void: # 流畅优先：少放粒子，不画看热闹的，
 	if stage.lite != low: stage.lite = low; stage.floor_key = ""; if stage.sim: stage._scene()
 	_sharp()
 
-func apply_all() -> void: ctl.swap = Save.d.swap; tier = Save.d.tier; apply_lite(); meter() # 设置照存档来一遍
+func apply_all() -> void: ctl.swap = Save.d.swap; tier = Save.d.tier; apply_lite(); meter(); pace_to() # 设置照存档来一遍
 
-# 左下角的帧率牌子：平均多少帧、最慢的一帧等了多久。看这个就知道卡不卡
+# 帧率档位：0 是跟着屏幕走。选得比屏幕还高，就等于跟着屏幕走
+const CAPS := [0, 30, 60, 90, 120, 144]
+var top_hz := 60.0               # 见过的最高刷新率。卡的时候量出来会偏低，所以记最高的
+func screen_hz() -> float:
+	var h := float(JavaScriptBridge.eval("window.burstHz?burstHz():60")) if OS.has_feature("web") else DisplayServer.screen_get_refresh_rate()
+	if not (h >= 24 and h < 1000): h = 60 # 有的设备报不出来，给个怪数
+	top_hz = maxf(top_hz, h); return h
+func pace_to() -> void:
+	var c: int = Save.d.cap
+	if OS.has_feature("web"): JavaScriptBridge.eval("window.burstCap&&burstCap(%d)" % c) # 网页上按屏幕节拍挑着画，见 tools/shell.html
+	else: Engine.max_fps = c if c and c < screen_hz() * .95 else 0
+func cap_to(c: int) -> void: # 换了档，清晰度从头再试：低档用不着降，高档要重新看看够不够快
+	Save.d.cap = c; tier = 0; Save.d.tier = 0; _set = false; _was = 0; _pt = -1.0; _pn = 0; Save.put(); apply_lite(); pace_to(); meter()
+func goal() -> float: # 对打时每秒该有多少帧。跟着屏幕走时，保住 60 就不降清晰度
+	var c: int = Save.d.cap
+	return 60.0 if c == 0 else float(c) if c <= 60 else clampf(c, 60, top_hz)
+
+# 左下角的实时帧率，半秒换一次数
 var dial := Label.new()
 var _dt := 0.0
 var _dn := 0
-var _dw := 0.0
-func meter() -> void: dial.visible = Save.d.fps; _dt = 0.0; _dn = 0; _dw = 0.0
+func meter() -> void: dial.visible = Save.d.fps; _dt = 0.0; _dn = 0
 func _count(real: float) -> void:
 	if not dial.visible: return
-	_dt += real; _dn += 1; _dw = maxf(_dw, real)
+	_dt += real; _dn += 1
 	if _dt < .5: return
-	dial.text = " %d 帧  最慢 %d 毫秒%s " % [roundi(_dn / _dt), roundi(_dw * 1000), "  清晰度 -%d" % tier if tier else ""]; dial.position = Vector2(inset.x + 8, full.y - inset.w - 44); _dt = 0.0; _dn = 0; _dw = 0.0
+	dial.text = " FPS %d " % roundi(_dn / _dt); dial.position = Vector2(inset.x + 8, full.y - inset.w - 44); _dt = 0.0; _dn = 0
 
 var tier := 0                    # 清晰度降了几档
 func _sharp() -> void:
@@ -174,7 +190,7 @@ func _sharp() -> void:
 	var w := get_window(); var big := minf(w.size.x, w.size.y) > 900 * 1.25; var want := Window.CONTENT_SCALE_MODE_VIEWPORT if t > 0 and big else Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	if w.content_scale_mode != want: w.content_scale_mode = want
 
-# 对打时每两秒看一眼帧率。慢了就降一档清晰度；降了也没变快，说明不是画面的事（比如手机开了省电），就退回去不再动
+# 对打时每两秒看一眼帧率。到不了选的那档就降一档清晰度；降了也没变快，说明不是画面的事（比如手机开了省电），就退回去不再动
 var _pt := -1.0
 var _pn := 0
 var _was := 0.0
@@ -188,7 +204,8 @@ func _pace(dt: float) -> void:
 	var ms := _pt / _pn * 1000; _pt = -.6; _pn = 0
 	if _was > 0 and ms > _was * .93: tier -= 1; _set = true; _was = 0; apply_lite(); Save.d.tier = tier; Save.put(); return
 	_was = 0
-	if ms > 19.0 and tier < 3: _was = ms; tier += 1; apply_lite(); Save.d.tier = tier; Save.put()
+	screen_hz(); var want := goal()
+	if ms > 1140.0 / want and tier < (3 if want <= 60 else 2): _was = ms; tier += 1; apply_lite(); Save.d.tier = tier; Save.put()
 
 func put(c: Control, center: Vector2, parent: Control = root) -> Control:
 	parent.add_child(c); c.size = c.get_combined_minimum_size().max(c.size); c.position = center - c.size * .5; return c

@@ -69,6 +69,21 @@ $GODOT_HEAD_INCLUDE
     yes.onclick = async () => { if (!text) return shut(t.value.trim()); t.select(); let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { ok = document.execCommand('copy'); } yes.textContent = ok ? '复制好了' : '长按上面的字来复制'; };
     if (text) { t.value = text; t.readOnly = true; } document.body.append(asking); asking.showModal(); t.focus(); if (text) t.select();
   };
+  // 限帧：屏幕每刷新一次来问一遍，还没到点就不画。引擎自己的限帧不看屏幕节拍，60 的屏选 60 也会时不时漏一帧
+  // burstHz 是这块屏一秒刷几次，从最近九十次间隔里取偏短的那种（卡的时候间隔会成倍变长，不能取平均）
+  let cap = 0, next = 0, last = 0, hz = 60, gaps = []; const known = [30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 200, 240, 360];
+  const beat = t => {
+    const g = t - last; last = t; if (g <= 1 || g > 100) return; gaps.push(g); if (gaps.length < 90) return;
+    const v = 1000 / gaps.sort((a, b) => a - b)[18]; hz = known.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a); gaps = [];
+  };
+  const go = (t, cb) => {
+    beat(t);
+    if (cap && cap < hz * .95) { if (t < next - 500 / hz) { requestAnimationFrame(u => go(u, cb)); return; } next += 1000 / cap; if (next < t) next = t + 1000 / cap; }
+    cb(t);
+  };
+  window.burstRaf = cb => requestAnimationFrame(t => go(t, cb));
+  window.burstCap = n => { cap = n; next = 0; };
+  window.burstHz = () => hz;
   window.burstTier = n => { tier = Math.max(0, Math.min(3, n)); };
   const fail = m => { say.textContent = m; };
   document.addEventListener('contextmenu', e => e.preventDefault());

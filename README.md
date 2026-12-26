@@ -42,7 +42,11 @@
 | 手机双人 | 一人一根拇指：按住走，松手打 | |
 | 手柄 | 左摇杆 | 右摇杆瞄准，RT 或 A |
 
-菜单用键盘和手柄也能操作。左右手对调、音量、震动、画面晃动、流畅优先和帧率显示都在设置里。换手机时，设置里的“存档搬家”能把进度带过去。
+菜单用键盘和手柄也能操作。左右手对调、音量、震动、画面晃动、流畅优先都在设置里。
+
+帧率可以选 30、60、90、120、144，或者跟着屏幕走；比屏幕刷新率还高的档位颜色会淡，选了也只能跑到屏幕的上限。打开“显示帧率”，左下角会显示实时 FPS。iPhone 的 Safari 默认把网页锁在 60 帧。
+
+换手机时，设置里的“存档搬家”能把进度带过去。
 
 ## 运行
 
@@ -88,6 +92,7 @@ tools/build_apps.sh
 | 电脑怎么打 | `scripts/brain.gd` |
 | 音效和音乐 | `tools/make_audio.py`（要 `numpy` 和 `ffmpeg`） |
 | 图标 | `tools/icon.gd`，直接用游戏里的角色画 |
+| 帧率档位 | `scripts/main.gd` 的 `CAPS`、`goal()` 和 `_pace()`：到不了选的那档就自动降清晰度。网页的限帧在 `tools/shell.html` 的 `burstRaf` |
 | 画法 | `scripts/ink.gd`。每帧都变的图形都走它，几百个合成一次画完。别在每帧重画的地方用 `draw_circle`、`draw_arc`、`StyleBoxFlat`，网页和手机会卡 |
 | 界面和文案 | `scripts/main.gd`、`scripts/pages.gd`、`scripts/hud.gd`，改完跑 `python3 tools/subset.py`，不然新字显示不出来 |
 

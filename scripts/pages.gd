@@ -259,9 +259,11 @@ func knobs(c: Vector2, w: float) -> float: # 几个开关，标题页和暂停�
 	L.append(UI.toggle("显示帧率", 42, Save.d.fps, func(o: bool): Save.d.fps = o; Save.put(); m.meter()))
 	if touch or Input.get_connected_joypads().size(): L.append(UI.toggle("震动", 42, Save.d.buzz, func(o: bool): Save.d.buzz = o; Save.put(); if o: Input.vibrate_handheld(60, .7)))
 	if touch: L.append(UI.toggle("左右手对调", 42, Save.d.swap, func(o: bool): Save.d.swap = o; Save.put(); m.ctl.swap = o))
-	var cols := 2 if w > 940 else 1; var rows := ceili(L.size() / float(cols))
-	for i in L.size(): m.put(L[i], c + Vector2((i % cols - (cols - 1) * .5) * 470, (i / cols - (rows - 1) * .5) * 104))
-	return rows * 104.0
+	var cols := 2 if w > 940 else 1; var rows := ceili(L.size() / float(cols)) + 1; var gap := 104.0 if cols == 1 else 95.0
+	for i in L.size(): m.put(L[i], c + Vector2((i % cols - (cols - 1) * .5) * 470, (i / cols - (rows - 1) * .5) * gap))
+	var hz: float = m.screen_hz(); var caps: Array = m.CAPS; var end := c + Vector2(0, (rows - 1) * .5 * gap)
+	m.put(UI.pick("帧率", 42, 900 if cols == 2 else minf(860, w - 30), caps.map(func(n: int): return str(n) if n else "跟屏幕"), maxi(0, caps.find(int(Save.d.cap))), func(i: int): return caps[i] > hz * 1.05, func(i: int): m.cap_to(caps[i])), end)
+	m.put(UI.label("这块屏幕最高 %d 帧" % roundi(hz), 28, SUB), end + Vector2(0, 64)); return rows * gap + 40
 
 func options() -> void:
 	m.page("options"); _head("设置", func(): m.title(true)); var V: Vector2 = m.V; var p: bool = m.port(); var h := knobs(Vector2(V.x / 2, V.y * .42), V.x); var y := V.y * .42 + h * .5 + (100 if not p else 120)

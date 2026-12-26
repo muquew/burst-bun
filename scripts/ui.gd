@@ -59,6 +59,23 @@ static func steps(text: String, sz: int, v: float, f: Callable) -> Button: # 音
 	b.gui_input.connect(func(e: InputEvent): if e is InputEventMouseButton and e.pressed: b.set_meta("tap", true))
 	return b
 
+# 一排档位里挑一个。点哪格就是哪格；用键盘时按一下换到下一格。dim(i) 为真的那格画淡一点
+static func pick(text: String, sz: int, w: float, names: Array, cur: int, dim: Callable, f: Callable) -> Button:
+	var b := Button.new(); b.set_meta("v", cur); b.custom_minimum_size = Vector2(w, 84); var x0 := 146.0; var g := (w - x0 - 16) / names.size()
+	for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, box(PAPER, 26, 5, Vector2(20, 8)))
+	b.draw.connect(func():
+		var y := b.size.y * .5 - 3; UI.text(b, Vector2(30, y + sz * .36), text, sz, INK, -1, 0)
+		for i in names.size():
+			var on: bool = i == b.get_meta("v"); var q := sz - 6
+			if on: b.draw_style_box(_pill(YOLK), Rect2(x0 + i * g, y - 28, g - 4, 56))
+			UI.text(b, Vector2(x0 + (i + .5) * g - 2, y + q * .36), names[i], q, INK if on or not dim.call(i) else Color("b09a84"), 0, 0))
+	press(b); b.pressed.connect(func():
+		var x := b.get_local_mouse_position().x - x0; var to: int = (int(b.get_meta("v")) + 1) % names.size()
+		if b.has_meta("tap"): to = clampi(int(x / g), 0, names.size() - 1) if x > -20 else b.get_meta("v")
+		b.remove_meta("tap"); b.set_meta("v", to); b.queue_redraw(); f.call(to))
+	b.gui_input.connect(func(e: InputEvent): if e is InputEventMouseButton and e.pressed: b.set_meta("tap", true))
+	return b
+
 static func _icon(n: CanvasItem, k: String, c: Vector2, r: float) -> void:
 	var w := r * .15; var off := k.ends_with("_off"); var a := Color(INK, .4 if off else 1.0)
 	match k.trim_suffix("_off"):

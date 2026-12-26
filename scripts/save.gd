@@ -6,7 +6,7 @@ var d := fresh()
 
 static func fresh() -> Dictionary:
 	return { map = {}, hot = {}, at = "0-0", coin = 0, skins = {}, wear = [0, 0, 0, 0, 0, 0, 0, 0], music = true, sfx = true, mvol = .8, svol = .8, buzz = true, shake = true, swap = false, lite = false, tier = 0,
-		who = 0, seen = {}, p1 = 0, p2 = 1, arena = 0, duo = 0, coop = 0, hat = "", h1 = "", h2 = "", hats = [], n = {}, cast = [], daily = {}, best = 0, run = {}, spicy = false, feats = [], paid = [], by = {}, boom = 0, versus = 0, fps = false }
+		who = 0, seen = {}, p1 = 0, p2 = 1, arena = 0, duo = 0, coop = 0, hat = "", h1 = "", h2 = "", hats = [], n = {}, cast = [], daily = {}, best = 0, run = {}, spicy = false, feats = [], paid = [], by = {}, boom = 0, versus = 0, fps = false, cap = 0 }
 
 func _ready() -> void:
 	var c := ConfigFile.new()
@@ -51,7 +51,7 @@ func _sane() -> void:
 
 func mend() -> void:
 	_sane()
-	d.versus = clampi(d.versus, 0, 3); d.who = clampi(d.who, 0, 7); d.p1 = clampi(d.p1, 0, 7); d.p2 = clampi(d.p2, 0, 7); d.arena = clampi(d.arena, -1, 7); d.tier = clampi(d.tier, 0, 3); d.duo = clampi(d.duo, 0, 2); d.coin = maxi(0, d.coin)
+	d.versus = clampi(d.versus, 0, 3); d.who = clampi(d.who, 0, 7); d.p1 = clampi(d.p1, 0, 7); d.p2 = clampi(d.p2, 0, 7); d.arena = clampi(d.arena, -1, 7); d.tier = clampi(d.tier, 0, 3); d.cap = int(d.cap) if int(d.cap) in [0, 30, 60, 90, 120, 144] else 0; d.duo = clampi(d.duo, 0, 2); d.coin = maxi(0, d.coin)
 	if d.wear.size() != 8: d.wear = [0, 0, 0, 0, 0, 0, 0, 0]
 	for i in 8: if not own_skin(i, int(d.wear[i])): d.wear[i] = 0
 	var a: PackedStringArray = d.at.split("-")
@@ -126,7 +126,7 @@ func due() -> Array: return Feats.LIST.filter(func(f): return d.feats.has(f.id) 
 func claim(f: Dictionary) -> void: d.paid.append(f.id); earn(f.pay)
 
 # ---- 存档搬家：整份进度压成一串字，换个设备贴回来 ----
-const KEEP := ["music", "sfx", "mvol", "svol", "buzz", "shake", "swap", "lite", "tier", "fps"] # 这些跟着设备走，不搬
+const KEEP := ["music", "sfx", "mvol", "svol", "buzz", "shake", "swap", "lite", "tier", "fps", "cap"] # 这些跟着设备走，不搬
 func pack() -> String:
 	var o := {}; for k in d: if not k in KEEP: o[k] = d[k]
 	var raw := var_to_bytes(o); var z := raw.compress(FileAccess.COMPRESSION_DEFLATE)
