@@ -106,7 +106,7 @@ func _steam() -> void: # 掀笼盖那一下的白汽
 	for y in m: for x in n + 1: var k := fposmod(sin(x * 12.9 + y * 78.2) * 437.5, 1.0); Ink.dot(steam, Vector2((x + .5 * (y % 2)) * u, y * u - (1 - puff) * (120 + 160 * k)), u * 1.05 * clampf(e * (1.2 + k * .5) - .12, 0, 1), Color(1, .97, .9, minf(1, puff * 1.8)))
 
 func toast(hat: String, s: String) -> void: # 一条一条排队落下来
-	var c := Control.new(); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; var w := UI.font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 46).x + (190.0 if hat else 100.0); c.size = Vector2(w, 128); tips.add_child(c); c.position = Vector2(V.x / 2 - w / 2, -240)
+	var c := Control.new(); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; var w := UI.font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 46).x + (190.0 if hat else 100.0); c.size = Vector2(w, 128); tips.add_child(c); c.position = Vector2(V.x / 2 - w / 2 if port() else V.x - w - 24, -240)
 	c.draw.connect(func():
 		c.draw_style_box(UI.box(UI.PAPER, 40, 7), Rect2(Vector2.ZERO, c.size))
 		UI.text(c, Vector2(150 if hat else 50, 76), s, 46, UI.INK, -1, 0))

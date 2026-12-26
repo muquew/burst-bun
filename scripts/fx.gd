@@ -96,5 +96,5 @@ func _draw() -> void:
 			draw_string_outline(font, Vector2(0, -999), WORDS, HORIZONTAL_ALIGNMENT_LEFT, -1, z, int(z * .28), Color.WHITE); draw_string(font, Vector2(0, -999), WORDS, HORIZONTAL_ALIGNMENT_LEFT, -1, z, Color.WHITE)
 		for k in Hud.TIPS: draw_string(font, Vector2(0, -999), Hud.TIPS[k][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 46, Color.WHITE)
 
-const WORDS := "+0123456789没肉了还给你接住！糖壳挡了加火越打越撑发飙了憋住快吐撑不住了憋回去了撑爆开打"
+const WORDS := "+0123456789没肉了还给你接住！糖壳挡了加火越打越撑发飙了憋住快吐撑不住了憋回去了撑爆开打不等了全光再别按太早又揉好啊呜吃久一点来人松手滋第波跑得飞快还没完进连铛被裂菜上齐赢输客走最后"
 var warm := 0

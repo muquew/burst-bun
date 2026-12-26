@@ -148,7 +148,7 @@ func book() -> void:
 		for k in ["normal", "hover", "pressed"]: b.add_theme_stylebox_override(k, UI.box(UI.YOLK if i == see else UI.PAPER if ok else Color("6b3a2c"), 30, 6, Vector2.ZERO))
 		b.draw.connect(func():
 			if not ok: UI.text(b, Vector2(b.size.x / 2, 104), "?", 84, Color("a57a64"), 0, 0)
-			elif i == Save.d.who: UI.text(b, Vector2(b.size.x / 2, 144), "用着", 26, UI.INK, 0, 0))
+			elif i == Save.d.who: UI.text(b, Vector2(b.size.x / 2, 139), "用着", 24, UI.INK, 0, 0))
 		UI.press(b); b.pressed.connect(func(): see = i; Snd.play("eat"); book()); m.put(b, Vector2(120 + (i % 2) * 182, 236 + (i / 2) * 172) if not p else Vector2(V.x / 2 + (i % 4 - 1.5) * 210, 246 + (i / 4) * 172))
 		if ok: var v: BlobView = m._portrait(b, i, b.custom_minimum_size * .5 + Vector2(0, 2 if i != Save.d.who else -8), 46)
 		if i == see: m.root.set_meta("main", b)

@@ -18,7 +18,7 @@ func go() -> void:
 			if hot:
 				S.d.spicy = true
 				for i in from * 4: S.d.hot["%d-%d" % [i / 4, i % 4]] = 1
-			m.market(); var tries := 0
+			m.at = Vector2i(from, 0); m.market(); var tries := 0
 			while m.at.x < to:
 				S.d.who = (m.at.x * 4 + m.at.y + tries) % 8 if S.has_char((m.at.x * 4 + m.at.y + tries) % 8) else 0; m._go_solo(); m.skip = true
 				if not await until(func(): return m.stage.state == "fight"): died = "开不了局"; break

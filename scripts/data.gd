@@ -92,7 +92,7 @@ static var STREET: Array = [
 	{ name = "寿宴", arena = 7, who = 7, cloth = Color("c4202a"), nodes = [
 		{ t = "wave", pace = 1.12, waves = [{ xiao = 7, dou = 2 }, { xiao = 7, gai = 2, pao = 3 }, { xiao = 8, dou = 2, gao = 2 }, { xiao = 10, pao = 4, gai = 2, dou = 2 }], goals = ["combo:12", "nosave"] },
 		{ t = "serve", serve = { need = 16, live = 4, wait = 15.5, every = 1.1 }, mix = [{ xiao = 3 }, { xiao = 2, dou = 1 }, { xiao = 4, pao = 1 }], goals = ["nomiss", "fast:42"] },
-		{ t = "duel", who = 2, skill = .38, rule = "big", dishes = true, goals = ["catch:2", "fast:45"] },
+		{ t = "duel", who = 2, skill = .3, rule = "big", dishes = true, goals = ["catch:2", "fast:45"] },
 		{ t = "boss", who = 7, skill = .34, limit = 16.0, lives = 2, rush = .045, dishes = true, helper = { kinds = ["xiao"], n = 2, every = 16.0 }, goals = ["nosave", "fast:42"] }] },
 ]
 const KIND := { duel = "对打", wave = "群殴", serve = "上菜", ball = "抢丸子", boss = "掌柜" }

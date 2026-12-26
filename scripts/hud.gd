@@ -132,4 +132,4 @@ func _nums() -> void:
 	if touch_help > 0 and ctl.touches.is_empty(): for s in _spots(): UI.text(nums, s[0] + Vector2(0, 20), s[1], 58, Color.WHITE, 0, 0)
 
 func _tip() -> void:
-	var v := size; var y := 226.0 if v.y > v.x else v.y - 60; var sz := 46; var w := UI.font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x + 80; tip.draw_style_box(UI.box(UI.PAPER, 30, 5), Rect2(v.x / 2 - w / 2, y - 56, w, 84)); tip.draw_string(UI.font, Vector2(v.x / 2 - w / 2 + 40, y), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, UI.INK)
+	var v := size; var y := 226.0 if v.y > v.x else v.y - 60 if stage.mode != "serve" else v.y * .56; var sz := 46; var w := UI.font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x + 80; tip.draw_style_box(UI.box(UI.PAPER, 30, 5), Rect2(v.x / 2 - w / 2, y - 56, w, 84)); tip.draw_string(UI.font, Vector2(v.x / 2 - w / 2 + 40, y), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, UI.INK)

@@ -12,6 +12,9 @@ var k := 1.0                    # 摊子多大
 var time := 0.0
 var wide := true
 var far := Control.new()
+var stars := Control.new()
+var sheet := SubViewport.new()  # 八个摊子的正面画成一张图，之后只贴图
+var shown := -1                 # 图上现在画的是哪几摊已入伙
 var roofs := Control.new()
 var ground := Control.new()
 var lamps := Control.new()      # 摊子后面那串灯笼
@@ -35,19 +38,20 @@ const SKY := [Color("150d2e"), Color("3a1846"), Color("8f3440"), Color("e0803c")
 
 func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE; clip_contents = true
-	for n in [far, roofs, lamps, ground, row, glow, live, veil, folk_n]: n.mouse_filter = MOUSE_FILTER_IGNORE; add_child(n)
-	far.draw.connect(_far); roofs.draw.connect(_roofs); ground.draw.connect(_ground); live.draw.connect(_live); lamps.draw.connect(_string.bind(lamps, 0)); glow.draw.connect(_glow)
+	for n in [far, stars, roofs, lamps, ground, row, glow, live, veil, folk_n]: n.mouse_filter = MOUSE_FILTER_IGNORE; add_child(n)
+	far.draw.connect(_far); stars.draw.connect(_stars); roofs.draw.connect(_roofs); ground.draw.connect(_ground); live.draw.connect(_live); lamps.draw.connect(_string.bind(lamps, 0)); glow.draw.connect(_glow)
 
 func _ready() -> void:
-	Ink.use(live); Ink.use(glow); Ink.use(lamps)
+	Ink.use(live); Ink.use(glow); Ink.use(lamps); Ink.use(stars); sheet.size = Vector2i(FC * FZ) * Vector2i(4, 2); sheet.transparent_bg = true; sheet.disable_3d = true; sheet.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(sheet)
 	for i in 8:
 		var S: Dictionary = Data.STREET[i]; var n := Control.new(); var a := Control.new(); var b := Control.new(); var v := BlobView.new().init(Data.CHARS[S.who] if S.who >= 0 else Data.twin(Data.CHARS[0], Color("2a1a3a"), .72))
 		for q in [n, a, b]: q.mouse_filter = MOUSE_FILTER_IGNORE
 		n.add_child(a); n.add_child(v); n.add_child(b); row.add_child(n); v.position = Vector2(0, -196); v.rd = 62; v.aim = Vector2(0, .3)
-		a.draw.connect(_back.bind(a, i)); b.draw.connect(_front.bind(b, i)); stalls.append({ node = n, back = a, front = b, keeper = v })
+		a.draw.connect(_back.bind(a, i)); b.material = Ink.lay; b.draw.connect(func(): b.draw_texture_rect_region(sheet.get_texture(), Rect2(-FO, FC), Rect2(Vector2(i % 4, i / 4) * Vector2(Vector2i(FC * FZ)), FC * FZ)))
+		var f := Control.new(); f.mouse_filter = MOUSE_FILTER_IGNORE; f.position = Vector2(i % 4, i / 4) * Vector2(Vector2i(FC * FZ)) + FO * FZ; f.scale = Vector2(FZ, FZ); f.draw.connect(_front.bind(f, i)); sheet.add_child(f); stalls.append({ node = n, back = a, front = b, keeper = v })
 
 func lay(sz: Vector2) -> void: # 按屏幕大小摆一遍
-	size = sz; wide = sz.x >= sz.y; gap = 760.0 if wide else sz.x; for n in [far, roofs, lamps, ground, row, glow, live, folk_n, veil]: n.size = sz
+	size = sz; wide = sz.x >= sz.y; gap = 760.0 if wide else sz.x; for n in [far, stars, roofs, lamps, ground, row, glow, live, folk_n, veil]: n.size = sz
 	_spot()
 
 func _spot() -> void:
@@ -57,7 +61,7 @@ func _spot() -> void:
 		"story": k = 1.0 if wide else 1.4; gy = size.y * .6 if wide else size.y * .5
 		_: k = 1.05 if wide else 1.45; gy = size.y * .72
 	for i in 8: stalls[i].node.position = Vector2(size.x / 2 + i * gap, gy); stalls[i].node.scale = Vector2(k, k)
-	for n in [far, roofs, ground, glow]: n.queue_redraw()
+	for n in [far, stars, roofs, ground, glow]: n.queue_redraw()
 	if kind == "title" and folk.size(): seats()
 	_step(0)
 
@@ -74,7 +78,11 @@ func refresh() -> void: # 哪些摊子亮着灯
 	var r := Save.reached()
 	for i in 8:
 		var S: Dictionary = stalls[i]; var on := i <= r or kind != "map"; S.node.modulate = Color.WHITE if on else Color(.34, .28, .46); S.on = on; S.won = i < r
-		S.keeper.tint(Color.WHITE if on else Color(.2, .14, .28)); S.back.queue_redraw(); S.front.queue_redraw()
+		S.keeper.tint(Color.WHITE if on else Color(.2, .14, .28)); S.won = S.won and kind == "map"
+	var key := 0; for i in 8: if stalls[i].won: key |= 1 << i
+	if key != shown:
+		shown = key; sheet.render_target_update_mode = SubViewport.UPDATE_ONCE
+		for f in sheet.get_children(): f.queue_redraw()
 	glow.queue_redraw()
 
 func go(i: float, now := false) -> void:
@@ -122,7 +130,7 @@ func _step(dt: float) -> void:
 	if is_instance_valid(strip): strip.position.x = x + strip.get_meta("x0", 0.0)
 	for i in 8:
 		var S: Dictionary = stalls[i]; var see := absf(i - cam) * gap < size.x * .5 + 330 * k; S.node.visible = see; S.keeper.visible = kind != "title" and not i in away
-		if see and dt > 0: var v: BlobView = S.keeper; v.joy = 1.0 if S.get("won", false) and kind == "map" else 0.0; v.hop = absf(sin(time * 5 + i)) * 9 if v.joy > 0 else 0.0; v.animate(dt, 64)
+		if see and dt > 0: var v: BlobView = S.keeper; v.joy = 1.0 if S.get("won", false) else 0.0; v.hop = absf(sin(time * 5 + i)) * 9 if v.joy > 0 else 0.0; v.animate(dt, 64)
 	if is_instance_valid(walker) and walker.is_inside_tree() and dt > 0:
 		var d := walk_to - walker.position; var l := d.length(); var sp := maxf(420.0, l * 3.2)
 		if l > 4: walker.vel = d / l * sp; walker.position += d / l * minf(l, sp * dt); walker.hop = absf(sin(time * 13)) * 26; walker.aim = Vector2(signf(d.x), .2)
@@ -182,26 +190,39 @@ func _glow() -> void: # 摊子底下的光
 func _far() -> void:
 	var w := size.x; var h := gy + 10; var ys := [0.0, h * .42, h * .8, h]
 	for i in 3: far.draw_polygon(PackedVector2Array([Vector2(0, ys[i]), Vector2(w, ys[i]), Vector2(w, ys[i + 1]), Vector2(0, ys[i + 1])]), PackedColorArray([SKY[i], SKY[i], SKY[i + 1], SKY[i + 1]]))
-	var g := RandomNumberGenerator.new(); g.seed = 4
-	for i in 60: far.draw_circle(Vector2(g.randf() * w, g.randf() * h * .6), g.randf_range(1.2, 3), Color(1, .95, .8, g.randf_range(.3, .9)), true, -1, true)
+
+func _stars() -> void:
+	var w := size.x; var h := gy + 10; var n := stars; var g := RandomNumberGenerator.new(); g.seed = 4
+	for i in 60: Ink.dot(n, Vector2(g.randf() * w, g.randf() * h * .6), g.randf_range(1.2, 3), Color(1, .95, .8, g.randf_range(.3, .9)))
 	var m := Vector2(w * .83, h * .27) if wide else Vector2(w * .78, h * .16); var r := 74.0
-	for i in 5: far.draw_circle(m, r + 90 - i * 18, Color(1, .85, .55, .045), true, -1, true)
-	far.draw_circle(m, r, Color("ffe9b0"), true, -1, true); far.draw_circle(m + Vector2(-20, -14), 15, Color("f5d692"), true, -1, true); far.draw_circle(m + Vector2(24, 20), 22, Color("f5d692"), true, -1, true); far.draw_circle(m + Vector2(14, -34), 9, Color("f5d692"), true, -1, true)
+	for i in 5: Ink.dot(n, m, r + 90 - i * 18, Color(1, .85, .55, .045))
+	for q in [[0, 0, r, "ffe9b0"], [-20, -14, 15, "f5d692"], [24, 20, 22, "f5d692"], [14, -34, 9, "f5d692"]]: Ink.dot(n, m + Vector2(q[0], q[1]), q[2], Color(q[3]))
+
+class Heap: # 把一大堆平涂的方块和多边形攒成一次画
+	var p := PackedVector2Array(); var c := PackedColorArray(); var i := PackedInt32Array()
+	func rect(r: Rect2, q: Color) -> void: _put(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), PackedInt32Array([0, 1, 2, 0, 2, 3]), q)
+	func poly(a: PackedVector2Array, q: Color) -> void: _put(a, Geometry2D.triangulate_polygon(a), q)
+	func _put(a: PackedVector2Array, t: PackedInt32Array, q: Color) -> void:
+		var o := p.size(); p.append_array(a)
+		for k in a.size(): c.append(q)
+		for k in t: i.append(o + k)
+	func draw(n: CanvasItem) -> void: RenderingServer.canvas_item_add_triangle_array(n.get_canvas_item(), i, p, c)
 
 func _roofs() -> void: # 远处一排翘檐，窗子亮着
-	var g := RandomNumberGenerator.new(); g.seed = 11; var span := size.x + 8 * gap * .28 + 400; var n := roofs
+	var g := RandomNumberGenerator.new(); g.seed = 11; var span := size.x + 8 * gap * .28 + 400; var n := Heap.new()
 	for lay_i in 2:
 		var x := -300.0; var c: Color = [Color("4a1c40"), Color("2c1230")][lay_i]
 		while x < span:
 			var w := g.randf_range(190, 340); var h := g.randf_range(120, 260) * (1.0 if lay_i else 1.5) * (1.0 if wide else 1.35); var y := gy - h
-			n.draw_rect(Rect2(x + 18, y, w - 36, h + 20), c)
+			n.rect(Rect2(x + 18, y, w - 36, h + 20), c)
 			for t in 1 + g.randi() % 2: # 屋顶，两头翘起来
 				var ry := y - t * 58; var rw := w * (1 - t * .28); var cx := x + w / 2; var a := PackedVector2Array()
 				for i in 13: var u := i / 12.0 * 2 - 1; a.append(Vector2(cx + u * rw * .62, ry - pow(absf(u), 3) * 26 + 12))
-				a.append(Vector2(cx + rw * .3, ry - 46)); a.append(Vector2(cx - rw * .3, ry - 46)); n.draw_colored_polygon(a, c.darkened(.18)); n.draw_rect(Rect2(cx - rw * .3, ry - 52, rw * .6, 9), c.lightened(.08))
-				if t > 0: n.draw_rect(Rect2(cx - rw * .32, ry + 6, rw * .64, 54), c)
-			for i in int((w - 70) / 46): for j in int(h / 60): if g.randf() < .55: n.draw_rect(Rect2(x + 42 + i * 46, y + 34 + j * 58, 22, 30), Color(1, .72, .34, .75 if lay_i else .4))
+				a.append(Vector2(cx + rw * .3, ry - 46)); a.append(Vector2(cx - rw * .3, ry - 46)); n.poly(a, c.darkened(.18)); n.rect(Rect2(cx - rw * .3, ry - 52, rw * .6, 9), c.lightened(.08))
+				if t > 0: n.rect(Rect2(cx - rw * .32, ry + 6, rw * .64, 54), c)
+			for i in int((w - 70) / 46): for j in int(h / 60): if g.randf() < .55: n.rect(Rect2(x + 42 + i * 46, y + 34 + j * 58, 22, 30), Color(1, .72, .34, .75 if lay_i else .4))
 			x += w * g.randf_range(.86, 1.1)
+	n.draw(roofs)
 
 func _ground() -> void: # 石板路，一块 240 宽，循环着挪
 	var n := ground; var w := size.x + 480; var h := size.y - gy; n.draw_polygon(PackedVector2Array([Vector2(0, gy), Vector2(w, gy), Vector2(w, size.y), Vector2(0, size.y)]), PackedColorArray([Color("8a4630"), Color("8a4630"), Color("2c1018"), Color("2c1018")]))
@@ -212,6 +233,9 @@ func _ground() -> void: # 石板路，一块 240 宽，循环着挪
 		for i in 2: for j in range(0, int(w / 240) + 1): n.draw_rect(Rect2(j * 240.0 + 120.0 * i - 120.0 * (r % 2) + 4, y, 116, rh), Color(1, .8, .6, [.05, .0, .03, .07, .02][(r * 2 + i) % 5]))
 		y += rh + 4; r += 1
 
+const FC := Vector2(720, 530)      # 一个摊子正面多大，落地点在 (360, 515)，图上放大 FZ 倍
+const FO := Vector2(360, 515)
+const FZ := 1.3
 const DK := Color("3a1712")
 func _c(n: Control, p: Vector2, r: float, c: Color) -> void: n.draw_circle(p, r + 4, DK, true, -1, true); n.draw_circle(p, r, c, true, -1, true)
 func _r(n: Control, r: Rect2, c: Color, rad := 8) -> void: var s := StyleBoxFlat.new(); s.bg_color = c; s.set_corner_radius_all(rad); s.set_border_width_all(5); s.border_color = DK; s.corner_detail = 8; n.draw_style_box(s, r)
@@ -224,7 +248,7 @@ func _back(n: Control, i: int) -> void:
 	for j in 7: if absf(j - 3) > .5: var c: Color = [Color("e8d9c0"), Data.STREET[i].cloth, Color("ffcf7a")][g.randi() % 3]; var x := (j - 3) * 74.0; n.draw_rect(Rect2(x - 17, -340, 34, 40), DK); n.draw_rect(Rect2(x - 13, -336, 26, 34), c); n.draw_rect(Rect2(x - 13, -326, 26, 8), c.darkened(.25))
 
 func _front(n: Control, i: int) -> void:
-	var S: Dictionary = Data.STREET[i]; var c: Color = S.cloth; var won: bool = stalls[i].get("won", false) and kind == "map"
+	var S: Dictionary = Data.STREET[i]; var c: Color = S.cloth; var won: bool = stalls[i].get("won", false)
 	_r(n, Rect2(-280, -128, 560, 128), Color("a8622f"), 8); for j in 3: n.draw_rect(Rect2(-274, -96 + j * 32, 548, 3), Color(0, 0, 0, .16))
 	var pts := PackedVector2Array([Vector2(-190, -112), Vector2(190, -112), Vector2(176, -22), Vector2(0, -8), Vector2(-176, -22)]); n.draw_colored_polygon(pts, c); pts.append(pts[0]); n.draw_polyline(pts, DK, 5, true); n.draw_polyline(PackedVector2Array([Vector2(-172, -36), Vector2(0, -22), Vector2(172, -36)]), UI.YOLK, 5, true); UI.text(n, Vector2(0, -48), Data.CHARS[S.who].name if S.who >= 0 else "？", 40, UI.PAPER, 0, .2)
 	_r(n, Rect2(-298, -146, 596, 26), Color("d08a4a"), 8); _props(n, i)
