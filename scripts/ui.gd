@@ -59,7 +59,7 @@ static func steps(text: String, sz: int, v: float, f: Callable) -> Button: # 音
 	b.gui_input.connect(func(e: InputEvent): if e is InputEventMouseButton and e.pressed: b.set_meta("tap", true))
 	return b
 
-static func _icon(n: Control, k: String, c: Vector2, r: float) -> void:
+static func _icon(n: CanvasItem, k: String, c: Vector2, r: float) -> void:
 	var w := r * .15; var off := k.ends_with("_off"); var a := Color(INK, .4 if off else 1.0)
 	match k.trim_suffix("_off"):
 		"music":
@@ -80,6 +80,11 @@ static func _icon(n: Control, k: String, c: Vector2, r: float) -> void:
 		"hat": n.draw_colored_polygon(PackedVector2Array([c + Vector2(-.42, .3) * r, c + Vector2(-.48, -.22) * r, c + Vector2(-.2, .0) * r, c + Vector2(0, -.42) * r, c + Vector2(.2, .0) * r, c + Vector2(.48, -.22) * r, c + Vector2(.42, .3) * r]), a); n.draw_rect(Rect2(c + Vector2(-.42, .36) * r, Vector2(.84, .1) * r), a)
 		"book": n.draw_rect(Rect2(c + Vector2(-.42, -.4) * r, Vector2(.84, .8) * r), a); n.draw_rect(Rect2(c + Vector2(-.33, -.31) * r, Vector2(.66, .62) * r), PAPER); n.draw_circle(c + Vector2(0, .02) * r, r * .22, a, true, -1, true); n.draw_circle(c + Vector2(0, .02) * r, r * .14, YOLK, true, -1, true)
 		"tale": n.draw_style_box(_pill(a), Rect2(c + Vector2(-.44, -.36) * r, Vector2(.88, .58) * r)); n.draw_colored_polygon(PackedVector2Array([c + Vector2(-.2, .16) * r, c + Vector2(.08, .16) * r, c + Vector2(-.22, .46) * r]), a); for j in 3: n.draw_circle(c + Vector2((j - 1) * .22, -.07) * r, r * .075, PAPER, true, -1, true)
+		"medal":
+			for g in [-1, 1]: n.draw_colored_polygon(PackedVector2Array([c + Vector2(g * .06, .1) * r, c + Vector2(g * .34, .0) * r, c + Vector2(g * .4, .5) * r, c + Vector2(g * .22, .38) * r, c + Vector2(g * .08, .54) * r]), RED if not off else a)
+			n.draw_circle(c + Vector2(0, -.12) * r, r * .38, a, true, -1, true); n.draw_circle(c + Vector2(0, -.12) * r, r * .28, YOLK, true, -1, true); star(n, c + Vector2(0, -.12) * r, r * .13, true)
+		"swap":
+			for g in [-1, 1]: var q := c + Vector2(0, g * .2) * r; n.draw_line(q + Vector2(-.36, 0) * r, q + Vector2(.36, 0) * r, a, w * 1.2); n.draw_polyline(PackedVector2Array([q + Vector2(g * .16, -.2) * r, q + Vector2(g * .4, 0) * r, q + Vector2(g * .16, .2) * r]), a, w * 1.2, true)
 		"skip":
 			for s in [-.32, .06]: n.draw_polyline(PackedVector2Array([c + Vector2(s, -.32) * r, c + Vector2(s + .3, 0) * r, c + Vector2(s, .32) * r]), a, w * 1.3, true)
 		"right": n.draw_polyline(PackedVector2Array([c + Vector2(-.16, -.36) * r, c + Vector2(.2, 0) * r, c + Vector2(-.16, .36) * r]), a, w * 1.5, true)
@@ -98,3 +103,32 @@ static func text(n: CanvasItem, p: Vector2, s: String, sz: int, c: Color, align 
 	var w := font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x; var q := p - Vector2(w * (align + 1) * .5, 0)
 	if ol > 0: n.draw_string_outline(font, q, s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, int(sz * ol), INK)
 	n.draw_string(font, q, s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, c)
+
+# 成就的小牌子：一只盘子，里面画点什么。没到手的压暗
+static func badge(p: Node, art: String, at: Vector2, r: float, on := true, hide := true) -> Node2D:
+	var n := Node2D.new(); p.add_child(n); var low := r * .28 if art.begins_with("hat") else 0.0; n.position = at + Vector2(0, low); n.draw.connect(func(): _badge(n, art, Vector2(0, -low), r, on or not hide)); n.modulate = Color.WHITE if on or hide else Color(.62, .5, .46); return n # 戴帽子的那种，脸心得在原点上
+
+static func _badge(n: Node2D, art: String, c: Vector2, r: float, on: bool) -> void:
+	var a := art.split(":"); n.draw_circle(c, r * 1.1, INK, true, -1, true); n.draw_circle(c, r, YOLK if on else Color("7d5a43"), true, -1, true); n.draw_circle(c, r * .84, Color("fff6e2") if on else Color("5a3a2c"), true, -1, true)
+	if not on: text(n, c + Vector2(0, r * .36), "?", int(r * 1.05), Color("a57a64"), 0, 0); return
+	match a[0]:
+		"add": Art.add(n, a[1], c, r * .8, false)
+		"coin": coin(n, c, r * .5)
+		"star": star(n, c + Vector2(0, r * .04), r * .46, true)
+		"medal": _icon(n, "medal", c + Vector2(0, r * .04), r * 1.1)
+		"kind": _kind(n, int(a[1]), c, r)
+		"who", "hat":
+			var L: Dictionary = Data.CHARS[int(a[1])] if a[0] == "who" and int(a[1]) >= 0 else Data.CHARS[0]; var skin: Color = L.skin if a[1] != "-1" else Color("5e4a72"); var o := c + Vector2(0, r * .1) if a[0] == "who" else Vector2.ZERO; var q := r * (.56 if a[0] == "who" else .46)
+			n.draw_circle(o, q * 1.12, INK, true, -1, true); n.draw_circle(o, q, skin, true, -1, true)
+			for k in [-1, 1]: n.draw_circle(o + Vector2(k * .32, -.06) * q, q * .12, INK)
+			n.draw_arc(o + Vector2(0, .16) * q, q * .17, .2, PI - .2, 8, INK, maxf(1.5, q * .09), true)
+			if a[0] == "hat": Art.hat(n, a[1], q, 0.0)
+
+static func _kind(n: CanvasItem, k: int, c: Vector2, r: float) -> void: # 对打、群殴、上菜、抢丸子、掌柜
+	var bun := func(o: Vector2, q: float, s: Color) -> void: n.draw_circle(o, q + r * .06, INK, true, -1, true); n.draw_circle(o, q, s, true, -1, true); for j in [-1, 1]: n.draw_circle(o + Vector2(j * .34, -.05) * q, q * .14, INK)
+	match k:
+		0: bun.call(c + Vector2(-.3, .1) * r, r * .3, Color("fff6ea")); bun.call(c + Vector2(.32, -.04) * r, r * .38, Color("ffb3c7"))
+		1: bun.call(c + Vector2(-.34, .22) * r, r * .22, Color("e2a65c")); bun.call(c + Vector2(.34, .22) * r, r * .22, Color("a9cf7f")); bun.call(c + Vector2(0, -.18) * r, r * .28, Color("f5d879"))
+		2: Art._e(n, c + Vector2(0, .14) * r, Vector2(.62, .3) * r + Vector2.ONE * r * .07, INK); Art._e(n, c + Vector2(0, .14) * r, Vector2(.62, .3) * r, Color.WHITE); for j in 3: bun.call(c + Vector2((j - 1) * .3, -.02 - .12 * int(j == 1)) * r, r * .17, Color("fff0c8"))
+		3: n.draw_circle(c, r * .5, INK, true, -1, true); n.draw_circle(c, r * .44, Color("d8691c"), true, -1, true); for j in 7: n.draw_circle(c + Vector2.from_angle(j * .9) * r * .26, r * .05, Color("fff0c8"))
+		4: bun.call(c + Vector2(0, .14) * r, r * .42, Color("ff9db0")); n.draw_set_transform(c + Vector2(0, .14) * r); Art.hat(n, "crown", r * .42, 0.0); n.draw_set_transform(Vector2.ZERO)

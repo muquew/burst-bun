@@ -35,28 +35,59 @@ func splat(pos: Vector2, r: float, c: Color) -> void:
 	if splats.size() > 220: splats = splats.slice(60); shown = maxi(0, shown - 60)
 	fresh = true
 
-func clear_all() -> void: parts.clear(); rings.clear(); texts.clear(); eyes.clear(); splats.clear(); shown = 0; fresh = true
+func clear_all() -> void: later.clear(); seals.clear(); night = 0.0; parts.clear(); rings.clear(); texts.clear(); eyes.clear(); splats.clear(); shown = 0; fresh = true
 
 func draw_splats(n: Node2D, k: float) -> void: # 从第 drawn 个起补画
 	for i in range(drawn, splats.size()): var s: Array = splats[i]; var r: float = s[1] * 1.47 * k; Ink.put(n, Rect2(s[0] * k - Vector2(r, r), Vector2(r, r) * 2), Ink.GOO, s[2], s[3], 1 if s[1] > 14 else 0)
 
-func pop(b: Sim.Blob) -> void:
-	var c: Color = b.ch.fillc; var R := b.r()
+# 爆法：攒成就换来的，见 Feats.BOOMS
+enum { PLAIN, PETAL, COIN, CORN, SUMI, SPARK, ALL }
+const PINK := [Color("ffb3c7"), Color("ff7a9c"), Color("fff0f4"), Color("e8425f")]
+const LAMP := [Color("ffd84d"), Color("ff6a3d"), Color("8fe3ff"), Color("9be37a"), Color("ff7ad0"), Color("b79bff")]
+var later: Array = []         # 还没轮到放的烟花：[还等多久, 在哪, 颜色]
+var night := 0.0              # 放烟花时天黑一会儿，1 到 0
+var seals: Array = []         # 墨宝盖的红印
+
+func gut(b: Sim.Blob, style := 0) -> Color: return Color("1d1a22") if style == SUMI else Color("ffe9a8") if style == CORN else b.ch.fillc # 溅出来的是什么色
+
+func _boom(q: Vector2, R: float, style: int) -> void:
+	var most := cap; cap += 120
+	if style in [PETAL, ALL]: for i in 84 if style == PETAL else 24: p(q + Vector2.from_angle(randf() * TAU) * R * .5, Vector2.from_angle(randf_range(-PI, 0)) * randf_range(200, 1450), randf_range(18, 34), PINK[i % 4], randf_range(1.5, 2.9), 3, 260.0, 1.5)
+	if style in [COIN, ALL]: for i in 48 if style == COIN else 16: p(q, Vector2.from_angle(randf_range(-PI * .95, -PI * .05)) * randf_range(500, 1700), randf_range(20, 32), Color("ffc62e"), randf_range(1.2, 2.1), 4, 1700.0, .7)
+	if style == CORN: for i in 60: p(q, Vector2.from_angle(randf() * TAU) * randf_range(350, 1700), randf_range(22, 40), Color("fffbe8") if i % 3 else Color("ffe08a"), randf_range(1.1, 2.0), 5, 900.0, 1.5)
+	if style in [SPARK, ALL]: night = 1.0
+	if style in [SPARK, ALL]: for i in 9 if style == SPARK else 6: later.append([.05 + i * .17, (q + Vector2.from_angle(i * 2.4) * (0.0 if i == 0 else randf_range(200, 560))).clamp(Vector2(90, 90), size - Vector2(90, 90)), LAMP[i % 6]])
+	if style == SUMI: seals.append([(q + Vector2(R * 1.5, R * 1.2)).clamp(Vector2(90, 90), size - Vector2(90, 90)), 3.0])
+	cap = most
+
+func _shell(q: Vector2, c: Color) -> void: # 一朵烟花
+	var most := cap; cap += 120; var n := 32; ring(q, 10, 230, Color(c, .8), .5, 12); ring(q, 4, 110, Color(1, 1, 1, .9), .25, 40)
+	for i in n: p(q, Vector2.from_angle(TAU * i / n) * (1150.0 if i % 2 else 700.0) * randf_range(.92, 1.08), 13.0, c if i % 2 else c.lightened(.55), randf_range(.7, 1.05), 6, 300.0, 3.0)
+	cap = most
+
+func pop(b: Sim.Blob, style := 0) -> void:
+	var c := gut(b, style); var R := b.r(); if style > 0: _boom(b.pos, R, style)
 	for i in 34:
-		var a := randf() * TAU; var d := R * (.2 + pow(randf(), 1.6) * 4.6); splat((b.pos + Vector2.from_angle(a) * d).clamp(Vector2.ONE * 8, size - Vector2.ONE * 8), randf_range(9, 46) * (1.25 - d / R * .15), c.lightened(randf_range(-.05, .1)))
+		var a := randf() * TAU; var d := R * (.2 + pow(randf(), 1.6) * 4.6); splat((b.pos + Vector2.from_angle(a) * d).clamp(Vector2.ONE * 8, size - Vector2.ONE * 8), randf_range(9, 46) * (1.25 - d / R * .15) * (1.35 if style == SUMI else 1.0), c.lightened(randf_range(-.05, .1)) if style != ALL else LAMP[i % 6])
 	splat(b.pos, R * .95, c)
 	for i in mini(90, cap / 2): p(b.pos + Vector2.from_angle(randf() * TAU) * R * randf() * .7, Vector2.from_angle(randf() * TAU) * randf_range(250, 1500), randf_range(5, 21), c.lightened(randf() * .2), randf_range(.5, 1.25), 0, 900.0, 1.6)
 	for i in 26: p(b.pos + Vector2.from_angle(TAU * i / 26) * R * .8, Vector2.from_angle(TAU * i / 26 + randf() * .2) * randf_range(420, 1050), randf_range(15, 34), b.ch.skin, randf_range(.9, 1.7), 1, 500.0, 1.7)
 	ring(b.pos, R * .5, R * 6, Color(1, 1, 1, .9), .5, 34); ring(b.pos, R * .3, R * 4, Color(c, .9), .7, 24)
 	for k in [-1, 1]: eyes.append([b.pos + Vector2(k * R * .3, -10), Vector2(k * randf_range(160, 330), randf_range(-420, -230)), R * .17, 0.0, 0.0, randf() * TAU])
 
-func tick(dt: float) -> void:
+func tick(dt: float, real := 0.0) -> void:
 	var k := []
 	for a in parts:
 		a[4] -= dt
 		if a[4] <= 0: continue
 		a[1] = a[1] * exp(-a[8] * dt) + Vector2(0, a[7] * dt); a[0] += a[1] * dt; a[9] += a[10] * dt; k.append(a)
 	parts = k; k = []
+	if later.size(): # 烟花一朵接一朵
+		for a in later: a[0] -= maxf(real, dt); if a[0] <= 0: _shell(a[1], a[2]); Snd.play("pop", randf_range(.6, .9), -4)
+		later = later.filter(func(a): return a[0] > 0)
+	if night > 0: night = maxf(0, night - maxf(real, dt) / 2.4)
+	if seals.size(): for a in seals: a[1] -= dt
+	if seals.size() and seals[0][1] <= 0: seals.clear()
 	for a in rings: a[4] -= dt; if a[4] > 0: k.append(a)
 	rings = k; k = []
 	for a in texts: a[4] -= dt; a[0].y -= 60 * dt * (-1 if a[7] else 1); if a[4] > 0: k.append(a)
@@ -68,17 +99,22 @@ func tick(dt: float) -> void:
 		if e[0].x < 30 or e[0].x > size.x - 30: e[1].x *= -1
 		if e[0].y < 30 or e[0].y > size.y - 30: e[1].y *= -1
 		e[0] = e[0].clamp(Vector2(30, 30), size - Vector2(30, 30))
-	if texts.size() or had or warm > 0: had = texts.size() > 0; queue_redraw()
+	if texts.size() or seals.size() or had or warm > 0: had = texts.size() > 0 or seals.size() > 0; queue_redraw()
 
 var had := false
 func draw_bits(n: Node2D) -> void:
+	if night > 0: Ink.put(n, Rect2(-1200, -1200, size.x + 2400, size.y + 2400), Ink.BOX, Color(.05, .02, .14, .72 * smoothstep(0, .25, night) * smoothstep(1.0, .93, night)))
 	for a in rings: var t: float = 1.0 - a[4] / a[5]; var e := 1 - pow(1 - t, 3); Ink.ring(n, a[0], lerpf(a[1], a[2], e), a[6] * (1 - t) + 1, Color(a[3], a[3].a * (1 - t)))
 	for a in parts:
 		var t: float = a[4] / a[5]; var r: float = a[2] * minf(1, t * 2.2); var q: Vector2 = a[0]
 		if a[6] == 0: Ink.put(n, Rect2(q.x - r, q.y - r, r * 2, r * 2), Ink.BEAD, a[3])
 		elif a[6] == 1: # 皮的碎片，翻着跟头
 			var fl := cos(a[9] * 1.7); fl = signf(fl + .001) * maxf(absf(fl), .22); n.draw_set_transform(q, a[9], Vector2(1, fl)); Ink.put(n, Rect2(-r, -r * .5, r * 2, r), Ink.TRI, a[3].darkened(.12 + .18 * absf(fl))); n.draw_set_transform(Vector2.ZERO)
-		else: Ink.dot(n, q, r * (2 - t), Color(a[3], a[3].a * t * .6))
+		elif a[6] == 2: Ink.dot(n, q, r * (2 - t), Color(a[3], a[3].a * t * .6))
+		elif a[6] == 3: var fl := maxf(.25, absf(cos(a[9] * .9))); n.draw_set_transform(q + Vector2(sin(a[9] * .7) * 26, 0), a[9] * .5, Vector2(1, .62 * fl)); Ink.dot(n, Vector2.ZERO, r + 3, Color(.32, .07, .12, .5)); Ink.dot(n, Vector2.ZERO, r, a[3].darkened(.12 * (1 - fl))); n.draw_set_transform(Vector2.ZERO)
+		elif a[6] == 4: var fl := maxf(.14, absf(cos(a[9] * 1.3))); n.draw_set_transform(q, 0, Vector2(fl, 1)); Ink.dot(n, Vector2.ZERO, r + 4, Color("3a1712")); Ink.dot(n, Vector2.ZERO, r, a[3].lightened(.35 * float(fl > .8))); Ink.ring(n, Vector2.ZERO, r * .76, r * .1, Color("c8801a")); Ink.put(n, Rect2(-r * .3, -r * .3, r * .6, r * .6), Ink.BOX, Color("3a1712")); n.draw_set_transform(Vector2.ZERO)
+		elif a[6] == 5: Ink.dot(n, q, r * 1.12, Color(.35, .18, .06, .35)); for j in 3: var o := q + Vector2.from_angle(a[9] + j * 2.1) * r * .46; Ink.put(n, Rect2(o.x - r * .62, o.y - r * .62, r * 1.24, r * 1.24), Ink.BEAD, a[3].darkened(.05 * j))
+		else: var v: Vector2 = a[1] * .055; Ink.line(n, q - v, q, r * .9 * t + 2, Color(a[3], minf(1, t * 2))); Ink.dot(n, q, r * .62, Color(1, 1, 1, minf(1, t * 2)))
 	for e in eyes:
 		var q: Vector2 = e[0] - Vector2(0, e[3]); Ink.dot(n, e[0] + Vector2(3, 6), e[2] * .9, Color(0, 0, 0, .28)); Ink.dot(n, q, e[2] + 2.5, Color("2b1412")); Ink.dot(n, q, e[2], Color.WHITE); Ink.dot(n, q + Vector2.from_angle(e[5]) * e[2] * .45, e[2] * .42, Color("2b1412"))
 
@@ -86,6 +122,8 @@ func draw_bits(n: Node2D) -> void:
 static func size_for(sz: float) -> int: return 48 if sz <= 60 else 120
 
 func _draw() -> void:
+	for a in seals: # 红印章
+		var t := clampf((3.0 - a[1]) * 7, 0, 1); var h := 58.0 * lerpf(1.9, 1.0, t); draw_set_transform(a[0], -.12); draw_rect(Rect2(-h, -h, h * 2, h * 2), Color(.80, .13, .10, t)); draw_rect(Rect2(-h * .86, -h * .86, h * 1.72, h * 1.72), Color(1, .93, .86, t), false, 5); draw_set_transform(a[0], -.12, Vector2.ONE * h / 58.0 * .78); draw_string(font, Vector2(-60, 44), "爆", HORIZONTAL_ALIGNMENT_LEFT, -1, 120, Color(1, .93, .86, t)); draw_set_transform(Vector2.ZERO)
 	for a in texts:
 		var t: float = a[4] / a[5]; var z := size_for(a[3]); var s: float = a[3] * (1.0 + .5 * maxf(0, t - .8) * 5) / z; var w: float = a[6] / a[3] * z; var al := minf(1, t * 3)
 		draw_set_transform(a[0], PI if a[7] else 0.0, Vector2(s, s)); var q := Vector2(-w * .5, 0); draw_string_outline(font, q, a[1], HORIZONTAL_ALIGNMENT_LEFT, -1, z, int(z * .28), Color(.2, .05, .04, al)); draw_string(font, q, a[1], HORIZONTAL_ALIGNMENT_LEFT, -1, z, Color(a[2], al))
@@ -94,7 +132,9 @@ func _draw() -> void:
 		warm -= 1
 		for z in [48, 120]:
 			draw_string_outline(font, Vector2(0, -999), WORDS, HORIZONTAL_ALIGNMENT_LEFT, -1, z, int(z * .28), Color.WHITE); draw_string(font, Vector2(0, -999), WORDS, HORIZONTAL_ALIGNMENT_LEFT, -1, z, Color.WHITE)
+		draw_string_outline(font, Vector2(0, -1999), names, HORIZONTAL_ALIGNMENT_LEFT, -1, 170, 34, Color.WHITE); draw_string(font, Vector2(0, -1999), names, HORIZONTAL_ALIGNMENT_LEFT, -1, 170, Color.WHITE) # 绝活的招名，字号跟 cutin.gd 一致
 		for k in Hud.TIPS: draw_string(font, Vector2(0, -999), Hud.TIPS[k][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 46, Color.WHITE)
 
-const WORDS := "+0123456789没肉了还给你接住！糖壳挡了加火越打越撑发飙了憋住快吐撑不住了憋回去了撑爆开打不等了全光再别按太早又揉好啊呜吃久一点来人松手滋第波跑得飞快还没完进连铛被裂菜上齐赢输客走最后"
+const WORDS := "+0123456789没肉了还给你接住！糖壳挡了加火越打越撑发飙了憋住快吐撑不住了憋回去了撑爆开打不等了全光再别按太早又揉好啊呜吃久一点来人松手滋第波跑得飞快还没完进连铛被裂菜上齐赢输客走最后…下力变圈带弹炮瘦蓄麻"
 var warm := 0
+var names := ""

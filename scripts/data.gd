@@ -178,7 +178,7 @@ static var FEATS: Array = [
 	{ hat = "lid", name = "笼屉盖", tip = "流水席连吃 5 桌", key = "run", need = 5 },
 	{ hat = "ingot", name = "金元宝", tip = "流水席连吃 12 桌", key = "run", need = 12 },
 	{ hat = "lantern", name = "灯笼", tip = "吃过 3 天今日席", key = "days", need = 3 },
-	{ hat = "cracker", name = "鞭炮", tip = "和朋友对打 5 场", key = "duo", need = 5 },
+	{ hat = "cracker", name = "鞭炮", tip = "切磋 5 场", key = "duo", need = 5 },
 	{ hat = "scallion", name = "一根葱", tip = "八个角色都赢过", key = "cast", need = 8 },
 	{ hat = "tanghulu", name = "糖葫芦", tip = "夜市拿到 24 颗星", key = "stars", need = 24 },
 	{ hat = "mill", name = "风车", tip = "夜市拿到 48 颗星", key = "stars", need = 48 },

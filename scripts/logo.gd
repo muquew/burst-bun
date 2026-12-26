@@ -6,14 +6,25 @@ var bits: Array = []
 var k := 1.0
 var sz := 260.0
 var crumbs := Node2D.new()
+var jab := 0                     # 这一轮被手指戳了几下
+signal poked                     # 被戳爆了
 
-func _ready() -> void: Ink.use(crumbs); add_child(crumbs); crumbs.draw.connect(func(): for b in bits: Ink.dot(crumbs, b[0], b[2] * minf(1, b[3] * 3) + 3, UI.INK); Ink.dot(crumbs, b[0], b[2] * minf(1, b[3] * 3), Color("ff7a2e")))
+func _ready() -> void:
+	var a := Control.new(); a.size = Vector2.ONE * sz; a.position = Vector2(sz * .04, -sz * .5); add_child(a); a.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed and e.button_index == 1: _jab())
+	Ink.use(crumbs); add_child(crumbs); crumbs.draw.connect(func(): for b in bits: Ink.dot(crumbs, b[0], b[2] * minf(1, b[3] * 3) + 3, UI.INK); Ink.dot(crumbs, b[0], b[2] * minf(1, b[3] * 3), Color("ff7a2e")))
+
+func _jab() -> void: # 戳一下胖一圈，四五下就爆
+	jab += 1; t += minf(.75, 4.18 - fmod(t, 4.2)) if jab < 5 else 4.2 - fmod(t, 4.2) + .001; k += .16; Snd.play("hit", .8 + jab * .12)
+	if jab >= 5: _bang()
+
+func _bang() -> void:
+	var mine := jab > 0; jab = 0; k = .3
+	for i in 26 if not mine else 60: var a := randf() * TAU; bits.append([Vector2(sz * .55, 0), Vector2.from_angle(a) * randf_range(200, 760 if not mine else 1300), randf_range(5, 16 if not mine else 24), randf_range(.4, .9)])
+	if mine: Snd.play("burst"); poked.emit()
 
 func _process(dt: float) -> void:
 	var was := fmod(t, 4.2); t += dt; var now := fmod(t, 4.2)
-	if now < was:
-		for i in 26: var a := randf() * TAU; bits.append([Vector2(sz * .55, 0), Vector2.from_angle(a) * randf_range(200, 760), randf_range(5, 16), randf_range(.4, .9)])
-		k = .3
+	if now < was: _bang()
 	var goal := 1.0 + .34 * pow(clampf((now - 1.2) / 3.0, 0, 1), 2)
 	k = lerpf(k, goal, 1 - exp(-9 * dt))
 	for b in bits: b[1] += Vector2(0, 1300) * dt; b[0] += b[1] * dt; b[3] -= dt

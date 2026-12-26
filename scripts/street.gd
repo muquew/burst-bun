@@ -42,7 +42,7 @@ func _init() -> void:
 	far.draw.connect(_far); stars.draw.connect(_stars); roofs.draw.connect(_roofs); ground.draw.connect(_ground); live.draw.connect(_live); lamps.draw.connect(_string.bind(lamps, 0)); glow.draw.connect(_glow)
 
 func _ready() -> void:
-	Ink.use(live); Ink.use(glow); Ink.use(lamps); Ink.use(stars); sheet.size = Vector2i(FC * FZ) * Vector2i(4, 2); sheet.transparent_bg = true; sheet.disable_3d = true; sheet.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(sheet)
+	Ink.use(live); Ink.use(glow); Ink.use(lamps); Ink.use(stars); sheet.size = Vector2i(FC * FZ) * Vector2i(4, 2); sheet.transparent_bg = true; sheet.set("disable_3d", true); sheet.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(sheet)
 	for i in 8:
 		var S: Dictionary = Data.STREET[i]; var n := Control.new(); var a := Control.new(); var b := Control.new(); var v := BlobView.new().init(Data.CHARS[S.who] if S.who >= 0 else Data.twin(Data.CHARS[0], Color("2a1a3a"), .72))
 		for q in [n, a, b]: q.mouse_filter = MOUSE_FILTER_IGNORE

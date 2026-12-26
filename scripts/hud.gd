@@ -132,6 +132,8 @@ func _bars() -> void:
 
 func _nums() -> void:
 	if _off(): return
+	if stage.fx.warm > 0: # 亮相时先把数字描好，免得打着打着才一个一个描
+		for z in [30, 32]: UI.text(nums, Vector2(0, -999), "0123456789/ 克秒绝活！", z, Color.WHITE)
 	var q := _sides()
 	for i in count: # 窄屏上名字和体重挤一行会叠，体重挪到条下面
 		var o: Vector2 = q[i][0]; var w: float = q[i][1]; var rev: bool = q[i][2]; var s := -1.0 if rev else 1.0; var full: float = w * minf(1, show_l[i] / 212.0); nums.draw_set_transform_matrix(q[i][3])

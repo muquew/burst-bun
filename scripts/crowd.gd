@@ -20,7 +20,7 @@ var under := Node2D.new()     # 影子不动，画一次就够
 func _init() -> void:
 	add_child(props); props.draw.connect(_props); add_child(under); under.show_behind_parent = true; props.show_behind_parent = true
 	under.draw.connect(func(): for f in folk: Ink.put(under, Rect2(f.p + Vector2(4 - f.r * 1.2, f.r * .4), Vector2(f.r * 2.4, f.r)), Ink.SOFT, Color(.12, .03, .02, .55)))
-	sheet.size = Vector2i(int(CELL) * 8, int(CELL) * 5 + 340); sheet.transparent_bg = true; sheet.disable_3d = true; sheet.render_target_update_mode = SubViewport.UPDATE_ONCE; add_child(sheet)
+	sheet.size = Vector2i(int(CELL) * 8, int(CELL) * 5 + 340); sheet.transparent_bg = true; sheet.set("disable_3d", true); sheet.render_target_update_mode = SubViewport.UPDATE_ONCE; add_child(sheet)
 	sheet.add_child(pen); pen.draw.connect(func():
 		for c in 8: for f in 5: _one_face(pen, Vector2(c + .5, f + .56) * CELL, c, f)
 		var y := CELL * 5 + 126; _bowl(Vector2(126, y), Color("fffaf0"), [Color("8a3a16"), Color("c9d86a"), Color("7a4a1c"), Color("b5202a"), Color("3a2018"), Color("ffb54a"), Color("d8480f"), Color("e8c25a")][kind]); _bowl(Vector2(380, y), Color("fff1d6"), Color("4a1f1a")); _bowl(Vector2(634, y), Color("fff1d6"), Color("f3ddb0")); _sticks(Vector2(180, y + 160)))

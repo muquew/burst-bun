@@ -72,12 +72,7 @@ func brag() -> String:
 
 func share_btn(sz: int) -> Button:
 	var b := UI.btn("复制战绩", sz, UI.PAPER, func(): pass)
-	b.pressed.connect(func():
-		var ok := true
-		if OS.has_feature("web"):
-			JavaScriptBridge.eval("burstCopy(%s)" % JSON.stringify(brag())); await m.get_tree().create_timer(.35).timeout; ok = bool(JavaScriptBridge.eval("!!window.burstCopied"))
-		else: DisplayServer.clipboard_set(brag())
-		if is_instance_valid(b): b.text = "复制好了" if ok else "没复制上")
+	b.pressed.connect(func(): var ok: bool = await _copy(brag()); if is_instance_valid(b): b.text = "复制好了" if ok else "没复制上")
 	return b
 
 func _set_run(r: Dictionary, today: bool) -> void:
@@ -123,7 +118,7 @@ func done(w: int) -> void: # 一桌打完
 	var r := run(); var L: Dictionary = m.last_result; r.fight = false; r.trace = r.get("trace", "") + ("o" if w == 0 else "x")
 	if w == 0:
 		var t := Save.today(); if day != "" and Save.d.n.get("last_day", "") != t: Save.d.n["last_day"] = t; Save.add("days") # 吃下一桌才算来过
-		Feast.won(r); L.best = _best(r.n); Save.top("run", r.n); L.coin = 6 + r.n
+		Feast.won(r); L.best = _best(r.n); Save.top("run" if day == "" else "dayrun", r.n); L.coin = 6 + r.n
 	else:
 		L.eaten = Feast.lost(r); L.n = r.n; L.by = m.chars[1] if m.chars.size() > 1 else -1
 		if L.eaten == "": _set_run({}, day != "")
@@ -261,6 +256,7 @@ func knobs(c: Vector2, w: float) -> float: # 几个开关，标题页和暂停�
 	L.append(UI.steps("音效", 42, Save.d.svol if Save.d.sfx else 0.0, func(v: float): Save.d.svol = v; Save.d.sfx = v > 0; Save.put(); Snd.play("hit")))
 	L.append(UI.toggle("画面晃动", 42, Save.d.shake, func(o: bool): Save.d.shake = o; Save.put()))
 	L.append(UI.toggle("流畅优先", 42, Save.d.lite, func(o: bool): Save.d.lite = o; Save.put(); m.apply_lite()))
+	L.append(UI.toggle("显示帧率", 42, Save.d.fps, func(o: bool): Save.d.fps = o; Save.put(); m.meter()))
 	if touch or Input.get_connected_joypads().size(): L.append(UI.toggle("震动", 42, Save.d.buzz, func(o: bool): Save.d.buzz = o; Save.put(); if o: Input.vibrate_handheld(60, .7)))
 	if touch: L.append(UI.toggle("左右手对调", 42, Save.d.swap, func(o: bool): Save.d.swap = o; Save.put(); m.ctl.swap = o))
 	var cols := 2 if w > 940 else 1; var rows := ceili(L.size() / float(cols))
@@ -268,11 +264,40 @@ func knobs(c: Vector2, w: float) -> float: # 几个开关，标题页和暂停�
 	return rows * 104.0
 
 func options() -> void:
-	m.page("options"); _head("设置", func(): m.title(true)); var V: Vector2 = m.V; var p: bool = m.port(); var h := knobs(Vector2(V.x / 2, V.y * .42), V.x); var y := V.y * .42 + h * .5 + 100
-	var a := UI.btn("再学一遍", 46, UI.PAPER, func(): m.lesson()); var b := UI.btn("清空记录" if sure == 0 else "真的清空？", 46, UI.PAPER if sure == 0 else UI.RED, func():
+	m.page("options"); _head("设置", func(): m.title(true)); var V: Vector2 = m.V; var p: bool = m.port(); var h := knobs(Vector2(V.x / 2, V.y * .42), V.x); var y := V.y * .42 + h * .5 + (100 if not p else 120)
+	var a := UI.btn("再学一遍", 46, UI.PAPER, func(): m.lesson()); var c := UI.btn("存档搬家", 46, UI.PAPER, move); var b := UI.btn("清空记录" if sure == 0 else "真的清空？", 46, UI.PAPER if sure == 0 else UI.RED, func():
 		if sure == 0: sure = 1
 		else: sure = 0; Save.wipe(); m.at = Vector2i.ZERO; look = ""; m.toast("", "记录清空了")
 		options())
-	for k in [a, b]: k.custom_minimum_size = Vector2(300, 104)
-	m.put(a, Vector2(V.x / 2 - 170, y)); m.put(b, Vector2(V.x / 2 + 170, y)); if m._can_full(): m.put(UI.icon("full", 92, m._full), Vector2(V.x - 80, 80))
+	var l := [a, c, b]; for k in 3: l[k].custom_minimum_size = Vector2(270, 104); m.put(l[k], Vector2(V.x / 2 + (k - 1) * 288, y))
+	if m._can_full(): m.put(UI.icon("full", 92, m._full), Vector2(V.x - 80, 80))
 	m.put(UI.label("字体：站酷快乐体    用 Godot 做的", 28, Color("c49a80")), Vector2(V.x / 2, V.y - 50))
+
+# ---------------- 存档搬家：换手机、换浏览器，进度带着走 ----------------
+var code := ""                   # 贴进来、等着确认的那串
+func move() -> void:
+	m.page("move"); _head("存档搬家", func(): code = ""; options()); var V: Vector2 = m.V; var p: bool = m.port(); var y := V.y * (.3 if not p else .26)
+	if code != "":
+		var o := Save.peek(code); m.put(UI.label("那份存档：%d 颗星，%d 个成就，%d 个铜板" % [o.stars, o.feats, o.coin], 42 if not p else 36), Vector2(V.x / 2, y)); m.put(UI.label("现在这份：%d 颗星，%d 个成就，%d 个铜板" % [Save.stars() + Save.stars(true), Save.d.feats.size(), Save.d.coin], 42 if not p else 36, SUB), Vector2(V.x / 2, y + 80)); m.put(UI.label("换过去以后，现在这份就没了", 38, UI.YOLK), Vector2(V.x / 2, y + 190))
+		var no := UI.btn("不换了", 52, UI.PAPER, func(): code = ""; move()); var yes := UI.btn("换成那份", 52, UI.YOLK, func(): Save.unpack(code); code = ""; m.at = Save.at(); look = ""; m.apply_all(); m.toast("", "搬过来了"); m.title())
+		for q in [[no, -1], [yes, 1]]: q[0].custom_minimum_size = Vector2(300, 122); m.put(q[0], Vector2(V.x / 2 + q[1] * 170, y + 330))
+		m.root.set_meta("main", no); return
+	m.put(UI.label("星星、成就、花色都在一串码里。\n在这边复制，到另一台设备上贴进来", 42 if not p else 38, SUB), Vector2(V.x / 2, y)); var a := UI.btn("复制我的存档码", 52, UI.YOLK, func(): pass); var b := UI.btn("贴一份进来", 52, UI.PAPER, func(): pass)
+	for k in [a, b]: k.custom_minimum_size = Vector2(520, 128)
+	m.put(a, Vector2(V.x / 2, y + 200)); m.put(b, Vector2(V.x / 2, y + 360)); m.root.set_meta("main", a)
+	a.pressed.connect(func(): var ok: bool = await _copy(Save.pack()); if is_instance_valid(a): a.text = "复制好了" if ok else "没复制上")
+	b.pressed.connect(func():
+		var s: String = await _paste()
+		if m.screen != "move" or s == "": return
+		if Save.peek(s).is_empty(): Snd.play("empty"); m.toast("", "这串码不对，重新复制一次试试"); return
+		code = s; move())
+
+func _copy(s: String) -> bool:
+	if not OS.has_feature("web"): DisplayServer.clipboard_set(s); return true
+	JavaScriptBridge.eval("burstCopy(%s)" % JSON.stringify(s)); await m.get_tree().create_timer(.35).timeout; return bool(JavaScriptBridge.eval("!!window.burstCopied"))
+
+func _paste() -> String: # 网页上弹个框让人贴；手机和电脑版直接读剪贴板
+	if not OS.has_feature("web"): return DisplayServer.clipboard_get()
+	JavaScriptBridge.eval("burstAsk()")
+	while m.screen == "move" and int(JavaScriptBridge.eval("window.burstAsking?1:0")) == 1: await m.get_tree().create_timer(.15).timeout
+	return str(JavaScriptBridge.eval("window.burstAnswer||''"))

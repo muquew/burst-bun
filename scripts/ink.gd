@@ -20,7 +20,7 @@ static func setup(host: Node) -> void:
 		var g := RandomNumberGenerator.new(); g.seed = 7; var q := PackedInt32Array(); q.resize(16384)
 		for i in 16384: q[i] = g.randi()
 		noise = ImageTexture.create_from_image(Image.create_from_data(256, 256, false, Image.FORMAT_R8, q.to_byte_array()))
-	sheet = SubViewport.new(); sheet.size = Vector2i(int(HC.x) * 7, int(HC.y) * 4); sheet.transparent_bg = true; sheet.disable_3d = true; sheet.render_target_update_mode = SubViewport.UPDATE_ONCE; host.add_child(sheet)
+	sheet = SubViewport.new(); sheet.size = Vector2i(int(HC.x) * 7, int(HC.y) * 4); sheet.transparent_bg = true; sheet.set("disable_3d", true); sheet.render_target_update_mode = SubViewport.UPDATE_ONCE; host.add_child(sheet)
 	for i in HATS.size():
 		var n := Node2D.new(); n.position = Vector2(i % 7, i / 7) * HC + HO; sheet.add_child(n); var id: String = HATS[i]; n.draw.connect(func(): if i < 5: Art.head(n, id, HR) else: Art.hat(n, id, HR, 0.0))
 

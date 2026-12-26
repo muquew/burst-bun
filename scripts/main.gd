@@ -37,16 +37,27 @@ func _ready() -> void:
 	UI.font = load("res://assets/kuaile.ttf")
 	stage.font = UI.font; stage.ctl = ctl; hud.stage = stage; hud.ctl = ctl
 	stage.process_mode = Node.PROCESS_MODE_PAUSABLE # ctl 不停：暂停时松开的键也要知道
-	add_child(ctl); add_child(stage); add_child(layer)
+	add_child(ctl); add_child(stage); add_child(layer); _warm()
 	for n in [street, stage.over_fx, hud, cut, root]: layer.add_child(n)
 	stage.ult.connect(func(b: int): cut.show_ult(stage.sim.blobs[b].ch, opt.hats[b], b))
 	var top := CanvasLayer.new(); top.layer = 5; add_child(top)
 	for n in [steam, tips, cursor]: n.mouse_filter = Control.MOUSE_FILTER_IGNORE; top.add_child(n)
-	steam.draw.connect(_steam); cursor.draw.connect(_cursor); ctl.swap = Save.d.swap; apply_lite()
+	steam.draw.connect(_steam); cursor.draw.connect(_cursor); dial.add_theme_font_override("font", UI.font); dial.add_theme_font_size_override("font_size", 26); dial.add_theme_color_override("font_color", Color("d8ffb0")); var bg := StyleBoxFlat.new(); bg.bg_color = Color(0, 0, 0, .55); bg.set_corner_radius_all(8); dial.add_theme_stylebox_override("normal", bg); dial.mouse_filter = Control.MOUSE_FILTER_IGNORE; top.add_child(dial); apply_all()
 	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.round_over.connect(_round_over); stage.hint.connect(_hint); stage.ko.connect(func(): hud.hint_t = minf(hud.hint_t, .3))
 	stage.event.connect(func(e: Dictionary): if mode == "learn" and study: study.event(e))
 	get_window().size_changed.connect(_resize); _measure(); at = Save.at(); title()
+
+func _warm() -> void: # 着色器头一回用才编译，手机上会顿一下。趁加载页还盖着，每样先画一个点
+	var c := CanvasLayer.new(); c.layer = -9; add_child(c)
+	for s in [Stage.FLOOR, Stage.SPOT, BlobView.BODY, null]:
+		var r := ColorRect.new(); r.size = Vector2(3, 3); r.material = Ink.lay; c.add_child(r)
+		if s: var k := ShaderMaterial.new(); k.shader = s; r.material = k
+	for own in [Ink.mat, Ink.lay, null]:
+		var n := Node2D.new(); n.material = own; c.add_child(n)
+		n.draw.connect(func(): n.draw_rect(Rect2(0, 0, 2, 2), Color.BLACK); n.draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(3, 0), Vector2(0, 3)]), Color.BLACK); n.draw_line(Vector2.ZERO, Vector2(3, 0), Color.BLACK); n.draw_polyline(PackedVector2Array([Vector2.ZERO, Vector2(3, 0), Vector2(3, 3)]), Color.BLACK, 1.0, true))
+	for i in 4: await get_tree().process_frame
+	c.queue_free()
 
 func _measure() -> void:
 	var w := get_window(); var port := w.size.y > w.size.x
@@ -78,6 +89,8 @@ func _resize() -> void:
 		"book": pages.book()
 		"closet": pages.closet()
 		"options": pages.options()
+		"wall": wall.show()
+		"move": pages.move()
 		"fight": _fight_ui()
 		"result": _result_ui()
 	if paused: _pause_ui()
@@ -105,20 +118,39 @@ func _steam() -> void: # 掀笼盖那一下的白汽
 	var n := 7; var u := full.x / n; var m := ceili(full.y / u) + 1; var e := puff * puff
 	for y in m: for x in n + 1: var k := fposmod(sin(x * 12.9 + y * 78.2) * 437.5, 1.0); Ink.dot(steam, Vector2((x + .5 * (y % 2)) * u, y * u - (1 - puff) * (120 + 160 * k)), u * 1.05 * clampf(e * (1.2 + k * .5) - .12, 0, 1), Color(1, .97, .9, minf(1, puff * 1.8)))
 
-func toast(hat: String, s: String) -> void: # 一条一条排队落下来
-	var c := Control.new(); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; var w := UI.font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 46).x + (190.0 if hat else 100.0); c.size = Vector2(w, 128); tips.add_child(c); c.position = Vector2(V.x / 2 - w / 2 if port() else V.x - w - 24, -240)
+func toast(hat: String, s: String, art := "") -> void: # 一条一条排队落下来
+	var c := Control.new(); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; var w := UI.font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 46).x + (190.0 if hat or art else 100.0); c.size = Vector2(w, 128); tips.add_child(c); c.position = Vector2(V.x / 2 - w / 2 if port() else V.x - w - 24, -240)
 	c.draw.connect(func():
 		c.draw_style_box(UI.box(UI.PAPER, 40, 7), Rect2(Vector2.ZERO, c.size))
-		UI.text(c, Vector2(150 if hat else 50, 76), s, 46, UI.INK, -1, 0))
+		UI.text(c, Vector2(150 if hat or art else 50, 76), s, 46, UI.INK, -1, 0))
+	if art and not hat: UI.badge(c, art, Vector2(82, 59), 40)
 	if hat: var v := _portrait(c, Save.d.who, Vector2(80, 74), 42); v.hat = hat; v.joy = 1
 	var t := c.create_tween(); var i := tips.get_child_count() - 1; t.tween_interval(i * 2.5); t.tween_callback(func(): Snd.play("gift")); t.tween_property(c, "position:y", 24.0, .4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); t.tween_interval(1.9); t.tween_property(c, "position:y", -240.0, .25); t.tween_callback(c.queue_free)
 
-func gifts() -> void: for f in Save.hats(): toast(f.hat, "得到%s！" % f.name)
+func gifts() -> void: # 刚拿到的成就，太多了就并成一条
+	var l := Save.feats()
+	for i in l.size():
+		if i == 2 and l.size() > 3: toast("", "还有 %d 个成就，去看看" % (l.size() - 2), "medal"); break
+		var f: Dictionary = l[i]; toast(f.hat, "成就  " + f.name, f.art)
 
 func apply_lite() -> void: # 流畅优先：少放粒子，不画看热闹的，清晰度也低一档
 	var low: bool = Save.d.lite; stage.fx.cap = 110 if low or tier >= 2 else 260; stage.crowd.visible = not low
 	if stage.lite != low: stage.lite = low; stage.floor_key = ""; if stage.sim: stage._scene()
 	_sharp()
+
+func apply_all() -> void: ctl.swap = Save.d.swap; tier = Save.d.tier; apply_lite(); meter() # 设置照存档来一遍
+
+# 左下角的帧率牌子：平均多少帧、最慢的一帧等了多久。看这个就知道卡不卡
+var dial := Label.new()
+var _dt := 0.0
+var _dn := 0
+var _dw := 0.0
+func meter() -> void: dial.visible = Save.d.fps; _dt = 0.0; _dn = 0; _dw = 0.0
+func _count(real: float) -> void:
+	if not dial.visible: return
+	_dt += real; _dn += 1; _dw = maxf(_dw, real)
+	if _dt < .5: return
+	dial.text = " %d 帧  最慢 %d 毫秒%s " % [roundi(_dn / _dt), roundi(_dw * 1000), "  清晰度 -%d" % tier if tier else ""]; dial.position = Vector2(inset.x + 8, full.y - inset.w - 44); _dt = 0.0; _dn = 0; _dw = 0.0
 
 var tier := 0                    # 清晰度降了几档
 func _sharp() -> void:
@@ -164,11 +196,12 @@ func _full() -> void:
 # ---------------- 标题 ----------------
 func title(keep := false) -> void:
 	page("title"); mode = ""; tally = [0, 0]; paused = false; street.refresh()
-	var l := Logo.new(); l.sz = 250.0 if port() else 250.0; root.add_child(l)
-	var s := UI.label("子弹是你身上的肉，喂胖他，撑爆他", 44); var a := UI.btn("夜  市", 68, UI.YOLK, func(): _first(market)); var c := UI.btn("流水席", 60, UI.LEAF, func(): _first(pages.feast)); var b := UI.btn("双  人", 60, UI.RED, func(): versus()); var d := UI.btn("点心谱", 60, UI.PAPER, func(): pages.book())
+	var l := Logo.new(); l.sz = 250.0; root.add_child(l); l.poked.connect(func(): Save.top("poke", 1); Save.put(); stage._buzz(120, .8); gifts())
+	var s := UI.label("子弹是你身上的肉，喂胖他，撑爆他", 44); var a := UI.btn("夜  市", 68, UI.YOLK, func(): _first(market)); var c := UI.btn("流水席", 60, UI.LEAF, func(): _first(pages.feast)); var b := UI.btn("切  磋", 60, UI.RED, func(): versus()); var d := UI.btn("点心谱", 60, UI.PAPER, func(): pages.book())
 	for k in [b, c, d]: k.custom_minimum_size = Vector2(396 if port() else 300, 132)
 	a.custom_minimum_size = Vector2(816 if port() else 380, 156)
-	var side := [UI.icon("gear", 92, pages.options)]
+	var cup := UI.icon("medal", 92, _cup); cup.draw.connect(func(): if Save.due().size(): cup.draw_circle(Vector2(84, 10), 19, UI.INK, true, -1, true); cup.draw_circle(Vector2(84, 10), 15, UI.RED, true, -1, true))
+	var side := [UI.icon("gear", 92, pages.options), cup]
 	if _can_full(): side.append(UI.icon("full", 92, _full))
 	if port():
 		l.position = Vector2(V.x / 2, V.y * .15); put(s, Vector2(V.x / 2, V.y * .15 + 205)); put(a, Vector2(V.x / 2, V.y - 440)); put(c, Vector2(V.x / 2 - 210, V.y - 280)); put(b, Vector2(V.x / 2 + 210, V.y - 280)); put(d, Vector2(V.x / 2 - 210, V.y - 132))
@@ -181,6 +214,11 @@ func title(keep := false) -> void:
 	root.set_meta("main", a)
 	if not keep: pop_in(a, .15); pop_in(c, .22); pop_in(b, .29); pop_in(d, .36)
 
+func _cup() -> void: # 有能领的，就直接翻到那一组
+	var l := Save.due(); wall.nums = false
+	if l.size(): wall.group = l[0].g
+	wall.show()
+
 func _first(go: Callable) -> void: # 头一回玩：先看看怎么回事，再学两分钟
 	var to := go
 	if not Save.d.seen.has("learn") and Save.reached() == 0: after = go; to = lesson
@@ -190,6 +228,7 @@ func _first(go: Callable) -> void: # 头一回玩：先看看怎么回事，再�
 # ---------------- 教学 ----------------
 var after := Callable()
 var story := Story.new(self)
+var wall := Wall.new(self)
 func arena_on() -> void: street.show_as(""); stage.visible = true
 
 func lesson() -> void:
@@ -295,9 +334,10 @@ func _process(dt: float) -> void:
 	if puff > 0: puff = maxf(0, puff - minf(dt, .04) * 2.6); steam.queue_redraw()
 	if study and not paused: study.tick(dt)
 	if screen == "story": story.tick(dt)
-	_pace(dt); _pad_nav(dt); cursor.queue_redraw()
+	_pace(dt); _count(dt); _pad_nav(dt); cursor.queue_redraw()
 
 # ---------------- 双人 ----------------
+const VERSUS := ["朋友", "电脑（易）", "电脑（中）", "电脑（难）"]
 const DUO := [["对打", "互相喂，先撑爆对面两回"], ["抢丸子", "把丸子顶进对面的碗，先进三个"], ["一起扛", "背靠背，看能扛到第几波"]]
 func versus() -> void:
 	page("versus"); var coop: bool = Save.d.duo == 2
@@ -312,19 +352,21 @@ func versus() -> void:
 		if Save.d.hats.size(): put(UI.icon("hat", 76, func(): _next_hat("h%d" % (i + 1)); versus()), c + Vector2(r * 1.2, r * 1.12))
 		put(UI.label(ch.name, 50), c + Vector2(0, r * 1.42 + 38)); put(UI.label("绝活 %s：%s" % [ch.ult, ch.ultt], 34, Color("ffd9a0")), c + Vector2(0, r * 1.42 + 90))
 		var how := ("左半边：按住走，松手打" if i == 0 else "右半边：按住走，松手打") if touch else ("WASD 走，空格打" if i == 0 else "方向键走，回车打")
-		if touch and port(): how = "坐下面：按住走，松手打" if i == 0 else "坐对面：按住走，松手打"
-		put(UI.label(how, 32, UI.YOLK), c + Vector2(0, -r * 1.42 - 34))
+		if Save.d.versus > 0: how = "你" if i == 0 else ""
+		elif touch and port(): how = "坐下面：按住走，松手打" if i == 0 else "坐对面：按住走，松手打"
+		if how: put(UI.label(how, 32, UI.YOLK), c + Vector2(0, -r * 1.42 - 34))
 	var ar: Dictionary = Data.ARENAS[Save.d.arena] if Save.d.arena >= 0 else { name = "随便哪", note = "每场换一个" }; var ay := V.y - (276.0 if port() else 112.0); var ax := V.x / 2 if port() else V.x * .33
 	for s in [-1, 1]: put(UI.icon("left" if s < 0 else "right", 88, func(): Save.d.arena = posmod(Save.d.arena + 1 + s, 9) - 1; Save.put(); versus()), Vector2(ax + s * 270, ay))
 	put(UI.label(ar.name, 54), Vector2(ax, ay - (20 if ar.note else 0))); if ar.note: put(UI.label(ar.note, 32, Color("ffd9a0")), Vector2(ax, ay + 36))
-	var go := UI.btn("开  打", 72, UI.YOLK, _go_duo); go.custom_minimum_size = Vector2(380, 136); root.set_meta("main", go); put(go, Vector2(V.x / 2, V.y - 120) if port() else Vector2(V.x * .75, V.y - 112))
+	var vb := UI.btn(("搭档：" if Save.d.duo == 2 else "对手：") + VERSUS[Save.d.versus], 38, UI.LEAF if Save.d.versus else UI.PAPER, func(): Save.d.versus = (Save.d.versus + 1) % 4; Save.put(); versus()); vb.custom_minimum_size = Vector2(350, 84); put(vb, Vector2(V.x * .25, V.y - 120) if port() else Vector2(V.x / 2, 262))
+	var go := UI.btn("开  打", 72, UI.YOLK, _go_duo); go.custom_minimum_size = Vector2(380, 136); root.set_meta("main", go); put(go, Vector2(V.x * .73, V.y - 120) if port() else Vector2(V.x * .75, V.y - 112))
 
 # ---------------- 对局 ----------------
 func _next_hat(k: String) -> void: var l: Array = [""] + Save.d.hats; Save.d[k] = l[(l.find(Save.d[k]) + 1) % l.size()]; Save.put(); Snd.play("eat")
 
 func _go_duo() -> void:
-	mode = "duo"; var k: int = Save.d.duo; var o: Dictionary = [{ mode = "duel", dishes = true }, { mode = "ball", dishes = true, goals = 3 }, { mode = "wave", coop = true, endless = true, dishes = true }][k]
-	_match([Save.d.p1, Save.d.p2], Save.d.arena if Save.d.arena >= 0 else randi() % 8, { ai = -1.0, hats = [Save.d.h1, Save.d.h2], need = 2 if k == 0 else 1, o = o, song = "wave" if k == 2 else "", looks = [Save.look(Save.d.p1), Save.look(Save.d.p2) if Save.d.p1 != Save.d.p2 else null] })
+	var lv: int = Save.d.versus; mode = "duo" if lv == 0 else "spar"; var k: int = Save.d.duo; var o: Dictionary = [{ mode = "duel", dishes = true }, { mode = "ball", dishes = true, goals = 3 }, { mode = "wave", coop = true, endless = true, dishes = true }][k]
+	_match([Save.d.p1, Save.d.p2], Save.d.arena if Save.d.arena >= 0 else randi() % 8, { ai = [-1.0, .08, .4, .74][lv], hats = [Save.d.h1, Save.d.h2], need = 2 if k == 0 else 1, o = o, song = "wave" if k == 2 else "", looks = [Save.look(Save.d.p1), Save.look(Save.d.p2) if Save.d.p1 != Save.d.p2 else null] })
 
 func _go_solo() -> void: # 把地图上选中的这一关开起来
 	var hot: bool = Save.d.spicy; var L: Dictionary = Data.hot(at.x, at.y) if hot else Data.STREET[at.x].nodes[at.y].duplicate(true); var who: int = Save.d.who; mode = "solo"
@@ -414,19 +456,38 @@ func _round_over(w: int) -> void:
 	for k in ["hits", "shots", "saves", "catch", "ult"]: log[k] += st[k][0]
 	log.overs += stage.sim.blobs[0].overs
 	for k in ["miss", "against"]: log[k] += st[k]
-	log.combo = maxi(log.combo, st.combo); log.wave = st.wave; log.max = maxf(log.max, st.max[0]); log.t += st.t; Save.add("rounds"); Save.top("combo", st.combo); Save.add("pops", stage.sim.pops)
+	log.combo = maxi(log.combo, st.combo); log.wave = st.wave; log.max = maxf(log.max, st.max[0]); log.t += st.t; Save.add("rounds"); Save.add("time", int(st.t)); Save.top("combo", st.combo); Save.add("pops", stage.sim.pops)
 	if mode != "duo":
-		for k in ["hits", "saves", "catch", "eat", "ult"]: Save.add(k, st[k][0])
-		if w == 0:
-			if chars.size() > 1 and not stage.sim.ball: Save.add("wins"); if st.t <= 20: Save.top("fast", 1)
-			if not Save.d.cast.has(chars[0]): Save.d.cast.append(chars[0])
+		for k in ["hits", "shots", "saves", "catch", "eat", "ult"]: Save.add(k, st[k][0])
+		_deeds(w, st)
 	if w == 1: log.lost += 1
 	if wins[w] >= opt.need: _result(w)
 	else: hud.wins = wins; Save.put(); _round()
 
+func _deeds(w: int, st: Dictionary) -> void: # 这一局有没有做成什么了不起的事，成就要用
+	var s := stage.sim; var me := s.blobs[0]; var who: int = chars[0]; var duel: bool = chars.size() > 1 and not s.ball and not s.coop
+	Save.used(who, 0); if st.ult[0] > 0: Save.used(who, 2)
+	Save.top("catchs", st.catch[0]); if Time.get_time_dict_from_system().hour < 5: Save.top("night", 1)
+	if s.serve.size(): Save.add("served", s.serve.get("done", 0)); if w == 0 and st.miss == 0: Save.top("nomiss", 1)
+	if s.ball: Save.add("goals", s.score[0]); Save.top("own", mini(1, st.own)); if w == 0 and s.score[1] == 0: Save.top("shut", 1)
+	if w == 1 and me.dead and st.t - st.hurt > 2.5 and st.ate_t > st.hurt: Save.top("greedy", 1)
+	if w == 1 and opt.shadow: Save.top("shade", 1)
+	if w != 0: return
+	Save.add("won"); Save.used(who, 1)
+	if st.shots[0] == 0 and st.ult[0] == 0 and not s.coop: Save.top("peace", 1)
+	if not Save.d.cast.has(who): Save.d.cast.append(who)
+	if not duel: return
+	Save.add("wins"); Save.least("quick", ceili(st.t)); if st.t <= 20: Save.top("fast", 1)
+	Save.top("heavy", int(st.max[0])); if me.m <= 45: Save.top("slim", 1)
+	if st.taken == 0: Save.top("clean", 1)
+	if st.shots[0] >= 8 and st.hits[0] >= st.shots[0] * .6: Save.top("sharp", 1)
+	if me.over > 0: Save.top("brink", 1)
+	for k in ["back", "bank", "ult"]: if k == st.last: Save.top(k + "ko", 1)
+
 func _result(w: int) -> void:
-	last_result = { w = w, got = 0, was = 0, coin = 0, scene = "", eaten = "" }; var R := last_result; if mode == "duo" and not opt.o.get("coop", false): tally[w] += 1
+	last_result = { w = w, got = 0, was = 0, coin = 0, scene = "", eaten = "" }; var R := last_result; var coop: bool = opt.o.get("coop", false); if mode in ["duo", "spar"] and not coop: tally[w] += 1
 	if mode == "solo":
+		if w == 0 and mercy >= 5: Save.top("grit", 1)
 		mercy = mercy + 1 if w == 1 else 0
 		if w == 0:
 			var L: Dictionary = Data.STREET[at.x].nodes[at.y]; var got := 1 + (2 if Data.met(L.goals[0], log) else 0) + (4 if Data.met(L.goals[1], log) else 0); var key := "%d-%d" % [at.x, at.y]; R.was = Save.got(at.x, at.y); R.got = got; var fresh: int = Save.count(R.was | got) - Save.count(R.was)
@@ -434,13 +495,15 @@ func _result(w: int) -> void:
 			if at.y == 3: R.scene = ("hot" if at.x == 7 else "") if Save.d.spicy else "end" if at.x == 7 else "join%d" % at.x
 			if Save.d.seen.has(R.scene): R.scene = ""
 			if Save.d.spicy and Save.d.map.has(key): Save.d.map[key] = int(Save.d.map[key]) | got
-	if mode == "duo": Save.add("duo"); if opt.o.get("coop", false): R.best = log.wave > Save.d.coop; Save.d.coop = maxi(Save.d.coop, log.wave); R.coin = log.wave * 2
+	if mode in ["duo", "spar"]: Save.add("duo")
+	if mode == "spar" and w == 0: R.coin = 3 * int(Save.d.versus)
+	if coop: R.best = log.wave > Save.d.coop; Save.d.coop = maxi(Save.d.coop, log.wave); R.coin = log.wave * 2
 	if mode == "run": pages.done(w)
-	Save.d.coin += R.coin; Save.put(); screen = "result"; hand = null; shown_at = Time.get_ticks_msec(); ctl.enabled = false; Snd.play("win" if w == 0 or mode == "duo" else "lose"); Snd.heat = 0; _result_ui(true); gifts()
+	Save.earn(R.coin); Save.put(); screen = "result"; hand = null; shown_at = Time.get_ticks_msec(); ctl.enabled = false; Snd.play("win" if w == 0 or mode == "duo" or coop else "lose"); Snd.heat = 0; _result_ui(true); gifts()
 
 func _result_ui(anim := false) -> void:
 	if facing() and not opt.o.get("coop", false): _result_facing(anim); return
-	_clear(); hud.visible = false; shade_bg(.62); var R := last_result; var w: int = R.w; var coop: bool = opt.o.get("coop", false); var win := w == 0 or mode == "duo"; var cx := V.x / 2; var cy := V.y / 2 + (0 if port() else 10); var o: Dictionary = opt.o; var kind: String = o.get("mode", "duel"); var popped := _popped()
+	_clear(); hud.visible = false; shade_bg(.62); var R := last_result; var w: int = R.w; var coop: bool = opt.o.get("coop", false); var win := w == 0 or mode == "duo" or coop; var cx := V.x / 2; var cy := V.y / 2 + (0 if port() else 10); var o: Dictionary = opt.o; var kind: String = o.get("mode", "duel"); var popped := _popped()
 	var head: String = ["左边赢了！", "右边赢了！"][w] if mode == "duo" else { wave = "一个不剩！", serve = "菜上齐了！", ball = "丸子归你！" }.get(kind, "撑爆他了") if win else "你被撑爆了" if popped else { serve = "客人走光了", ball = "被他抢走了" }.get(kind, "你被撑爆了")
 	if coop: head = "扛到第 %d 波" % log.wave
 	elif mode == "run" and not win and R.eaten == "": head = "散席了"
@@ -505,7 +568,7 @@ func _home() -> void:
 	match mode:
 		"solo": market()
 		"run": pages.feast()
-		"duo": versus()
+		"duo", "spar": versus()
 		_: after = Callable(); title(true)
 func _again() -> void: (_go_solo if mode == "solo" else _go_duo).call()
 func _popped() -> bool: return opt.o.get("mode", "") == "serve" and stage.sim.blobs[0].dead # 上菜时是自己爆的，不是客人走光
@@ -557,6 +620,7 @@ func _esc() -> void:
 	elif screen == "pick": pages.feast()
 	elif screen == "story": story.skip()
 	elif screen == "closet": pages.book()
+	elif screen == "move": pages.code = ""; pages.options()
 	elif screen == "book" and pages.from == "market": market()
 	elif screen == "result": _home()
 	elif screen != "title": title(true)

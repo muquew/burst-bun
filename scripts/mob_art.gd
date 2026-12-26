@@ -7,7 +7,7 @@ const INK := Color("2b1412")
 var pen := Node2D.new()
 
 func _init() -> void:
-	size = Vector2i(int(C) * 5, int(C) * 9); transparent_bg = true; disable_3d = true; render_target_update_mode = SubViewport.UPDATE_ONCE; add_child(pen); pen.draw.connect(_paint)
+	size = Vector2i(int(C) * 5, int(C) * 9); transparent_bg = true; set("disable_3d", true); render_target_update_mode = SubViewport.UPDATE_ONCE; add_child(pen); pen.draw.connect(_paint)
 
 func _paint() -> void:
 	for k in ROW: for f in 3: _mob(k, Vector2(f + .5, ROW[k] + .5) * C, f)

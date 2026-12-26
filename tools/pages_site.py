@@ -1,0 +1,30 @@
+# 给 GitHub Pages 的那份网站加上版本号、后台缓存和“装到桌面”：python3 tools/pages_site.py <网站目录>
+# 每个大文件的网址都带上内容的指纹：换了新版，网址就变，绝不会新旧混着用；没换，就直接用存好的
+import sys, os, json, hashlib
+from PIL import Image
+d = sys.argv[1]; f = lambda n: os.path.join(d, n); big = ['index.js', 'index.wasm', 'pack.txt']
+v = hashlib.md5(b''.join(open(f(n), 'rb').read() for n in big + ['index.html'])).hexdigest()[:10]; q = '?v=' + v
+s = open(f('index.html')).read()
+def swap(a, b):
+    global s
+    if s.count(a) != 1: sys.exit('pages_site: index.html 里找不到：' + a)
+    s = s.replace(a, b)
+swap('<script src="index.js">', f'<script src="index.js{q}">'); swap("const Q = ''", f"const Q = '{q}'")
+swap('<!--pages-->', '<link rel="manifest" href="app.webmanifest">\n<link rel="apple-touch-icon" href="icon192.png">\n<meta name="mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="apple-mobile-web-app-title" content="撑爆">\n<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">')
+open(f('index.html'), 'w').write(s)
+im = Image.open(os.path.join(os.path.dirname(__file__), '../assets/icon/icon.png')).convert('RGBA')
+for z in (192, 512): im.resize((z, z), Image.LANCZOS).save(f(f'icon{z}.png'))
+json.dump({'name': '撑爆', 'short_name': '撑爆', 'description': '子弹是你身上的肉，喂胖他，撑爆他', 'lang': 'zh-CN', 'start_url': './', 'scope': './', 'display': 'fullscreen', 'background_color': '#c7331f', 'theme_color': '#c7331f', 'icons': [{'src': f'icon{z}.png', 'sizes': f'{z}x{z}', 'type': 'image/png', 'purpose': 'any'} for z in (192, 512)]}, open(f('app.webmanifest'), 'w'), ensure_ascii=False)
+files = ['./', 'icon.png', 'icon192.png', 'icon512.png', 'app.webmanifest', 'index.audio.worklet.js', 'index.audio.position.worklet.js'] + [n + q for n in big]
+open(f('sw.js'), 'w').write('''// 后台缓存。网页本身有网就拿最新的，三秒拿不到就用存好的；带版本号的大文件存一次就够
+const V = 'bun-%s', FILES = %s;
+self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => Promise.all(FILES.map(u => c.match(u).then(h => h || fetch(new Request(u, { cache: u.includes('?v=') ? 'default' : 'no-cache' })).then(r => { if (!r.ok) throw new Error(u); return c.put(u, r); }))))).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('bun-') && n !== V).map(n => caches.delete(n)))).then(() => self.clients.claim())));
+self.addEventListener('fetch', e => {
+  const q = e.request; if (q.method !== 'GET' || !q.url.startsWith(self.registration.scope)) return;
+  const kept = () => caches.open(V).then(c => c.match(q.mode === 'navigate' ? './' : q));
+  if (q.mode !== 'navigate') { e.respondWith(kept().then(r => r || fetch(q))); return; }
+  e.respondWith(new Promise((ok, no) => { const t = setTimeout(() => kept().then(r => r && ok(r)), 3000); fetch(q.url, { cache: 'no-cache' }).then(r => { clearTimeout(t); ok(r); }, err => { clearTimeout(t); kept().then(r => r ? ok(r) : no(err)); }); }));
+});
+''' % (v, json.dumps(files)))
+print('版本', v)
