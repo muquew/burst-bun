@@ -25,8 +25,10 @@ func _init(id: int, s: float, seed_v := 0) -> void:
 	else: rng.randomize()
 
 func act(s: Sim, dt: float) -> Dictionary:
-	var b := s.blobs[me]; var f := s.foe(b); var to := f.pos - b.pos; var dist := to.length()
+	var b := s.blobs[me]; var f := s.foe(b) if s.serve.is_empty() else _guest(s, b); var to := f.pos - b.pos; var dist := to.length()
 	flip -= dt; think -= dt; wait -= dt; guard -= dt
+	if s.ball: return _kick(s, b, dt)
+	var st: Dictionary = b.ch.get("style", {})
 	if f.charge > .45 and foe_c <= .45 and rng.randf() < skill * .28: guard = .8 # 他在憋大的，留着嘴接
 	foe_c = f.charge
 	if flip <= 0: flip = rng.randf_range(.5, 1.5); strafe = -strafe if rng.randf() < .6 else strafe
@@ -34,6 +36,7 @@ func act(s: Sim, dt: float) -> Dictionary:
 		think = lerpf(.3, .05, skill); err = rng.randfn(0, lerpf(.3, .035, skill)); move = _steer(s, b, f, to, dist)
 	var lead := f.pos + f.vel * (dist / (Sim.SHOT_V * (1.12 - .36 * maxf(b.charge, 0)))) * lerpf(0, .95, skill)
 	var aim := (lead - b.pos).normalized().rotated(err)
+	if st.has("bank") and int(s.t * .7) % 2 == 0: aim = _bank(s, b, lead).rotated(err * .5) # 青团爱打墙
 	var hold := b.charge >= 0
 	var urgent := b.over > 0; var bite := false # 只有存心去接才算接，不让电脑瞎猫碰上死耗子
 	if not hold and b.cool <= 0 and b.idle >= Sim.REST:
@@ -49,9 +52,10 @@ func act(s: Sim, dt: float) -> Dictionary:
 		if b.m > Sim.MINM + 6:
 			hold = true
 			# 胖就憋大炮，瘦就省着打
-			want_c = clampf(rng.randf_range(.05, .5) + b.fat * .5 + (.25 if f.fat > .6 else 0.0), .03, 1.0)
+			want_c = clampf(rng.randf_range(.05, .5) + b.fat * .5 + (.25 if f.fat > .6 else 0.0) + float(st.get("big", 0.0)), .03, 1.0)
+			if b.heat >= 1 and rng.randf() < .12 + skill * .9: want_c = 1.0 # 火候到了，憋到底放绝活
 	elif hold:
-		var clear := _clear(s, b.pos, lead)
+		var clear := _clear(s, b.pos, lead) or b.heat >= 1 or st.has("bank")
 		if urgent: want_c = minf(want_c, .75 if b.over < .7 else 0.0)
 		if b.charge >= want_c and (clear or urgent or b.charge >= 1.0 and rng.randf() < dt * 3):
 			hold = false; wait = lerpf(.9, .04, skill) * rng.randf_range(.5, 1.3) * (.3 if urgent else 1.0)
@@ -64,13 +68,21 @@ func act(s: Sim, dt: float) -> Dictionary:
 		"noeat": pass
 	return { move = move, aim = aim, hold = hold, mum = not bite }
 
+func _guest(s: Sim, b: Sim.Blob) -> Sim.Blob: # 上菜时先顾快等不及的，再顾近的；小怪贴脸了先打小怪
+	var best: Sim.Blob = s.ghost; var low := INF
+	for q in s.mobs:
+		if q.dead: continue
+		var l := q.pos.distance_to(b.pos); var c := l * .5 + q.wait * 45.0 - q.m * 14.0 if q.kind == "ke" else l * 1.6
+		if c < low: low = c; best = q
+	return best
+
 static func _eta(b: Sim.Blob, d: Sim.Dough) -> float: return maxf(0, (b.pos.distance_to(d.pos) - b.r() - d.r() * .55) / maxf(d.vel.length(), 1))
 
 # 正朝我飞来、马上就到的那块。画面上的提示圈也用它
 static func _incoming(s: Sim, b: Sim.Blob, within := .3) -> Sim.Dough:
 	var best: Sim.Dough = null; var at := within
 	for d in s.doughs:
-		if not d.hot or d.own == b.id or d.z > 0: continue
+		if not d.hot or d.own == b.id or d.z > 0 or s.coop and d.own >= 0: continue
 		var q := b.pos - d.pos; var sp := d.vel.length()
 		if sp < 200 or q.dot(d.vel) <= 0 or absf(q.cross(d.vel / sp)) > b.r() + d.r() * .4: continue
 		var e := _eta(b, d)
@@ -84,9 +96,14 @@ func _clear(s: Sim, a: Vector2, b: Vector2) -> bool:
 
 func _steer(s: Sim, b: Sim.Blob, f: Sim.Blob, to: Vector2, dist: float) -> Vector2:
 	var n := to / maxf(dist, 1); var v := Vector2(-n.y, n.x) * strafe * .75
-	var like := lerpf(420.0, 520.0, skill) + b.fat * 160.0 - f.fat * 130.0 * skill
+	var st: Dictionary = b.ch.get("style", {}); var like := lerpf(420.0, 520.0, skill) + b.fat * 160.0 - f.fat * 130.0 * skill + float(st.get("near", 0.0))
 	v += n * clampf((dist - like) / 180.0, -1, 1)
-	var thin := b.m < 55.0
+	var thin := b.m < 55.0 + float(st.get("eat", 0.0))
+	for z in s.zones: var q: Vector2 = b.pos - z.pos; if z.own != me and q.length() < z.r + b.r(): v += q.normalized() * 2.6 * (.3 + skill)
+	for q in s.dishes: var w: Vector2 = q.pos - b.pos; if q.z <= 0 and w.length() < 460: v += w.normalized() * 1.3 * skill
+	if f.air > 0: var w := b.pos - f.land; if w.length() < 330: v += w.normalized() * 2.4 * skill # 他跳起来了，快躲开落点
+	if Ult.rolling(f): v += (b.pos - f.pos).normalized().rotated(.9 * strafe) * 1.6 * skill
+	for q in s.mobs: if q.kind != "ke" and me == 0 or s.coop: var w := b.pos - q.pos; var l := w.length() - q.r() - b.r(); if l < 130 and not q.kind == "ke": v += w.normalized() * (1 - l / 130) * 2.2 * (.3 + skill)
 	for d in s.doughs:
 		var q := d.pos - b.pos; var l := maxf(q.length() - b.r(), 1.0)
 		if d.hot and d.own != me:
@@ -110,3 +127,27 @@ func _steer(s: Sim, b: Sim.Blob, f: Sim.Blob, to: Vector2, dist: float) -> Vecto
 	var c := s.size * .5; var e := b.r() + 110
 	v += Vector2(clampf((e - b.pos.x) / 110, 0, 1) - clampf((b.pos.x - s.size.x + e) / 110, 0, 1), clampf((e - b.pos.y) / 110, 0, 1) - clampf((b.pos.y - s.size.y + e) / 110, 0, 1)) * 1.7
 	return v.limit_length(1.0)
+
+func _bank(s: Sim, b: Sim.Blob, at: Vector2) -> Vector2: # 借一次墙：把目标照到墙那边去瞄
+	var a := Vector2(at.x, -at.y) if b.pos.y < s.size.y * .5 else Vector2(at.x, s.size.y * 2 - at.y)
+	if s.portrait: a = Vector2(-at.x, at.y) if b.pos.x < s.size.x * .5 else Vector2(s.size.x * 2 - at.x, at.y)
+	return (a - b.pos).normalized()
+
+# 抢丸子：绕到丸子后面，朝他的碗顶
+func _kick(s: Sim, b: Sim.Blob, dt: float) -> Dictionary:
+	var o := s.ball; var goal := s.G(1640 if me == 0 else -40, 450); var mine := s.G(-40 if me == 0 else 1640, 450); var f := s.foe(b)
+	var go := (goal - o.pos).normalized(); var to := o.pos - b.pos; var dist := to.length(); var side := to.normalized().dot(go) # 1 是正在丸子后面
+	if think <= 0:
+		think = lerpf(.28, .05, skill); err = rng.randfn(0, lerpf(.26, .04, skill)); var at := o.pos - go * (o.r + b.r() + lerpf(60, 130, skill))
+		if side < .2: at += go.orthogonal() * (1 if to.cross(go) > 0 else -1) * -(o.r + b.r() + 70) # 在前面就绕过去
+		if o.pos.distance_to(mine) < 520: at = o.pos.lerp(mine, .35)
+		var v := (at - b.pos) / 90.0
+		if b.m < 60: # 没肉了先捡
+			var best := 420.0; for d in s.doughs: if not d.hot and d.z <= 0 and d.pos.distance_to(b.pos) < best: best = d.pos.distance_to(b.pos); v = (d.pos - b.pos).normalized()
+		for q in s.dishes: if q.z <= 0 and q.pos.distance_to(b.pos) < 300: v = (q.pos - b.pos).normalized()
+		move = v.limit_length(1) * clampf(.55 + skill * 1.1, 0, 1)
+	var aim := (o.pos + o.vel * dist / 1000.0 * skill - b.pos).normalized().rotated(err); var hold := b.charge >= 0; var far := side < .1 and o.pos.distance_to(mine) > 420
+	if far or f.fat > .75 and not f.dead: aim = (f.pos + f.vel * f.pos.distance_to(b.pos) / 1000.0 * skill - b.pos).normalized().rotated(err)
+	if not hold and b.cool <= 0 and wait <= 0 and b.m > Sim.MINM + 6: hold = true; want_c = 1.0 if b.heat >= 1 and rng.randf() < skill else clampf(rng.randf_range(.1, .55) + b.fat * .5, .05, 1)
+	elif hold and b.charge >= (minf(want_c, .6) if b.over > 0 else want_c): hold = false; wait = lerpf(.8, .05, skill) * rng.randf_range(.5, 1.3)
+	return { move = move, aim = aim, hold = hold, mum = true }

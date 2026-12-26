@@ -1,7 +1,7 @@
 extends Node
 # 音效池和音乐。对局的曲子分两层，打得越险，热闹的那层越响。
-const N := ["spit", "spit_big", "hit", "hit_big", "eat", "wall", "boing", "over", "saved", "burst", "cheer", "land", "stomp", "vent", "empty", "click", "tick", "go", "win", "lose", "catch", "back", "fire", "gift", "shell", "full"]
-const SONGS := ["menu", "fight", "fight2", "boss"]
+const N := ["spit", "spit_big", "hit", "hit_big", "eat", "wall", "boing", "over", "saved", "burst", "cheer", "land", "stomp", "vent", "empty", "click", "tick", "go", "win", "lose", "catch", "back", "fire", "gift", "shell", "full", "ult", "ready", "pop", "bite", "fuse", "clang", "serve", "angry", "knock", "goal", "coin", "talk", "rocket", "bang"]
+const SONGS := ["menu", "fight", "fight2", "boss", "street", "wave", "story", "party"]
 var lib := {}
 var pool: Array[AudioStreamPlayer] = []
 var js: JavaScriptObject           # 网页上音效直接交给浏览器，见 tools/shell.html

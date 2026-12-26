@@ -20,7 +20,9 @@ static func table(run: Dictionary) -> Dictionary:
 	var skill: float = minf(.03 + n * .043, .92) - .07 * run.taken.size(); var adds := {}; var left := n / 3 # 重打同一桌时手下留情
 	while left > 0: _give(g, adds, who); left -= 1
 	for k in run.taken: adds[k] = int(adds.get(k, 0)) + int(run.taken[k])
-	return { who = who, arena = arena, skill = skill, adds = adds, boss = boss, hat = Data.FEATS[g.randi() % Data.FEATS.size()].hat if g.randf() < .6 else "" }
+	var mode := "wave" if n % 5 == 2 and n > 1 else "duel"; var waves := [] # 每五桌有一桌是一窝小的
+	if mode == "wave": for k in 3: waves.append(Horde.wave(n / 2 + k, g))
+	return { mode = mode, waves = waves, tough = minf(1.6, .92 + n * .02) - .06 * run.taken.size(), name = "一窝小笼包", who = who, arena = arena, skill = skill, adds = adds, boss = boss, hat = Data.FEATS[g.randi() % Data.FEATS.size()].hat if g.randf() < .6 else "" }
 
 static func _give(g: RandomNumberGenerator, adds: Dictionary, who: int) -> void:
 	for t in 30:

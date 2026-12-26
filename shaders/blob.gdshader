@@ -11,6 +11,7 @@ uniform float flash = 0.0;
 uniform int pat = 0;
 uniform float px = 100.0;
 uniform float time = 0.0;
+uniform vec4 tint : source_color = vec4(1.0);
 uniform sampler2D noise : repeat_enable, filter_linear;
 float sst(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); } // 自带的 smoothstep 不许 a 大于 b，有的手机会画错
 float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -58,6 +59,6 @@ void fragment() {
 	float cr = abs(n2(u * 4.5 + 3.0) - .5) + abs(n2(u * 11.0) - .5) * .4; col = mix(col, fillc.rgb * 1.25 + .1, sst(.045, .0, cr) * sst(.72, 1.0, fat) * .85);
 	col = mix(col, vec3(1.0), flash * .55);
 	col = mix(col, c * vec3(.34, .19, .16), sst(1.0 - 5.5 / px - aa, 1.0 - 5.5 / px + aa, l) * .85);
-	COLOR = vec4(col, sst(1.0, 1.0 - aa * 2.0, l) * COLOR.a);
+	COLOR = vec4(col * tint.rgb, sst(1.0, 1.0 - aa * 2.0, l) * COLOR.a);
 	}
 }

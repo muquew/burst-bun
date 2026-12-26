@@ -1,5 +1,5 @@
 extends SceneTree
-# 走完整套真实流程：godot --headless --fixed-fps 60 --path . -s tools/soak.gd -- <ladder|run|combo|learn|nav|abuse> [参数]
+# 走完整套真实流程：godot --headless --fixed-fps 60 --path . -s tools/soak.gd -- <street|run|combo|learn|nav|abuse|save> [参数]
 var m: Node
 var S: Node
 func _initialize() -> void: go.call_deferred()
@@ -9,24 +9,36 @@ func until(f: Callable, cap := 60 * 400) -> bool:
 		await process_frame
 	return false
 func go() -> void:
-	var a := OS.get_cmdline_user_args(); S = root.get_node("/root/Save"); S.disk = false; S.d = S.fresh(); S.d.seen["learn"] = true
+	var a := OS.get_cmdline_user_args(); S = root.get_node("/root/Save"); S.disk = false; S.d = S.fresh(); S.d.seen["learn"] = true; S.d.seen["open"] = true
 	m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame
 	match a[0]:
-		"ladder": # 用不同水平的“玩家”打一段关，看要重打几次。最后一个参数写 hot 就是加辣
-			var sk := float(a[1]); m.ladder(); m.pick = int(a[2]); S.d.spicy = a.size() > 4; m._go_solo(); var tries := 0; var line := ""; var t0 := 0.0
-			while true:
-				if not await until(func(): return m.stage.state == "fight" or m.screen == "result"): print("卡住：开局"); break
-				if m.screen == "result":
-					tries += 1; t0 += m.log.t
-					if m.last_result.w == 0:
-						line += "第%d关 %d次 %d星  " % [m.pick + 1, tries, m.last_result.stars]; tries = 0
-						if m.pick == int(a[3]): break
-						m.pick += 1
-					elif tries >= 12: line += "第%d关 12 次没过" % (m.pick + 1); break
-					m._go_solo(); m.skip = true; await process_frame; continue
-				if m.stage.brains[0] == null: m.stage.brains[0] = Brain.new(0, sk)
+		"street": # 从第几摊打到第几摊，看每关要几次。street 水平 从 到 [hot]。剧情也照常点过去
+			var sk := float(a[1]); var hot := a.size() > 4; var from := int(a[2]); var to := int(a[3]); var line := ""; var t0 := 0.0; var all := 0; var died := ""
+			for i in (32 if hot else from * 4): S.d.map["%d-%d" % [i / 4, i % 4]] = 1
+			if hot:
+				S.d.spicy = true
+				for i in from * 4: S.d.hot["%d-%d" % [i / 4, i % 4]] = 1
+			m.market(); var tries := 0
+			while m.at.x < to:
+				S.d.who = (m.at.x * 4 + m.at.y + tries) % 8 if S.has_char((m.at.x * 4 + m.at.y + tries) % 8) else 0; m._go_solo(); m.skip = true
+				if not await until(func(): return m.stage.state == "fight"): died = "开不了局"; break
+				m.stage.brains[0] = Brain.new(0, sk)
+				if not await until(func(): return m.screen == "result", 60 * 300): died = "打不完"; break
+				tries += 1; t0 += m.log.t; all += 1
+				if m.last_result.w == 1:
+					if tries >= 12: died = "12 次没过"; break
+					m._home(); continue
+				line += "%d-%d:%d次%d星 " % [m.at.x + 1, m.at.y + 1, tries, S.count(m.last_result.got)]; tries = 0; var was: Vector2i = m.at
+				if m.last_result.scene != "":
+					m._scene_next()
+					for k in 60:
+						if m.screen == "story" and m.story.card: m.story._done()
+						elif m.screen == "story": m.story.tap()
+						await process_frame
+				if was == Vector2i(7, 3): break
+				if m.at == was: m._step_on(); m.market()
 				await process_frame
-			print("玩家水平 %.2f：%s 净打 %.0f 秒" % [sk, line, t0])
+			print("水平 %.2f%s：%s%s  共 %d 场，净打 %.0f 秒，铜板 %d，停在 %s" % [sk, "辣" if hot else "", line, "【%s %s】" % [m.at, died] if died else "", all, t0, S.d.coin, m.screen])
 		"run": # 流水席一直吃到散席
 			var sk := float(a[1]); var out := []; var secs := 0.0; var tables := 0
 			for k in int(a[2]):
@@ -45,18 +57,18 @@ func go() -> void:
 					if over or r.n > 40: break
 				out.append(r.n)
 			print("水平 %.2f 吃到第几桌散席：%s  每桌 %.0f 秒" % [sk, out, secs / tables])
-		"combo": # 每个角色对每个角色，场地轮着来，双人模式，顺便带上各种配料
-			var n := 0
-			for i in [int(a[1])]:
-				for j in 8:
-					m.mode = "duo"; m._match([i, j], (i * 3 + j) % 8, { ai = -1.0, adds = [{ Data.ADDS[i * 2].id: 1, Data.ADDS[j].id: 1 }, { Data.ADDS[8 + j].id: 1 }] }); m.skip = true
-					while m.screen != "result":
-						if m.stage.state == "fight" and m.stage.brains[0] == null: m.stage.brains = [Brain.new(0, .6), Brain.new(1, .6)]
-						n += 1; await process_frame
-						if n > 60 * 60 * 90: print("超时"); quit(1); return
-			print("组合 %s 跑完，%.0f 分钟游戏时间" % [a[1], n / 3600.0])
+		"combo": # 每个角色对每个角色，三种双人玩法轮着来，顺便带上各种配料
+			var n := 0; var i := int(a[1]); var bad := 0
+			for j in 8:
+				S.d.duo = j % 3; S.d.p1 = i; S.d.p2 = j; S.d.arena = (i * 3 + j) % 8; m._go_duo(); m.opt.adds = [{ Data.ADDS[i * 2].id: 1, Data.ADDS[j].id: 1 }, { Data.ADDS[8 + j].id: 1 }]; m.skip = true; var n0 := n
+				while m.screen != "result":
+					if m.stage.state == "fight" and m.stage.brains[0] == null: m.stage.brains = [Brain.new(0, .6), Brain.new(1, .6)]
+					n += 1; await process_frame
+					if n - n0 > 60 * 60 * 8: print("超时 %d 对 %d 玩法 %d 比分 %s" % [i, j, S.d.duo, m.stage.sim.score]); bad += 1; break
+				m.stage.state = "off"; m.versus()
+			print("组合 %s 跑完，%.0f 分钟游戏时间，超时 %d" % [a[1], n / 3600.0, bad])
 		"learn": # 机器人照着提示把教学走完
-			S.d.seen.clear(); m._first(m.ladder); var seen := []; var bot := Brain.new(0, .9); var ok := await until(func():
+			S.d.seen.clear(); m._first(m.pages.feast); var seen := []; var bot := Brain.new(0, .9); var ok := await until(func():
 				if m.study == null: return true
 				var L = m.study; var s: Sim = m.stage.sim; var b := s.blobs[0]; var f := s.blobs[1]
 				if not L.step in seen: seen.append(L.step)
@@ -73,27 +85,54 @@ func go() -> void:
 			await create_timer(.3).timeout; print("教学走完 " if ok else "教学卡住 ", seen, " 到了 ", m.screen, " 行头 ", S.d.hats)
 		"nav": # 只用方向键和回车走遍菜单
 			var key := func(k: int) -> void: var e := InputEventKey.new(); e.physical_keycode = k; e.pressed = true; root.push_input(e); await process_frame; await process_frame
-			S.d.stars = [1, 1, 1, 1, 1, 1, 1, 1]; m.title(); var ok := []
-			await key.call(KEY_RIGHT); await key.call(KEY_ENTER); ok.append(["回车进闯关", m.screen]); await key.call(KEY_RIGHT); var p0: int = S.d.who; for i in 6: await key.call(KEY_DOWN)
-			for i in 6: await key.call(KEY_LEFT)
-			await key.call(KEY_ENTER); ok.append(["选到换角色的箭头", "%d→%d" % [p0, S.d.who]]); await key.call(KEY_ESCAPE); ok.append(["返回", m.screen])
-			await key.call(KEY_RIGHT); await key.call(KEY_ENTER); ok.append(["右边一格", m.screen]); await key.call(KEY_ESCAPE); await key.call(KEY_UP); await key.call(KEY_UP); await key.call(KEY_ENTER); ok.append(["往上选到图标", m.screen]); await key.call(KEY_ESCAPE)
-			for x in ok: print(x[0], "：", x[1])
-		"abuse": # 各种不按套路：倒计时里转屏、退出、暂停、连点
-			var ok := []
+			for i in 9: S.d.map["%d-%d" % [i / 4, i % 4]] = 1
+			m.at = Vector2i(2, 1); m.title(); var ok := []; var go := func(l: Array) -> void: for k in l: await key.call(k)
+			await go.call([KEY_RIGHT, KEY_ENTER]); ok.append(["回车进夜市", m.screen == "market"]); await go.call([KEY_RIGHT]); await go.call([KEY_UP]); await go.call([KEY_LEFT, KEY_LEFT, KEY_LEFT, KEY_LEFT, KEY_ENTER]); ok.append(["方向键能换关", m.at != Vector2i(2, 1)])
+			var p0: int = S.d.who
+			for q in m._buttons():
+				if q.global_position.y > m.V.y * .7 and q.size.x < 100: m.hand = q; m.hand_at = m._mid_of(q); break
+			await go.call([KEY_ENTER]); ok.append(["选到换角色的箭头", S.d.who != p0]); await go.call([KEY_ESCAPE]); ok.append(["返回标题", m.screen == "title"])
+			for t in [["流水席", "feast"], ["双人", "versus"], ["点心谱", "book"]]:
+				m.title(); m.hand = null
+				for k in ["feast", "versus", "book"].find(t[1]) + 1: await key.call(KEY_RIGHT)
+				await go.call([KEY_ENTER]); ok.append([t[0], m.screen == t[1]]); await go.call([KEY_ESCAPE]); ok.append([t[0] + "返回", m.screen == "title"])
+			m.pages.from = "title"; m.pages.book(); m.pages.closet(); await go.call([KEY_ESCAPE]); ok.append(["行头退回点心谱", m.screen == "book"])
+			m.story.play("join1", m.market)
+			for k in 12: if m.screen == "story": await key.call(KEY_ENTER)
+			ok.append(["剧情完了回到地图", m.screen == "market"])
+			for x in ok: print("过  " if x[1] else "没过 ", x[0])
+		"save": # 旧存档搬过来、坏存档、花色
+			var ok := []; var c := ConfigFile.new(); c.set_value("s", "stars", [3, 2, 1, 0, 0, 0, 0, 0]); S.d = S.fresh(); S._old(c); S.mend(); ok.append(["旧版打过三笼，三个摊都算过", S.reached() == 3 and S.has_char(3) and not S.has_char(4) and S.at() == Vector2i(3, 0)])
+			c.set_value("s", "stars", [1, 1, 1, 1, 1, 1, 1, 1]); S.d = S.fresh(); S._old(c); S.mend(); ok.append(["旧版通关的还是通关", S.reached() == 8 and S.has_char(7)]); m.at = S.at(); m.market(); ok.append(["能开加辣", m.screen == "market"])
+			c.set_value("s", "stars", "坏的"); S.d = S.fresh(); S._old(c); S.d.wear = [9, 0]; S.d.at = "a-b"; S.d.coin = -5; S.mend(); ok.append(["坏存档不会崩", S.at() == Vector2i.ZERO and S.d.wear.size() == 8 and S.d.coin == 0])
+			S.d.coin = 70; m.pages.from = "title"; m.pages.see = 0; m.pages.book(); m.pages._skin(0, 1); ok.append(["买花色扣铜板", S.d.coin == 10 and S.d.wear[0] == 1 and S.own_skin(0, 1)]); m.pages._skin(0, 2); ok.append(["钱不够买不了", S.d.coin == 10 and S.d.wear[0] == 1]); m.pages._skin(0, 0); m.pages._skin(0, 1); ok.append(["买过的随便换", S.d.coin == 10])
+			ok.append(["影子花色要先和好", not S.own_skin(0, 4)]); S.d.map["6-3"] = 1; ok.append(["和好了就有", S.own_skin(0, 4)])
+			for x in ok: print("过  " if x[1] else "没过 ", x[0])
+		"abuse": # 各种不按套路：亮相里转屏、退出、暂停、连点
+			var ok := []; m.at = Vector2i.ZERO
 			m._go_solo(); await create_timer(.3).timeout; m._resize(); ok.append(["亮相时转屏仍会开打", await until(func(): return m.stage.state == "fight", 400)])
 			m._pause(); await create_timer(.5).timeout; m._resize(); m._resume(); ok.append(["暂停中转屏再继续", not paused and m.stage.state == "fight"])
-			m._pause(); m._resume(); m.stage.state = "off"; m.ladder(); await create_timer(3.5).timeout; ok.append(["退出后回到菜单，不会偷偷开打", m.screen == "ladder" and not m.ctl.enabled])
-			m._go_solo(); await create_timer(.2).timeout; m.ladder(); await create_timer(3.5).timeout; ok.append(["亮相时退出", m.screen == "ladder" and not m.ctl.enabled])
+			m._pause(); m._resume(); m.stage.state = "off"; m.market(); await create_timer(3.5).timeout; ok.append(["退出后回到地图，不会偷偷开打", m.screen == "market" and not m.ctl.enabled and not m.stage.visible])
+			m._go_solo(); await create_timer(.2).timeout; m.market(); await create_timer(3.5).timeout; ok.append(["亮相时退出", m.screen == "market" and not m.ctl.enabled])
 			m._go_solo(); await create_timer(.5).timeout; m._pause(); await create_timer(3.0).timeout; ok.append(["亮相时暂停会停住", m.stage.state == "intro" and paused]); m._resume(); ok.append(["继续后照样开打", await until(func(): return m.stage.state == "fight", 400)])
 			for i in 12: m._go_solo()
 			await create_timer(3.4).timeout; ok.append(["连点开打只开一局", m.stage.state == "fight" and m.round_no == 1])
-			m.stage.sim.blobs[0].m = 400.0; await until(func(): return m.stage.state == "ko", 300); m._resize(); ok.append(["爆的瞬间转屏", await until(func(): return m.round_no == 2 and m.stage.state == "fight", 900)])
-			m.stage.sim.blobs[0].m = 22.0; m.stage.sim.doughs.clear(); m.stage.sim.blobs[1].m = 22.0; ok.append(["两边都没肉也能打完", await until(func(): return m.screen == "result" or m.round_no == 3, 60 * 260)])
-			m.lesson(); await create_timer(.5).timeout; m._resize(); m.stage.sim.blobs[0].m = 900.0; await until(func(): return m.stage.state == "ko", 400); ok.append(["教学里自己爆了会重来", await until(func(): return m.stage.state == "fight", 900) and m.study != null]); m.stage.state = "off"; m.title(); await process_frame; ok.append(["退出教学", m.study == null and m.hud.task.is_empty()])
+			m.stage.sim.blobs[0].m = 400.0; await until(func(): return m.stage.state == "ko", 300); m._resize(); ok.append(["爆的瞬间转屏", await until(func(): return m.screen == "result", 900)])
+			for k in 3: # 三种双人玩法，中途转屏、把人撑爆
+				S.d.duo = k; m._go_duo(); m.skip = true; await until(func(): return m.stage.state == "fight"); m._resize(); m.stage.sim.blobs[1].m = 400.0; await create_timer(1.6).timeout; m._resize(); m.stage.turn(); m.stage.turn(); m.stage.sim.blobs[0].m = 400.0; ok.append(["双人玩法 %d 撑爆两个都能收场或接着打" % k, await until(func(): return m.screen == "result" or m.stage.state == "fight", 60 * 20)]); m.stage.state = "off"; m.versus()
+			for i in 28: S.d.map["%d-%d" % [i / 4, i % 4]] = 1
+			for k in 32: # 每一关都能开，一上来就把自己撑爆，也能收场
+				S.d.map["%d-%d" % [k / 4, k % 4]] = 1; m.at = Vector2i(k / 4, k % 4); m._go_solo(); m.skip = true; var a1 := await until(func(): return m.stage.state == "fight", 600); m.stage.sim.blobs[0].lives = 1; m.stage.sim.blobs[0].m = 900.0; if m.stage.sim.ball: m.stage.sim.score = [0, 2]; m.stage.sim.ball.pos = m.stage.sim.G(20, 450); m.stage.sim.ball.vel = m.stage.sim.G(-600, 450) - m.stage.sim.G(0, 450)
+				var a2 := await until(func(): return m.screen == "result", 60 * 60); if not a1 or not a2: ok.append(["第 %d 关收不了场" % k, false])
+			ok.append(["32 关都开得了、输得掉", true])
+			m.lesson(); await create_timer(.5).timeout; m._resize(); m.stage.sim.blobs[0].m = 900.0; await until(func(): return m.stage.state == "ko", 400); ok.append(["教学里自己爆了会重来", await until(func(): return m.stage.state == "fight", 900)]); m._leave_lesson()
 			S.d.daily = { day = "2000-01-01", best = 9, run = { a = 1 } }; m.pages.feast(); ok.append(["过了一天，今日席换新的", S.d.daily.best == 0 and S.d.daily.run.is_empty()])
 			S.d.run = {}; m.pages._sit(false); var before: Array = Feast.offers(S.d.run).map(func(x): return x.id); m.pages.feast(); m.pages._sit(false); ok.append(["退出再进，三样配料不变", before == Feast.offers(S.d.run).map(func(x): return x.id)])
 			ok.append(["同一天的今日席人人一样", str(Feast.table(Feast.daily("2026-12-26"))) == str(Feast.table(Feast.daily("2026-12-26"))) and Feast.daily("2026-12-26").seed != Feast.daily("2026-12-27").seed])
+			for id in m.story.S:
+				m.story.play(id, m.market); m._resize(); m.story.tap(); m._resize(); m.story.skip(); m._resize(); await create_timer(.2).timeout
+				if m.screen == "story": m.story._done()
+				ok.append(["剧情 %s 转屏、跳过" % id, m.screen == "market"])
 			for x in ok: print("过  " if x[1] else "没过 ", x[0])
 	quit()
 

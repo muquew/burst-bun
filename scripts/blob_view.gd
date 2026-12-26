@@ -30,6 +30,7 @@ var blink := 2.0
 var hop := 0.0
 var hat := ""                 # 戴着什么行头
 var gape := 0.0               # 张大嘴等着接
+var hot := false              # 火候到了
 var full := false             # 嘴里含着刚接住的
 
 func init(c: Dictionary) -> BlobView:
@@ -38,6 +39,9 @@ func init(c: Dictionary) -> BlobView:
 	mat.set_shader_parameter("noise", Ink.noise); Ink.use(feet); Ink.use(face); cap.material = Ink.lay
 	for n in [feet, body, cap, face]: add_child(n)
 	feet.draw.connect(_feet); cap.draw.connect(_cap); face.draw.connect(_face); return self
+
+func tint(c: Color) -> void: # 没收服的、影子里的，整个压暗
+	mat.set_shader_parameter("tint", c); for n in [feet, cap, face]: n.modulate = c
 
 func kick(dir: Vector2, k: float) -> void:
 	var a := dir.angle()

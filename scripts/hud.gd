@@ -22,7 +22,8 @@ var time := 0.0
 var base := Control.new()
 var bars := Control.new()
 var nums := Control.new()
-const TIPS := { hit = ["打中他，他就胖。胖到撑不住就爆", 5], fat = ["你快撑了！多开几炮减减肥", 4], over = ["一秒内把肉吐出去，还能憋回来！", 3], empty = ["没肉了，去地上捡点吃", 4], catch = ["嘴里含着他的炮，松手还给他！", 4] }
+const TIPS := { hit = ["打中他，他就胖。胖到撑不住就爆", 5], fat = ["你快撑了！多开几炮减减肥", 4], over = ["一秒内把肉吐出去，还能憋回来！", 3], empty = ["没肉了，去地上捡点吃", 4], catch = ["嘴里含着他的炮，松手还给他！", 4],
+	heat = ["火候满了！憋到底再松手，放绝活", 6], wave = ["喂胖它们。挤在一起时能一串全爆", 5], serve = ["把面团吐进盘子里，装满就上菜", 5], ball = ["用炮顶、用身子撞，把丸子送进他的碗", 5], dish = ["地上的小碟，踩到就归你", 4], split = ["裂开了！把小的也撑爆", 4], revive = ["他还有一条命，更凶了", 4] }
 var tip := Control.new()       # 冒出来的提示，靠整体透明度淡掉
 var kb := 0
 var kn := 0
@@ -37,13 +38,30 @@ func _off() -> bool: return stage.sim == null or stage.cfg.get("demo", false)
 func _process(dt: float) -> void:
 	time += dt; hint_t = maxf(0, hint_t - dt); touch_help = maxf(0, touch_help - dt)
 	if not is_visible_in_tree() or _off(): return
-	for i in 2: show_m[i] = lerpf(show_m[i], stage.sim.blobs[i].m, 1 - exp(-10 * dt)); show_l[i] = lerpf(show_l[i], stage.sim.blobs[i].limit, 1 - exp(-6 * dt))
-	var a := hash([size, wins, names, need, duo, adds, task]); if a != kb: kb = a; kn = 0; base.queue_redraw()
-	var b := hash([roundi(show_m[0]), roundi(show_m[1]), roundi(show_l[0]), roundi(show_l[1]), stage.sim.blobs[0].over > 0 and _blink(), stage.sim.blobs[1].over > 0 and _blink(), touch_help > 0 and ctl.touches.is_empty()]); if b != kn: kn = b; nums.queue_redraw()
+	var s := stage.sim; var bs := s.blobs; var key := []
+	for i in count:
+		show_m[i] = lerpf(show_m[i], bs[i].m if not bs[i].dead else 0.0, 1 - exp(-10 * dt)); show_l[i] = lerpf(show_l[i], bs[i].limit, 1 - exp(-6 * dt)); show_h[i] = lerpf(show_h[i], bs[i].heat, 1 - exp(-9 * dt)); key.append_array([roundi(show_m[i]), roundi(show_l[i]), bs[i].over > 0 and _blink(), bs[i].heat >= 1 and _slow()])
+	if s.ball: wins = s.score; need = s.goals
+	elif s.raging: lives = bs[1].lives if not bs[1].dead else 0
+	var a := hash([size, wins, names, need, duo, adds, task, lives, _goal(), count]); if a != kb: kb = a; kn = 0; base.queue_redraw()
+	key.append(touch_help > 0 and ctl.touches.is_empty()); var b := hash(key); if b != kn: kn = b; nums.queue_redraw()
 	bars.queue_redraw(); tip.modulate.a = minf(1, hint_t * 3) if task.is_empty() else 0.0; tip.visible = tip.modulate.a > 0
 	if tip.visible and said != hint + str(size): said = hint + str(size); tip.queue_redraw()
 
 func _blink() -> bool: return fmod(time, .16) < .08
+func _slow() -> bool: return fmod(time, .5) < .25
+
+var count: int:
+	get: return stage.sim.blobs.size() if stage.sim else 0
+var lives := 0                 # 掌柜还剩几条命
+var show_h := [0.0, 0.0]       # 火候
+
+func _goal() -> Array: # 这一场要干什么，写在右上角：[大字, 小字, 几颗心, 共几颗]
+	var s := stage.sim
+	if s.serve.size(): return ["上菜 %d/%d" % [s.serve.done, s.serve.need], "", s.serve.hearts - s.serve.miss, s.serve.hearts]
+	if s.endless: return ["第 %d 波" % maxi(1, s.wave), "", 0, 0]
+	if s.waves.size() and s.hunt and stage.mode == "wave": return ["第 %d/%d 波" % [maxi(1, s.wave), s.waves.size()], "还有 %d 个" % (s.mobs.size() + s.queue.size()), 0, 0]
+	return []
 
 # 每边的条：起点、多宽、往哪边长。两人面对面坐时，上面那条倒过来给对面的人看
 func _sides() -> Array:
@@ -59,13 +77,20 @@ func _tint(i: int) -> Color:
 func _base() -> void:
 	if _off(): return
 	var v := size; var port := v.y > v.x; var q := _sides()
-	for i in 2:
+	for i in count:
 		var o: Vector2 = q[i][0]; var w: float = q[i][1]; var rev: bool = q[i][2]; var s := -1.0 if rev else 1.0; base.draw_set_transform_matrix(q[i][3])
-		var plate := StyleBoxFlat.new(); plate.bg_color = Color(.16, .05, .04, .62); plate.set_corner_radius_all(22); base.draw_style_box(plate, Rect2(o.x - 18 if not rev else o.x - w - 18, o.y - 14, w + 36, 116.0 if w > 420 else 150.0))
+		var plate := StyleBoxFlat.new(); plate.bg_color = Color(.16, .05, .04, .62); plate.set_corner_radius_all(22); base.draw_style_box(plate, Rect2(o.x - 18 if not rev else o.x - w - 18, o.y - 14, w + 36, 130.0 if w > 420 else 170.0))
 		UI.text(base, Vector2(o.x, o.y + 32), names[i], 36, UI.PAPER, 1 if rev else -1); var nx: float = o.x + s * (UI.font.get_string_size(names[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 36).x + 30)
-		for k in need: var p := Vector2(nx + s * k * 38, o.y + 20); base.draw_circle(p, 16, UI.INK, true, -1, true); base.draw_circle(p, 11, UI.YOLK if k < wins[i] else Color("6b3a2c"), true, -1, true)
+		if stage.sim.raging: for k in lives if i == 1 else 0: _heart(base, Vector2(nx + s * k * 40, o.y + 20), 15, true)
+		elif need > 0: for k in need: var p := Vector2(nx + s * k * 38, o.y + 20); base.draw_circle(p, 16, UI.INK, true, -1, true); base.draw_circle(p, 11, UI.YOLK if k < wins[i] else Color("6b3a2c"), true, -1, true)
 	base.draw_set_transform(Vector2.ZERO)
-	for i in 2: # 配料排在体重条下面，叠了几层就标几
+	var g := _goal()
+	if not g.is_empty(): # 右上角：这一场的进度。一起扛时放中间
+		var mid := count > 1; var z := 50; var w: float = maxf(UI.font.get_string_size(g[0], HORIZONTAL_ALIGNMENT_LEFT, -1, z).x, 210) + 60; var x := v.x - 26 - w if not mid else v.x / 2 - w / 2; var y := 6.0 if not mid else 124.0 if not port else v.y / 2 - 40; var plate := StyleBoxFlat.new(); plate.bg_color = Color(.16, .05, .04, .62); plate.set_corner_radius_all(22)
+		if mid and port: x = 10
+		if not mid or not port: base.draw_style_box(plate, Rect2(x, y, w, 122.0 if g[1] != "" or g[3] > 0 else 76.0)); UI.text(base, Vector2(x + w / 2, y + 54), g[0], z, UI.YOLK); UI.text(base, Vector2(x + w / 2, y + 104), g[1], 32, UI.PAPER)
+		for k in g[3]: _heart(base, Vector2(x + w / 2 + (k - (g[3] - 1) * .5) * 50, y + 92), 19, k < g[2])
+	for i in count: # 配料排在体重条下面，叠了几层就标几
 		var x := (44.0 if i == 0 else v.x - 44.0) if not port else (36.0 if i == 0 else v.x - 36.0); var y := 130.0 if not port else 178.0; var s := 1.0 if i == 0 else -1.0; var k := 0
 		for id in adds[i]:
 			var p := Vector2(x + s * (22 + (k % 7) * 50), y + (k / 7) * 52); Art.add(base, id, p, 21)
@@ -75,15 +100,21 @@ func _base() -> void:
 		var sz := 44 if not port else 40; var w: float = UI.font.get_string_size(task.s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x + 80; var y := v.y - 74.0 if not port else 250.0; base.draw_style_box(UI.box(UI.PAPER, 30, 5), Rect2(v.x / 2 - w / 2, y - 58, w, 88)); base.draw_string(UI.font, Vector2(v.x / 2 - w / 2 + 40, y), task.s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, UI.INK)
 		for k in task.need: var p := Vector2(v.x / 2 + (k - (task.need - 1) * .5) * 46, y - 88); base.draw_circle(p, 18, UI.INK, true, -1, true); base.draw_circle(p, 13, UI.YOLK if k < task.n else Color("6b3a2c"), true, -1, true)
 
+func _heart(n: CanvasItem, p: Vector2, r: float, on: bool) -> void:
+	for q in [[r + 5, UI.INK], [r, UI.RED if on else Color("6b3a2c")]]:
+		var z: float = q[0]; var c: Color = q[1]; for s in [-1, 1]: n.draw_circle(p + Vector2(s * r * .48, -r * .25), z * .56, c, true, -1, true)
+		n.draw_colored_polygon(PackedVector2Array([p + Vector2(-z * .95, -r * .02), p + Vector2(z * .95, -r * .02), p + Vector2(0, z)]), c)
+
 func _spots() -> Array: return [[Vector2(size.x * (.78 if ctl.swap else .22), size.y - 190), "走"], [Vector2(size.x * (.22 if ctl.swap else .78), size.y - 190), "打"]]
 
 func _bars() -> void:
 	if _off(): return
 	var q := _sides(); var n := bars
-	for i in 2:
+	for i in count:
 		var o: Vector2 = q[i][0]; var w: float = q[i][1]; var rev: bool = q[i][2]; var h := 34.0; var y := o.y + 50; var full: float = w * minf(1, show_l[i] / 212.0); var on := maxf(h, full * clampf(show_m[i] / show_l[i], 0, 1)); n.draw_set_transform_matrix(q[i][3])
 		Ink.pill(n, Rect2(o.x - 6 if not rev else o.x - full - 6, y - 6, full + 12, h + 12), UI.INK); Ink.pill(n, Rect2(o.x if not rev else o.x - full, y, full, h), Color("6b3a2c"))
 		Ink.pill(n, Rect2(o.x if not rev else o.x - on, y, on, h), _tint(i)); Ink.pill(n, Rect2(o.x + 8 if not rev else o.x - on + 8, y + 6, on - 16, 6), Color(1, 1, 1, .45))
+		var hw := minf(w, 330.0); var hy := y + h + 8; var f: float = show_h[i]; var ho := maxf(12, hw * f); Ink.pill(n, Rect2(o.x - 4 if not rev else o.x - hw - 4, hy - 3, hw + 8, 18), UI.INK); if f > .02: Ink.pill(n, Rect2(o.x if not rev else o.x - ho, hy, ho, 12), (Color("fff3c8") if _slow() else Color("ff8a1f")) if stage.sim.blobs[i].heat >= 1 else Color("ff8a1f").lerp(Color("ffd84d"), f))
 	n.draw_set_transform(Vector2.ZERO)
 	for k in ctl.touches:
 		var t: Dictionary = ctl.touches[k]; var at: Vector2 = t.start - position; var to: Vector2 = t.pos - position; Ink.dot(n, at, Controls.STICK, Color(1, 1, 1, .26)); Ink.ring(n, at, Controls.STICK, 5, Color(1, 1, 1, .7)); Ink.dot(n, at + (to - at).limit_length(Controls.STICK), 34, Color(1, 1, 1, .85))
@@ -93,9 +124,10 @@ func _bars() -> void:
 func _nums() -> void:
 	if _off(): return
 	var q := _sides()
-	for i in 2: # 窄屏上名字和体重挤一行会叠，体重挪到条下面
+	for i in count: # 窄屏上名字和体重挤一行会叠，体重挪到条下面
 		var o: Vector2 = q[i][0]; var w: float = q[i][1]; var rev: bool = q[i][2]; var s := -1.0 if rev else 1.0; var full: float = w * minf(1, show_l[i] / 212.0); nums.draw_set_transform_matrix(q[i][3])
-		UI.text(nums, Vector2(o.x + s * full, o.y + 34) if w > 420 else Vector2(o.x, o.y + 126), "%d 克" % roundi(show_m[i]), 32, _tint(i), (-1 if rev else 1) if w > 420 else (1 if rev else -1))
+		UI.text(nums, Vector2(o.x + s * full, o.y + 34) if w > 420 else Vector2(o.x, o.y + 140), "%d 克" % roundi(show_m[i]), 32, _tint(i), (-1 if rev else 1) if w > 420 else (1 if rev else -1))
+		if stage.sim.blobs[i].heat >= 1: UI.text(nums, Vector2(o.x + s * (minf(w, 330.0) + 14), o.y + 108) if w > 420 else Vector2(o.x + s * w, o.y + 140), "绝活！", 30, Color("fff3c8") if _slow() else Color("ff9a2f"), (1 if rev else -1) if w > 420 else (-1 if rev else 1))
 	nums.draw_set_transform(Vector2.ZERO)
 	if touch_help > 0 and ctl.touches.is_empty(): for s in _spots(): UI.text(nums, s[0] + Vector2(0, 20), s[1], 58, Color.WHITE, 0, 0)
 

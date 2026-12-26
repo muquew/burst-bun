@@ -17,21 +17,32 @@ func until(f: Callable, cap := 6000) -> void:
 func go() -> void:
 	RenderingServer.render_loop_enabled = false
 	var a := OS.get_cmdline_user_args(); var wh := a[2].split("x"); root.size = Vector2i(int(wh[0]), int(wh[1])); await process_frame
-	S = root.get_node("/root/Save"); S.disk = false; S.d = S.fresh(); S.d.merge({ stars = [3, 2, 1, 0, 0, 0, 0, 0], seen = { learn = true }, p1 = 6, p2 = 7, arena = 5, hats = ["chef", "flower", "shades", "duck"], hat = "duck", h1 = "chef", h2 = "crown", n = { learn = 1, ladder = 3, catch = 9, hits = 88, wins = 14, rounds = 23, eat = 71 }, best = 6 }, true)
-	m = load("res://main.tscn").instantiate(); root.add_child(m); await wait(.4)
-	var tag := a[0] + "_" + a[2]
+	S = root.get_node("/root/Save"); S.disk = false; S.d = S.fresh(); S.d.merge({ seen = { learn = true, open = true }, p1 = 6, p2 = 7, arena = 5, coin = 260, hats = ["chef", "flower", "shades", "duck"], hat = "duck", h1 = "chef", h2 = "shades" }, true)
+	var upto := func(s: int, k: int) -> void: # 假装已经打到第 s 摊第 k 关
+		S.d.map.clear()
+		for i in s * 4 + k: S.d.map["%d-%d" % [i / 4, i % 4]] = [7, 3, 5, 7, 1][i % 5]
+		S.d.at = "%d-%d" % [s, k]
+	upto.call(2, 1); m = load("res://main.tscn").instantiate(); root.add_child(m); await wait(.4)
+	var tag := a[0] + "_" + a[2]; var play := func(sk: float) -> void: # 让电脑替真人打
+		m.skip = true; await until(func(): return m.stage.state == "fight")
+		for i in m.stage.sim.blobs.size(): if m.stage.brains[i] == null: m.stage.brains[i] = Brain.new(i, sk)
 	match a[0]:
-		"lite":
-			S.d.lite = true; m.apply_lite(); m.pick = 0; m._go_solo(); m.skip = true; await until(func(): return m.stage.state == "fight"); await wait(1); await snap(tag)
 		"menus": # 所有菜单页各拍一张
-			await wait(3); await snap("title_" + a[2])
-			m.ladder(); await wait(.8); await snap("ladder_" + a[2])
-			S.d.stars = [3, 3, 3, 2, 3, 3, 3, 3]; S.d.hot = [2, 1, 0, 0, 0, 0, 0, 0]; S.d.spicy = true; m.ladder(); await wait(.8); await snap("ladderhot_" + a[2]); S.d.spicy = false
-			m.versus(); await wait(.8); await snap("versus_" + a[2])
-			m.pages.closet(); await wait(.8); await snap("closet_" + a[2]); m.pages.look = "tiger"; m.pages.closet(); await wait(.5); await snap("closet2_" + a[2])
-			m.pages.options(); await wait(.8); await snap("options_" + a[2])
+			await wait(2.5); await snap("title_" + a[2]); m.at = S.at(); m.market(); await wait(1.5); await snap("market_" + a[2])
+			m.at = Vector2i(0, 1); m.market(); await wait(1.5); await snap("market0_" + a[2]); upto.call(8, 0); m.at = Vector2i(7, 3); m.market(); await wait(1.5); await snap("market7_" + a[2]); S.d.spicy = true; S.d.hot = { "0-0": 7, "0-1": 1 }; m.at = Vector2i(0, 2); m.market(); await wait(1.5); await snap("markethot_" + a[2]); S.d.spicy = false; upto.call(3, 2)
+			m.versus(); await wait(.8); await snap("versus_" + a[2]); m.title(); m.pages.book(); await wait(.8); await snap("book_" + a[2]); m.pages.see = 6; m.pages.book(); await wait(.5); await snap("book2_" + a[2])
+			m.pages.closet(); await wait(.8); await snap("closet_" + a[2]); m.pages.options(); await wait(.8); await snap("options_" + a[2])
 			S.d.run = { seed = 5, who = 0, n = 4, picks = 5, adds = ["chili", "fire", "yeast", "yeast", "scallion"], taken = {}, day = "", pick = true, lost = 1 }
 			m.pages.feast(); await wait(.8); await snap("feast_" + a[2]); m.pages.pick(); await wait(1); await snap("pick_" + a[2])
+		"story": # story 目录 尺寸 哪段
+			m.story.play(a[3], m.market); await wait(1.4); await snap(tag + "_" + a[3] + "_0"); var k := 1
+			while m.screen == "story" and k < 12: m.story.tap(); m.story.tap(); await wait(1.6 if a[3] != "end" else 2.2); if m.screen == "story": await snap(tag + "_" + a[3] + "_%d" % k); k += 1
+		"node": # node 目录 尺寸 摊 关 [隔几秒拍一张]
+			upto.call(int(a[3]), int(a[4])); m.at = Vector2i(int(a[3]), int(a[4])); S.d.who = mini(int(a[3]), 6); m._go_solo(); await wait(1.0); tag += "_%s%s" % [a[3], a[4]]; await snap(tag + "_intro"); await play.call(.5)
+			for k in 4: await wait(float(a[5]) if a.size() > 5 else 5.0); await snap(tag + "_%d" % k); if m.screen == "result": break
+			await until(func(): return m.screen == "result", 60 * 120); await wait(1.5); await snap(tag + "_end")
+		"ult": # ult 目录 尺寸 谁
+			var w := int(a[3]); m.mode = "duo"; S.d.p1 = w; S.d.p2 = (w + 3) % 8; S.d.duo = 0; S.d.arena = w; m._go_duo(); await play.call(.4); await wait(1.0); var s0: Sim = m.stage.sim; s0.blobs[0].heat = 1.0; await wait(.3); await snap(tag + "_%d_a" % w); Ult.fire(s0, s0.blobs[0]); await wait(.22); await snap(tag + "_%d_b" % w); await wait(.75); await snap(tag + "_%d_c" % w); await wait(.5); await snap(tag + "_%d_d" % w)
 		"hats": # 八个角色戴十四样行头
 			var c := CanvasLayer.new(); c.layer = 50; root.add_child(c); var bg := ColorRect.new(); bg.color = Color("c9402a"); bg.size = Vector2(3000, 3000); c.add_child(bg); var i := 0
 			for f in Data.FEATS: var v := BlobView.new().init(Data.CHARS[i % 8]); v.rd = 80; v.hat = f.hat; v.aim = Vector2(.2, .2); c.add_child(v); v.position = Vector2(130 + (i % 7) * 222, 260 + (i / 7) * 400); v.animate(.01, 80); i += 1
@@ -44,24 +55,10 @@ func go() -> void:
 		"vs":
 			m.mode = "run"; S.d.run = { seed = 5, who = 0, n = 4, picks = 5, adds = ["chili", "fire", "yeast", "yeast", "scallion"], taken = {}, day = "", pick = false, lost = 1 }
 			m.pages.fight(); await wait(1.0); await snap(tag); await wait(3.4); m.stage.brains[0] = Brain.new(0, .8); await wait(4); await snap(tag + "_run"); m._pause(); await wait(.4); await snap(tag + "_pause"); m._resume()
-		"catch": # 等电脑接住一次
-			m.pick = 1; m._go_solo(); await until(func(): return m.stage.state == "fight"); 
-			var hit := [false]; m.stage.event.connect(func(e): if e.k == "catch": hit[0] = true); await until(func():
-				if m.stage.state == "fight": m.stage.sim.blobs[0].m = 100; m.stage.sim.blobs[1].m = 100; if not m.stage.brains[0]: m.stage.brains = [Brain.new(0, .8), Brain.new(1, .3)]
-				return hit[0], 20000); await wait(.12); await snap(tag); await wait(.5); await snap(tag + "_2")
-		"boss":
-			m.pick = 7; m._go_solo(); await until(func(): return m.stage.state == "fight"); m.stage.sim.blobs[1].m = 160.0; await wait(.35); await snap(tag); await wait(1.2); m.toast("tiger", "得到虎头帽！"); await wait(.6); await snap(tag + "_2")
-		"fight": # 电脑替两边打，几个时刻各拍一张
-			var i := int(a[3]); m.mode = "solo"; m.pick = i; m._match([int(a[4]) if a.size() > 4 else 0, Data.LADDER[i].who], Data.LADDER[i].arena); m.skip = true; await wait(1.2); await snap(tag + "_a%d_intro" % i)
-			await until(func(): return m.stage.state == "fight"); m.stage.brains[0] = Brain.new(0, .7); await wait(4); await snap(tag + "_a%d_1" % i)
-			while m.stage.sim.blobs[0].over <= 0 and m.stage.sim.blobs[1].over <= 0 and m.stage.state == "fight": await process_frame
-			await wait(.25); await snap(tag + "_a%d_2over" % i)
-			while m.stage.state == "fight": await process_frame
-			await wait(.35); await snap(tag + "_a%d_3ko" % i); await wait(1.3); await snap(tag + "_a%d_4win" % i)
-		"duo": # 双人：选人页和开打
-			m.versus(); await wait(1); await snap(tag + "_pick"); m._go_duo(); m.skip = true; await until(func(): return m.stage.state == "fight"); m.stage.brains = [Brain.new(0, .7), Brain.new(1, .7)]; await wait(5); await snap(tag)
+		"duo": # duo 目录 尺寸 玩法
+			S.d.duo = int(a[3]); m._go_duo(); await wait(1); await snap(tag + a[3] + "_pick"); await play.call(.7); await wait(6); await snap(tag + a[3]); await wait(6); await snap(tag + a[3] + "_2")
 		"result":
-			m.mode = "solo"; m.pick = 3; m.chars = [0, 4]; m.wins = [2, 0]; m.log = { lost = 0, hits = 9, shots = 40, saves = 1, catch = 0, max = 150.0, t = 60.0 }; m._result(0); await wait(1.8); await snap(tag)
-			m._result(1); await wait(.8); await snap(tag + "_lose")
-			S.d.run = { seed = 5, who = 0, n = 4, picks = 5, adds = ["chili"], taken = {}, day = "", pick = false, lost = 1 }; m.mode = "run"; m._result(1); await wait(.8); await snap(tag + "_runlose"); m._result(1); await wait(.8); await snap(tag + "_runover")
+			upto.call(3, 3); m.at = Vector2i(3, 2); m._go_solo(); await play.call(.5); m.stage.stats.combo = 8; m._round_over(0); await wait(1.8); await snap(tag); m._go_solo(); await play.call(.5); m._round_over(1); await wait(.8); await snap(tag + "_lose")
+			m.at = Vector2i(3, 3); m._go_solo(); await play.call(.5); m._round_over(0); await wait(1.8); await snap(tag + "_boss")
+			S.d.run = { seed = 5, who = 0, n = 4, picks = 5, adds = ["chili"], taken = {}, day = "", pick = false, lost = 1 }; m.pages.day = ""; m.pages.fight(); await play.call(.5); m._round_over(1); await wait(.8); await snap(tag + "_runlose")
 	quit()

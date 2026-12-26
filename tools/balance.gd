@@ -4,7 +4,7 @@ var hab := ""
 func play(a: int, c: Array, sk: Array, sd: int, port := false, adds := [{}, {}]) -> Dictionary:
 	var s := Sim.new(); s.setup(a, c, port, sd, adds)
 	var br := [Brain.new(0, sk[0], sd * 7 + 1), Brain.new(1, sk[1], sd * 13 + 5)]
-	br[0].habit = hab
+	br[0].habit = hab; var ults := [0, 0]; var was := [0.0, 0.0]
 	var lead := 0; var flips := 0; var hits := 0; var saves := 0; var shots := 0; var nan := false; var catches := 0
 	while not s.over and s.t < 240:
 		s.step(1.0 / 60, [br[0].act(s, 1.0 / 60), br[1].act(s, 1.0 / 60)])
@@ -19,17 +19,48 @@ func play(a: int, c: Array, sk: Array, sd: int, port := false, adds := [{}, {}])
 			if lead != 0: flips += 1
 			lead = int(signf(d))
 		if not s.blobs[0].pos.is_finite() or s.blobs[0].m < 0: nan = true
-	return { w = s.winner, t = s.t, flips = flips, hits = hits, saves = saves, shots = shots, nan = nan, catches = catches, n = s.doughs.size() }
+		for i in 2: if s.blobs[i].ult_t > was[i]: ults[i] += 1
+		was = [s.blobs[0].ult_t, s.blobs[1].ult_t]
+	return { ults = ults, w = s.winner, t = s.t, flips = flips, hits = hits, saves = saves, shots = shots, nan = nan, catches = catches, n = s.doughs.size() }
+
+func street(st: int, k: int, sk: float, N: int, hot: bool) -> void:
+	var L: Dictionary = Data.hot(st, k) if hot else Data.STREET[st].nodes[k]; var w := 0; var ts := []; var goals := [0, 0]; var bad := 0; var ults := 0; var foe_ult := 0; var why := {}
+	for i in N:
+		var s := Sim.new(); var who: int = L.get("who", 0); var me := i % (st + 1) if st else 0; var solo: bool = L.t in ["wave", "serve"]; var o: Dictionary = L.duplicate(true); o.mode = "duel" if L.t == "boss" else L.t; o.boss = L.t == "boss"; o.erase("goals"); if L.t == "ball": o.goals = 3
+		s.setup(Data.STREET[st].arena, [me] if solo else [me, me if who < 0 else who], i % 2 == 1, i * 17 + 3, [{}, L.get("adds", {})], o); var br := [Brain.new(0, sk, i * 7 + 1), Brain.new(1, L.get("skill", 0.0), i * 13 + 5)]; var g := { ult = 0, catch = 0, saves = 0, lost = 0, combo = 0, miss = 0, against = 0, t = 0.0, max = 100.0 }
+		while not s.over and s.t < 240:
+			var inp := [br[0].act(s, 1.0 / 60)]; if not solo: inp.append(br[1].act(s, 1.0 / 60))
+			s.step(1.0 / 60, inp); g.max = maxf(g.max, s.blobs[0].m)
+			for e in s.events:
+				if e.k == "ult": g.ult += int(e.b == 0); foe_ult += int(e.b == 1)
+				elif e.k == "catch" and e.b == 0: g.catch += 1
+				elif e.k == "saved" and e.b == 0: g.saves += 1
+				elif e.k == "angry": g.miss += 1
+				elif e.k == "goal" and e.by == 1: g.against += 1
+			s.events.clear()
+			if not s.blobs[0].pos.is_finite(): bad += 1; break
+		g.t = s.t; g.combo = s.top; ults += g.ult; ts.append(s.t); if s.t >= 240: bad += 1
+		if s.winner == 0: w += 1; for j in 2: goals[j] += int(Data.met(L.goals[j], g))
+	ts.sort(); print("%d-%d %s%s\t过关 %3.0f%%  %3.0f/%3.0f/%3.0f 秒  目标 %s %.0f%% / %s %.0f%%  绝活 %.1f:%.1f%s" % [st + 1, k + 1, Data.node_name(L), "辣" if hot else "", 100.0 * w / N, ts[N / 10], ts[N / 2], ts[N * 9 / 10], L.goals[0], 100.0 * goals[0] / maxi(1, w), L.goals[1], 100.0 * goals[1] / maxi(1, w), float(ults) / N, float(foe_ult) / N, "  异常 %d" % bad if bad else ""])
 
 func _init() -> void:
 	var a := OS.get_cmdline_user_args(); var mode: String = a[0] if a.size() else "len"; var N := int(a[1]) if a.size() > 1 else 60
 	match mode:
+		"street": # 某一关、某个水平的玩家过关率：street 局数 摊 关 水平 [hot]
+			for k in ([int(a[3])] if int(a[3]) >= 0 else [0, 1, 2, 3]): street(int(a[2]), k, float(a[4]), N, a.size() > 5)
+		"horde": # 一起扛能撑到第几波
+			var out := []
+			for i in N:
+				var s := Sim.new(); s.setup(i % 8, [i % 8, (i * 3 + 1) % 8], false, i + 1, [{}, {}], { mode = "wave", coop = true, endless = true, dishes = true }); var br := [Brain.new(0, float(a[2]), i + 5), Brain.new(1, float(a[2]), i + 9)]
+				while not s.over and s.t < 900: s.step(1.0 / 60, [br[0].act(s, 1.0 / 60), br[1].act(s, 1.0 / 60)]); s.events.clear()
+				out.append("%d波/%d秒" % [s.wave, s.t])
+			print("一起扛 水平 %s：" % a[2], out)
 		"len":
 			for sk in ([float(a[2])] if a.size() > 2 else [.2, .5, .9]):
-				var ts := []; var f := 0; var sv := 0; var h := 0; var sh := 0; var to := 0; var bad := 0; var w := 0; var ca := 0
+				var ts := []; var f := 0; var sv := 0; var h := 0; var sh := 0; var to := 0; var bad := 0; var w := 0; var ca := 0; var uu := 0.0
 				for i in N:
-					var r := play(0, [0, 0], [sk, sk], i + 1); ts.append(r.t); f += r.flips; sv += r.saves; h += r.hits; sh += r.shots; to += int(r.w < 0); bad += int(r.nan); w += int(r.w == 0); ca += r.catches
-				ts.sort(); print("skill %.1f  时长 p10/50/90 %.0f/%.0f/%.0f  翻盘/局 %.1f  憋回/局 %.1f  命中率 %.0f%%  接住/局 %.1f  超时 %d  先手胜 %.0f%%  异常 %d" % [sk, ts[N / 10], ts[N / 2], ts[N * 9 / 10], float(f) / N, float(sv) / N, 100.0 * h / sh, float(ca) / N, to, 100.0 * w / N, bad])
+					var r := play(0, [0, 0], [sk, sk], i + 1); ts.append(r.t); f += r.flips; sv += r.saves; h += r.hits; sh += r.shots; to += int(r.w < 0); bad += int(r.nan); w += int(r.w == 0); ca += r.catches; uu += float(r.ults[0] + r.ults[1]) / N / 2
+				ts.sort(); print("绝活/局 %.1f  skill %.1f  时长 p10/50/90 %.0f/%.0f/%.0f  翻盘/局 %.1f  憋回/局 %.1f  命中率 %.0f%%  接住/局 %.1f  超时 %d  先手胜 %.0f%%  异常 %d" % [uu, sk, ts[N / 10], ts[N / 2], ts[N * 9 / 10], float(f) / N, float(sv) / N, 100.0 * h / sh, float(ca) / N, to, 100.0 * w / N, bad])
 		"skill":
 			for p in [[[.3, .1], [.5, .3], [.7, .5], [.9, .7]][int(a[2])]]:
 				var w := 0
