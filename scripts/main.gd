@@ -81,10 +81,13 @@ func shade_bg(a: float) -> void:
 func toggles(p: Vector2, step: Vector2) -> void:
 	var a := UI.icon("music" if Save.d.music else "music_off", 84, func(): pass); a.pressed.connect(func(): Save.d.music = not Save.d.music; Save.put(); Snd.refresh(); a.set_meta("k", "music" if Save.d.music else "music_off"); a.queue_redraw()); put(a, p)
 	var b := UI.icon("sfx" if Save.d.sfx else "sfx_off", 84, func(): pass); b.pressed.connect(func(): Save.d.sfx = not Save.d.sfx; Save.put(); b.set_meta("k", "sfx" if Save.d.sfx else "sfx_off"); b.queue_redraw()); put(b, p + step)
-	if OS.has_feature("web") and not _can_full(): return
-	put(UI.icon("full", 84, _full), p + step * 2)
+	if _can_full(): put(UI.icon("full", 84, _full), p + step * 2)
 
-func _can_full() -> bool: # 有的页面框架不许全屏，那就不放按钮
+func _mid(step: float) -> float: return step if _can_full() else step * .5 # 一排小按钮居中时，第一个往左挪多少
+
+func _can_full() -> bool: # 手机 App 本来就全屏；有的页面框架不许全屏。这两种都不放按钮
+	if OS.has_feature("mobile"): return false
+	if not OS.has_feature("web"): return true
 	var doc := JavaScriptBridge.get_interface("document")
 	return doc != null and doc.fullscreenEnabled == true
 
@@ -100,7 +103,7 @@ func title(keep := false) -> void:
 	var s := UI.label("子弹是你身上的肉，喂胖他，撑爆他", 44); var a := UI.btn("闯  关", 72, UI.YOLK, func(): ladder()); var b := UI.btn("双  人", 72, UI.RED, func(): versus())
 	a.custom_minimum_size = Vector2(400, 150); b.custom_minimum_size = Vector2(400, 150)
 	if port():
-		l.position = Vector2(V.x / 2, V.y * .15); put(s, Vector2(V.x / 2, V.y * .15 + 220)); put(a, Vector2(V.x / 2, V.y - 480)); put(b, Vector2(V.x / 2, V.y - 300)); toggles(Vector2(V.x / 2 - 110, V.y - 130), Vector2(110, 0))
+		l.position = Vector2(V.x / 2, V.y * .15); put(s, Vector2(V.x / 2, V.y * .15 + 220)); put(a, Vector2(V.x / 2, V.y - 480)); put(b, Vector2(V.x / 2, V.y - 300)); toggles(Vector2(V.x / 2 - _mid(110), V.y - 130), Vector2(110, 0))
 	else:
 		l.position = Vector2(V.x / 2, V.y * .31); put(s, Vector2(V.x / 2, V.y * .31 + 220)); put(a, Vector2(V.x / 2 - 230, V.y - 160)); put(b, Vector2(V.x / 2 + 230, V.y - 160)); toggles(Vector2(76, V.y - 76), Vector2(104, 0))
 	if not keep: pop_in(a, .15); pop_in(b, .25)
@@ -272,7 +275,7 @@ func _pause_ui() -> void:
 	if is_instance_valid(pause_box): pause_box.queue_free()
 	var keep := root; pause_box = Control.new(); pause_box.position = Vector2(inset.x, inset.y); pause_box.size = V; layer.add_child(pause_box); root = pause_box; shade_bg(.7)
 	var c := V / 2; put(UI.label("歇会儿", 120, UI.YOLK), c - Vector2(0, 270)); var a := UI.btn("继续", 64, UI.YOLK, _resume); a.custom_minimum_size = Vector2(360, 130); put(a, c - Vector2(0, 80))
-	var b := UI.btn("不打了", 54, UI.PAPER, func(): _resume(); stage.state = "off"; (ladder if mode == "solo" else versus).call()); b.custom_minimum_size = Vector2(360, 116); put(b, c + Vector2(0, 75)); toggles(c + Vector2(-104, 220), Vector2(104, 0)); root = keep
+	var b := UI.btn("不打了", 54, UI.PAPER, func(): _resume(); stage.state = "off"; (ladder if mode == "solo" else versus).call()); b.custom_minimum_size = Vector2(360, 116); put(b, c + Vector2(0, 75)); toggles(c + Vector2(-_mid(104), 220), Vector2(104, 0)); root = keep
 
 func _resume() -> void:
 	paused = false; get_tree().paused = false; ctl.reset()
