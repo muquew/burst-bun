@@ -10,25 +10,32 @@ def swap(a, b):
     if s.count(a) != 1: sys.exit('pages_site: index.html 里找不到：' + a)
     s = s.replace(a, b)
 rows = [l.split('|') for l in open(os.path.join(os.path.dirname(__file__), '../lang/text.txt'), encoding='utf8').read().splitlines() if l and l[0] != '#']; codes = rows[0][1:]; say = {r[0]: r[1:] for r in rows}
-name = '撑爆 Burst Bun'; about = html.escape(' '.join(x for x in say['title.sub'] if x)) # 预览卡片不知道看的人用什么语言，几种都写上
+home = 'https://muquew.github.io/burst-bun/'; name = '撑爆 Burst Bun'; about = html.escape(' '.join(x for x in say['title.sub'] if x)) # 预览卡片不知道看的人用什么语言，几种都写上
 swap('<script src="index.js">', f'<script src="index.js{q}">'); swap("const Q = ''", f"const Q = '{q}'")
 swap('<!--pages-->', f'''<link rel="manifest" id="app" href="app.en.webmanifest">
-<link rel="apple-touch-icon" href="icon192.png">
+<link rel="apple-touch-icon" href="icon180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="description" content="{about}">
+<link rel="canonical" href="{home}">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{home}">
 <meta property="og:title" content="{name}">
 <meta property="og:description" content="{about}">
-<meta property="og:image" content="https://muquew.github.io/burst-bun/cover.jpg">
+<meta property="og:image" content="{home}cover.jpg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="{name}">
 <meta name="twitter:card" content="summary_large_image">''')
 open(f('index.html'), 'w').write(s)
-im = Image.open(os.path.join(os.path.dirname(__file__), '../assets/icon/icon.png')).convert('RGBA')
-for z in (192, 512): im.resize((z, z), Image.LANCZOS).save(f(f'icon{z}.png'))
-Image.open(os.path.join(os.path.dirname(__file__), '../docs/images/zh/title.jpg')).save(f('cover.jpg'), quality=88) # 发链接时的预览图
+pic = lambda n: Image.open(os.path.join(os.path.dirname(__file__), '..', n))
+for to, src, z in [('icon192', 'icon', 192), ('icon512', 'icon', 512), ('icon180', 'full', 180), ('mask512', 'mask', 512)]: # 180 是苹果桌面用的，mask 留了边，随安卓桌面裁成什么形状
+    pic(f'assets/icon/{src}.png').convert('RGB' if src != 'icon' else 'RGBA').resize((z, z), Image.LANCZOS).save(f(to + '.png'), optimize=True)
+pic('docs/images/share.png').convert('RGB').save(f('cover.jpg'), quality=90) # 发链接时的预览图
 for i, c in enumerate(codes): # 每种语言一份“装到桌面”的说明，页面按正在用的语言挑
-    json.dump({'name': say['title.name'][i], 'short_name': say['title.name'][i], 'description': say['title.sub'][i], 'lang': c, 'start_url': './', 'scope': './', 'display': 'fullscreen', 'background_color': '#c7331f', 'theme_color': '#c7331f', 'icons': [{'src': f'icon{z}.png', 'sizes': f'{z}x{z}', 'type': 'image/png', 'purpose': 'any'} for z in (192, 512)]}, open(f(f'app.{c}.webmanifest'), 'w'), ensure_ascii=False)
-files = ['./', 'icon.png', 'icon192.png', 'icon512.png', 'index.audio.worklet.js', 'index.audio.position.worklet.js'] + [f'app.{c}.webmanifest' for c in codes] + [n + q for n in big]
+    json.dump({'name': say['title.name'][i], 'short_name': say['title.name'][i], 'description': say['title.sub'][i], 'lang': c, 'start_url': './', 'scope': './', 'display': 'fullscreen', 'background_color': '#c7331f', 'theme_color': '#c7331f', 'icons': [{'src': f'icon{z}.png', 'sizes': f'{z}x{z}', 'type': 'image/png', 'purpose': 'any'} for z in (192, 512)] + [{'src': 'mask512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'maskable'}]}, open(f(f'app.{c}.webmanifest'), 'w'), ensure_ascii=False)
+files = ['./', 'icon.png', 'icon192.png', 'icon512.png', 'icon180.png', 'mask512.png', 'index.audio.worklet.js', 'index.audio.position.worklet.js'] + [f'app.{c}.webmanifest' for c in codes] + [n + q for n in big]
 open(f('sw.js'), 'w').write('''// 后台缓存。网页本身有网就拿最新的，三秒拿不到、或者网站出错，就用存好的；带版本号的大文件存一次就够
 const V = 'bun-%s', FILES = %s;
 // 换新版时，页面自己也正在下这几个大文件，旧的后台脚本会替它存进来；先等一会儿，别下两遍

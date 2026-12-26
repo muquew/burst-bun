@@ -38,7 +38,8 @@ engine/              瘦身过的网页版引擎，和重编它的脚本
 | 夜市的街景 | `scripts/pages/street.gd` |
 | 教学 | `scripts/pages/lesson.gd` |
 | 音效和音乐 | `tools/make_audio.py`（要 `numpy` 和 `ffmpeg`） |
-| 图标 | `tools/icon.gd`，直接用游戏里的角色画 |
+| 图标 | `tools/icon.gd`，各个平台要的大小和留边都从这里出 |
+| 分享图、说明最上面那张图 | `tools/share.gd` |
 | 帧率档位 | `scripts/main.gd` 的 `CAPS`、`goal()` 和 `_pace()`。网页的限帧在 `tools/shell.html` 的 `burstRaf` |
 
 ## 几条规矩

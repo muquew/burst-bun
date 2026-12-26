@@ -2,6 +2,8 @@
 
 [English](README.en.md)
 
+[![撑爆](docs/images/zh/banner.png)](https://muquew.github.io/burst-bun/)
+
 子弹是你身上的肉。喂胖他，撑爆他。
 
 **[点开就玩](https://muquew.github.io/burst-bun/)**：手机电脑都行，中文英文都有。第一次要下载大约 9 MB，之后断网也能玩。

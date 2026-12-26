@@ -2,6 +2,8 @@
 
 [中文](README.md)
 
+[![Burst Bun](docs/images/en/banner.png)](https://muquew.github.io/burst-bun/)
+
 Your ammo is your own dough. Stuff them till they burst.
 
 **[Play in your browser](https://muquew.github.io/burst-bun/)** on a phone or a computer, in English or Chinese. The first visit downloads about 9 MB; after that it also works offline.
