@@ -3,7 +3,7 @@ class_name Data
 # 角色、场地、关卡、配料、行头的数值。名字和说明都在 lang/text.txt，由 speak() 填进来。
 # 调数值只改这里和 sim.gd 开头的常量。
 
-const SITE := "https://muquew.github.io/burst-bun/"
+const SITE := "https://bun.muquew.com/"
 
 # ult 是绝活（规则在 ult.gd）；style 是电脑用它时的脾气：near 站多近，big 爱不爱憋大炮，eat 贪不贪吃，bank 爱打墙
 static var chars: Array = [

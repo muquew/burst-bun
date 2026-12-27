@@ -9,9 +9,9 @@ const REPO := "https://github.com/muquew/burst-bun"
 # python3 -c "import segno; print(*('%x' % int(''.join(map(str, r)), 2)
 #   for r in segno.make('网址', error='m', micro=False).matrix))"
 const CODE := (
-	"1fdcaf7f 10528941 1744155d 175d6a5d 1741435d 10478e41 1fd5557f 103f00 16edba4b 5b9cff1 "
-	+ "5dc8486 12227e1 1d6492c cad7ac7 1eda8ae7 1c0d7452 1af7571a eb7652e 15d4e074 419ec44 "
-	+ "feddffc 15131f 1fd5535a 105ec11a 174409f6 175baf99 1753db25 1047313a 1fdcd7d2"
+	"1fda87f 105e141 175ae5d 174bd5d 1755d5d 104fc41 1fd557f fd00 13f6697 e8f6be 56ff49 "
+	+ "1fba54f cc0261 1b91712 1d7069f 113502d 1363bf6 16b16 1fd1951 1052b12 175f3f3 1759f43 "
+	+ "174b99f 1043437 1fdbd89"
 )
 const SUB := Color("ffd9a0")
 
@@ -63,7 +63,7 @@ func _card(at: Vector2) -> void:
 		func(n: Control):
 			n.draw_style_box(UI.box(Color.WHITE, 40, 8), Rect2(Vector2.ZERO, sz))
 			var rows := CODE.split(" ")
-			var u := 10.0
+			var u := floorf(300.0 / rows.size())  # 一格多大，凑整数才锐利
 			var o := Vector2((sz.x - rows.size() * u) * 0.5, 44)
 			for i in rows.size():
 				var bits := rows[i].hex_to_int()

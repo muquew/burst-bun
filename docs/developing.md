@@ -43,6 +43,7 @@ Comments in the code are in Chinese.
 | Story | `scripts/pages/story.gd` (who speaks, what happens); the lines are under `story.` in `lang/text.txt` |
 | The night market street | `scripts/pages/street.gd` |
 | The About page, its QR code and the credits | `scripts/pages/about.gd` |
+| The public address | `SITE` in `scripts/rules/data.gd`. After changing it, make a new QR code as described at the top of `about.gd` |
 | Tutorial | `scripts/pages/lesson.gd` |
 | Versus page | `scripts/pages/versus.gd` |
 | Sound effects and music | `tools/make_audio.py` (needs `numpy` and `ffmpeg`) |
@@ -110,7 +111,7 @@ tools/build_web.sh
 
 The result is in `build/site`; put that folder on any static host.
 
-Publishing to GitHub Pages. The live site only shows what was published; pushing code alone does not change it:
+Publishing. The finished site goes to the `gh-pages` branch, and Cloudflare Pages ([bun.muquew.com](https://bun.muquew.com/), the address to give out) and GitHub Pages each update from it. The live site only shows what was published; pushing code alone does not change it:
 
 ```bash
 tools/publish_web.sh

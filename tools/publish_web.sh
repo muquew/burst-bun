@@ -1,5 +1,6 @@
 #!/bin/bash
-# 把 build/site 发布到 GitHub Pages：先跑 tools/build_web.sh，再跑这个
+# 把 build/site 发布到网上：先跑 tools/build_web.sh，再跑这个
+# 推到 gh-pages 分支，Cloudflare Pages（bun.muquew.com）和 GitHub Pages 看到了都会自己更新
 # gh-pages 分支只放打包结果，每次整个换掉，不留历史，免得仓库越来越大
 set -e
 cd "$(dirname "$0")/.."

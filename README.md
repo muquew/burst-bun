@@ -8,7 +8,7 @@ Your ammo is your own dough. Stuff them till they burst.
 
 A duel between two dim sum snacks: every shot is a piece of yourself, and everything that lands makes the other one bigger and more dangerous. Made with [Godot](https://godotengine.org).
 
-**[Play in your browser](https://muquew.github.io/burst-bun/)** on a phone or a computer, in English or Chinese. The first visit downloads about 9 MB before you can play and another 4 MB while you do; after that it also works offline.
+**[Play in your browser](https://bun.muquew.com/)** on a phone or a computer, in English or Chinese. The first visit downloads about 9 MB before you can play and another 4 MB while you do; after that it also works offline.
 
 | | |
 |---|---|

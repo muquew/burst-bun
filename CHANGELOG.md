@@ -27,6 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- A new address: [bun.muquew.com](https://bun.muquew.com/). The QR code, sharing and link previews point to it. The old GitHub address still works, but the two keep separate saves; use Move Save in Settings to carry yours over.
 - The web version opens sooner. A little over half of the download is enough to start, and the pictures and music of the later stalls follow in the background. If something you need hasn't arrived, the game shows the progress, and a broken download starts again by itself.
 - Every page is laid out again: title, map, Endless Feast, Snack Book, feats, Versus, Settings and pause. Crowded parts have room, crooked ones are straight, and wide screens no longer leave one side empty.
 - Fights and pages open with less of a hitch: new letters now reach the graphics chip in one go, where a page used to send them a hundred times.

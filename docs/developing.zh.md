@@ -41,6 +41,7 @@ engine/              瘦身过的网页版引擎，重编它的脚本，Godot �
 | 故事 | `scripts/pages/story.gd`（谁说、发生什么），台词在 `lang/text.txt` 的 `story.` |
 | 夜市的街景 | `scripts/pages/street.gd` |
 | 作者页、二维码、署名 | `scripts/pages/about.gd` |
+| 对外的网址 | `scripts/rules/data.gd` 的 `SITE`。换了要重新生成二维码，做法写在 `about.gd` 开头 |
 | 教学 | `scripts/pages/lesson.gd` |
 | 切磋页 | `scripts/pages/versus.gd` |
 | 音效和音乐 | `tools/make_audio.py`（要 `numpy` 和 `ffmpeg`） |
@@ -108,7 +109,7 @@ tools/build_web.sh
 
 结果在 `build/site`，整个文件夹放到任何静态网站上就能玩。
 
-发布到 GitHub Pages。线上只认发布过的包，光推代码不会变：
+发布到网上。网页成品推到 `gh-pages` 分支，Cloudflare Pages（[bun.muquew.com](https://bun.muquew.com/)，对外用这个）和 GitHub Pages 各自更新。线上只认发布过的包，光推代码不会变：
 
 ```bash
 tools/publish_web.sh

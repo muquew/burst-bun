@@ -1,9 +1,10 @@
-# 给 GitHub Pages 的那份网站加上版本号、后台缓存和“装到桌面”：python3 tools/pages_site.py <网站目录>
+# 给要发布的那份网站加上版本号、后台缓存和“装到桌面”：python3 tools/pages_site.py <网站目录>
 # 每个大文件的网址都带上内容的指纹：换了新版，网址就变，绝不会新旧混着用；没换，就直接用存好的
 import hashlib
 import html
 import json
 import os
+import re
 import sys
 
 from PIL import Image
@@ -37,7 +38,12 @@ rows = [
 ]
 codes = rows[0][1:]
 say = {r[0]: [t or r[1 + codes.index("en")] for t in r[1:]] for r in rows}  # 没翻的用英文
-home = "https://muquew.github.io/burst-bun/"
+home = re.search(
+    r'const SITE := "(.+?)"',
+    open(
+        os.path.join(os.path.dirname(__file__), "../scripts/rules/data.gd"), encoding="utf8"
+    ).read(),
+)[1]
 name = "撑爆 Burst Bun"
 about = html.escape(
     " ".join(x for x in say["title.sub"] if x)
