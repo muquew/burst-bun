@@ -6,8 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-27
+
 ### Added
 
+- The About page shows the version number and its date. Please include them when you report a bug.
 - Three new ways to play, on the street, in Versus and at the Endless Feast:
   - Heavyweight: the scale sinks for whoever weighs more. Sink it to win; every burst tips it a long way toward the other side.
   - Firecracker: when you hold it, hit them to pass it on. Whoever it blows up on loses a point.
@@ -27,7 +30,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
-- A new address: [bun.muquew.com](https://bun.muquew.com/). The QR code, sharing and link previews point to it. The old GitHub address still works, but the two keep separate saves; use Move Save in Settings to carry yours over.
+- A new address: [bun.muquew.com](https://bun.muquew.com/). The QR code, sharing and link previews point to it. The old GitHub address still works, but the two keep separate saves; use Back Up Save in Settings to carry yours over.
 - The web version opens sooner. A little over half of the download is enough to start, and the pictures and music of the later stalls follow in the background. If something you need hasn't arrived, the game shows the progress, and a broken download starts again by itself.
 - Every page is laid out again: title, map, Endless Feast, Snack Book, feats, Versus, Settings and pause. Crowded parts have room, crooked ones are straight, and wide screens no longer leave one side empty.
 - Fights and pages open with less of a hitch: new letters now reach the graphics chip in one go, where a page used to send them a hundred times.
@@ -49,6 +52,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- A download that stalled, or a visit in the seconds when a new version goes out, left the loading page stuck. It now refreshes itself once and carries on, and replaces a damaged file kept by the browser.
 - The picture looked soft on phones: the default quality drew only about two thirds of the screen's pixels.
 - A thin dark line showed along the right and bottom edges on phones. On phones with a notch the picture now reaches the edges in landscape too, and buttons keep clear of the notch.
 - The edge of a palm, or a right thumb past the middle of the screen, took over from the thumb already in use.
@@ -134,7 +138,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - First version: duels against the CPU or a friend, eight snacks, eight arenas, on the web, Windows and Android.
 
-[Unreleased]: https://github.com/muquew/burst-bun/compare/79237bb...main
+[Unreleased]: https://github.com/muquew/burst-bun/compare/ef66d38...main
+[1.3.0]: https://github.com/muquew/burst-bun/compare/79237bb...ef66d38
 [1.2.1]: https://github.com/muquew/burst-bun/compare/becaedf...79237bb
 [1.2.0]: https://github.com/muquew/burst-bun/compare/70f6337...becaedf
 [1.1.0]: https://github.com/muquew/burst-bun/compare/af65b25...70f6337

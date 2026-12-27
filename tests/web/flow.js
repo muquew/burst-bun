@@ -33,6 +33,7 @@ const check = (ok, name, more = '') => {
 (async () => {
   const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
   let cut = null; // 哪个文件下到三成就断线，试加载失败用
+  let trick = null; // 头一份游戏包出一回岔子：still 下到三成就不动了，short 少一截
   let stall = 0; // 第二份游戏包：1 下到四成就停住，2 下到四成断线
   const srv = http
     .createServer((q, r) => {
@@ -42,6 +43,12 @@ const check = (ok, name, more = '') => {
           'content-type': types[path.extname(u)] || 'application/octet-stream',
           ...(cut && !e ? { 'content-length': d.length } : {}),
         });
+        if (trick && u === '/pack.txt') {
+          const s = trick === 'still';
+          trick = null;
+          r.write(d.subarray(0, (d.length * 0.3) & ~3));
+          return s ? undefined : r.end();
+        }
         if (stall && u === '/more.txt') {
           r.write(d.subarray(0, d.length * 0.4));
           const t = setInterval(() => {
@@ -922,17 +929,6 @@ const check = (ok, name, more = '') => {
       await open(true);
       check((await coin()) === 11100100, '刷新后还在', await coin());
       await p.evaluate(() => localStorage.clear());
-      // 断线要说一声，不能停在半路
-      for (const f of ['pack', 'wasm']) {
-        cut = f;
-        const q = await browser.newPage({ locale: lang === 'zh' ? 'zh-CN' : 'en-US' });
-        await q.goto(url);
-        await q.waitForTimeout(5000);
-        const s = await q.evaluate(() => document.getElementById('say')?.textContent);
-        check(/刷新|[Rr]efresh|[Rr]eload/.test(s), f + ' 下到一半断线', s);
-        await q.close();
-      }
-      cut = null;
       // 两个页面一起开，只留一个
       await p.goto('about:blank');
       const two = await Promise.all([0, 1].map(() => cx.newPage()));
@@ -961,7 +957,44 @@ const check = (ok, name, more = '') => {
       await q.waitForTimeout(500);
       check(await q.evaluate(() => window.__st.loose), '不让存的浏览器认得出来');
       await shut.close();
-      errors.length = 0; // 断线和不让存的报错是故意弄出来的
+      errors.length = 0; // 不让存的报错是故意弄出来的
+    },
+    async trip() {
+      const url = p.url();
+      // 开门前出岔子：先自己刷新一次，不行再说一声，不能停在半路
+      for (const f of ['pack', 'wasm']) {
+        cut = f;
+        const q = await browser.newPage({ locale: lang === 'zh' ? 'zh-CN' : 'en-US' });
+        await q.goto(url);
+        let s = '';
+        for (let i = 0; i < 40 && !/刷新|[Rr]efresh/.test(s); i++) {
+          await q.waitForTimeout(500);
+          s = await q.evaluate(() => document.getElementById('say')?.textContent).catch(() => '');
+        }
+        const again = await q.evaluate(() => sessionStorage.burstAgain);
+        check(again === '1' && /刷新|[Rr]efresh/.test(s), f + ' 老断线，自己刷过一次才说', s);
+        await q.close();
+      }
+      cut = null;
+      // 只出一回岔子的，自己刷新一次就好
+      await Promise.all(
+        ['short', 'still'].map(async (k, i) => {
+          await wait(i * 4000);
+          trick = k;
+          const q = await browser.newPage({ locale: lang === 'zh' ? 'zh-CN' : 'en-US' });
+          await q.goto(url);
+          const ok = await q
+            .waitForSelector('#load', { state: 'detached', timeout: 60000 })
+            .then(() => q.waitForFunction(() => window.__st, null, { timeout: 9000 }))
+            .then(
+              () => true,
+              () => false,
+            );
+          check(ok && !trick, { short: '新旧对不上', still: '下到一半不动了' }[k] + '，自己好');
+          await q.close();
+        }),
+      );
+      errors.length = 0; // 断线的报错是故意弄出来的
     },
     async pic() {
       // 画质三档；帧率怎么选都不动清晰度

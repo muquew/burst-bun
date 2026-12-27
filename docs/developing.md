@@ -111,13 +111,13 @@ tools/build_web.sh
 
 The result is in `build/site`; put that folder on any static host.
 
-Publishing. The finished site goes to the `gh-pages` branch, and Cloudflare Pages ([bun.muquew.com](https://bun.muquew.com/), the address to give out) and GitHub Pages each update from it. The live site only shows what was published; pushing code alone does not change it:
+Publishing. The finished site goes to the `gh-pages` branch, and Cloudflare Pages ([bun.muquew.com](https://bun.muquew.com/), the address to give out) and GitHub Pages each update from it. The live site only shows what was published; pushing code alone does not change it. Give every release its own version first: change `config/version` and `config/date` in `project.godot`, add the same heading to the changelog, then build again. The About page shows both:
 
 ```bash
 tools/publish_web.sh
 ```
 
-Windows and Android versions. Android needs the paths of the Android SDK and Java in Godot's editor settings, and your own signing key; the variables to set are at the top of the script. Before a new release, raise `version/code` in `export_presets.cfg` by one:
+Windows and Android versions. Android needs the paths of the Android SDK and Java in Godot's editor settings, and your own signing key; the variables to set are at the top of the script. The version comes from `project.godot` too, so there is nothing else to change:
 
 ```bash
 tools/build_apps.sh

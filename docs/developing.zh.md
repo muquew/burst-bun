@@ -109,13 +109,13 @@ tools/build_web.sh
 
 结果在 `build/site`，整个文件夹放到任何静态网站上就能玩。
 
-发布到网上。网页成品推到 `gh-pages` 分支，Cloudflare Pages（[bun.muquew.com](https://bun.muquew.com/)，对外用这个）和 GitHub Pages 各自更新。线上只认发布过的包，光推代码不会变：
+发布到网上。网页成品推到 `gh-pages` 分支，Cloudflare Pages（[bun.muquew.com](https://bun.muquew.com/)，对外用这个）和 GitHub Pages 各自更新。线上只认发布过的包，光推代码不会变。每次发布前先换版本号：改 `project.godot` 里的 `config/version` 和 `config/date`，更新记录里开一节同样的，再重新打包。作者页显示的就是这两样：
 
 ```bash
 tools/publish_web.sh
 ```
 
-Windows 和安卓版。安卓要在 Godot 的编辑器设置里填好 Android SDK 和 Java 的位置，还要有自己的签名钥匙，要设的变量写在脚本开头。发新版前，把 `export_presets.cfg` 里的 `version/code` 加一：
+Windows 和安卓版。安卓要在 Godot 的编辑器设置里填好 Android SDK 和 Java 的位置，还要有自己的签名钥匙，要设的变量写在脚本开头。版本号也从 `project.godot` 取，不用另改：
 
 ```bash
 tools/build_apps.sh

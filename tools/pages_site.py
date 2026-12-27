@@ -151,8 +151,12 @@ self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promi
 self.addEventListener('fetch', e => {
   const q = e.request; if (q.method !== 'GET' || !q.url.startsWith(self.registration.scope)) return;
   const kept = () => caches.open(V).then(c => c.match(q.mode === 'navigate' ? './' : q));
-  if (q.mode !== 'navigate') { e.respondWith(kept().then(r => r || fetch(q).then(r => { // 页面要的是新版的大文件：递给它的同时替新版存一份
-    const v = new URL(q.url).searchParams.get('v'); if (r.ok && v) { const k = r.clone(); e.waitUntil(caches.open('bun-' + v).then(c => c.put(q, k)).catch(() => {})); } return r; }))); return; }
+  if (q.mode !== 'navigate') {
+    const get = () => fetch(q).then(r => { // 页面要的是新版的大文件：递给它的同时替新版存一份
+      const v = new URL(q.url).searchParams.get('v'); if (r.ok && v) { const k = r.clone(); e.waitUntil(caches.open('bun-' + v).then(c => c.put(q, k)).catch(() => {})); } return r; });
+    // 页面说存着的信不过：先去网上拿，拿到就把存的换掉；拿不到再用存的
+    const doubt = q.cache === 'no-cache' || q.cache === 'reload';
+    e.respondWith(doubt ? get().then(r => r.ok ? r : kept().then(k => k || r), err => kept().then(k => { if (k) return k; throw err; })) : kept().then(r => r || get())); return; }
   e.respondWith(new Promise((ok, no) => { const t = setTimeout(() => kept().then(r => r && ok(r)), 3000); fetch(q.url, { cache: 'no-cache' }).then(r => { clearTimeout(t); r.ok ? ok(r) : kept().then(k => ok(k || r)); }, err => { clearTimeout(t); kept().then(r => r ? ok(r) : no(err)); }); }));
 });
 """

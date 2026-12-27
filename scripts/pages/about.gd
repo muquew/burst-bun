@@ -47,6 +47,12 @@ func show() -> void:
 	for q in [[repo, -1], [say, 1]]:
 		q[0].custom_minimum_size = Vector2(240, 104)
 		m.put(q[0], Vector2(c.x + q[1] * 130, y + 136))
+	# 版本号和发布日期写在 project.godot。朋友报毛病时，靠它知道玩的是哪一版
+	var made := "v%s  ·  %s"
+	made %= ["version", "date"].map(
+		func(k: String): return ProjectSettings.get_setting("application/config/" + k)
+	)
+	m.put(UI.label(made, 34, SUB), Vector2(view.x / 2, view.y - (164 if p else 88)))
 	var s := Lang.t("about.credit")
 	m.put(
 		UI.label(s if p else s.replace("\n", "    "), 28, Color("c49a80")),

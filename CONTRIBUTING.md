@@ -6,7 +6,7 @@ Thanks for taking an interest in Burst Bun. English and Chinese are both fine.
 
 ## Questions, bugs and ideas
 
-Open an [issue](https://github.com/muquew/burst-bun/issues). For a bug, say what you did, what happened, and which device and browser you used. If it stutters, turn on Show FPS in Settings and tell us the number.
+Open an [issue](https://github.com/muquew/burst-bun/issues). For a bug, say what you did, what happened, which device and browser you used, and the version number near the bottom of the About page (the “i” on the title screen). If it stutters, turn on Show FPS in Settings and tell us the number.
 
 ## Code
 

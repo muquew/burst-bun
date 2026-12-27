@@ -130,10 +130,10 @@ for p, want in {
     for w in want:
         if w.lower() not in docs[p].lower():
             bad.append(f"{p}：照代码该写“{w}”，没找到")
-v = re.search(r'config/version="(.*?)"', read("project.godot"))[1]
+v, day = (re.search(rf'config/{k}="(.*?)"', read("project.godot"))[1] for k in ("version", "date"))
 for p in ["CHANGELOG.md", "CHANGELOG.zh.md"]:
-    if f"## [{v}]" not in docs[p]:
-        bad.append(f"{p}：没有现在这一版 {v}")
+    if f"## [{v}] - {day}" not in docs[p]:
+        bad.append(f"{p}：没有现在这一版 {v}（{day}）")
 
 print("\n".join(bad) if bad else f"没问题：{len(docs)} 份文档")
 sys.exit(bool(bad))

@@ -5,6 +5,13 @@
 set -e
 cd "$(dirname "$0")/.."
 test -f build/site/index.wasm
+# 每发布一次都要换版本号：玩家报上来的版本号，得说得清是哪一份
+v=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
+git fetch -q origin gh-pages
+if git log -1 --format=%s FETCH_HEAD | grep -qF "网页版 $v "; then
+  echo "线上已经是 $v 了。先改 project.godot 里的 config/version 和 config/date，写好更新记录，再打包发布"
+  exit 1
+fi
 url=$(git remote get-url origin)
 d=$(mktemp -d)
 cp -r build/site/. "$d"
@@ -12,6 +19,6 @@ touch "$d/.nojekyll"
 python3 tools/pages_site.py "$d"
 git -C "$d" init -q -b gh-pages
 git -C "$d" add -A
-git -C "$d" -c user.name="$(git config user.name)" -c user.email="$(git config user.email)" commit -q -m "网页版 $(git rev-parse --short HEAD)"
+git -C "$d" -c user.name="$(git config user.name)" -c user.email="$(git config user.email)" commit -q -m "网页版 $v $(git rev-parse --short HEAD)"
 git -C "$d" push -f "$url" gh-pages
 rm -rf "$d"

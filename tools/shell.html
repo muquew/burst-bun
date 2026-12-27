@@ -822,10 +822,33 @@
           broke = true;
           say.textContent = m;
         };
+        // 网页和游戏包对不上：正巧在发新版，刷新一次就齐了。只刷一次，免得没完没了
+        window.burstFresh = () => {
+          try {
+            if (sessionStorage.burstAgain) return false;
+            sessionStorage.burstAgain = 1;
+            location.reload();
+            return true;
+          } catch (e) {
+            return false;
+          }
+        };
+        // 开门前出了岔子：断了、半天没动静、正巧在发新版。先看看连不连得上，连得上就自己刷新一次，
+        // 下好的不用重下；刷过了还不行，才请玩家来刷
+        const trip = async () => {
+          if (broke || !load.isConnected || load.classList.contains('done')) return;
+          broke = true;
+          const cut = new AbortController();
+          setTimeout(() => cut.abort(), 8000);
+          const ok = await fetch('./', { cache: 'no-cache', signal: cut.signal }).then(
+            (r) => r.ok,
+            () => false,
+          );
+          if (ok) await new Promise((f) => setTimeout(f, 3000)); // 新版铺开要几秒
+          if (!ok || !burstFresh()) fail(w('fail'));
+        };
         // 引擎下载自己那个大文件时断了网，不会报给我们，只能从这里听到
-        window.addEventListener('unhandledrejection', () => {
-          if (load.isConnected && !load.classList.contains('done')) fail(w('fail'));
-        });
+        window.addEventListener('unhandledrejection', () => trip());
         // 切走的那一刻就告诉游戏：松开所有的键，正打着就暂停。等切回来再说就晚了，对手已经在打
         document.addEventListener('visibilitychange', () => {
           if (document.hidden && window.burstLeft) window.burstLeft();
@@ -1003,7 +1026,7 @@
           fail(w('old'));
           return;
         }
-        // Q 是版本号，发布到 GitHub Pages 时由 tools/pages_site.py 填上，别处留空
+        // Q 是版本号，发布时由 tools/pages_site.py 填上，别处留空
         // 游戏包以文本形式存放（有的网页托管不给二进制包放行），这里解回来
         // 分成两份：pack.txt 够看标题、学打、打第一摊；more.txt 等开了门再接着下（见 tools/split_pack.py）
         const Q = '',
@@ -1013,22 +1036,29 @@
           pck = sizes['index.pck'],
           rest = sizes['more.pck'];
         let a = 0,
-          b = 0;
+          b = 0,
+          still = 0; // 几秒没下到东西了
+        const quiet = setInterval(() => {
+          if (broke || a + b >= wasm + pck) return clearInterval(quiet);
+          still = document.hidden ? 0 : still + 1; // 切走了，浏览器不报进度
+          if (still > 20) trip();
+        }, 1000);
         const show = () => {
+          still = 0;
           if (broke) return;
           const p = Math.min(1, (a + b) / (wasm + pck));
           bun.style.setProperty('--p', p.toFixed(3));
           say.textContent = p < 0.995 ? w('load', Math.floor(p * 100)) : w('ready');
         };
         show();
-        if (Q) {
-          const f = window.fetch;
-          window.fetch = (u, o) => {
-            if (typeof u !== 'string' || !/index\.wasm$/.test(u)) return f(u, o);
-            if (!u.includes('?')) u += Q;
-            return f(u, o);
-          };
-        }
+        // 出过岔子才刷新的，每个文件都跟服务器对一遍：没变的不用重下，存着的旧包也混不进来
+        let how = {};
+        try {
+          if (sessionStorage.burstAgain) how = { cache: 'no-cache' };
+        } catch (e) {}
+        const f = window.fetch;
+        window.fetch = (u, o) =>
+          typeof u === 'string' && /index\.wasm$/.test(u) ? f(u + Q, { ...o, ...how }) : f(u, o);
         conf.canvas = document.getElementById('canvas');
         conf.onProgress = (n) => {
           a = n;
@@ -1073,14 +1103,6 @@
           }
           if (n !== size) throw new RangeError(url + ' ' + n + '/' + size);
           return u.buffer;
-        };
-        // 网页和游戏包对不上：正巧在发新版，刷新一次就齐了。只刷一次，免得没完没了
-        window.burstFresh = () => {
-          try {
-            if (sessionStorage.burstAgain) return;
-            sessionStorage.burstAgain = 1;
-            location.reload();
-          } catch (e) {}
         };
         // 第二份。断了就过一会儿再试，玩家等着用的时候马上再试；半天没动静也算断了
         // burstCame：0 还在下，1 到了
@@ -1137,10 +1159,15 @@
         if (rest) window.burstCame = 0;
         Promise.all([
           engine.init(conf.executable),
-          haul(PACK, pck, (n) => {
-            b = n;
-            show();
-          }),
+          haul(
+            PACK,
+            pck,
+            (n) => {
+              b = n;
+              show();
+            },
+            how,
+          ),
         ])
           .then(([, buf]) => engine.preloadFile(buf, 'index.pck'))
           .then(() => {
@@ -1163,7 +1190,7 @@
           })
           .catch((e) => {
             console.error(e);
-            fail(w('fail'));
+            trip();
           });
       })();
     </script>

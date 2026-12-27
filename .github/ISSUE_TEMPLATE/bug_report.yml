@@ -21,6 +21,12 @@ body:
     validations:
       required: true
   - type: input
+    id: number
+    attributes:
+      label: Version number / 版本号
+      description: Near the bottom of the About page (the "i" on the title screen) / 在作者页靠下的地方，标题页点“i”进去
+      placeholder: "v1.x.x"
+  - type: input
     id: device
     attributes:
       label: Device and browser / 设备和浏览器

@@ -1,11 +1,17 @@
 #!/bin/bash
 # 打 Windows 和安卓包。安卓要先设好签名：
 #   export GODOT_ANDROID_KEYSTORE_RELEASE_PATH=钥匙文件 GODOT_ANDROID_KEYSTORE_RELEASE_USER=burstbun GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=密码
-# 每次发新版，把 export_presets.cfg 里的 version/code 加一，不然手机上装不了更新
+# 版本号只在 project.godot 里改。安卓还要一个只增不减的整数，照版本号算：1.3.0 就是 10300
 set -e
 cd "$(dirname "$0")/.."
 mkdir -p build/win build/android
 touch build/.gdignore
+code=$(sed -n 's/^config\/version="\([0-9]*\)\.\([0-9]*\)\.\([0-9]*\)"/\1 \2 \3/p' project.godot | awk '{print $1 * 10000 + $2 * 100 + $3}')
+test -n "$code"
+keep=$(mktemp)
+cp export_presets.cfg "$keep"
+trap 'cp "$keep" export_presets.cfg; rm "$keep"' EXIT # 只在打包时填进去，打完还原
+sed -i "s/^version\/code=.*/version\/code=$code/" export_presets.cfg
 godot --headless --path . --import >/dev/null 2>&1
 godot --headless --path . --export-release Windows build/win/burst-bun.exe 2>&1 | grep -E "ERROR|rror:|WARN" || true
 godot --headless --path . --export-release Android build/android/burst-bun.apk 2>&1 | grep -E "ERROR|rror:|WARN" || true
