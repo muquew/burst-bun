@@ -45,7 +45,6 @@ const N := [
 	"splash",
 	"meow",
 ]
-const SONGS := ["menu", "fight", "fight2", "boss", "street", "wave", "story", "party"]
 
 var lib := {}
 var pool: Array[AudioStreamPlayer] = []
@@ -67,11 +66,6 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for n in N:
 		lib[n] = load("res://assets/sounds/%s.wav" % n)
-	for n in SONGS:
-		for s in ["", "_hot"]:
-			if ResourceLoader.exists("res://assets/music/%s%s.ogg" % [n, s]):
-				lib[n + s] = load("res://assets/music/%s%s.ogg" % [n, s])
-				lib[n + s].loop = true
 	if (
 		OS.has_feature("web")
 		and JavaScriptBridge.eval("!!(window.burstSnd&&window.burstCtx&&window.AudioBuffer)")
@@ -79,11 +73,13 @@ func _ready() -> void:
 		js = JavaScriptBridge.get_interface("burstSnd")
 		for n in N:
 			var w: AudioStreamWAV = lib[n]
-			if w.format != AudioStreamWAV.FORMAT_16_BITS:
-				push_error("音效要存成未压缩的：" + n)
+			# 撑爆那一声全是噪音，压了会糊，单独不压
+			var raw := w.format == AudioStreamWAV.FORMAT_16_BITS
+			if not raw and w.format != AudioStreamWAV.FORMAT_QOA:
+				push_error("音效导入时要选 Quite OK Audio 或不压缩：" + n)
 				js = null
 				break
-			js.add(n, w.mix_rate, 2 if w.stereo else 1, Marshalls.raw_to_base64(w.data))
+			js.add(n, Marshalls.raw_to_base64(w.data), w.mix_rate if raw else 0)
 	for i in 16:
 		var a := AudioStreamPlayer.new()
 		add_child(a)
@@ -129,9 +125,33 @@ func music(n: String) -> void:
 	if cur == n and mus.playing:
 		return
 	cur = n
-	mus.stream = lib[n]
-	hot.stream = lib.get(n + "_hot")
+	var s := _song(n)
+	if s == null:  # 还没下到，原来那首先放着
+		return
+	mus.stream = s
+	hot.stream = _song(n + "_hot")
 	refresh(true)
+
+
+# 用到才读。没有热闹那层的，或者网页上还没下到的，是空的
+func _song(n: String) -> AudioStream:
+	if not lib.has(n):
+		var p := "res://assets/music/%s.ogg" % n
+		if not ResourceLoader.exists(p):
+			return null
+		lib[n] = load(p)
+		lib[n].loop = true
+	return lib[n]
+
+
+# 网页的第二份到了：该放的那首要是刚才没有，现在换上
+func more() -> void:
+	if cur == "":
+		return
+	if mus.stream != _song(cur) or hot.stream != _song(cur + "_hot"):
+		var n := cur
+		cur = ""
+		music(n)
 
 
 func refresh(again := false) -> void:

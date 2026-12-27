@@ -33,6 +33,7 @@ const check = (ok, name, more = '') => {
 (async () => {
   const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
   let cut = null; // 哪个文件下到三成就断线，试加载失败用
+  let stall = 0; // 第二份游戏包：1 下到四成就停住，2 下到四成断线
   const srv = http
     .createServer((q, r) => {
       const u = q.url === '/' ? '/index.html' : q.url.split('?')[0];
@@ -41,6 +42,15 @@ const check = (ok, name, more = '') => {
           'content-type': types[path.extname(u)] || 'application/octet-stream',
           ...(cut && !e ? { 'content-length': d.length } : {}),
         });
+        if (stall && u === '/more.txt') {
+          r.write(d.subarray(0, d.length * 0.4));
+          const t = setInterval(() => {
+            if (stall === 1) return;
+            clearInterval(t);
+            stall ? r.destroy() : r.end(d.subarray(d.length * 0.4));
+          }, 50);
+          return;
+        }
         if (!cut || !/pack|wasm/.test(u)) return r.end(d);
         let i = 0;
         const n = (d.length / 15) | 0;
@@ -1131,6 +1141,72 @@ const check = (ok, name, more = '') => {
       await wait(1500);
       await open(true);
       await now(other, '刷新后');
+    },
+    // 游戏包分两份下：第二份慢、断线、到了，都要接得上
+    late: async () => {
+      check((await p.evaluate(() => burstCame)) === 1, '第二份自己下好了');
+      stall = 1;
+      await open(true);
+      check((await p.evaluate(() => burstCame)) === 0, '第二份没到也先开门');
+      const go = async () => {
+        await press('table');
+        await press('arena5');
+        await press(T('market.fight'));
+        await wait(500);
+      };
+      await press(T('title.versus'));
+      await go();
+      await on('wait', '台面没到就等着');
+      await press('back');
+      await on('versus', '不等了，退回切磋');
+      await go();
+      await on('wait', '再点还是等着');
+      stall = 2;
+      await wait(1200);
+      await on('wait', '断线了接着等');
+      stall = 0;
+      for (let i = 0; i < 40 && (await st()).screen !== 'fight'; i++) await wait(250);
+      await on('fight', '到了自己开打');
+      check((await p.evaluate(() => burstCame)) === 1, '断了会自己重下');
+      errors.length = 0; // 断线那次浏览器会报一行
+      // 今日席：等台面的时候刷新，不能算输。两张桌子的按钮同名，今日席是靠右、靠下的那张
+      stall = 1;
+      await open(true);
+      const daily = async () => {
+        await press(T('title.feast'));
+        await wait(300);
+        const two = (await st()).buttons.filter((b) =>
+          ['feast.start', 'feast.go_on'].some((k) => same(b[0], T(k))),
+        );
+        const [, x, y] = two.sort((a, b) => b[1] + b[2] - a[1] - a[2])[0];
+        await tap(...spot(x, y));
+        await wait(900);
+      };
+      await daily();
+      await on('pick', '今日席先挑配料');
+      await tap(...spot(W > H ? 0.5 : 0.4, W > H ? 0.4 : 0.2));
+      await wait(1500);
+      if ((await st()).screen === 'wait') {
+        await open(true);
+        await daily();
+        await on('wait', '今日席接着等');
+        check((await st()).trace === '', '等台面时刷新不算输', (await st()).trace);
+      } else check((await st()).screen === 'fight', '今天头一桌不用等', (await st()).screen);
+      // 第一摊用不着第二份
+      stall = 1;
+      await p.evaluate(() => localStorage.clear());
+      await open(true);
+      await press(T('title.market'));
+      await wait(1500);
+      check(
+        !['wait', 'title'].includes((await st()).screen),
+        '没到也能进夜市',
+        (await st()).screen,
+      );
+      stall = 0;
+      for (let i = 0; i < 40 && !(await p.evaluate(() => burstCame)); i++) await wait(250);
+      await wait(600);
+      check((await st()).screen !== 'title', '到的时候不打断', (await st()).screen);
     },
   };
   // 几选一的那种长条是自己画的，按格子算位置。x0 是第一格从哪开始，和 scripts/pages 里的一致

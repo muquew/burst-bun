@@ -27,6 +27,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- The web version opens sooner. A little over half of the download is enough to start, and the pictures and music of the later stalls follow in the background. If something you need hasn't arrived, the game shows the progress, and a broken download starts again by itself.
+- Every page is laid out again: title, map, Endless Feast, Snack Book, feats, Versus, Settings and pause. Crowded parts have room, crooked ones are straight, and wide screens no longer leave one side empty.
+- Fights and pages open with less of a hitch: new letters now reach the graphics chip in one go, where a page used to send them a hundred times.
+- On the map only the stall you picked is lit; its neighbours are dimmed.
 - Touch controls are rebuilt. Distances now follow the real size of a thumb, the same on every screen. A resting thumb no longer nudges the bun, and pushing further walks faster. Letting go or turning around stops you quickly instead of sliding on, while getting knocked away works as before.
 - The firing thumb has to drag a little before you aim by hand, so a rolling thumb keeps the automatic aim. Near misses snap onto the target, and the wobble of lifting your thumb no longer spoils the shot.
 - The Versus page is split into four tabs, Mode, Rival, Buns and Table, and every table has a picture.

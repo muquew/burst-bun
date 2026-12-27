@@ -75,7 +75,7 @@ static func fit(s: String, sz: int, most: float) -> int:
 static func even(l: Array) -> void:
 	var z := 999
 	for b in l:
-		z = mini(z, fit(b.text, b.get_meta("sz"), b.custom_minimum_size.x - 38))
+		z = mini(z, fit(b.text, b.get_meta("sz"), b.custom_minimum_size.x - 56))
 	for b in l:
 		b.set_meta("sz", z)
 

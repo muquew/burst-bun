@@ -57,6 +57,7 @@ func _physics_process(d: float) -> void:
 		view = k.x,
 		coin = Save.d.coin,
 		loose = Save.loose,
+		trace = Save.d.get("daily", {}).get("run", {}).get("trace", ""),
 	}
 	JavaScriptBridge.eval("window.__st=%s" % JSON.stringify(now))
 	# window.__earn = 100 就是挣一百个铜板并存下，查存档用

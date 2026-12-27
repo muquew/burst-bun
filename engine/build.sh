@@ -14,7 +14,9 @@ if [ ! -d src ]; then
 fi
 # direct：直接往屏幕上画时，引擎会把画面画倒，剪裁的框也不对。main.gd 里开了直接画，所以要补上
 # members：脚本读写别的对象身上的变量，引擎每次都要查两遍表。记住上回查到的位置，对局里每帧能省一成左右
-for k in direct members; do
+# start：开机时少编一大半用不着的着色器，也不去解那张大图标，开门快大半秒
+# letters：页面上每冒出一个新字，引擎就把整张字表重传一遍显卡，一页字要传上百遍。攒到画之前一次传完
+for k in direct members start letters; do
   if patch -d src -p1 -R --dry-run -sf <"$here/$k.patch" >/dev/null; then continue; fi # 打过了
   patch -d src -p1 -N <"$here/$k.patch"
 done

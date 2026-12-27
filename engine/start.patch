@@ -1,0 +1,159 @@
+--- a/drivers/gles3/shader_gles3.cpp
++++ b/drivers/gles3/shader_gles3.cpp
+@@ -335,39 +335,7 @@
+ 		glShaderSource(spec.vert_id, 1, &cstr, &cstr_len);
+ 		glCompileShader(spec.vert_id);
+ 
+-		glGetShaderiv(spec.vert_id, GL_COMPILE_STATUS, &status);
+-		if (status == GL_FALSE) {
+-			GLsizei iloglen;
+-			glGetShaderiv(spec.vert_id, GL_INFO_LOG_LENGTH, &iloglen);
+-
+-			if (iloglen < 0) {
+-				glDeleteShader(spec.vert_id);
+-				glDeleteProgram(spec.id);
+-				spec.id = 0;
+-
+-				ERR_PRINT("No OpenGL vertex shader compiler log.");
+-			} else {
+-				if (iloglen == 0) {
+-					iloglen = 4096; // buggy driver (Adreno 220+)
+-				}
+-
+-				char *ilogmem = (char *)Memory::alloc_static_zeroed(iloglen + 1);
+-				glGetShaderInfoLog(spec.vert_id, iloglen, &iloglen, ilogmem);
+-
+-				String err_string = name + ": Vertex shader compilation failed:\n";
+-
+-				err_string += ilogmem;
+-
+-				_display_error_with_code(err_string, builder_string);
+-
+-				Memory::free_static(ilogmem);
+-				glDeleteShader(spec.vert_id);
+-				glDeleteProgram(spec.id);
+-				spec.id = 0;
+-			}
+-
+-			ERR_FAIL();
+-		}
++		// Asking for the status here would make the browser wait; a failure shows up when linking.
+ 	}
+ 
+ 	//fragment stage
+@@ -383,39 +351,7 @@
+ 		glShaderSource(spec.frag_id, 1, &cstr, &cstr_len);
+ 		glCompileShader(spec.frag_id);
+ 
+-		glGetShaderiv(spec.frag_id, GL_COMPILE_STATUS, &status);
+-		if (status == GL_FALSE) {
+-			GLsizei iloglen;
+-			glGetShaderiv(spec.frag_id, GL_INFO_LOG_LENGTH, &iloglen);
+-
+-			if (iloglen < 0) {
+-				glDeleteShader(spec.frag_id);
+-				glDeleteProgram(spec.id);
+-				spec.id = 0;
+-
+-				ERR_PRINT("No OpenGL fragment shader compiler log.");
+-			} else {
+-				if (iloglen == 0) {
+-					iloglen = 4096; // buggy driver (Adreno 220+)
+-				}
+-
+-				char *ilogmem = (char *)Memory::alloc_static_zeroed(iloglen + 1);
+-				glGetShaderInfoLog(spec.frag_id, iloglen, &iloglen, ilogmem);
+-
+-				String err_string = name + ": Fragment shader compilation failed:\n";
+-
+-				err_string += ilogmem;
+-
+-				_display_error_with_code(err_string, builder_string);
+-
+-				Memory::free_static(ilogmem);
+-				glDeleteShader(spec.frag_id);
+-				glDeleteProgram(spec.id);
+-				spec.id = 0;
+-			}
+-
+-			ERR_FAIL();
+-		}
++		// Asking for the status here would make the browser wait; a failure shows up when linking.
+ 	}
+ 
+ 	glAttachShader(spec.id, spec.frag_id);
+@@ -466,6 +402,12 @@
+ 
+ 		err_string += ilogmem;
+ 
++		for (GLuint stage : { spec.vert_id, spec.frag_id }) {
++			char stage_log[4096] = {};
++			glGetShaderInfoLog(stage, sizeof(stage_log) - 1, nullptr, stage_log);
++			err_string += stage_log;
++		}
++
+ 		_display_error_with_code(err_string, String());
+ 
+ 		Memory::free_static(ilogmem);
+@@ -721,10 +663,8 @@
+ 	}
+ 	p_version->variants.reserve(variant_count);
+ 	for (int i = 0; i < variant_count; i++) {
++		// Compiled when first bound, so the many variants a 2D game never uses cost nothing.
+ 		p_version->variants.push_back(AHashMap<uint64_t, Version::Specialization>());
+-		Version::Specialization spec;
+-		_compile_specialization(spec, i, p_version, specialization_default_mask);
+-		p_version->variants[i].insert(specialization_default_mask, spec);
+ 	}
+ 	if (use_cache) {
+ 		_save_to_cache(p_version);
+--- a/drivers/gles3/effects/copy_effects.cpp
++++ b/drivers/gles3/effects/copy_effects.cpp
+@@ -47,7 +47,6 @@
+ 
+ 	copy.shader.initialize();
+ 	copy.shader_version = copy.shader.version_create();
+-	copy.shader.version_bind_shader(copy.shader_version, CopyShaderGLES3::MODE_DEFAULT);
+ 
+ 	{ // Screen Triangle.
+ 		glGenBuffers(1, &screen_triangle);
+--- a/drivers/gles3/effects/post_effects.cpp
++++ b/drivers/gles3/effects/post_effects.cpp
+@@ -47,7 +47,6 @@
+ 
+ 	post.shader.initialize();
+ 	post.shader_version = post.shader.version_create();
+-	post.shader.version_bind_shader(post.shader_version, PostShaderGLES3::MODE_DEFAULT);
+ 
+ 	{ // Screen Triangle.
+ 		glGenBuffers(1, &screen_triangle);
+--- a/drivers/gles3/effects/feed_effects.cpp
++++ b/drivers/gles3/effects/feed_effects.cpp
+@@ -48,7 +48,6 @@
+ 
+ 	feed.shader.initialize();
+ 	feed.shader_version = feed.shader.version_create();
+-	feed.shader.version_bind_shader(feed.shader_version, FeedShaderGLES3::MODE_DEFAULT);
+ 
+ 	{ // Screen Triangle.
+ 		glGenBuffers(1, &screen_triangle);
+--- a/drivers/gles3/rasterizer_scene_gles3.cpp
++++ b/drivers/gles3/rasterizer_scene_gles3.cpp
+@@ -4764,7 +4764,6 @@
+ 		}
+ 		material_storage->shaders.scene_shader.initialize(global_defines);
+ 		scene_globals.shader_default_version = material_storage->shaders.scene_shader.version_create();
+-		material_storage->shaders.scene_shader.version_bind_shader(scene_globals.shader_default_version, SceneShaderGLES3::MODE_COLOR);
+ 	}
+ 
+ 	{
+--- a/platform/web/display_server_web.cpp
++++ b/platform/web/display_server_web.cpp
+@@ -1212,7 +1212,6 @@
+ 		} break;
+ #endif
+ 		//case DisplayServerEnums::FEATURE_HIDPI:
+-		case DisplayServerEnums::FEATURE_ICON:
+ 		case DisplayServerEnums::FEATURE_CLIPBOARD:
+ 		case DisplayServerEnums::FEATURE_CURSOR_SHAPE:
+ 		case DisplayServerEnums::FEATURE_CUSTOM_CURSOR_SHAPE:

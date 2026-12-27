@@ -19,6 +19,7 @@ var gy := 500.0  # 摊子落地的那条线
 var k := 1.0  # 摊子多大
 var time := 0.0
 var wide := true
+var low := 0.0  # 屏幕底下有多高不能用（手机的横条）
 var far := Control.new()
 var stars := Control.new()
 var roofs: Array[Control] = [Control.new(), Control.new()]
@@ -35,7 +36,7 @@ var back := Control.new()  # 从天到摊子底下的光
 var pane := SubViewport.new()
 var film := TextureRect.new()  # 摆 pane 里画好的那张
 var weak := false
-var drift := 0.0
+var drift := -0.9  # 从头三摊看起，网页版先下到的就是这三摊
 var rest := 0.0  # 再过多久重画一次 pane
 var stalls: Array = []  # {node, back, front, keeper}
 var folk: Array = []  # 标题上坐成一排的八个 / 故事里的演员
@@ -140,11 +141,20 @@ func lay(sz: Vector2) -> void:
 func _spot() -> void:
 	match kind:
 		"map":
-			k = 0.96 if wide else 1.42
-			gy = 505.0 if wide else size.y * 0.5
+			# 摊子和关卡都摆在底下那张卡的上头，屏幕矮就跟着缩
+			if wide:
+				gy = minf(size.y - low - 387, 622)
+				k = clampf((gy - 40) / 485, 0.8, 1.2)
+			else:
+				gy = minf(size.y * 0.5, size.y - low - 764)
+				k = 1.42 * clampf(gy / 760, 0.7, 1)
 		"title":
 			k = 1.0 if wide else 1.3
-			gy = size.y * 0.6 if wide else size.y * 0.475
+			gy = (
+				minf(size.y * 0.6, size.y - low - 356)
+				if wide
+				else minf(size.y * 0.475, size.y - low - 788)
+			)
 		"story":
 			k = 1.0 if wide else 1.4
 			gy = size.y * 0.6 if wide else size.y * 0.5
@@ -222,7 +232,8 @@ func refresh() -> void:
 	for i in 8:
 		var stall: Dictionary = stalls[i]
 		var on := i <= r or kind != "map"
-		stall.node.modulate = Color.WHITE if on else Color(0.34, 0.28, 0.46)
+		stall.tone = Color.WHITE if on else Color(0.34, 0.28, 0.46)
+		stall.node.modulate = stall.tone
 		stall.on = on
 		stall.won = i < r
 		stall.keeper.tint(Color.WHITE if on else Color(0.2, 0.14, 0.28))
@@ -337,7 +348,8 @@ func _process(dt: float) -> void:
 func _step(dt: float) -> void:
 	time += dt
 	if kind == "title" or kind == "menu":
-		if not weak:  # 省着画的时候就不挪了，隔几帧才画一次，挪起来会一顿一顿
+		# 省着画的时候就不挪了，隔几帧才画一次，挪起来会一顿一顿。后几摊还没下到，也先别挪过去
+		if not weak and not Bits.late:
 			drift += dt * 0.05
 		to = 3.5 + 3.2 * sin(drift)
 		cam = to
@@ -358,7 +370,10 @@ func _step(dt: float) -> void:
 	for i in 8:
 		var stall: Dictionary = stalls[i]
 		var see := absf(i - cam) * gap < size.x * 0.5 + 330 * k
-		stall.node.visible = see
+		stall.node.visible = see and Bits.has("stall%d" % i)
+		if kind == "map" and see:  # 旁边的摊子压暗一点，站着的这个才显眼，压在上头的按钮也看得清
+			var dim := 1.0 - 0.45 * minf(1, absf(i - cam))
+			stall.node.modulate = Color(stall.tone.r * dim, stall.tone.g * dim, stall.tone.b * dim)
 		stall.keeper.visible = kind != "title" and not i in away
 		if see and dt > 0:
 			var v: BlobView = stall.keeper
@@ -407,7 +422,7 @@ func _step(dt: float) -> void:
 		lamps.queue_redraw()
 	if near.visible:
 		near.queue_redraw()
-	if next < 8 and dt > 0:
+	if next < 8 and dt > 0 and Bits.has("stall%d" % next):
 		Bits.tex("stall%d" % next)
 		next += 1
 

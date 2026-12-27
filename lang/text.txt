@@ -25,6 +25,7 @@ word.shadow|影子|Shadow
 word.copied|复制好了|Copied
 word.quote|“%s”|“%s”
 word.unknown|？？？|???
+wait.more|正在备料 %d%%|Prepping %d%%
 
 # 八个角色：名字、馅、本事、亮相时说的话、绝活、绝活说明
 char.tuanzi|白团子|Bun
@@ -801,7 +802,7 @@ feast.brag|《撑爆》今日席 %s\n%s吃了 %d 桌|Burst Bun Daily Feast, %s\n
 feast.copy|复制战绩|Copy Result
 feast.nocopy|没复制上|Couldn't Copy
 pick.first|开席前先挑一样|Pick a topping to start
-pick.more|吃下 %d 桌，再挑一样|%d down. Pick another topping
+pick.more|吃下 %d 桌，再挑一样|%d down. Pick another
 pick.next|下一桌：%s|Next: %s
 pick.boss|%s掌柜|Boss %s
 pick.game|%s，对%s|%s vs. %s

@@ -3,12 +3,28 @@ class_name Bits
 # 手绘的图。原图在 assets/art，是 tools/art 里的脚本画的，要改图去改那边。
 # 每样东西在哪张图的哪儿，记在 bits_map.gd；同一张图连着贴，几十个也只算画一次。
 
+# 网页版分两份下，这是第二份还没到的时候（见 tools/split_pack.py）
+static var late := false
+static var _blank: ImageTexture
 static var _kept := {}
 
 
-# 用到才读，读过就留着
+# 平时都在，不用查；sure 是一定要去翻一下
+static func has(name: String, sure := false) -> bool:
+	if not late and not sure or _kept.has(name):
+		return true
+	return FileAccess.file_exists("res://assets/art/%s.webp" % name)
+
+
+# 用到才读，读过就留着。还没下到的先给一张空的，不留着
 static func tex(name: String) -> ImageTexture:
 	if not _kept.has(name):
+		if not has(name):
+			if _blank == null:  # 要留着，没人拿着就没了，画出来是一块白
+				_blank = ImageTexture.create_from_image(
+					Image.create(1, 1, false, Image.FORMAT_RGBA8)
+				)
+			return _blank
 		_kept[name] = read(name)
 	return _kept[name]
 

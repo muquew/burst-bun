@@ -35,9 +35,10 @@ func show() -> void:
 			i, Vector2(mid + (i - 1.5) * (w + (8 if p else 12)), 216 if p else 80), Vector2(w, 116)
 		)
 	var at := Vector2(40, 298) if p else Vector2(60, 166)
-	var room := Rect2(at, Vector2(view.x - at.x * 2, view.y - at.y - (340 if p else 186)))
-	[_modes, _rivals, _buns, _tables][tab].call(room)
 	var tip := _tip()
+	var foot := 186.0 if not p else 340.0 if tip != "" else 220.0
+	var room := Rect2(at, Vector2(view.x - at.x * 2, view.y - at.y - foot))
+	[_modes, _rivals, _buns, _tables][tab].call(room)
 	if tip != "":
 		var l := UI.label(tip, 36, SUB)
 		if p:
@@ -144,9 +145,9 @@ func _cell(room: Rect2, k: int, cols: int, sz: Vector2, gap: float, n: int) -> V
 	)
 
 
-# 横着的卡片图在左、字在右；方一点的，说明写在图和名字底下，用得上整张卡的宽
+# 长条的卡片图在左、字在右；方一点的，说明写在图和名字底下，用得上整张卡的宽
 func _line(b: Button, sz: Vector2, art: String, name: String, note: String) -> void:
-	if sz.y >= 180:
+	if sz.x < sz.y * 3:
 		Bits.put(b, "things_node_" + art, Vector2(74, 72), 0.8)
 		UI.text(b, Vector2(140, 88), name, 50, UI.INK, -1, 0, sz.x - 170)
 		UI.para(b, Vector2(32, (sz.y + 134) * 0.5), note, 30, SOFT, -1, 0, sz.x - 60)
@@ -159,8 +160,9 @@ func _line(b: Button, sz: Vector2, art: String, name: String, note: String) -> v
 		UI.text(b, Vector2(x, sz.y * 0.5 + 14), name, 50, UI.INK, -1, 0, 236)
 		UI.para(b, Vector2(x + 254, sz.y * 0.5 + 7), note, 30, SOFT, -1, 0, room - 254)
 		return
-	UI.text(b, Vector2(x, sz.y * 0.5 - 22), name, 50, UI.INK, -1, 0, room)
-	UI.para(b, Vector2(x, sz.y * 0.5 + 32), note, 30, SOFT, -1, 0, room)
+	var two := 14 if UI.lines(note, 32, room).size() > 1 else 0
+	UI.text(b, Vector2(x, sz.y * 0.5 - 12 - two), name, 50, UI.INK, -1, 0, room)
+	UI.para(b, Vector2(x, sz.y * 0.5 + (34 if two else 40)), note, 32, SOFT, -1, 0, room)
 
 
 func _modes(room: Rect2) -> void:
@@ -215,9 +217,9 @@ func _rivals(room: Rect2) -> void:
 				c = Vector2(sz.x - 34, sz.y * 0.5 - 36)
 			else:
 				Bits.put(b, "things_node_" + ("friend" if i == 0 else "cpu"), c, 1.25)
-				UI.text(b, Vector2(c.x, sz.y * 0.7), name, 46, UI.INK, 0, 0, sz.x - 30)
-				UI.para(b, Vector2(c.x, sz.y * 0.82), why, 28, SOFT, 0, 0, sz.x - 36)
-				c = Vector2(sz.x / 2 + (i - 1) * 19, sz.y * 0.56)
+				UI.text(b, Vector2(c.x, sz.y * 0.71), name, 46, UI.INK, 0, 0, sz.x - 30)
+				UI.para(b, Vector2(c.x, sz.y * 0.83), why, 28, SOFT, 0, 0, sz.x - 36)
+				c = Vector2(sz.x / 2 + (i - 1) * 19, sz.y * 0.535)
 			for j in i:  # 几根辣椒，就有多难打
 				Bits.put(b, "things_add_chili", c - Vector2(j * 38, 0), 0.36)
 		var c0 := _cell(room, i, cols, sz, gap, 5)
@@ -237,7 +239,7 @@ func _buns(room: Rect2) -> void:
 		var second := i == 0 if p else i == 1
 		if second:
 			r.position += Vector2(0, r.size.y) if p else Vector2(r.size.x, 0)
-		_bun(i, r)
+		_bun(i, r.grow_individual(minf(0, 440 - r.size.x / 2), 0, minf(0, 440 - r.size.x / 2), 0))
 
 
 # 一个人的那半：左边大图，右边八个头像随便挑
@@ -315,6 +317,8 @@ func _table(k: int, c: Vector2, sz: Vector2, on: bool) -> void:
 	var pic := Rect2(20, 18, sz.x - 40, sz.y - 90)
 	var draw := func(b: Button):
 		b.draw_rect(pic.grow(4), UI.INK)
+		if not Bits.has("arenas"):
+			b.draw_rect(pic, Color("8a5f45"))
 		for q in 4 if k < 0 else 1:
 			var a: Rect2 = BitsMap.AT["arenas_%d" % (k if k >= 0 else q * 2)][1]
 			var to := pic

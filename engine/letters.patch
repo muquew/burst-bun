@@ -1,0 +1,71 @@
+--- a/modules/text_server_fb/text_server_fb.cpp
++++ b/modules/text_server_fb/text_server_fb.cpp
+@@ -39,6 +39,7 @@
+ #include "core/os/os.h"
+ #include "core/string/print_string.h"
+ #include "core/string/translation_server.h"
++#include "servers/rendering/rendering_server.h"
+ 
+ #include "modules/modules_enabled.gen.h" // For freetype, msdfgen, svg.
+ 
+@@ -2903,6 +2904,28 @@
+ #endif
+ }
+ 
++// A new glyph used to upload its whole atlas page at once; a screen full of new text did so a hundred times. Upload each page once, right before the frame is drawn.
++void TextServerFallback::_late_push(const Ref<ImageTexture> &p_texture, const Ref<Image> &p_image) const {
++	if (!late_on) {
++		late_on = true;
++		RenderingServer::get_singleton()->connect("frame_pre_draw", callable_mp(const_cast<TextServerFallback *>(this), &TextServerFallback::_late_flush));
++	}
++	for (Pair<Ref<ImageTexture>, Ref<Image>> &E : late_pages) {
++		if (E.first == p_texture) {
++			E.second = p_image;
++			return;
++		}
++	}
++	late_pages.push_back(Pair<Ref<ImageTexture>, Ref<Image>>(p_texture, p_image));
++}
++
++void TextServerFallback::_late_flush() {
++	for (const Pair<Ref<ImageTexture>, Ref<Image>> &E : late_pages) {
++		E.first->update(E.second);
++	}
++	late_pages.clear();
++}
++
+ void TextServerFallback::_font_draw_glyph(const RID &p_font_rid, const RID &p_canvas, int64_t p_size, const Vector2 &p_pos, int64_t p_index, const Color &p_color, float p_oversampling) const {
+ 	if (p_index == 0) {
+ 		return; // Non visual character, skip.
+@@ -2996,7 +3019,7 @@
+ 				if (tex.texture.is_null()) {
+ 					tex.texture = ImageTexture::create_from_image(img);
+ 				} else {
+-					tex.texture->update(img);
++					_late_push(tex.texture, img);
+ 				}
+ 				tex.dirty = false;
+ 			}
+@@ -3135,7 +3158,7 @@
+ 				if (tex.texture.is_null()) {
+ 					tex.texture = ImageTexture::create_from_image(img);
+ 				} else {
+-					tex.texture->update(img);
++					_late_push(tex.texture, img);
+ 				}
+ 				tex.dirty = false;
+ 			}
+--- a/modules/text_server_fb/text_server_fb.h
++++ b/modules/text_server_fb/text_server_fb.h
+@@ -116,6 +116,11 @@
+ 				x(p_x), y(p_y), w(p_w), h(p_h) {}
+ 	};
+ 
++	mutable LocalVector<Pair<Ref<ImageTexture>, Ref<Image>>> late_pages;
++	mutable bool late_on = false;
++	void _late_push(const Ref<ImageTexture> &p_texture, const Ref<Image> &p_image) const;
++	void _late_flush();
++
+ 	struct ShelfPackTexture {
+ 		int32_t texture_w = 1024;
+ 		int32_t texture_h = 1024;

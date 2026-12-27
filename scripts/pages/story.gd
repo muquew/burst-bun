@@ -178,7 +178,7 @@ func _next() -> void:
 	if d.has("cam"):
 		m.street.go(d.cam, true)
 	if d.has("pan"):
-		m.street.go(d.pan)
+		m.street.go(d.pan if not Bits.late else mini(d.pan, 1))  # 后面几摊的图可能还没下到
 	if d.has("lid"):
 		lid = 0.001
 		Snd.play("go", 0.8)

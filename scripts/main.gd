@@ -12,6 +12,7 @@ const OPT := {
 	pal = false,
 	o = {},
 	song = "",
+	say = "",
 }  # o 原样交给 sim.gd 的 _rules()
 # 帧率档位：0 是跟着屏幕走。选得比屏幕还高，就等于跟着屏幕走
 const CAPS := [0, 30, 60, 90, 120, 144]
@@ -54,6 +55,8 @@ var run := 0  # 每开一局或离开对局加一，作废还在等的倒计时
 var warned := false  # 这个浏览器存不住进度，说过一次了
 var hid: JavaScriptObject  # 网页切到后台时会喊的那一声，得留着，不然就没了
 var flip: JavaScriptObject  # 手机横着掉头时，网页从这里告诉一声
+var came: JavaScriptObject  # 第二份游戏包下好了，网页从这里告诉一声
+var held := Callable()  # 等第二份包的那一局
 var queue: Array = []  # 等着落下来的小条：[行头, 字, 图标]
 var slip: Control  # 正挂着的那条
 # 左下角的实时帧率，半秒换一次数
@@ -146,7 +149,60 @@ func _ready() -> void:
 		JavaScriptBridge.get_interface("window").burstFlip = flip
 	_measure()
 	at = Save.at()
+	if OS.has_feature("web"):
+		_late()
 	title()
+
+
+# 网页版分两份下。第二份在后台下，到了就接上：空着的摊子、没响的曲子补上，等着开打的接着开
+func _late() -> void:
+	if int(JavaScriptBridge.eval("'burstCame' in window?window.burstCame+1:0")) == 0:
+		# 浏览器里存着旧网页，拿到的却是新的游戏包：对不上，刷新一次
+		if not Bits.has("stall7", true):
+			var js := "sessionStorage.burstAgain||(sessionStorage.burstAgain=1,location.reload())"
+			JavaScriptBridge.eval(js)
+		return
+	Bits.late = true
+	came = JavaScriptBridge.create_callback(func(_a): _more())
+	JavaScriptBridge.get_interface("window").burstMore = came
+	if int(JavaScriptBridge.eval("window.burstCame")) == 1:
+		_more()
+
+
+func _more() -> void:
+	if not Bits.late or not ProjectSettings.load_resource_pack("/more.pck", false):
+		return
+	Bits.late = false
+	Snd.more()
+	if screen == "versus":
+		versus()
+	elif screen == "wait":
+		held.call_deferred()
+
+
+# 要用的台面还没下到，先等一等。到了自己接着开，不想等就回去
+func _hold(go: Callable) -> void:
+	held = go
+	page("wait")
+	JavaScriptBridge.eval("burstHurry(1)")
+	var c := view / 2
+	corner()
+	put(UI.icon("back", 92, _unhold), Vector2(80, 80))
+	var h := Control.new()
+	root.add_child(h)
+	_portrait(h, Save.d.who, c - Vector2(0, 70), 120)
+	var l := UI.label("", 64, UI.YOLK)
+	put(l, c + Vector2(0, 130))
+	var f := run
+	while f == run:
+		l.text = Lang.t("wait.more", int(JavaScriptBridge.eval("Math.floor(burstPart()*100)")))
+		l.position.x = c.x - l.get_minimum_size().x / 2
+		await get_tree().create_timer(0.2).timeout
+	JavaScriptBridge.eval("burstHurry(0)")
+
+
+func _unhold() -> void:
+	_home()
 
 
 # 着色器头一回用才编译，手机上会顿一下。趁加载页还盖着，每样先画一个点
@@ -215,6 +271,7 @@ func _measure() -> void:
 	steam.size = full
 	cursor.size = full
 	cut.size = full
+	street.low = inset.w
 	street.lay(full)
 
 
@@ -258,6 +315,8 @@ func _resize() -> void:
 			pages.options()
 		"place":
 			pages.place()
+		"wait":
+			_hold(held)
 		"wall":
 			wall.show()
 		"about":
@@ -585,7 +644,6 @@ func corner(down := false, lone := false) -> float:
 		l.append(UI.icon("unfull" if _is_full() else "full", 92, _full))
 	if _can_turn() and not (lone and port() and l.size()):
 		l.append(UI.icon("turn", 92, _turn))
-	down = down and port()
 	for i in l.size():
 		put(l[i], Vector2(view.x - 80 - (0 if down else 112 * i), 80 + (112 * i if down else 0)))
 	return view.x - (26 if l.is_empty() else 34 + 112 * (1 if down else l.size()))
@@ -704,8 +762,8 @@ func title(keep := false) -> void:
 		for i in side.size():
 			put(side[i], Vector2(view.x / 2 + 210 + (i - 1) * 120, view.y - 132))
 	else:
-		l.position = Vector2(view.x / 2, view.y * 0.22)
-		put(s, Vector2(view.x / 2, view.y * 0.22 + 206))
+		l.position = Vector2(view.x / 2, view.y * 0.205)
+		put(s, Vector2(view.x / 2, view.y * 0.205 + 194))
 		var x := view.x / 2 - 662.0
 		for q in [a, c, b, d]:
 			var w: float = q.custom_minimum_size.x
@@ -954,7 +1012,7 @@ func market() -> void:
 				market()
 		)
 		h.custom_minimum_size = Vector2(180, 92)
-		put(h, Vector2(344, 80) if not port() else Vector2(view.x - 134, view.y - 514 + 66))
+		put(h, Vector2(346, 80) if not port() else Vector2(view.x - 134, view.y - 514 + 66))
 		hotb = h
 	for d in [-1, 1]:
 		if s + d >= 0 and s + d < 8 and Save.open(s + d, 0):
@@ -1029,7 +1087,7 @@ func market() -> void:
 					0.0 if not port() else 460.0
 				)
 	)
-	var mc := Vector2(196, y0 + 88) if not port() else Vector2(214, y0 + 384)
+	var mc := Vector2(196, y0 + 88) if not port() else Vector2(214, y0 + 374)
 	var v := _portrait(me, who, mc, 58)
 	v.hat = Save.d.hat
 	for d in [-1, 1]:
@@ -1038,7 +1096,7 @@ func market() -> void:
 			market()
 		put(UI.icon("left" if d < 0 else "right", 80, flip), mc + Vector2(d * 122, 4))
 	var nm := UI.label(Data.chars[who].name, 34, UI.INK, false)
-	put(nm, mc + Vector2(0, 80), root, 300)
+	put(nm, mc + Vector2(0, 80 if not port() else 76), root, 300)
 	if not level.t in ["wave", "serve"]:
 		var o := _portrait(
 			face,
@@ -1249,6 +1307,12 @@ func _pal(level: Dictionary, who: int) -> bool:
 
 
 func _match(c: Array, a: int, q := {}) -> void:
+	if not Bits.has("top%d" % (8 if q.get("o", {}).get("mode", "") == "ring" else a)):
+		_hold(_match.bind(c, a, q))
+		return
+	if mode == "run":  # 上了桌才算数：今日席打到一半关掉算输，等台面的时候关掉不算
+		pages.run().fight = true
+		Save.put()
 	if screen != "fight":
 		puff = 1.0
 	opt = OPT.duplicate(true)
@@ -1302,6 +1366,8 @@ func _match(c: Array, a: int, q := {}) -> void:
 				hud.clock = int(g.substr(5))
 	Snd.music(opt.song if opt.song else "fight2" if a % 2 else "fight")
 	_round()
+	if opt.say:
+		_say(opt.say, 7.0)
 
 
 func _round() -> void:
@@ -1623,7 +1689,7 @@ func _result_ui(anim := false) -> void:
 		return
 	_clear()
 	hud.visible = false
-	shade_bg(0.62)
+	shade_bg(0.74)
 	var res := last_result
 	var w: int = res.w
 	var coop: bool = opt.o.get("coop", false)
@@ -1652,7 +1718,16 @@ func _result_ui(anim := false) -> void:
 	elif mode == "run" and not win and res.eaten == "":
 		head = Lang.t("end.feast")
 	var h := UI.label(head, 124 if port() else 136, UI.YOLK if win else UI.PAPER)
-	put(h, Vector2(cx, cy - (318 if not port() else 350)))
+	put(h, Vector2(cx, cy - (322 if not port() else 350)))
+	# 说明都写在一块木牌上，底下台面再花也看得清
+	var stars := mode == "solo" and win
+	var wood := Rect2(cx, cy + 56, 0, 236 if res.coin > 0 else 208 if stars else 184)
+	wood = wood.grow_individual(minf(450, cx - 14), 0, minf(450, cx - 14), 0)
+	pages._draw(
+		wood.get_center(),
+		wood.size,
+		func(n: Control): n.draw_style_box(UI.box(UI.WOOD, 40, 8), Rect2(Vector2.ZERO, wood.size))
+	)
 	var hold := Control.new()
 	hold.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(hold)
@@ -1673,7 +1748,7 @@ func _result_ui(anim := false) -> void:
 	if opt.shadow and w == 1:
 		for v in hold.get_children():
 			v.tint(Color(0.45, 0.36, 0.65))
-	if mode == "solo" and win:
+	if stars:
 		var level: Dictionary = Data.street[at.x].nodes[at.y]
 		var names := [Lang.t("goal.win"), Data.goal(level.goals[0]), Data.goal(level.goals[1])]
 		for k in 3:
@@ -1683,7 +1758,7 @@ func _result_ui(anim := false) -> void:
 			var c := Control.new()
 			c.size = Vector2(280, 130)
 			root.add_child(c)
-			c.position = Vector2(cx + (k - 1) * 286 - 140, cy + 82)
+			c.position = Vector2(cx + (k - 1) * 286 - 140, cy + 68)
 			c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			c.draw.connect(
 				func():
@@ -1709,7 +1784,7 @@ func _result_ui(anim := false) -> void:
 					t.tween_callback(func(): Snd.play("full", 1.0 + k * 0.2, 6))
 	elif mode == "run":
 		if win:
-			put(UI.label(Lang.t("end.table", _table_no()), 60), Vector2(cx, cy + 110))
+			put(UI.label(Lang.t("end.table", _table_no()), 60), Vector2(cx, cy + 116))
 			if res.best:
 				put(UI.label(Lang.t("end.best"), 50, Color("9be37a")), Vector2(cx, cy + 180))
 		elif res.eaten != "":
@@ -1755,7 +1830,7 @@ func _result_ui(anim := false) -> void:
 			"ball", "bomb", "ring":
 				stat = [log.against]
 		put(UI.label(Lang.t("end.stat." + kind, stat), 42), Vector2(cx, cy + 114))
-		put(UI.label(_advice(), 40, UI.YOLK), Vector2(cx, cy + 186))
+		put(UI.label(_advice(), 40, UI.YOLK), Vector2(cx, cy + 186), root, wood.size.x - 60)
 	elif coop:
 		put(
 			UI.label(Lang.t("end.stat.coop", [stage.sim.pops, log.combo]), 46),
@@ -1786,7 +1861,7 @@ func _result_ui(anim := false) -> void:
 		var c := Control.new()
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(c)
-		c.position = Vector2(cx, cy + 270)
+		c.position = Vector2(cx, cy + 260)
 		c.draw.connect(
 			func():
 				UI.coin(c, Vector2(-40, 0), 21)
@@ -1837,7 +1912,7 @@ func _result_ui(anim := false) -> void:
 func _result_facing(anim: bool) -> void:
 	_clear()
 	hud.visible = false
-	shade_bg(0.62)
+	shade_bg(0.74)
 	var w: int = last_result.w
 	var s := stage.sim
 	var kind: String = opt.o.get("mode", "duel")
@@ -1988,11 +2063,16 @@ func _pause_ui() -> void:
 	pause_box.position = Vector2(inset.x, inset.y)
 	pause_box.size = view
 	layer.add_child(pause_box)
+	hud.visible = false  # 血条和提示都让开，暂停页才清爽
+	root.visible = false
 	root = pause_box
 	shade_bg(0.8)
 	var c := view / 2
 	corner()
-	put(UI.label(Lang.t("pause.title"), 110, UI.YOLK), Vector2(c.x, view.y * 0.13))
+	put(
+		UI.label(Lang.t("pause.title"), 104, UI.YOLK),
+		Vector2(c.x, view.y * 0.13 if port() else 86.0)
+	)
 	pages.knobs(Vector2(c.x, view.y * 0.45), view.x)
 	var a := UI.btn(Lang.t("word.go_on"), 60, UI.YOLK, _resume)
 	var b := UI.btn(
@@ -2022,6 +2102,8 @@ func _pause_ui() -> void:
 func _resume() -> void:
 	paused = false
 	get_tree().paused = false
+	hud.visible = screen == "fight"
+	root.visible = true
 	ctl.reset()
 	if is_instance_valid(pause_box):
 		pause_box.queue_free()
@@ -2059,6 +2141,8 @@ func _esc() -> void:
 		pages.book()
 	elif screen == "place":
 		pages.options()
+	elif screen == "wait":
+		_unhold()
 	elif screen == "move":
 		pages.code = ""
 		pages.options()
@@ -2135,6 +2219,8 @@ func _tap_hand() -> void:
 	# 刚打完手还按着键，等一秒再认
 	if screen == "result" and Time.get_ticks_msec() - shown_at < 1000:
 		return
+	if screen == "wait":  # 等着开打，手快多按一下别按成“返回”
+		return
 	var b := _hand()
 	if b:
 		hand_at = _mid_of(b)
@@ -2142,7 +2228,7 @@ func _tap_hand() -> void:
 
 
 func _cursor() -> void:
-	if not nav or screen == "fight" and not paused:
+	if not nav or screen == "wait" or screen == "fight" and not paused:
 		return
 	var b := _hand()
 	if b == null or b.size.x > view.x * 0.9:

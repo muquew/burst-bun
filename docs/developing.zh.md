@@ -66,6 +66,8 @@ engine/              瘦身过的网页版引擎，重编它的脚本，Godot �
 - **画面可能是斜着贴的。** iPhone 的浏览器不让网页锁方向，转屏是把画布转了九十度，手指的位置再换算回来。网页里要用屏幕大小，问 `burstBox()`，别直接拿 `innerWidth`。
 - **不动的东西别每帧重画。** 躺稳的面团、体重条的底板、名字，都是变了才画一次，见 `stage.gd` 的 `_settle` 和 `hud.gd` 的 `_redo`。
 - **舞台外面要改位置，先调 `stage._back()`。** 高刷屏上，画面会在两步规则之间补位。
+- **网页版的游戏包分两份下。** 头一份够开门、学打、打第一摊；其余的在背后接着下，名单在 `tools/split_pack.py`。用到第二份里的图之前先问 `Bits.has(名字)`，要开打就走 `main.gd` 的 `_match()`，没到它会先等着。新加的大图或音乐，第一摊用不着就写进那份名单。
+- **音效导入时选 Quite OK Audio。** 网页自己解码，见 `tools/shell.html` 的 `qoa`。全是噪音的那种（撑爆那一声）压了会糊，单独选不压缩。
 - **瘦身引擎里没有的类不能用。** 关掉了哪些见 `engine/profile.json`。用了的话编辑器里正常，网页版会报“找不到这个类”。
 
 ## 怎么改图
@@ -118,7 +120,7 @@ Windows 和安卓版。安卓要在 Godot 的编辑器设置里填好 Android SD
 tools/build_apps.sh
 ```
 
-重编瘦身引擎。它比官方的多两处改动：`engine/direct.patch` 让画面直接画到屏幕上，网页版换回官方引擎，画面会是倒的；`engine/members.patch` 让脚本读写变量时少查表。换 Godot 版本，或者要用 `engine/profile.json` 里关掉的类时才需要。四核电脑编译约五分钟，第一次还要下载源码和编译工具：
+重编瘦身引擎。它比官方的多四处改动：`engine/direct.patch` 让画面直接画到屏幕上，网页版换回官方引擎，画面会是倒的；`engine/members.patch` 让脚本读写变量时少查表；`engine/start.patch` 让开机时少编一批用不着的着色器；`engine/letters.patch` 让新冒出来的字攒到一起传给显卡。换 Godot 版本，或者要用 `engine/profile.json` 里关掉的类时才需要。四核电脑编译约五分钟，第一次还要下载源码和编译工具：
 
 ```bash
 engine/build.sh

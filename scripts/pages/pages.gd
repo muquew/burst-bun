@@ -24,11 +24,10 @@ func _head(s: String, back: Callable, coin := false) -> void:
 	m.put(UI.icon("back", 92, back), Vector2(80, 80))
 	var right := top_right(coin)
 	var c: float = m.view.x / 2
-	var room: float = m.view.x - 300
-	if coin and m.port():  # 竖屏窄，标题往左让一让
+	var room := right - 170
+	if c + minf(UI.wide(s, 76), room) * 0.5 + 26 > right:  # 右上角占得多，标题往左让一让
 		c = (140 + right) / 2
-		room = right - 160
-	m.put(UI.label(s, 76, UI.YOLK), Vector2(c, 86), m.root, room)
+	m.put(UI.label(s, 76, UI.YOLK), Vector2(c, 86 if m.port() else 76), m.root, room)
 
 
 # 右上角的全屏和铜板，返回左边还剩到哪
@@ -100,12 +99,12 @@ func feast() -> void:
 		var c := (
 			Vector2(view.x / 2, view.y * (0.34 if k == 0 else 0.74) + 20)
 			if p
-			else Vector2(view.x / 2 + (k * 2 - 1) * minf(view.x * 0.235, 420), view.y * 0.57)
+			else Vector2(view.x / 2 + (k * 2 - 1) * minf(view.x * 0.235, 420), (view.y + 194) / 2)
 		)
 		var sz := (
 			Vector2(minf(view.x - 70, 800), view.y * 0.37)
 			if p
-			else Vector2(minf(view.x * 0.45, 780), view.y * 0.7)
+			else Vector2(minf(view.x * 0.45, 780), minf(view.y - 266, 720))
 		)
 		var today := k == 1
 		var r: Dictionary = Save.d.daily.run if today else Save.d.run
@@ -137,7 +136,7 @@ func feast() -> void:
 			sz.x - 40
 		)
 		var who: int = r.who if on else Feast.daily(t).who if today else Save.d.who
-		var my := y + (247.0 if p else 246.0)
+		var my := y + (247.0 if p else 236.0)
 		_face(who, Vector2(c.x, my), 78, Save.d.hat)
 		if not on and not today:
 			for s in [-1, 1]:
@@ -147,7 +146,7 @@ func feast() -> void:
 				m.put(UI.icon("left" if s < 0 else "right", 88, flip), Vector2(c.x + s * 190, my))
 		if on:
 			m.put(UI.label(Lang.t("feast.table", r.n + 1), 44, UI.YOLK), Vector2(c.x, my + 112))
-			_bag(Vector2(c.x, my + (158 if p else 168)), Feast.bag(r.adds), 24.0, sz.x - 50)
+			_bag(Vector2(c.x, my + 158), Feast.bag(r.adds), 24.0, sz.x - 50)
 		else:
 			m.put(UI.label(Data.chars[who].name, 44), Vector2(c.x, my + 112))
 		if best > 0:
@@ -162,13 +161,13 @@ func feast() -> void:
 		)
 		go.custom_minimum_size = Vector2(300, 118)
 		var brag := today and not on and best > 0
-		m.put(go, Vector2(c.x + (0 if not on and not brag else 95), y + sz.y - 88))
+		m.put(go, Vector2(c.x + (0 if not on and not brag else 95), y + sz.y - 82))
 		if on:
-			_again(Vector2(c.x - 170, y + sz.y - 88), today)
+			_again(Vector2(c.x - 170, y + sz.y - 82), today)
 		elif brag:
 			var s := share_btn(38)
 			s.custom_minimum_size = Vector2(190, 96)
-			m.put(s, Vector2(c.x - 165, y + sz.y - 88))
+			m.put(s, Vector2(c.x - 165, y + sz.y - 82))
 		if k == 0:
 			m.root.set_meta("main", go)
 
@@ -241,8 +240,8 @@ func _sit(today: bool) -> void:
 			note = Lang.t("feast.over")
 			feast()
 			return
-		fight()
-		m._say(Lang.t("feast.left", Data.add_of(e).name), 7.0)
+		Save.put()  # 台面可能还没下到，等着的时候再刷新，不能又输一桌
+		fight(Lang.t("feast.left", Data.add_of(e).name))
 		return
 	if run().pick:
 		pick()
@@ -279,7 +278,9 @@ func pick() -> void:
 		var a: Dictionary = of[i]
 		var sz := Vector2(780, 236) if p else Vector2(400, 420)
 		var c := (
-			Vector2(view.x / 2, 290 + i * 258) if p else Vector2(view.x / 2 + (i - 1) * 440, 372)
+			Vector2(view.x / 2, 290 + i * 258)
+			if p
+			else Vector2(view.x / 2 + (i - 1) * 440, maxf(368, (view.y - 70) / 2))
 		)
 		var b := Button.new()
 		b.custom_minimum_size = sz
@@ -319,19 +320,21 @@ func pick() -> void:
 		if first:
 			m.root.set_meta("main", b)
 			first = false
-	var y := view.y - 392.0 if p else view.y - 212.0
-	var x := view.x / 2 if p else view.x * 0.7
-	_next(table, r, Vector2(x, y))
+	# 下一桌写在一块木牌上。横屏从左到右一条：我的配料、下一桌、加注
+	var y := view.y - 392.0 if p else view.y - 110.0
+	var wide := (1480.0 if not mine.is_empty() else 1200.0) if not p else view.x - 60
+	var plank := Vector2(wide, 292 if p else 172)
+	_draw(
+		Vector2(view.x / 2, y + (46 if p else 0)),
+		plank,
+		func(n: Control): n.draw_style_box(UI.box(UI.WOOD, 36, 7), Rect2(Vector2.ZERO, plank))
+	)
+	var left := (view.x - wide) / 2
+	_next(table, r, Vector2(view.x / 2 if p else left + (640 if not mine.is_empty() else 350), y))
 	if not mine.is_empty():
-		m.put(
-			UI.label(Lang.t("pick.mine"), 34, SUB),
-			Vector2(view.x / 2 if p else view.x * 0.26, view.y - 158.0 if p else y - 42)
-		)
-		_bag(
-			Vector2(view.x / 2 if p else view.x * 0.26, view.y - 88.0 if p else y + 24),
-			mine,
-			26 if mine.size() < 11 else 20
-		)
+		var at := Vector2(view.x / 2, view.y - 158) if p else Vector2(left + 158, y - 40)
+		m.put(UI.label(Lang.t("pick.mine"), 34, SUB), at, m.root, 280)
+		_bag(at + Vector2(0, 70), mine, 26 if mine.size() < 11 else 20, view.x - 60 if p else 280.0)
 
 
 # 下一桌是什么：玩法、对手、场地、他带的配料，还有要不要加注
@@ -358,17 +361,18 @@ func _next(table: Dictionary, r: Dictionary, at: Vector2) -> void:
 			v.tint(Color(0.35, 0.28, 0.5))
 	else:
 		m.art_icon(m.root, table.mode, at - Vector2(250, 0), 74)
-	m.put(UI.label(Lang.t("pick.next", name), 44, UI.YOLK), at + Vector2(90, -42), m.root, 500)
+	var p: bool = m.port()
+	m.put(UI.label(Lang.t("pick.next", name), 44, UI.YOLK), at + Vector2(90, -46), m.root, 480)
 	var rule: String = table.o.get("rule", "")
 	var place: String = Data.arenas[8 if table.mode == "ring" else table.arena].name
 	m.put(
 		UI.label(place if rule == "" else Lang.t("pick.rule", [place, Lang.t("rule." + rule)]), 34),
-		at + Vector2(90, 12),
+		at + Vector2(90, 5),
 		m.root,
-		500
+		480
 	)
 	if not table.mode in ["wave", "serve"]:  # 那两样没有对手
-		_bag(at + Vector2(90, 66), table.adds)
+		_bag(at + Vector2(90, 54), table.adds)
 	var bet := UI.btn(
 		Lang.t("pick.bet.on" if r.bet else "pick.bet"),
 		34,
@@ -378,16 +382,14 @@ func _next(table: Dictionary, r: Dictionary, at: Vector2) -> void:
 			Save.put()
 			pick()
 	)
-	bet.custom_minimum_size = Vector2(470, 78)
-	m.put(bet, at + Vector2(90, 134))
+	bet.custom_minimum_size = Vector2(470, 84)
+	m.put(bet, at + (Vector2(90, 130) if p else Vector2(582, 0)))
 
 
-func fight() -> void:
+func fight(say := "") -> void:
 	var r := run()
 	var table := Feast.table(r)
 	m.mode = "run"
-	r.fight = true
-	Save.put()
 	var alone: bool = table.mode in ["wave", "serve"]
 	(
 		m
@@ -402,6 +404,7 @@ func fight() -> void:
 				shadow = table.shadow,
 				song = "boss" if table.boss else m.SONG.get(table.mode, ""),
 				o = table.o,
+				say = say,
 			}
 		)
 	)
@@ -703,6 +706,10 @@ func book() -> void:
 	var view: Vector2 = m.view
 	var p: bool = m.port()
 	see = clampi(see, 0, 7)
+	# 屏幕比书大，就把书摆在当中
+	var off := Vector2(view.x - (900 if p else 1700), 0 if p else view.y - 900)
+	off = off.max(Vector2.ZERO) * 0.5
+	var edge := view.x - off.x
 	var own := Save.has_char(see)
 	var ch: Dictionary = Save.look(see)
 	for i in 8:  # 左边（竖屏在上面）八张脸
@@ -748,7 +755,7 @@ func book() -> void:
 		m.put(
 			b,
 			(
-				Vector2(120 + (i % 2) * 182, 236 + (i / 2) * 172)
+				off + Vector2(120 + (i % 2) * 182, 236 + (i / 2) * 172)
 				if not p
 				else Vector2(view.x / 2 + (i % 4 - 1.5) * 210, 246 + (i / 4) * 172)
 			)
@@ -762,7 +769,7 @@ func book() -> void:
 			)
 		if i == see:
 			m.root.set_meta("main", b)
-	var c := Vector2(630, 370) if not p else Vector2(236, 760)
+	var c := off + Vector2(612, 370) if not p else Vector2(off.x + 236, 760)
 	var radius := 118.0
 	_draw(
 		c + Vector2(0, 12),
@@ -772,8 +779,8 @@ func book() -> void:
 	var big := _face(see, c, radius * 0.92, Save.d.hat if own else "")
 	if not own:
 		big.tint(Color(0.13, 0.06, 0.08))
-	var x := 850.0 if not p else 440.0
-	var y := 190.0 if not p else 590.0
+	var x := off.x + (860 if not p else 440)
+	var y := off.y + 190.0 if not p else 590.0
 	var info := _draw(
 		Vector2.ZERO,
 		Vector2.ZERO,
@@ -793,13 +800,13 @@ func book() -> void:
 					-1
 				)
 				UI.text(
-					n, Vector2(x, y + 190), Lang.t("book.how"), 38, SUB, -1, 0.28, view.x - x - 30
+					n, Vector2(x, y + 190), Lang.t("book.how"), 38, SUB, -1, 0.28, edge - x - 30
 				)
 				return
-			var nz := UI.fit(ch.name, 76, view.x - x - 40)
+			var nz := UI.fit(ch.name, 76, edge - x - 40)
 			var nw := UI.wide(ch.name, nz)
 			UI.text(n, Vector2(x, y + 60), ch.name, nz, UI.YOLK, -1)
-			var beside: bool = view.x - x - nw - 60 > UI.wide(ch.fill, 36) * 0.8
+			var beside: bool = edge - x - nw - 60 > UI.wide(ch.fill, 36) * 0.8
 			UI.text(
 				n,
 				Vector2(x + 26 + nw, y + 58) if beside else Vector2(x, y - 14),
@@ -808,18 +815,18 @@ func book() -> void:
 				SUB,
 				-1,
 				0.28,
-				view.x - x - nw - 60 if beside else view.x - x - 40
+				edge - x - nw - 60 if beside else edge - x - 40
 			)
 			var tz := 36 if not p else 32
 			UI.para(
 				n,
-				Vector2(x, y + (116 if UI.lines(ch.tip, tz, view.x - x - 30).size() == 1 else 123)),
+				Vector2(x, y + (116 if UI.lines(ch.tip, tz, edge - x - 30).size() == 1 else 123)),
 				ch.tip,
 				tz,
 				UI.PAPER,
 				-1,
 				0.28,
-				view.x - x - 30
+				edge - x - 30
 			)
 			var bars := [
 				[Lang.t("book.skin"), clampf((ch.limit - 145) / 42, 0.1, 1)],
@@ -850,17 +857,17 @@ func book() -> void:
 			c + Vector2(-radius, radius) * 1.12
 		)
 		var uy := y + 372 if not p else 1010.0
-		var ux := x if not p else 60.0
+		var ux := x if not p else off.x + 60
 		_draw(
 			Vector2.ZERO,
 			Vector2.ZERO,
 			func(n: Control):
 				n.draw_style_box(
-					UI.box(Color("8f2417"), 26, 5), Rect2(ux - 20, uy - 58, view.x - ux - 30, 118)
+					UI.box(Color("8f2417"), 26, 5), Rect2(ux - 20, uy - 58, edge - ux - 30, 118)
 				)
 				UI.text(n, Vector2(ux + 10, uy - 6), Lang.t("ult.name", ch.ult), 44, UI.YOLK, -1)
 				UI.text(
-					n, Vector2(ux + 10, uy + 40), ch.ultt, 34, UI.PAPER, -1, 0.28, view.x - ux - 70
+					n, Vector2(ux + 10, uy + 40), ch.ultt, 34, UI.PAPER, -1, 0.28, edge - ux - 70
 				)
 		)
 		var sy := uy + 150
@@ -869,7 +876,7 @@ func book() -> void:
 		for k in skins.size():
 			if k < 4 or Save.own_skin(see, k):
 				n += 1
-		var u := minf(172, (view.x - ux - 40) / n)
+		var u := minf(172, (edge - ux - 40) / n)
 		for k in n:  # 花色
 			var q: Array = skins[k]
 			var has := Save.own_skin(see, k)
@@ -911,7 +918,7 @@ func book() -> void:
 			UI.press(b)
 			b.pressed.connect(_skin.bind(see, k))
 			m.put(b, Vector2(ux + u * (k + 0.5) - 16, sy + 20))
-	var by := view.y - 84.0 if not p else view.y - 100.0
+	var by := off.y + 732.0 if not p else view.y - 100.0
 	var use := UI.btn(
 		Lang.t("book.use" if Save.d.who != see else "book.used"),
 		50,
@@ -922,7 +929,7 @@ func book() -> void:
 			Snd.play("gift")
 			book()
 	)
-	use.custom_minimum_size = Vector2(236, 112)
+	use.custom_minimum_size = Vector2(212 if not p else 280, 112)
 	var hat := UI.btn(
 		Lang.t("book.hats"),
 		50,
@@ -931,10 +938,10 @@ func book() -> void:
 			look = ""
 			closet()
 	)
-	hat.custom_minimum_size = Vector2(190, 112)
+	hat.custom_minimum_size = Vector2(166 if not p else 220, 112)
 	if own:
-		m.put(use, Vector2(c.x - (110 if not p else -70), by if not p else by))
-		m.put(hat, Vector2(c.x + 112 if not p else view.x - 180, by))
+		m.put(use, Vector2(c.x - 90 if not p else view.x / 2 - 120, by))
+		m.put(hat, Vector2(c.x + 111 if not p else view.x / 2 + 150, by))
 
 
 func _back() -> void:
@@ -974,8 +981,9 @@ func closet() -> void:
 		look = Save.d.hat
 	var cols := 5
 	var cw := 160.0 if p else 158.0
-	var x0 := view.x / 2 - cw * (cols - 1) * 0.5 if p else view.x * 0.64 - cw * (cols - 1) * 0.5
-	var y0 := view.y * 0.5 if p else 214.0
+	# 横屏：左边一个人、右边一柜子，两样合起来摆在当中
+	var x0 := view.x / 2 - (cw * (cols - 1) * 0.5 if p else 66.0)
+	var y0 := view.y * 0.5 if p else 214.0 + maxf(0, view.y - 900) * 0.4
 	var list := [""]
 	for f in Data.feats:
 		list.append(f.hat)
@@ -1016,7 +1024,7 @@ func closet() -> void:
 		m.put(b, Vector2(x0 + cw * (i % cols), y0 + cw * (i / cols)))
 		if id == Save.d.hat:
 			m.root.set_meta("main", b)
-	var c := Vector2(view.x / 2, view.y * 0.235) if p else Vector2(view.x * 0.2, view.y * 0.42)
+	var c := Vector2(view.x / 2, view.y * 0.235) if p else Vector2(view.x / 2 - 450, y0 + 170)
 	var radius := 130.0
 	var see: bool = look == "" or Save.d.hats.has(look)
 	_draw(
@@ -1051,12 +1059,12 @@ func closet() -> void:
 			UI.label(tip, 38, SUB),
 			c + Vector2(0, radius * 1.42 + 122),
 			m.root,
-			view.x * 0.38 if not p else 0.0
+			560.0 if not p else 0.0
 		)
 	var line := Lang.t("closet.line", [Save.num("wins"), Save.num("catch"), Save.num("rounds")])
 	m.put(
 		UI.label(line, 36),
-		Vector2(view.x / 2 if p else view.x * 0.64, view.y - 70.0 if p else view.y - 62.0)
+		Vector2(view.x / 2 if p else x0 + cw * 2, view.y - 70.0 if p else view.y - 62.0)
 	)
 
 
@@ -1182,7 +1190,7 @@ func place() -> void:
 	var p: bool = m.port()
 	_head(Lang.t("place.title"), options)
 	var how := UI.label(Lang.t("place.how"), 42, SUB)
-	m.put(how, Vector2(view.x / 2, view.y * (0.24 if p else 0.2)), m.root, view.x - 40)
+	m.put(how, Vector2(view.x / 2, view.y * 0.2), m.root, view.x - 40)
 	var pad := Control.new()
 	pad.set_anchors_preset(Control.PRESET_FULL_RECT)
 	m.root.add_child(pad)
@@ -1243,7 +1251,7 @@ func options() -> void:
 	_head(Lang.t("set.title"), func(): m.title(true))
 	var view: Vector2 = m.view
 	var p: bool = m.port()
-	var c0 := view.y * (0.52 if not p else 0.47)
+	var c0 := view.y * 0.47 if p else view.y * 0.5 + 33
 	var h := knobs(Vector2(view.x / 2, c0), view.x)
 	var y := c0 + h * 0.5 + (84 if not p else 110)
 	var choose := func(i: int):

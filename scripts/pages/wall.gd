@@ -48,8 +48,8 @@ func _feats() -> void:
 	var p: bool = m.port()
 	var have: int = Save.d.feats.size()
 	var due := Save.due()
-	var c := Vector2(view.x / 2, 218 if not p else 226)
-	_track(c, minf(view.x - 120, 1240), have)
+	var c := Vector2(view.x / 2, 214 if not p else 226)
+	_track(c, minf(view.x - 176, 1240), have)
 	var gz := 38  # 九个组名一样大
 	for g in 9:
 		gz = mini(gz, UI.fit(Lang.t("group.%d" % g), 38, 74 if not p else 160))
@@ -87,7 +87,7 @@ func _feats() -> void:
 		m.put(
 			b,
 			(
-				Vector2(view.x / 2 + (g - 4) * minf(195, (view.x - 30) / 9), 364)
+				Vector2(view.x / 2 + (g - 4) * minf(195, (view.x - 30) / 9), 356)
 				if not p
 				else Vector2(view.x / 2 + (g % 3 - 1) * 284, 366 + (g / 3) * 90)
 			)
@@ -97,7 +97,7 @@ func _feats() -> void:
 	var list := Feats.list.filter(func(f): return f.g == group)
 	var x0 := 24.0 if not p else 20.0
 	var w := (view.x - 36) * 0.5 if not p else view.x - 40.0
-	var top := 420.0 if not p else 602.0
+	var top := 410.0 if not p else 602.0
 	var h := (view.y - top - 12) / 4 if not p else minf((view.y - top - 16) / 8, 150)
 	for i in list.size():
 		_card(
@@ -133,9 +133,9 @@ func _card(f: Dictionary, r: Rect2, i: int) -> void:
 			var room := b.size.x - x - (170.0 if not on and f.need > 1 else 130.0)
 			UI.text(
 				b,
-				Vector2(x, cy - (2 if low else 8)),
+				Vector2(x, cy - (5 if low else 8)),
 				f.name if not hide else Lang.t("word.unknown"),
-				40 if low else 44,
+				38 if low else 44,
 				fg,
 				-1,
 				0,
@@ -143,7 +143,7 @@ func _card(f: Dictionary, r: Rect2, i: int) -> void:
 			)
 			UI.text(
 				b,
-				Vector2(x, cy + (33 if low else 34)),
+				Vector2(x, cy + (29 if low else 34)),
 				f.tip if not hide else f.hint,
 				28 if low else 30,
 				Color("7a4a38") if on else Color("c49a80"),

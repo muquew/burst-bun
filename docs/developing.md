@@ -68,6 +68,8 @@ Comments in the code are in Chinese.
 - **The picture may be drawn sideways.** Safari on iPhone doesn't let a page lock the orientation, so rotating turns the canvas by 90 degrees and maps the fingers back. When web code needs the screen size, ask `burstBox()` instead of `innerWidth`.
 - **Don't redraw what stands still.** Dough at rest, the plates behind the weight bars and the names are drawn once, when they change; see `_settle` in `stage.gd` and `_redo` in `hud.gd`.
 - **Call `stage._back()` before moving things from outside the stage.** On fast screens the picture is placed in between two rule steps.
+- **The web version downloads its pack in two parts.** The first is enough to open the game, learn it and play the first stall; the rest follows in the background, as listed in `tools/split_pack.py`. Ask `Bits.has(name)` before using a picture from the second part, and start fights through `_match()` in `main.gd`, which waits until the part is there. Add new big pictures or music to that list unless the first stall needs them.
+- **Import sounds as Quite OK Audio.** The web page decodes them itself, see `qoa` in `tools/shell.html`. Pure noise, such as the sound of a burst, turns muddy when compressed; import that one uncompressed.
 - **Don't use classes the slim engine lacks.** `engine/profile.json` lists what is switched off. Such a class works in the editor but not in the web version.
 
 ## Changing a picture
@@ -120,7 +122,7 @@ Windows and Android versions. Android needs the paths of the Android SDK and Jav
 tools/build_apps.sh
 ```
 
-Rebuilding the slim engine. It carries two changes of ours: `engine/direct.patch` draws straight to the screen, and with the official engine the web version is upside down; `engine/members.patch` saves lookups when scripts read and write variables. Rebuilding is only needed for a new Godot version, or to use a class that `engine/profile.json` switches off. Compiling takes about five minutes on four cores, and the first run also downloads the source and the compiler:
+Rebuilding the slim engine. It carries four changes of ours: `engine/direct.patch` draws straight to the screen, and with the official engine the web version is upside down; `engine/members.patch` saves lookups when scripts read and write variables; `engine/start.patch` skips a batch of unneeded shaders at start; `engine/letters.patch` sends new letters to the graphics chip in one go. Rebuilding is only needed for a new Godot version, or to use a class that `engine/profile.json` switches off. Compiling takes about five minutes on four cores, and the first run also downloads the source and the compiler:
 
 ```bash
 engine/build.sh

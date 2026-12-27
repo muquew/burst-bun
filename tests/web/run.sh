@@ -37,7 +37,7 @@ wave "844 390 lang en old" "844 390 spar zh old" "390 844 solo zh old,swap" "128
 wave "390 844 keep zh old" "844 390 keep en old" "390 844 two zh old" "844 390 two en old"
 wave "390 844 rough zh old" "844 390 rough en old" "390 844 games zh old" "1280 720 pcpause zh old"
 wave "390 844 turn zh old" "844 390 turn en old" "390 844 thumb en old" "844 390 thumb zh old"
-wave "390 664 auto zh old" "360 640 duo zh old"
+wave "390 664 auto zh old" "360 640 duo zh old" "390 844 late zh old" "844 390 late en old"
 wave "390 844 stick zh old" "844 390 stick en old,swap" "390 844 stick en old,swap" "844 390 stick zh old"
 [ $code = 0 ] && echo "网页全过" || echo "网页有没过的"
 exit $code

@@ -15,7 +15,7 @@ def f(n):
     return os.path.join(d, n)
 
 
-big = ["index.js", "index.wasm", "pack.txt"]
+big = ["index.js", "index.wasm", "pack.txt", "more.txt"]
 v = hashlib.md5(b"".join(open(f(n), "rb").read() for n in big + ["index.html"])).hexdigest()[:10]
 q = "?v=" + v
 s = open(f("index.html")).read()
