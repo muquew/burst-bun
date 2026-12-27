@@ -203,7 +203,14 @@ func go() -> void:
 			save.d.seen.clear()
 			m._first(m.pages.feast)
 			var seen := []
-			var put := [false]
+			var at := [null]
+			var hop := []
+			var show := []
+			var again := [0]
+			var fat := [0.0, 0.0]
+			m.ctl.by_hand = true
+			var calm := [0]
+			var burst := [false]
 			var coach := func():
 				if m.study == null:
 					return true
@@ -211,16 +218,43 @@ func go() -> void:
 				var s: Sim = m.stage.sim
 				var b := s.blobs[0]
 				var f := s.blobs[1]
+				# 换步骤时胖瘦也不许一下跳过去
 				if not study.step in seen:
 					seen.append(study.step)
-					if study.step == 6:
-						put[0] = (
-							f.pos.distance_to(
-								s.spot(1180, 450) if not s.portrait else Vector2(450, 420)
-							)
-							< 60
-						)
+					for i in 2:
+						if fat[i] > 0 and absf(s.blobs[i].m - fat[i]) > 12:
+							hop.append("换到第 %d 步体重跳了" % study.step)
+				fat[0] = b.m
+				fat[1] = f.m
+				if m.hud.demo >= 0 and not m.hud.demo in show:
+					show.append(m.hud.demo)
+				# 陪练不许瞬移：一帧最多挪他自己走得出来的那点路
+				if at[0] and at[0].distance_to(f.pos) > 60:
+					hop.append("第 %d 步 %.0f" % [study.step, at[0].distance_to(f.pos)])
+				at[0] = f.pos
+				# 最后一步先一炮不打，还往他脚下扔面团：没人打他就不许爆
+				if study.step == 6 and m.stage.state == "fight" and calm[0] < 600:
+					calm[0] += 1
+					if calm[0] % 60 == 30:
+						s.add_dough(f.pos, 9.0, 0.0)
+					if f.over > 0 or f.dead:
+						burst[0] = true
+					if calm[0] == 600 and f.pos.distance_to(s.seat(1, 2)) > 20:
+						hop.append("被打退了没走回来")
+					m.stage.brains[0] = Puppet.new(
+						{move = Vector2.ZERO, aim = Vector2.UP, hold = false}
+					)
+					return false
+				if study.step == 4 and b.dead:
+					again[0] = 1
+				elif study.step == 4 and again[0] == 1 and m.stage.state == "fight":
+					again[0] = 2
 				if m.stage.state != "fight":
+					return false
+				if study.step == 4 and again[0] == 0:  # 头一回故意不吐，爆给他看
+					m.stage.brains[0] = Puppet.new(
+						{move = Vector2.ZERO, aim = Vector2.UP, hold = false}
+					)
 					return false
 				var o := {move = Vector2.ZERO, aim = f.pos - b.pos, hold = false}
 				match study.step:
@@ -248,8 +282,13 @@ func go() -> void:
 				return false
 			var ok := await until(coach, 60 * 120)
 			await create_timer(0.3).timeout
-			print("过   最后一步陪练站到了位置上" if put[0] else "没过 陪练没挪过去")
-			code = 0 if ok and put[0] else 1
+			print("过   陪练没有瞬移" if hop.is_empty() else "没过 陪练瞬移了 ", hop)
+			print("过   没吐出来就从这一步重来" if again[0] == 2 else "没过 没从这一步重来")
+			var hands: bool = show == [0, 1] and again[0] == 2
+			print("过   走和打都比划过" if hands else "没过 没比划手势 ", show)
+			var fine: bool = calm[0] >= 600 and not burst[0]
+			print("过   没人打他就不会爆" if fine else "没过 没人打他就爆了 %d" % calm[0])
+			code = 0 if ok and hop.is_empty() and fine and hands else 1
 			print("过   教学走完 " if ok else "没过 教学卡住 ", seen, " 到了 ", m.screen, " 行头 ", save.d.hats)
 		"nav":  # 只用方向键和回车走遍菜单
 			var key := func(k: int) -> void:

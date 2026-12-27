@@ -33,6 +33,8 @@ var clock := 0  # 限时的小目标是几秒，0 就是没有
 var up := false  # 横屏时自己走到底边，提示条就挪到上面去
 var touch_help := 0.0
 var task := {}  # 教学里正在做的事
+var demo := -1  # 教学里比划给人看的手势：0 走，1 打，-1 没有
+var demo_to := Vector2.UP
 var adds := [{}, {}]  # 流水席两边各带了什么配料
 var time := 0.0
 # 分三层：底板和名字画在一张图上，变了才重画，平时一次贴完；体重条和摇杆每帧画，但都合成一次；体重数字变了才写。
@@ -461,6 +463,43 @@ func _bars() -> void:
 		for s in _spots():
 			Ink.dot(n, s[0], 82, Color(1, 1, 1, 0.22 * a))
 			Ink.ring(n, s[0], 82, 6, Color(1, 1, 1, 0.8 * a))
+	if demo >= 0:
+		_gesture(n, _spots()[demo][0])
+
+
+# 一只手自己比划：走是按住了拖出去，打是按住蓄满再松开
+func _gesture(n: Control, at: Vector2) -> void:
+	var t := fmod(time, 2.4) / 2.4
+	var on := smoothstep(0.0, 0.14, t) * (1 - smoothstep(0.74, 0.82, t))  # 按下去了没有
+	var a := smoothstep(0.0, 0.08, t) * (1 - smoothstep(0.9, 1.0, t))
+	var go := smoothstep(0.2, 0.5, t)
+	var tip := at
+	Ink.dot(n, at, Controls.STICK, Color(0.24, 0.09, 0.07, 0.3 * a))
+	Ink.ring(n, at, Controls.STICK, 5, Color(1, 1, 1, (0.35 + 0.5 * on) * a))
+	if demo == 0:
+		tip += demo_to * Controls.STICK * go
+		Ink.dot(n, tip, 34, Color(1, 1, 1, 0.85 * on * a))
+	else:
+		var up := smoothstep(0.16, 0.7, t)
+		if t < 0.76:
+			Ink.arc(n, at, 92, 12, -PI / 2, TAU * up - PI / 2, Color(UI.YOLK, a))
+		else:  # 松手，炮出去了
+			var k := (t - 0.76) / 0.24
+			Ink.ring(n, at, 92 + 50 * k, 12 * (1 - k), Color(UI.YOLK, a))
+	var x := -1.0 if at.x < size.x * 0.5 else 1.0
+	var lift := (1 - on) * 26
+	n.draw_set_transform(tip + Vector2(x * lift, lift), -0.4 * x, Vector2(x, 1))
+	for z in [[7, UI.INK], [0, UI.PAPER]]:
+		var g: float = z[0]
+		var c := Color(z[1], a)
+		for r in [
+			Rect2(-21, -8, 42, 128),
+			Rect2(17, 56, 38, 66),
+			Rect2(49, 64, 36, 62),
+			Rect2(-21, 78, 106, 84),
+		]:
+			Ink.pill(n, r.grow(g), c)
+	n.draw_set_transform(Vector2.ZERO)
 
 
 func _nums() -> void:

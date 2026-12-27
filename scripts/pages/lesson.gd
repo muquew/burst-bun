@@ -10,23 +10,30 @@ var rest := 0.0
 var foe: Dummy
 var late := 0.0  # 刚挨了一炮：这时才按就是按晚了
 var beat := 0  # 接炮那步连着挨了几下
+var idle := 0.0  # 多久没进展了
+var to := [0.0, 0.0]  # 换步骤时两个人各该变到多重，慢慢变过去；0 是不用变
+var way := [0.0, 0.0]
 
 
 class Dummy:
-	extends Brain  # 陪练：站着，或者隔一会儿慢慢吐一炮
+	extends Brain  # 陪练：站着，或者隔一会儿慢慢吐一炮。被打退了就自己走回原位
 	var lob := false
 	var gap := 1.2
 
 	func act(s: Sim, dt: float) -> Dictionary:
 		var b := s.blobs[me]
-		var f := s.foe(b)
-		var to := f.pos - b.pos
+		var home := s.seat(me, 2) - b.pos
 		gap -= dt
 		var hold := lob and gap <= 0
 		if hold and b.charge >= 0.6:
 			hold = false
 			gap = 1.7
-		return {move = Vector2.ZERO, aim = to, hold = hold, mum = true}
+		return {
+			move = (home / 60.0).limit_length(1.0) if home.length() > 6 else Vector2.ZERO,
+			aim = s.foe(b).pos - b.pos,
+			hold = hold,
+			mum = true,
+		}
 
 
 func _init(main: Node) -> void:
@@ -47,6 +54,7 @@ func start() -> void:
 	)
 	foe = Dummy.new(1, 0)
 	m.stage.brains[1] = foe
+	m.stage.sim.blobs[1].nibble = 0.0  # 吃了面团也不长肉，只有挨了炮才会爆
 	m.stage.go()
 	m.ctl.enabled = true
 	_go(maxi(step, 0))
@@ -83,6 +91,8 @@ func _go(k: int) -> void:
 	rest = 0
 	late = 0
 	beat = 0
+	idle = 0
+	to = [0.0, 0.0]
 	var s: Sim = m.stage.sim
 	var a := s.blobs[0]
 	var b := s.blobs[1]
@@ -100,22 +110,19 @@ func _go(k: int) -> void:
 			foe.gap = 1.6
 			a.window = 0.24
 		4:
-			a.m = a.limit + 3
+			to = [a.limit + 3, minf(b.m, 80)]
 			a.hold_t = 2.6
-			b.m = minf(b.m, 80)
 		5:
-			a.m = 100
+			to = [100.0, 60.0]
 			a.heat = 1.0
-			b.m = 60
 			for i in 7:
 				s.add_dough(a.pos + Vector2.from_angle(TAU * i / 7) * 210, 6.0, 300.0)
 		6:
 			a.heat = 0.0
 			s.doughs.assign(s.doughs.filter(func(d): return not d.hot))
-			a.m = minf(a.m, 110)
-			b.over = 0.0
-			b.m = b.limit * 0.93
-			b.pos = s.spot(1180, 450) if not s.portrait else Vector2(450, 420)
+			to = [minf(a.m, 110), b.limit * 0.93]
+	for i in 2:
+		way[i] = signf(to[i] - s.blobs[i].m)
 	var t := _text()
 	m.hud.task = {s = t[0], n = 0, need = t[1]}
 
@@ -148,7 +155,10 @@ func event(e: Dictionary) -> void:
 				late = 0
 				_tell(Lang.t("learn.close"))
 		4:
-			if e.k == "saved" and e.b == 0:
+			if e.k == "over" and e.b == 0:  # 鼓到头了，再往后全看他自己
+				to[0] = 0.0
+				m.stage.sim.blobs[0].m += 3
+			elif e.k == "saved" and e.b == 0:
 				_tick()
 		5:
 			if e.k == "ult" and e.b == 0:
@@ -169,6 +179,7 @@ func _tell(s: String) -> void:
 
 func _tick() -> void:
 	n += 1
+	idle = 0
 	m.hud.task.n = n
 	Snd.play("full", 1.0 + n * 0.12)
 	if n >= m.hud.task.need and rest <= 0:
@@ -184,7 +195,10 @@ func tick(dt: float) -> void:
 	var a := s.blobs[0]
 	var b := s.blobs[1]
 	late -= dt
+	idle += dt
 	m.hud.task.s = _text()[0]
+	_swell(dt)
+	_demo()
 	# 学保命时，上一步还在飞的炮不算
 	if step == 4 or step == 3 and rest > 0:
 		s.doughs.assign(s.doughs.filter(func(d): return not d.hot or d.own != 1))
@@ -221,8 +235,32 @@ func tick(dt: float) -> void:
 	if step in [1, 5, 6]:
 		if a.m < 45:
 			a.m += dt * 12
-	if step == 6 and b.fat < 0.85:
+	if step == 6 and to[1] == 0 and b.fat < 0.85:
 		b.m += dt * 10
+
+
+# 胖瘦慢慢变，不一下跳过去。中途挨了炮、吐了肉，已经过了头就不往回拽
+func _swell(dt: float) -> void:
+	for i in 2:
+		if to[i] == 0:
+			continue
+		var b: Sim.Blob = m.stage.sim.blobs[i]
+		if (to[i] - b.m) * way[i] <= 0:
+			to[i] = 0.0
+		else:
+			b.m = move_toward(b.m, to[i], dt * 110)
+
+
+# 用手指玩的，头两步比划给他看；后面哪一步卡住了再比划
+func _demo() -> void:
+	var walk := step == 0
+	var stuck := idle > 6 and step != 2 and step != 3
+	var show: bool = _touch() and rest <= 0 and (n == 0 and step < 2 or stuck)
+	if m.ctl.stick(0 if walk else 1) != null:
+		show = false
+	m.hud.demo = -1 if not show else 0 if walk else 1
+	if walk and m.stage.marks.size():
+		m.hud.demo_to = (m.stage.marks[0] - m.stage.sim.blobs[0].pos).normalized()
 
 
 # 撑爆他就毕业；自己爆了就从这一步重来

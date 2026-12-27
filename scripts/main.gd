@@ -292,6 +292,7 @@ func page(n: String) -> void:
 
 func marks_off() -> void:
 	hud.task = {}
+	hud.demo = -1
 	hud.adds = [{}, {}]
 	mode = "" if mode == "learn" else mode
 	study = null

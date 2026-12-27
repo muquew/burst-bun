@@ -106,6 +106,7 @@ class Blob:
 	var speed := 1.0
 	var charge_t := 1.0
 	var gain := 1.0
+	var nibble := 1.0  # 吃地上的面团长多少肉
 	var power := 1.0
 	var shot_v := 1.0
 	var hold_t := HOLD_T
@@ -877,7 +878,7 @@ func _doughs(dt: float) -> void:
 					if b.vacuum and b.charge > 0.15 and b.ammo < 40:
 						b.ammo += d.m
 					else:
-						b.m += d.m
+						b.m += d.m * b.nibble
 					events.append({k = "eat", b = b.id, m = d.m, pos = d.pos})
 				else:
 					continue

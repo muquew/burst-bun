@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- The tutorial is easier to follow: a hand shows how to move and fire, your sparring partner walks back after being pushed, and you swell up gradually before "about to burst" instead of all at once.
 - FPS and sharpness are separate: the picture is equally sharp at every FPS choice. If a fight drops below 45 FPS, the game suggests a lower quality once instead of lowering the sharpness by itself.
 - Fights take less work: at high frame rates small motions are redrawn every other frame, things that stand still are drawn once, scripts reach their variables faster, and the web version sends the graphics chip about three quarters fewer commands and skips one full-screen copy.
 
@@ -28,6 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - With the game open in two tabs, the older one wrote over newer progress. Now the older tab steps aside.
 - A damaged save file meant starting over. The previous copy is now kept and used instead.
 - With two players on one screen, a finger straying over the line took the other player's stick, and fired their shot when it lifted. After swapping fingers, the new one did nothing until it moved.
+- In the last step of the tutorial, your sparring partner jumped to a fixed spot and could burst without being hit. Now they walk, and only your shots make them burst.
 - In the tutorial, Skip sat right where the right thumb fires, so firing quit the lesson. It moved to the top.
 - Switching to another app and back did not pause the fight, and keys held when leaving stayed held. Leaving now pauses at once.
 - Losing the connection while loading left the page stuck on the progress line. It now says that loading failed.
