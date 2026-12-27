@@ -111,6 +111,11 @@ func lay(sz: Vector2) -> void:
 		far, stars, roofs[0], roofs[1], strings, lamps, ground, row, glow, live, near, folk_n, veil
 	]:
 		n.size = sz
+	# 引擎看一层在不在屏幕里，只看它的 size。这几层会往左挪出去老远，得按画了多宽来报，不然整层就不画了
+	ground.size.x += PAVE.x
+	glow.size.x += gap * 8
+	for i in 2:
+		roofs[i].size.x += _roof(i)
 	_spot()
 
 
@@ -291,7 +296,7 @@ func _step(dt: float) -> void:
 	glow.position.x = x
 	ground.position.x = fposmod(x, PAVE.x) - PAVE.x
 	for i in 2:
-		var w := ROOF.x * (1.0 if i else 1.12) * (1.0 if wide else 1.3)
+		var w := _roof(i)
 		roofs[i].position.x = fposmod(x * (0.3 if i else 0.16), w) - w
 	far.position.x = 0
 	if is_instance_valid(strip):
@@ -528,9 +533,14 @@ func _stars() -> void:
 				Ink.line(n, p - d, p + d, 2.4, c)
 
 
+# 一排房子多宽，走过这么远就从头接上
+func _roof(near: int) -> float:
+	return ROOF.x * (1.0 if near else 1.12) * (1.0 if wide else 1.3)
+
+
 # 远处两排房子，一排远一排近，走起来有前有后
 func _roofs(n: Control, near: int) -> void:
-	var u := (1.0 if near else 1.12) * (1.0 if wide else 1.3)
+	var u := _roof(near) / ROOF.x
 	var w := size.x + ROOF.x * u
 	n.draw_texture_rect_region(
 		Bits.tex("roof_near" if near else "roof_far"),

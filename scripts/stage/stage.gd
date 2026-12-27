@@ -440,6 +440,7 @@ func _process(dt: float) -> void:
 			var g := Transform2D(lean.x * 0.036, h) * Transform2D(0, -h)
 			world.transform = Transform2D(0, lean * Vector2(10, 26)) * g * world.transform
 	_floor(vp, tr)
+	_cover(vp)
 	if disc.visible:
 		disc.rotation = sim.spin
 	for c in spots:
@@ -600,6 +601,21 @@ func _floor(vp: Vector2, tr: Transform2D) -> void:
 	fmat.set_shader_parameter("portrait", sim.portrait)
 	fmat.set_shader_parameter("view", Vector4(org.x, org.y, ext.x, ext.y))
 	floor_v.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+# 晃、推近、歪桌子都不能把地板的边露出来：露了多少就挪回来多少
+func _cover(vp: Vector2) -> void:
+	var g := world.transform
+	var a := g.get_rotation()
+	var half := floor_n.size * 0.5 * g.get_scale()
+	var off := (vp * 0.5 - g * (floor_n.position + floor_n.size * 0.5)).rotated(-a)
+	var c := absf(cos(a))
+	var s := absf(sin(a))
+	var room := half - Vector2(vp.x * c + vp.y * s, vp.x * s + vp.y * c) * 0.5
+	room = room.max(Vector2.ZERO)
+	var want := off.clamp(-room, room)
+	if want != off:
+		world.transform = Transform2D(0, (off - want).rotated(a)) * g
 
 
 func turn() -> void:
