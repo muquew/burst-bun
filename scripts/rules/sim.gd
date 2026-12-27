@@ -72,6 +72,12 @@ var fixed := false  # 天上掉面团的快慢不随时间变
 var tick := 0
 var ghost := Blob.new()  # 场上没人时瞄这儿
 var raging := false  # 这个掌柜会发飙
+var fury := ""  # 发飙用哪一招，见 fury.gd
+var fury_t := 0.0  # 离下一回还有多久
+var fury_k := 1.0  # 连输了就隔久一点
+var props: Array = []  # 发飙带出来的：章鱼腿、刺、面条
+var tilt := Vector2.ZERO  # 桌子正往哪边歪，长度 0~1
+var dash := {}  # 正在冲撞或者掀桌
 
 var _spawn: Array[Dough] = []
 
@@ -130,6 +136,7 @@ class Blob:
 	var buff := {}  # 小碟的效果：名字 -> 还剩几秒
 	var lives := 1
 	var back_t := 0.0  # 爆了以后还有多久揉回来
+	var stuck := false  # 踩在黏的东西上
 	var was := Vector2.ZERO  # 见 Stage._ahead
 
 	func r() -> float:
@@ -153,6 +160,8 @@ class Mob:
 	var wait := 0.0
 	var wait0 := 1.0
 	var look := 0
+	var guard := -1.0  # >=0 是正绕着掌柜转的，0~1 慢慢转出去
+	var ang := 0.0
 
 	func r() -> float:
 		return r0 if kind == "ke" else r0 * pow(m / m0, 0.55)
@@ -349,6 +358,9 @@ func _rules(o: Dictionary) -> void:
 		help_t = 7.0
 		split = o.get("split", 0)
 		raging = true
+		fury = o.get("fury", "noodle")
+		fury_k = o.get("fury_k", 1.0)
+		fury_t = 11.0
 
 
 # 该打谁：对手还在就是他，不然是最近的小怪
@@ -390,6 +402,8 @@ func mark(b: Blob) -> Blob:
 	var f := foe(b)
 	if mobs.size() and not f.mob():
 		var q := near(b.pos)
+		if q.kind == "ying":  # 真假分不出来，就瞄最近的那个
+			return q if q.pos.distance_to(b.pos) < f.pos.distance_to(b.pos) else f
 		if q.pos.distance_to(b.pos) < f.pos.distance_to(b.pos) * 0.6:
 			return q
 	return f
@@ -489,8 +503,11 @@ func step(dt: float, inputs: Array) -> void:
 		if blobs[i].dead:
 			_wake(blobs[i], dt)
 		else:
-			_blob(blobs[i], inputs[i] if rest <= 0 else STILL, dt)
+			var inp: Dictionary = inputs[i] if rest <= 0 else STILL
+			_blob(blobs[i], inp if i == 0 or not raging else Fury.grip(self, inp), dt)
 	_bodies()
+	if raging:
+		Fury.step(self, dt)
 	_doughs(dt)
 	if mobs.size() or waves.size() or serve.size() or helper.size() or endless or hunt:
 		Horde.step(self, dt)
@@ -504,25 +521,15 @@ func step(dt: float, inputs: Array) -> void:
 		if b.dead:
 			continue
 		b.fat = clampf((b.m - START) / (b.limit - START), 0, 1)
-		if raging and not raged and b.id == 1 and b.fat > 0.55:  # 一圈面团炸开，之后更凶
+		if raging and not raged and b.id == 1:  # 挨了几下，或者打了一阵，就发飙，见 fury.gd
+			fury_t -= dt
+			if b.fat < 0.4 and fury_t > 0 or b.air > 0 or b.over > 0:
+				continue
 			raged = true
-			b.m -= 16
-			b.stomp = 2.4
-			b.heat = 1.0
-			b.rush *= 1.6
-			help_t = minf(help_t, 1.0)
-			events.append({k = "rage", b = 1, pos = b.pos})
-			for i in 14:
-				var d := Dough.new()
-				uid += 1
-				d.uid = uid
-				d.own = 1
-				d.m = 4.0
-				d.g = 1.3
-				d.vel = Vector2.from_angle(TAU * i / 14) * 640
-				d.pos = b.pos + d.vel.normalized() * (b.r() + 14)
-				d.maxb = 1
-				_spawn.append(d)
+			b.m = maxf(80, b.m - 12)
+			b.rush *= 1.3
+			events.append({k = "rage", b = 1, id = fury, pos = b.pos})
+			Fury.start(self)
 		if b.m >= b.limit:
 			if b.over <= 0.0:
 				b.overs += 1
@@ -550,6 +557,8 @@ func _burst(b: Blob) -> void:
 		b.heat = 1.0
 		b.rush *= 1.4
 		raged = false
+		fury_t = 4.0
+		Fury.clear(self)
 		b.air = 0.0
 		b.ult_t = 0.0
 		events.append({k = "revive", b = b.id, pos = b.pos})
@@ -577,6 +586,7 @@ func _burst(b: Blob) -> void:
 			newborn.append(["tang", b.pos + Vector2.from_angle(TAU * i / split) * 60])
 		split = 0
 		hunt = true
+		Fury.clear(self)
 		helper = {}
 		events.append({k = "split", b = b.id, pos = b.pos, r = b.r()})
 		return
@@ -590,6 +600,8 @@ func _burst(b: Blob) -> void:
 		return
 	over = true
 	winner = 1 if blobs.size() == 1 or coop else 1 - b.id
+	if raging and b.id == 1:
+		Fury.clear(self)
 	events.append({k = "burst", b = b.id, pos = b.pos, r = b.r()})
 
 
@@ -655,13 +667,14 @@ func _blob(b: Blob, inp: Dictionary, dt: float) -> void:
 		* b.speed
 		* slow
 		* (0.5 if b.numb > 0 else 1.0)
+		* (0.5 if b.stuck else 1.0)
 		* (1.3 if b.buff.has("chili") else 1.0)
 	)
 	var grip := 8.5 * pow(100.0 / b.m, 0.5)
 	if arena.id == "ice":
 		grip *= 0.2
 	var want: Vector2 = inp.move.limit_length(1.0) * top
-	if not Ult.rolling(b) and b.air <= 0:
+	if not Ult.rolling(b) and b.air <= 0 and not Fury.rushing(self, b):
 		b.vel = b.vel.lerp(want, 1.0 - exp(-grip * dt))
 	b.pos += b.vel * dt
 	if b.vacuum and b.charge > 0.15:
@@ -674,7 +687,7 @@ func _blob(b: Blob, inp: Dictionary, dt: float) -> void:
 	if b.ch.get("stomp", false) and rest <= 0:
 		b.stomp -= dt
 		if b.stomp <= 0:
-			b.stomp = 5.5 if raged else 9.0 if boss else 8.0
+			b.stomp = 9.0 if boss else 8.0
 			events.append({k = "stomp", b = b.id, pos = b.pos})
 			for d in doughs:
 				if not d.hot and d.z <= 0 and d.pos.distance_to(b.pos) < (620 if boss else 300):
@@ -856,7 +869,7 @@ func _doughs(dt: float) -> void:
 				if i == d.own and d.hot and (d.bounced == 0 and d.age < 0.5 or d.magic):
 					continue
 				# 自己人的炮不伤自己人
-				if coop and d.hot and d.own >= 0:
+				if coop and d.hot and d.own >= 0 or raging and i == 1 and d.own == -2 and d.hot:
 					continue
 				if Ult.mouth(b):
 					b.ammo = minf(b.ammo + d.m, 40.0)
@@ -1127,6 +1140,8 @@ func _ball(dt: float) -> void:
 func _stink(dt: float) -> void:
 	for z in zones:
 		z.t -= dt
+		if z.has("goo"):
+			continue
 		var b: Blob = blobs[z.own]
 		for o in rivals(b):
 			if o.air <= 0 and z.t < 4.7 and o.pos.distance_to(z.pos) < z.r + o.r() * 0.3:
@@ -1283,6 +1298,15 @@ func turn() -> void:
 		v.pos = f.call(v.pos)
 	for z in zones:
 		z.pos = f.call(z.pos)
+	for q in props:  # 面条按横屏坐标记，不用转
+		if q.k != "noodle":
+			q.pos = f.call(q.pos)
+		if q.k == "spike":
+			q.from = f.call(q.from)
+			q.vel = g.call(q.vel)
+	tilt = g.call(tilt)
+	if dash.size():
+		dash.dir = g.call(dash.dir)
 	for d in dishes:
 		d.pos = f.call(d.pos)
 	for q in mobs:

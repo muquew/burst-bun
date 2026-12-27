@@ -9,6 +9,7 @@ const K := {
 	gao = {m = 80.0, top = 150.0, r = 58.0, v = 95.0},  # 年糕：又大又慢，爆了掉出三个小笼包
 	gai = {m = 34.0, top = 62.0, r = 36.0, v = 155.0},  # 锅盖兵：正面打不动，绕过去或者打大炮
 	tang = {m = 40.0, top = 68.0, r = 42.0, v = 265.0},  # 汤圆掌柜裂出来的
+	ying = {m = 30.0, top = 31.0, r = 62.0, v = 250.0},  # 影子掌柜的分身，一碰就散
 	ke = {m = 1.0, top = 24.0, r = 54.0, v = 0.0},  # 客人的盘子：装满就算上了一道菜
 }
 
@@ -81,14 +82,17 @@ static func step(s: Sim, dt: float) -> void:
 	if s.helper.size():  # 掌柜隔一阵喊帮手
 		s.help_t -= dt
 		if s.help_t <= 0 and not s.blobs[1].dead:
-			s.help_t = s.helper.every * (0.65 if s.raged else 1.0)
+			s.help_t = s.helper.every
 			if s.mobs.size() < 7:
 				for k in s.helper.n:
 					spawn(s, s.helper.kinds[s.rng.randi() % s.helper.kinds.size()], edge(s))
 				s.events.append({k = "help", b = 1, pos = s.blobs[1].pos})
 	var dead := false
 	for q in s.mobs:
-		_one(s, q, dt)
+		if q.guard >= 0:
+			Fury.orbit(s, q, dt)
+		else:
+			_one(s, q, dt)
 		dead = dead or q.dead
 	if dead:
 		s.mobs = s.mobs.filter(func(q): return not q.dead)
@@ -183,6 +187,8 @@ static func _one(s: Sim, q: Sim.Mob, dt: float) -> void:
 	var f: Sim.Blob = null
 	var l := INF
 	for b in s.blobs:
+		if b.id == 1 and s.raging:  # 帮手不打自己掌柜
+			continue
 		if not b.dead and b.pos.distance_to(q.pos) < l:
 			l = b.pos.distance_to(q.pos)
 			f = b
@@ -192,7 +198,7 @@ static func _one(s: Sim, q: Sim.Mob, dt: float) -> void:
 	if (s.tick + q.uid) % 5 == 0:  # 想事情不用每一步都想
 		var v := to
 		match q.kind:
-			"dou":
+			"dou", "ying":
 				v = (
 					to * clampf((l - 430) / 120, -1, 1)
 					+ to.orthogonal() * (0.7 if q.uid % 2 else -0.7)
@@ -238,7 +244,7 @@ static func _one(s: Sim, q: Sim.Mob, dt: float) -> void:
 	else:
 		q.vel = (s.size * 0.5 - q.pos).normalized() * 260
 	match q.kind:
-		"dou":
+		"dou", "ying":
 			if q.cool <= 0.45 and q.charge < 0 and q.came:
 				q.charge = 0.0
 			if q.charge >= 0:
@@ -251,8 +257,8 @@ static func _one(s: Sim, q: Sim.Mob, dt: float) -> void:
 				var d := Sim.Dough.new()
 				s.uid += 1
 				d.uid = s.uid
-				d.own = -2
-				d.m = 4.5 if not camp else 9.0
+				d.own = -2 if q.kind == "dou" else 1
+				d.m = (4.5 if not camp else 9.0) * (1.0 if q.kind == "dou" else 0.75)
 				d.g = 1.5
 				d.pos = q.pos + to * (r + 10)
 				d.vel = (f.pos + f.vel * l / 700.0 * 0.6 - q.pos).normalized() * 620
@@ -318,6 +324,9 @@ static func pop(s: Sim, q: Sim.Mob) -> void:
 	if q.dead:
 		return
 	q.dead = true
+	if q.kind == "ying":
+		s.events.append({k = "poof", pos = q.pos, fake = true})
+		return
 	s.combo += 1
 	s.combo_t = 1.4
 	s.pops += 1
@@ -339,6 +348,8 @@ static func pop(s: Sim, q: Sim.Mob) -> void:
 	var g := 36.0 if q.kind == "pao" else 15.0
 	for o in s.mobs:
 		if o == q or o.dead or o.kind == "ke" or o.pos.distance_to(q.pos) > reach + o.r():
+			continue
+		if o.guard >= 0:  # 护着掌柜的要一个个打，不连着爆
 			continue
 		# 够胖的过一眨眼也爆，一个接一个才好听
 		o.m += g
@@ -362,6 +373,9 @@ static func hit(s: Sim, q: Sim.Mob, d: Sim.Dough) -> bool:
 		q.vel += dir * 160
 		s.events.append({k = "clang", pos = q.pos + q.aim * q.r()})
 		return false
+	if q.kind == "ying":
+		pop(s, q)
+		return true
 	var need := (q.limit - q.m) / d.g
 	# 一炮太大，穿过去接着飞
 	if d.m > need + 2.5:

@@ -32,6 +32,7 @@ engine/              瘦身过的网页版引擎，重编它的脚本，Godot �
 | 规则和节奏 | `scripts/rules/sim.gd` 开头几行常量 |
 | 绝活 | `scripts/rules/ult.gd`（规则）、`scripts/stage/cutin.gd`（特写） |
 | 小怪、一波一波怎么来、上菜的客人 | `scripts/rules/horde.gd` |
+| 掌柜发飙的八招：规则、画面 | `scripts/rules/fury.gd`、`scripts/stage/fury_art.gd` |
 | 电脑怎么打 | `scripts/rules/brain.gd` |
 | 流水席怎么越来越难 | `scripts/rules/feast.gd` |
 | 成就 | `scripts/rules/feats.gd`（名目）、`scripts/pages/wall.gd`（页面） |
@@ -76,6 +77,7 @@ pip install skia-python numpy Pillow
 | `tables.py` | 八张台面、桌布、转盘、传送带 | `top*`、`cloth*`、`disc`、`belt` |
 | `bits.py` | 碗碟、围观的点心、灯笼、木桩、绝活的火 | `bits` |
 | `things.py` | 小怪、行头、配料、图标 | `things` |
+| `fury.py` | 掌柜发飙冒出来的：章鱼腿、糯米坨、榴莲刺、长寿面 | `fury` |
 | `logo.py` | 标题的大字 | `logo` |
 | `cover.py` | 应用图标、分享图 | `assets/icon`、`docs/images` |
 
@@ -85,7 +87,7 @@ pip install skia-python numpy Pillow
 python3 things.py ../../assets/art
 ```
 
-每样东西在图上的位置会自动记进 `scripts/base/bits_map.gd`，别手改。`stalls.py`、`bits.py`、`things.py`、`logo.py` 都要改这份记录，一个跑完再跑下一个。新添一张图，要照旁边的样子配一个写着 `importer="keep"` 的 `.import` 文件，不然打出来的包里没有它。
+每样东西在图上的位置会自动记进 `scripts/base/bits_map.gd`，别手改。`stalls.py`、`bits.py`、`things.py`、`fury.py`、`logo.py` 都要改这份记录，一个跑完再跑下一个。新添一张图，要照旁边的样子配一个写着 `importer="keep"` 的 `.import` 文件，不然打出来的包里没有它。
 
 ## 打包
 

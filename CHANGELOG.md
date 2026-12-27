@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Each of the eight bosses has its own rage move: tangyuan guards, a tipping table, tentacles from below, sticky rice, a bull rush, durian spikes, three shadows, and longevity noodles sweeping the table. The first time you meet one, a hint tells you how to beat it.
 - Quality: low, mid or high. Smooth Mode is now part of low.
 - Three joystick styles on phones: fixed (you choose the spot, separately for portrait and landscape), free, and follow.
 - Two players on one screen can use two fingers each: left hand moves, right hand fires, so walking no longer fires by itself.
@@ -17,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Bosses get furious earlier and repeat their move every few seconds. Before, all eight shared one ring of dough at half full. After a few losses in a row they do it less often.
 - All the art is redrawn as hand-made doodles: the eight stalls and tables, the street, the snacks, mobs, hats, ingredients, buttons, title and icons. Dishes and small onlookers now sit around the table, and hits and bursts flash a comic-book star.
 - A ready special is easier to see: an orange ring spins under the bun, the flames are bigger, and on touch screens the circle under your firing thumb turns orange.
 - The tutorial is easier to follow: a hand shows how to move and fire, your sparring partner walks back after being pushed, and you swell up gradually before "about to burst" instead of all at once.
@@ -31,6 +33,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - With the game open in two tabs, the older one wrote over newer progress. Now the older tab steps aside.
 - A damaged save file meant starting over. The previous copy is now kept and used instead.
 - With two players on one screen, a finger straying over the line took the other player's stick, and fired their shot when it lifted. After swapping fingers, the new one did nothing until it moved.
+- The backup a boss calls in used to attack the boss too.
 - In the last step of the tutorial, your sparring partner jumped to a fixed spot and could burst without being hit. Now they walk, and only your shots make them burst.
 - In the tutorial, Skip sat right where the right thumb fires, so firing quit the lesson. It moved to the top.
 - Switching to another app and back did not pause the fight, and keys held when leaving stayed held. Leaving now pauses at once.

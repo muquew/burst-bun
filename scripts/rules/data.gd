@@ -158,7 +158,7 @@ static var arenas: Array = [
 # ---- 夜市：八个摊位，一摊四关 ----
 # 每关：t 玩法（duel 对打 / wave 群殴 / serve 上菜 / ball 抢丸子 / boss 掌柜），who 对手，
 # skill 电脑水平，goals 另外两颗星，其余原样交给 sim.gd 的 _rules()
-# who = -1 是照着你捏的影子
+# who = -1 是照着你捏的影子。掌柜的 fury 是发飙用哪一招，见 fury.gd
 static var street: Array = [
 	{
 		arena = 0,
@@ -179,6 +179,7 @@ static var street: Array = [
 			},
 			{
 				t = "boss",
+				fury = "guard",
 				who = 1,
 				skill = 0.05,
 				split = 3,
@@ -204,9 +205,10 @@ static var street: Array = [
 			},
 			{
 				t = "boss",
+				fury = "tilt",
 				who = 2,
 				skill = 0.1,
-				limit = 14.0,
+				limit = 16.0,
 				rush = 0.03,
 				helper = {kinds = ["xiao"], n = 1, every = 8.0},
 				goals = ["ult", "slim:165"],
@@ -237,6 +239,7 @@ static var street: Array = [
 			},
 			{
 				t = "boss",
+				fury = "legs",
 				who = 3,
 				skill = 0.16,
 				limit = 26.0,
@@ -275,9 +278,10 @@ static var street: Array = [
 			},
 			{
 				t = "boss",
+				fury = "goo",
 				who = 4,
 				skill = 0.22,
-				limit = 28.0,
+				limit = 22.0,
 				rush = 0.045,
 				dishes = true,
 				helper = {kinds = ["gai"], n = 1, every = 11.0},
@@ -318,12 +322,13 @@ static var street: Array = [
 			},
 			{
 				t = "boss",
+				fury = "dash",
 				who = 5,
-				skill = 0.27,
+				skill = 0.33,
 				limit = 34.0,
 				rush = 0.05,
 				dishes = true,
-				helper = {kinds = ["dou"], n = 1, every = 9.0},
+				helper = {kinds = ["dou"], n = 1, every = 8.0},
 				goals = ["nosave", "fast:48"],
 			},
 		],
@@ -354,9 +359,10 @@ static var street: Array = [
 			},
 			{
 				t = "boss",
+				fury = "shed",
 				who = 6,
 				skill = 0.28,
-				limit = 22.0,
+				limit = 20.0,
 				rush = 0.05,
 				dishes = true,
 				helper = {kinds = ["xiao", "pao"], n = 2, every = 10.0},
@@ -392,9 +398,10 @@ static var street: Array = [
 			{t = "ball", who = 3, skill = 0.45, dishes = true, goals = ["clean", "fast:80"]},
 			{
 				t = "boss",
+				fury = "twins",
 				who = -1,
 				skill = 0.32,
-				limit = 8.0,
+				limit = 0.0,
 				lives = 2,
 				rush = 0.045,
 				dishes = true,
@@ -436,9 +443,10 @@ static var street: Array = [
 			},
 			{
 				t = "boss",
+				fury = "noodle",
 				who = 7,
 				skill = 0.34,
-				limit = 16.0,
+				limit = 8.0,
 				lives = 2,
 				rush = 0.045,
 				dishes = true,

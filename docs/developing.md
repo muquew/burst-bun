@@ -34,6 +34,7 @@ Comments in the code are in Chinese.
 | Rules and pacing | The constants at the top of `scripts/rules/sim.gd` |
 | Specials | `scripts/rules/ult.gd` (rules), `scripts/stage/cutin.gd` (close-up) |
 | Small foes, their waves, and the guests in Serving | `scripts/rules/horde.gd` |
+| The eight boss rage moves: rules and pictures | `scripts/rules/fury.gd`, `scripts/stage/fury_art.gd` |
 | How the CPU plays | `scripts/rules/brain.gd` |
 | How Endless Feast gets harder | `scripts/rules/feast.gd` |
 | Feats | `scripts/rules/feats.gd` (list), `scripts/pages/wall.gd` (page) |
@@ -78,6 +79,7 @@ pip install skia-python numpy Pillow
 | `tables.py` | The eight tables, their cloths, the turntable, the belt | `top*`, `cloth*`, `disc`, `belt` |
 | `bits.py` | Dishes, the crowd, lanterns, posts, the flames of a ready special | `bits` |
 | `things.py` | Mobs, hats, ingredients, icons | `things` |
+| `fury.py` | What the raging bosses bring: tentacles, sticky rice, durian spikes, noodles | `fury` |
 | `logo.py` | The big words of the title | `logo` |
 | `cover.py` | App icon, share image | `assets/icon`, `docs/images` |
 
@@ -87,7 +89,7 @@ Run them inside `tools/art/`. After changing a mob, for example:
 python3 things.py ../../assets/art
 ```
 
-Where each thing sits on its sheet is written to `scripts/base/bits_map.gd` for you; don't edit that by hand. `stalls.py`, `bits.py`, `things.py` and `logo.py` all update that record, so run them one after another. A new sheet needs an `.import` file next to it saying `importer="keep"`, like its neighbours, or it will be missing from the build.
+Where each thing sits on its sheet is written to `scripts/base/bits_map.gd` for you; don't edit that by hand. `stalls.py`, `bits.py`, `things.py`, `fury.py` and `logo.py` all update that record, so run them one after another. A new sheet needs an `.import` file next to it saying `importer="keep"`, like its neighbours, or it will be missing from the build.
 
 ## Building
 

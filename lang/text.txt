@@ -286,6 +286,14 @@ tip.serve|把面团吐进盘子里，装满就上菜|Spit dough onto a plate til
 tip.ball|用炮顶，用身子撞，把丸子送进他的碗|Shoot or shove the meatball into their bowl
 tip.dish|地上的小碟，踩上去有好处|Step on a little dish for a boost
 tip.split|裂开了！把小的也撑爆|It split! Burst the little ones too
+tip.fury_guard|小汤圆替他挡炮，先把它们撑爆|They block your shots. Burst them first
+tip.fury_tilt|桌子往他那边歪了，快往反方向跑|The table tips toward them. Run the other way!
+tip.fury_legs|脚下亮红圈，赶紧挪开|Red circle under you? Move!
+tip.fury_goo|踩上去就走不快，绕着走|Sticky! It slows you down, so go around
+tip.fury_dash|看到红道往旁边闪，他撞了墙会晕|Step out of the red lane. Hitting a wall dazes them
+tip.fury_shed|别踩刺，开炮能把刺顶回他身上|Don't touch the spikes. Shoot them back
+tip.fury_twins|头上冒青筋的那个才是真的|The real one has the angry red mark
+tip.fury_noodle|面条扫过来了，从缺口钻过去|Here come the noodles. Slip through the gap
 tip.revive|他还有一条命，更凶了|They've got one more life, and now they're angry
 tip.touch|手指按住拖着走，松手就打|Hold and drag to move, let go to fire
 tip.touch2|左手拖着走，右手按住再松开就打|Left hand drags to move. Right hand holds, then lets go to fire
@@ -324,6 +332,17 @@ say.served|菜上齐了！|All served!
 say.win|赢了！|You win!
 say.gone|气走三位了|Lost 3 guests
 say.lose|输了|You lose
+fury.guard|小汤圆护驾！|Guards!
+fury.tilt|桌子歪啦！|Table's tipping!
+fury.legs|桌底伸腿！|Legs from below!
+fury.goo|糯米黏脚！|Sticky rice!
+fury.dash|横冲直撞！|Bull rush!
+fury.shed|满地榴莲刺！|Durian spikes!
+fury.twins|三个影子！|Three shadows!
+fury.noodle|长寿面来啦！|Longevity noodles!
+say.dizzy|撞晕了！|Dazed!
+say.prick|扎到自己了！|Own spikes!
+say.fake|假的！|Fake!
 say.rage|发飙了！|Furious!
 say.hold|憋住！快吐！|Too full! Fire!
 say.bulge|撑不住了！|Can't hold it!

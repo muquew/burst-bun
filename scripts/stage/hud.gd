@@ -16,6 +16,14 @@ const TIPS := {
 	dish = 4,
 	split = 4,
 	revive = 4,
+	fury_guard = 5,
+	fury_tilt = 5,
+	fury_legs = 5,
+	fury_goo = 5,
+	fury_dash = 5,
+	fury_shed = 5,
+	fury_twins = 5,
+	fury_noodle = 5,
 }  # 哪些提示、各亮几秒，说什么在 lang/text.txt 的 tip.
 
 var stage: Stage

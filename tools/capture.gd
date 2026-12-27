@@ -295,6 +295,28 @@ func go() -> void:
 			await until(func(): return m.screen == "result", 60 * 120)
 			await wait(1.5)
 			await snap(tag + "_end")
+		"fury":  # fury 目录 尺寸 第几摊：掌柜发飙，隔一会儿拍一张
+			var n := int(a[3])
+			upto.call(n, 3)
+			m.at = Vector2i(n, 3)
+			save.d.who = mini(n, 6)
+			m._go_solo()
+			await play.call(0.45)
+			await wait(1.2)
+			var s: Sim = m.stage.sim
+			s.fury_t = 0.0
+			s.blobs[1].heat = 0.0
+			await until(func(): return s.raged, 600)
+			await wait(1.0)
+			for k in 6:
+				await wait(0.55)
+				await snap(tag + "_%d_%d" % [n, k])
+			s.blobs[1].lives = 1
+			s.split = 0
+			s.blobs[1].m = 9999.0
+			await until(func(): return m.stage.state == "ko", 900)
+			await wait(0.4)
+			await snap(tag + "_%d_ko" % n)
 		"ult":  # ult 目录 尺寸 谁
 			var w := int(a[3])
 			m.mode = "duo"

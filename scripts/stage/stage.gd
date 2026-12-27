@@ -58,6 +58,12 @@ var actors := Node2D.new()
 var cam := 0.0  # 两人贴近时镜头跟上去
 var mid := Vector2.ZERO
 var pegs := Node2D.new()  # 木桩不动，只画一次
+# 掌柜发飙带出来的，见 fury_art.gd：贴着桌面的、人脚边的、比人高的
+var rug := Node2D.new()
+var trap := Node2D.new()
+var tall := Node2D.new()
+var fakes := {}  # 影子掌柜的分身：小怪的 uid -> BlobView
+var lean := Vector2.ZERO  # 桌子歪了多少
 var pops := Node2D.new()  # 漫画里“砰”的尖角
 var high := Node2D.new()  # 体重圈、天上掉的面团、粒子
 var fx := Fx.new()
@@ -113,7 +119,7 @@ func _ready() -> void:
 	floor_v.set("disable_3d", true)
 	floor_n.texture = floor_v.get_texture()
 	floor_n.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	for n in [disc, halo, guests, pegs, crowd, crowd.props]:
+	for n in [disc, halo, guests, pegs, rug, trap, tall, crowd, crowd.props]:
 		Bits.use(n)
 	disc.scale = Vector2.ONE / 1.1
 	halo.draw.connect(_halo)
@@ -157,8 +163,18 @@ func _ready() -> void:
 	fx.canvas = high
 	for n in [floor_n, disc, spots[0], spots[1], decal, crowd]:
 		world.add_child(n)
-	for n in [halo, bed_low, low, bed_high, gang, guests, actors, pegs, pops, high, fx]:
+	for n in [
+		rug, halo, bed_low, low, bed_high, trap, gang, guests, actors, pegs, tall, pops, high, fx
+	]:
 		world.add_child(n)
+	rug.draw.connect(func(): FuryArt.rug(rug, sim, time))
+	trap.draw.connect(func(): FuryArt.trap(trap, sim))
+	tall.draw.connect(
+		func():
+			FuryArt.tall(tall, sim, time)
+			if views.size() > 1:
+				FuryArt.mood(tall, sim, views[1], time)
+	)
 	decal_n.draw.connect(
 		func(): fx.draw_splats(decal_n, decal_v.size.x / sim.size.x if sim else 1.0)
 	)
@@ -206,6 +222,11 @@ func start(c: Dictionary) -> void:
 	for v in views:
 		v.queue_free()
 	views.clear()
+	fakes.clear()
+	lean = Vector2.ZERO
+	for n in [rug, trap, tall]:
+		n.visible = sim.raging
+		n.queue_redraw()
 	var looks: Array = c.get("looks", [])
 	for i in mini(looks.size(), sim.blobs.size()):
 		if looks[i]:
@@ -412,6 +433,12 @@ func _process(dt: float) -> void:
 			)
 			* world.transform
 		)
+	if sim.raging:  # 肉包一发飙，整张桌子都歪过去
+		lean = lean.lerp(sim.tilt * (1.0 if Save.d.shake else 0.3), 1 - exp(-7 * real))
+		if lean.length_squared() > 0.0001:
+			var h := vp * 0.5
+			var g := Transform2D(lean.x * 0.036, h) * Transform2D(0, -h)
+			world.transform = Transform2D(0, lean * Vector2(10, 26)) * g * world.transform
 	_floor(vp, tr)
 	if disc.visible:
 		disc.rotation = sim.spin
@@ -423,6 +450,8 @@ func _process(dt: float) -> void:
 	_settle()
 	low.queue_redraw()
 	halo.queue_redraw()
+	if sim.raging:
+		_fury(dt)
 	if popping or fx.pops.size():
 		popping = fx.pops.size() > 0
 		pops.queue_redraw()
@@ -1098,12 +1127,18 @@ func _events() -> void:
 				zoom = 0.1
 				focus = e.pos
 				ts = 0.4
-				fx.say(e.pos - Vector2(0, 130), Lang.t("say.rage"), Color("ff5a3d"), 96, 1.4)
+				fx.say(e.pos - Vector2(0, 130), Lang.t("say.rage"), Color("ff5a3d"), 96, 1.1)
 				fx.ring(e.pos, 60, 700, Color("ff9db0"), 0.7, 36)
 				_snd("stomp")
 				_snd("over", 0.7)
 				views[1].kick(Vector2.DOWN, 6)
 				crowd.cheer(1)
+				if e.id == "shed":
+					views[1].bald()
+			"fury":
+				_cast(e)
+			"mark", "leg", "splat", "dash", "crash", "chomp", "stick", "prick", "poof":
+				_fury_fx(e)
 			"eat":
 				stats.eat[e.b] += 1
 				if e.b == 0 and e.m > 1:
@@ -1223,6 +1258,120 @@ func _events() -> void:
 	sim.events.clear()
 
 
+# 掌柜出招：喊一声招名，头一回再告诉你怎么躲
+func _cast(e: Dictionary) -> void:
+	var b := sim.blobs[1]
+	fx.say(e.pos - Vector2(0, b.r() + 90), Lang.t("fury." + e.id), Color("ff8a6a"), 74, 1.3)
+	hint.emit("fury_" + e.id)
+	_snd("angry", 0.8)
+	views[1].kick(Vector2.UP, 4)
+	shake = maxf(shake, 9)
+	match e.id:
+		"shed":
+			_snd("shell", 0.7)
+			fx.burst_dots(e.pos, Vector2.UP, 18, 620, Color("c3d163"), 3, 9, 0.5)
+		"tilt":
+			_snd("stomp", 0.8)
+		"noodle":
+			_snd("vent", 0.7)
+
+
+func _fury_fx(e: Dictionary) -> void:
+	match e.k:
+		"mark":
+			_snd("tick", 0.7, -4)
+		"leg":
+			_snd("boing", 0.62)
+			_snd("wall", 0.6)
+			shake = maxf(shake, 9)
+			fx.burst_dots(e.pos, Vector2.UP, 12, 520, Color("c98a4a"), 3, 8, 0.45)
+			fx.ring(e.pos, 20, 130, Color(1, 0.9, 0.75, 0.9), 0.3, 12)
+		"splat":
+			_snd("land", 0.7)
+			fx.burst_dots(e.pos, Vector2.UP, 12, 420, Color("a6d070"), 3, 9, 0.45)
+		"dash":
+			_snd("rocket", 1.2)
+			views[1].kick(e.dir, 6)
+			shake = maxf(shake, 8)
+		"crash":
+			_snd("stomp", 1.1)
+			_snd("knock", 0.7)
+			shake = 26
+			views[1].kick(sim.dash.get("dir", Vector2.RIGHT), 8)
+			fx.pow_at(e.pos, 130, true)
+			fx.burst_dots(
+				e.pos, -sim.dash.get("dir", Vector2.RIGHT), 16, 560, Color("ffe0a8"), 1, 9
+			)
+			fx.say(e.pos, Lang.t("say.dizzy"), Color("9be37a"), 54, 1.0)
+			crowd.cheer(0.8)
+		"chomp":
+			_snd("bite", 0.8)
+			views[1].gulp = 1
+			fx.say(e.pos, Lang.t("say.bite"), Color("ff8a6a"), 54)
+			shake = maxf(shake, 14)
+		"stick":
+			_snd("wall", 1.3, -6)
+			fx.burst_dots(e.pos, Vector2.UP, 5, 240, Color("c3d163"), 2, 5, 0.3)
+		"prick":
+			_snd("shell", 1.2)
+			fx.pow_at(e.pos, 60, false)
+			if e.b == 1:
+				crowd.cheer(0.7)
+				fx.say(e.pos - Vector2(0, 90), Lang.t("say.prick"), Color("9be37a"), 50, 0.9)
+		"poof":
+			_snd("vent", 1.5, -4)
+			if e.has("fake"):
+				fx.say(e.pos - Vector2(0, 60), Lang.t("say.fake"), Color("c9a8ff"), 50, 0.9)
+			for i in 12:
+				var way := Vector2.from_angle(TAU * i / 12 + randf())
+				var c := Color(0.42, 0.28, 0.58, 0.75)
+				fx.p(e.pos + way * 26, way * randf_range(80, 300), randf_range(24, 44), c, 0.6, 2)
+
+
+# 发飙的几层，还有影子掌柜的分身
+func _fury(dt: float) -> void:
+	for n in [rug, trap, tall]:
+		n.queue_redraw()
+	if Fury.rushing(sim, sim.blobs[1]):
+		var b := sim.blobs[1]
+		var at := b.pos - sim.dash.dir * b.r() * 0.8 as Vector2
+		var side: Vector2 = sim.dash.dir.orthogonal() * randf_range(-1, 1)
+		fx.p(
+			at + side * b.r() * 0.6,
+			side * 120,
+			randf_range(14, 26),
+			Color(1, 0.95, 0.85, 0.6),
+			0.4,
+			2
+		)
+	if fakes.is_empty() and sim.fury != "twins":
+		return
+	var b := sim.blobs[1]
+	var live := {}
+	for q in sim.mobs:
+		if q.kind != "ying" or q.dead:
+			continue
+		live[q.uid] = true
+		if not fakes.has(q.uid):
+			var w := BlobView.new().init(b.ch)
+			w.rd = 20
+			w.hat = views[1].hat
+			actors.add_child(w)
+			fakes[q.uid] = w
+		var v: BlobView = fakes[q.uid]
+		v.position = q.pos
+		v.aim = v.aim.slerp(q.aim, 1 - exp(-12 * dt)) if v.aim.dot(q.aim) > -0.99 else q.aim
+		v.vel = q.vel
+		v.fat = b.fat
+		v.charge = q.charge
+		v.hot = views[1].hot
+		v.animate(dt, b.r())
+	for id in fakes.keys():
+		if not live.has(id):
+			fakes[id].queue_free()
+			fakes.erase(id)
+
+
 # 小怪这一层：全是贴图，一次画完
 func _gang() -> void:
 	if sim == null:
@@ -1241,7 +1390,7 @@ func _gang() -> void:
 				(38 + 3 * sin(time * 6)) * 1.03
 			)
 	for q in sim.mobs:
-		if q.kind != "ke":
+		if q.kind != "ke" and q.kind != "ying":
 			Art.mob(n, q, time)
 	if sim.ball:
 		var b := sim.ball
@@ -1290,6 +1439,9 @@ func _halo() -> void:
 			continue
 		var k := views[b.id].rd * (1.12 + 0.05 * sin(time * 8)) / 99
 		Bits.spin(halo, "aura%d" % (int(time * 9) % 3), b.pos, time * 0.7, k)
+		if b.id == 1:  # 分身也得有，不然一眼就看穿了
+			for v in fakes.values():
+				Bits.spin(halo, "aura%d" % (int(time * 9) % 3), v.position, time * 0.7, k)
 
 
 # 果冻墩子，还有坐在桌边外面等的客人，急了就抖
@@ -1340,7 +1492,11 @@ func _low() -> void:
 				Ink.SOFT,
 				Color(1, 0.52, 0.14, 0.55 + 0.45 * sin(time * 7))
 			)
+	if sim.raging:
+		FuryArt.mark(n, sim, time)
 	for z in sim.zones:  # 臭气
+		if z.has("goo"):
+			continue
 		var a := clampf(z.t * 1.5, 0, 1) * clampf((5.0 - z.t) * 3, 0, 1)
 		Ink.dot(n, z.pos, z.r, Color(0.62, 0.72, 0.15, 0.22 * a))
 		Ink.ring(n, z.pos, z.r, 7, Color(0.45, 0.55, 0.08, 0.55 * a))
@@ -1521,7 +1677,7 @@ func _pegs() -> void:
 		for i in 2:
 			Bits.put(pegs, "goal%d" % i, sim.gate(-34 if i == 0 else 1634, 450))
 	for p in sim.posts:
-		if p.k <= 1:  # 木桩
+		if p.k <= 1 and not p.has("leg"):  # 木桩
 			Bits.put(pegs, "post", p.pos, p.r / 60)
 
 
@@ -1631,6 +1787,18 @@ func _high() -> void:
 				9,
 				Color("ffe9b8").lerp(Color("ff3a22"), smoothstep(0.5, 0.95, f))
 			)
+			if i == 1:
+				for w in fakes.values():
+					Ink.arc(n, w.position, r, PI * 0.8, PI * 2.2, 9, Color(0, 0, 0, 0.28))
+					Ink.arc(
+						n,
+						w.position,
+						r,
+						PI * 0.8,
+						PI * 0.8 + PI * 1.4 * f,
+						9,
+						Color("ffe9b8").lerp(Color("ff3a22"), smoothstep(0.5, 0.95, f))
+					)
 		if b.charge > 0:
 			Ink.arc(
 				n,

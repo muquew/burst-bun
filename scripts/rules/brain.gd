@@ -226,6 +226,8 @@ func _steer(s: Sim, b: Sim.Blob, f: Sim.Blob, to: Vector2, dist: float) -> Vecto
 				v += q.normalized() * (1.5 if l < 240 else 0.8)
 			elif b.fat > 0.3 and l < 90:
 				v -= q.normalized() * (1.0 - l / 90.0) * 2.0 * skill * b.fat
+	if s.raged and me == 0:
+		v += Fury.dodge(s, b, skill)
 	for p in s.posts:
 		var q: Vector2 = b.pos - p.pos
 		var l: float = q.length() - p.r - b.r()

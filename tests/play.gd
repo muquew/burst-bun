@@ -1,7 +1,7 @@
 extends SceneTree
 # 让电脑把整个游戏真玩一遍，不画面，尽快跑。一次跑全部：tests/run.sh
 #   godot --headless --fixed-fps 60 --path . -s tests/play.gd -- <场景> [参数]
-# 场景：learn 教学  nav 方向键走遍菜单  save 存档  feats 成就  abuse 乱点乱转  text 两种语言每页都摆得下
+# 场景：fury 八个掌柜发飙  learn 教学  nav 方向键走遍菜单  save 存档  feats 成就  abuse 乱点乱转  text 两种语言每页都摆得下
 #       street 水平 从 到 [hot] 夜市  run 水平 次数 [种子 最多几桌] 流水席  combo 角色 双人组合  spar 次数 切磋打电脑
 # 每条结果“过”或“没过”开头；有一条没过，退出码就是 1
 var m: Node
@@ -961,6 +961,53 @@ func go() -> void:
 					)
 			m._home()
 			print("回到切磋页：", m.screen == "versus")
+		"fury":  # 八个掌柜挨个发飙：招出得来，中途转屏不乱，爆了以后收拾干净
+			var ok := []
+			for i in 28:
+				save.d.map["%d-%d" % [i / 4, i % 4]] = 1
+			for k in 8:
+				m.at = Vector2i(k, 3)
+				m._go_solo()
+				m.skip = true
+				await until(func(): return m.stage.state == "fight", 600)
+				var s: Sim = m.stage.sim
+				m.stage.brains[0] = Brain.new(0, 0.5)
+				var seen := {}
+				var watch := func(e: Dictionary): seen[e.k] = seen.get(e.k, 0) + 1
+				m.stage.event.connect(watch)
+				for b in s.blobs:  # 看招的时候谁都别爆
+					b.limit = 9999.0
+				s.fury_t = 0.0
+				var cast := await until(func(): return seen.has("fury"), 900)
+				await create_timer(0.5).timeout
+				m.stage.turn()
+				await create_timer(1.5).timeout
+				m.stage.turn()
+				s.fury_t = minf(s.fury_t, 0.1)  # 接着来第二回
+				cast = cast and await until(func(): return seen.fury > 1, 900)
+				await create_timer(1.0).timeout
+				var inside := s.blobs.all(
+					func(b): return Rect2(Vector2.ZERO, s.size).grow(9).has_point(b.pos)
+				)
+				ok.append(["%s 发飙了两回，人都还在桌上" % s.fury, cast and inside])
+				s.blobs[0].m = 60.0
+				s.blobs[1].air = 0.0
+				s.blobs[1].lives = 2  # 让他接着打，好看看收拾干净没有
+				s.blobs[1].m = 99999.0
+				seen.clear()
+				var gone := func() -> bool:
+					return seen.has("revive") or seen.has("split") or seen.has("burst")
+				await until(gone, 900)
+				await process_frame
+				var left := s.props.size() + s.zones.filter(func(z): return z.has("goo")).size()
+				left += s.posts.filter(func(p): return p.has("leg")).size()
+				left += s.mobs.filter(func(q): return q.kind == "ying" and not q.dead).size()
+				ok.append(["%s 爆了以后没留东西" % s.fury, left == 0 and s.tilt == Vector2.ZERO])
+				m.stage.event.disconnect(watch)
+				m.stage.state = "off"
+				m.market()
+			for r in ok:
+				print("过   " if r[1] else "没过 ", r[0])
 		"abuse":  # 各种不按套路：亮相里转屏、退出、暂停、连点
 			var ok := []
 			m.at = Vector2i.ZERO

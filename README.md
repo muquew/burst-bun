@@ -56,7 +56,7 @@ Menus work with a keyboard or a gamepad too.
 
 | Mode | |
 |---|---|
-| Night Market | Eight stalls, 32 stages, a story with an ending, and friends who join along the way. Five kinds of stage: Duel, Swarm, Serving, Meatball and Boss. Finish it and you can walk the street again, Extra Spicy, for another ending |
+| Night Market | Eight stalls, 32 stages, a story with an ending, and friends who join along the way. Five kinds of stage: Duel, Swarm, Serving, Meatball and Boss. Each of the eight bosses has its own rage move. Finish it and you can walk the street again, Extra Spicy, for another ending |
 | Endless Feast | Win a table and pick a topping. Lose one and they eat a topping. How many tables can you clear? |
 | Daily Feast | One feast a day with the same snack, the same rivals and the same luck for everyone. Copy your result and compare |
 | Versus | Duel, Meatball or Co-op, for two on one screen or one keyboard, or with a CPU on Easy, Medium or Hard |

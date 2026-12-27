@@ -41,6 +41,7 @@ var hat := ""  # 戴着什么行头
 var gape := 0.0  # 张大嘴等着接
 var hot := false  # 火候到了
 var full := false  # 嘴里含着刚接住的
+var bare := false  # 壳没了，见 bald
 var rest := false  # 这一帧不用重画，见 Stage.spare
 
 
@@ -61,6 +62,12 @@ func init(c: Dictionary) -> BlobView:
 	cap.draw.connect(_cap)
 	face.draw.connect(_face)
 	return self
+
+
+# 榴莲酥把壳甩了，光溜溜的
+func bald() -> void:
+	bare = true
+	mat.set_shader_parameter("pat", 0)
 
 
 # 没收服的、影子里的，整个压暗
@@ -150,7 +157,7 @@ func _feet() -> void:
 # 头上长的和戴的，都是现成的图
 func _cap() -> void:
 	var sw := sin(time * 2.4)
-	if Art.HEADS.has(ch.id):
+	if Art.HEADS.has(ch.id) and not bare:
 		Art.hat(cap, ch.id, rd, sw * 0.03 if ch.id == "takoyaki" else 0.0)
 	if hat != "":
 		Art.hat(

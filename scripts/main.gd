@@ -1262,6 +1262,7 @@ func _go_solo() -> void:
 	if ease_off and o.boss:
 		o.limit -= 5.0 * ease_off
 		o.rush *= 1 - 0.1 * ease_off
+		o.fury_k = 1 + 0.1 * ease_off
 		if o.has("helper"):
 			o.helper.every *= 1 + 0.12 * ease_off
 	_match(
