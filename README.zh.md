@@ -8,7 +8,7 @@
 
 两个点心对打：每一炮都是从自己身上吐出去的肉，打中了，对面就更大，也更难惹。用 [Godot](https://godotengine.org) 做的。
 
-**[点开就玩](https://muquew.github.io/burst-bun/)**：手机电脑都行，中文英文都有。第一次要下载不到 10 MB，之后断网也能玩。
+**[点开就玩](https://muquew.github.io/burst-bun/)**：手机电脑都行，中文英文都有。第一次下大约 9 MB 就能开玩，剩下的 4 MB 边玩边下，下完断网也能玩。
 
 | | |
 |---|---|
