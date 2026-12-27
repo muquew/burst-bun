@@ -138,8 +138,8 @@
 
 - 第一版：和电脑打、和朋友打，八个角色，八个场地，网页、Windows 和安卓都能玩。
 
-[未发布]: https://github.com/muquew/burst-bun/compare/ef66d38...main
-[1.3.0]: https://github.com/muquew/burst-bun/compare/79237bb...ef66d38
+[未发布]: https://github.com/muquew/burst-bun/compare/11d3232...main
+[1.3.0]: https://github.com/muquew/burst-bun/compare/79237bb...11d3232
 [1.2.1]: https://github.com/muquew/burst-bun/compare/becaedf...79237bb
 [1.2.0]: https://github.com/muquew/burst-bun/compare/70f6337...becaedf
 [1.1.0]: https://github.com/muquew/burst-bun/compare/af65b25...70f6337
