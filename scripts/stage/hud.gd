@@ -281,9 +281,7 @@ func _paint() -> void:
 		var rev: bool = q[i][2]
 		var s := -1.0 if rev else 1.0
 		paint.draw_set_transform_matrix(q[i][3])
-		var plate := StyleBoxFlat.new()
-		plate.bg_color = Color(0.16, 0.05, 0.04, 0.62)
-		plate.set_corner_radius_all(22)
+		var plate := UI.plate()
 		var box := Rect2(
 			o.x - 18 if not rev else o.x - w - 18, o.y - 14, w + 36, 130.0 if w > 420 else 170.0
 		)
@@ -299,10 +297,7 @@ func _paint() -> void:
 		elif need > 0:
 			for k in need:
 				var p := Vector2(nx + s * k * 38, o.y + 20)
-				paint.draw_circle(p, 16, UI.INK, true, -1, true)
-				paint.draw_circle(
-					p, 11, UI.YOLK if k < wins[i] else Color("6b3a2c"), true, -1, true
-				)
+				Bits.put(paint, "things_pip%d" % int(k < wins[i]), p, 0.34)
 	paint.draw_set_transform(Vector2.ZERO)
 	var g := _goal()
 	if not g.is_empty():  # 右上角：这一场的进度。一起扛时放中间
@@ -313,9 +308,7 @@ func _paint() -> void:
 		)
 		var x := v.x - 26 - w if not mid else v.x / 2 - w / 2
 		var y := 6.0 if not mid else 124.0 if not port else v.y / 2 - 40
-		var plate := StyleBoxFlat.new()
-		plate.bg_color = Color(0.16, 0.05, 0.04, 0.62)
-		plate.set_corner_radius_all(22)
+		var plate := UI.plate()
 		if mid and port:
 			paint.draw_style_box(plate, Rect2(10, v.y / 2 - 28, 150, 56))
 			_use(Rect2(10, v.y / 2 - 28, 150, 56))
@@ -361,26 +354,11 @@ func _paint() -> void:
 		# 做到几次了
 		for k in task.need:
 			var p := Vector2(v.x / 2 + w / 2 - 46 - (task.need - 1 - k) * 44, y - 16)
-			paint.draw_circle(p, 17, UI.INK, true, -1, true)
-			paint.draw_circle(p, 12, UI.YOLK if k < task.n else Color("cdbb9f"), true, -1, true)
+			Bits.put(paint, "things_pip%d" % (1 if k < task.n else 2), p, 0.36)
 
 
 func _heart(n: CanvasItem, p: Vector2, r: float, on: bool) -> void:
-	for q in [[r + 5, UI.INK], [r, UI.RED if on else Color("6b3a2c")]]:
-		var z: float = q[0]
-		var c: Color = q[1]
-		for s in [-1, 1]:
-			n.draw_circle(p + Vector2(s * r * 0.48, -r * 0.25), z * 0.56, c, true, -1, true)
-		n.draw_colored_polygon(
-			PackedVector2Array(
-				[
-					p + Vector2(-z * 0.95, -r * 0.02),
-					p + Vector2(z * 0.95, -r * 0.02),
-					p + Vector2(0, z)
-				]
-			),
-			c
-		)
+	Bits.put(n, "things_heart%d" % int(on), p, (r + 6) / 48)
 
 
 # 手该按在哪：位置、写什么、是不是朝着对面那位
@@ -555,9 +533,7 @@ func _nums() -> void:
 	if clock > 0:  # 暂停键底下的表：要几秒内赢下的关才有
 		var t := mini(ceili(stage.stats.t), 999)
 		var late := t > clock
-		var plate := StyleBoxFlat.new()
-		plate.bg_color = Color(0.16, 0.05, 0.04, 0.72)
-		plate.set_corner_radius_all(20)
+		var plate := UI.plate(20)
 		nums.draw_style_box(plate, Rect2(size.x / 2 - 74, 116, 148, 44))
 		UI.text(
 			nums,

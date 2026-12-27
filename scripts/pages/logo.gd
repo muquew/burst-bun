@@ -84,17 +84,10 @@ func _process(dt: float) -> void:
 	crumbs.queue_redraw()
 
 
-func _glyph(s: String, at: Vector2, sc: Vector2, rot: float, c: Color) -> void:
-	var f := UI.font
-	var z := int(sz)
-	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x
-	var p := Vector2(-w * 0.5, sz * 0.36)
-	draw_set_transform(at + Vector2(0, sz * 0.05), rot, sc)
-	draw_string_outline(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, int(sz * 0.2), UI.INK)
+# 字是画好的图（tools/art/logo.py）
+func _glyph(name: String, at: Vector2, sc: Vector2, rot: float, c: Color) -> void:
 	draw_set_transform(at, rot, sc)
-	draw_string_outline(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, int(sz * 0.2), UI.INK)
-	draw_string_outline(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, int(sz * 0.055), Color.WHITE)
-	draw_string(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, c)
+	Bits.put(self, name, Vector2.ZERO, sz / 260, c)
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -111,11 +104,18 @@ func _draw() -> void:
 	var x := -(wa + wb) * u * 0.5
 	hot_at = Vector2(x + (wa + wb * 0.5) * u + gap, 0)
 	hot_r = Vector2(wb * u, sz * u) * 0.5
+	var id := "logo_" + Lang.codes[Lang.now]
 	_glyph(
-		a,
+		id + "0",
 		Vector2(x + wa * u * 0.5 - gap, 0),
 		Vector2(1 + sin(t * 2) * 0.025, 1 - sin(t * 2) * 0.025) * u,
 		-0.05,
-		UI.PAPER
+		Color.WHITE
 	)
-	_glyph(b, hot_at + j, Vector2(k, k) * u, 0.05 + j.x * 0.004, UI.YOLK.lerp(Color("ff3f22"), hot))
+	_glyph(
+		id + "1",
+		hot_at + j,
+		Vector2(k, k) * u,
+		0.05 + j.x * 0.004,
+		Color.WHITE.lerp(Color(1, 0.42, 0.55), hot)
+	)

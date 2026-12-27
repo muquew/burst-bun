@@ -15,7 +15,6 @@ const OPT := {
 }  # o 原样交给 sim.gd 的 _rules()
 # 帧率档位：0 是跟着屏幕走。选得比屏幕还高，就等于跟着屏幕走
 const CAPS := [0, 30, 60, 90, 120, 144]
-const ICONS := ["duel", "wave", "serve", "ball", "boss"]
 const DUO := ["duel", "ball", "coop"]
 
 var stage := Stage.new()
@@ -85,7 +84,7 @@ func _ready() -> void:
 		RenderingServer.viewport_set_render_direct_to_screen(
 			get_viewport().get_viewport_rid(), true
 		)
-	Ink.setup(self)
+	Ink.setup()
 	Ink.use(steam)
 	UI.speak(Save.d.lang)
 	_title_bar.call_deferred()
@@ -546,7 +545,6 @@ func speak(code: String) -> void:
 	Save.put()
 	UI.speak(code)
 	_title_bar()
-	street.shown = -1
 	street.refresh()
 
 
@@ -579,7 +577,12 @@ func title(keep := false) -> void:
 			stage._buzz(120, 0.8)
 			gifts()
 	)
-	var s := UI.label(Lang.t("title.sub"), 44 if not port() else 42)
+	var s := UI.label(Lang.t("title.sub"), 40)
+	var wood := UI.plate(20)  # 底下是摊子，衬块木牌才看得清
+	wood.set_content_margin_all(9)
+	wood.content_margin_left = 26
+	wood.content_margin_right = 26
+	s.add_theme_stylebox_override("normal", wood)
 	var a := UI.btn(Lang.t("title.market"), 68, UI.YOLK, func(): _first(market))
 	var c := UI.btn(Lang.t("title.feast"), 60, UI.LEAF, func(): _first(pages.feast))
 	var b := UI.btn(Lang.t("title.versus"), 60, UI.RED, func(): versus())
@@ -592,8 +595,7 @@ func title(keep := false) -> void:
 	cup.draw.connect(
 		func():
 			if Save.due().size():
-				cup.draw_circle(Vector2(84, 10), 19, UI.INK, true, -1, true)
-				cup.draw_circle(Vector2(84, 10), 15, UI.RED, true, -1, true)
+				Bits.put(cup, "things_pip3", Vector2(84, 10), 0.4)
 	)
 	var side := [UI.icon("gear", 92, pages.options), cup]
 	if _can_full():
@@ -602,7 +604,7 @@ func title(keep := false) -> void:
 	if port():
 		side.append(info)
 		l.position = Vector2(view.x / 2, view.y * 0.15)
-		put(s, Vector2(view.x / 2, view.y * 0.15 + 205))
+		put(s, Vector2(view.x / 2, view.y * 0.15 + 212), root, view.x - 100)
 		put(a, Vector2(view.x / 2, view.y - 440))
 		put(c, Vector2(view.x / 2 - 210, view.y - 280))
 		put(b, Vector2(view.x / 2 + 210, view.y - 280))
@@ -621,7 +623,7 @@ func title(keep := false) -> void:
 			)
 	else:
 		l.position = Vector2(view.x / 2, view.y * 0.22)
-		put(s, Vector2(view.x / 2, view.y * 0.22 + 200))
+		put(s, Vector2(view.x / 2, view.y * 0.22 + 206))
 		var x := view.x / 2 - 480.0
 		for q in [a, c, b, d]:
 			put(q, Vector2(x, view.y - 112))
@@ -718,34 +720,21 @@ func _leave_lesson() -> void:
 # ---------------- 夜市：八个摊，一摊四关 ----------------
 func _basket(c: Control, r: float, on: bool, mark: bool) -> void:
 	var o := Vector2(c.size.x / 2, r + 14)
-	if mark:
-		c.draw_circle(o, r + 14, UI.YOLK, true, -1, true)
-	c.draw_circle(o + Vector2(0, 8), r + 5, UI.INK, true, -1, true)
-	c.draw_circle(o, r, Color("d9a55c") if on else Color("7d5a43"), true, -1, true)
-	c.draw_circle(o, r * 0.86, UI.INK, true, -1, true)
-	c.draw_circle(o, r * 0.83, Color("f7e2b2") if on else Color("5a3a2c"), true, -1, true)
-	for i in 9:
-		var x := (i - 4) * r * 0.19
-		var h := sqrt(maxf(0, r * r * 0.66 - x * x))
-		c.draw_line(o + Vector2(x, -h), o + Vector2(x, h), Color(0, 0, 0, 0.07), 3)
+	if mark:  # 正停在这儿：外头一圈亮边
+		Bits.put(c, "things_basket1", o, (r + 15) / 104, Color(1.9, 1.35, 0.5))
+	Bits.put(c, "things_basket%d" % int(on), o, r / 104)
 
 
 # 玩法的小图标
 func art_icon(p: Control, k: String, c: Vector2, r: float, dim := false) -> void:
 	var n := Control.new()
 	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	n.material = Ink.lay
 	p.add_child(n)
 	n.position = c
 	n.draw.connect(
 		func():
-			stage.art.cell(
-				n,
-				ICONS.find(k),
-				7,
-				Vector2.ZERO,
-				r * 0.75,
-				Color.WHITE if not dim else Color(0.45, 0.38, 0.42)
+			Bits.put(
+				n, "things_node_" + k, Vector2.ZERO, r / 62, Color.WHITE if not dim else Art.DIM
 			)
 	)
 
@@ -760,10 +749,7 @@ func chip(right: Vector2, s: String, kind: String) -> float:
 	c.position = right - Vector2(w, 35)
 	c.draw.connect(
 		func():
-			var b := StyleBoxFlat.new()
-			b.bg_color = Color(0.16, 0.05, 0.04, 0.94)
-			b.set_corner_radius_all(35)
-			c.draw_style_box(b, Rect2(Vector2.ZERO, c.size))
+			c.draw_style_box(UI.plate(30), Rect2(Vector2.ZERO, c.size))
 			if kind == "star":
 				UI.star(c, Vector2(42, 34), 20, true)
 			elif kind == "chili":
@@ -833,35 +819,8 @@ func market() -> void:
 			b.draw.connect(
 				func():
 					var c := Vector2(radius + 8, radius + 8)
-					b.draw_set_transform(c + Vector2(0, 8), 0, Vector2(1, 0.8))
-					b.draw_circle(Vector2.ZERO, radius + 6, UI.INK, true, -1, true)
-					b.draw_set_transform(c, 0, Vector2(1, 0.8))
-					b.draw_circle(Vector2.ZERO, radius + 2, UI.INK, true, -1, true)
-					b.draw_circle(
-						Vector2.ZERO,
-						radius - 3,
-						UI.YOLK if here else Color("fffaf0") if ok else Color("6a4a48"),
-						true,
-						-1,
-						true
-					)
-					b.draw_circle(
-						Vector2.ZERO,
-						radius * 0.78,
-						(
-							(
-								Color("ffd98a")
-								if here
-								else Color("ffe3dc") if hot else Color("efe2cc")
-							)
-							if ok
-							else Color("543634")
-						),
-						true,
-						-1,
-						true
-					)
-					b.draw_set_transform(Vector2.ZERO)
+					var q := 0 if not ok else 2 if here else 3 if hot else 1
+					Bits.put(b, "things_node%d" % q, c, radius / 100)
 					if ok:
 						for j in 3:
 							UI.star(
@@ -893,9 +852,7 @@ func market() -> void:
 	chip(Vector2(x, 60), "%d/96" % Save.stars(hot), "star" if not hot else "chili")
 	put(UI.icon("book", 92, pages.book), Vector2(190, 80))
 	var bl := UI.label(Lang.t("market.book"), 28)
-	var dark := StyleBoxFlat.new()  # 底下可能正好是别家摊子的招牌
-	dark.bg_color = Color(0.16, 0.05, 0.04, 0.94)
-	dark.set_corner_radius_all(18)
+	var dark := UI.plate(18)  # 底下可能正好是别家摊子的招牌
 	dark.set_content_margin_all(4)
 	dark.content_margin_left = 14
 	dark.content_margin_right = 14

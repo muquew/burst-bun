@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- All the art is redrawn as hand-made doodles: the eight stalls and tables, the street, the snacks, mobs, hats, ingredients, buttons, title and icons. Dishes and small onlookers now sit around the table, and hits and bursts flash a comic-book star.
 - A ready special is easier to see: an orange ring spins under the bun, the flames are bigger, and on touch screens the circle under your firing thumb turns orange.
 - The tutorial is easier to follow: a hand shows how to move and fire, your sparring partner walks back after being pushed, and you swell up gradually before "about to burst" instead of all at once.
 - FPS and sharpness are separate: the picture is equally sharp at every FPS choice. If a fight drops below 45 FPS, the game suggests a lower quality once instead of lowering the sharpness by itself.

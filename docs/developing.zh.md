@@ -14,7 +14,7 @@ scripts/
   pages/             菜单、夜市街景、故事、教学
   base/              存档、声音、语言、操作
 shaders/             团子、地面和小图形的着色器
-assets/              字体、图标、音效、音乐
+assets/              字体、图标、音效、音乐，art/ 里是涂鸦图
 tools/               打包、发布、截图、查词条和文档、生成素材
 tests/               自动测试和调平衡
 engine/              瘦身过的网页版引擎，重编它的脚本，Godot 的许可
@@ -41,8 +41,9 @@ engine/              瘦身过的网页版引擎，重编它的脚本，Godot �
 | 作者页、二维码、署名 | `scripts/pages/about.gd` |
 | 教学 | `scripts/pages/lesson.gd` |
 | 音效和音乐 | `tools/make_audio.py`（要 `numpy` 和 `ffmpeg`） |
-| 图标 | `tools/icon.gd`，各个平台要的大小和留边都从这里出 |
-| 分享图、README 最上面那张图 | `tools/share.gd` |
+| 画面里的图：摊子、台面、小怪、行头、配料、图标 | `tools/art/` 里的脚本，见下面“怎么改图” |
+| 应用图标、分享图、README 最上面那张图 | `tools/art/cover.py`，各个平台要的大小和留边都从这里出 |
+| 按钮和面板的框 | `scripts/base/doodle.gd` |
 | README 里的截图 | `tools/docs_images.sh`，两种语言一起重拍 |
 | 帧率档位 | `scripts/main.gd` 的 `CAPS`、`cap_to()` 和 `pace_to()`。网页的限帧在 `tools/shell.html` 的 `burstRaf` |
 | 画质档位 | `scripts/main.gd` 的 `apply_pic()` 和 `_sharp()`。网页画多少像素在 `tools/shell.html` 的 `burstPic` |
@@ -53,11 +54,38 @@ engine/              瘦身过的网页版引擎，重编它的脚本，Godot �
 - **代码照各语言通行的写法。** GDScript 照 Godot 的[官方写法](https://docs.godotengine.org/en/stable/tutorials/scripting/gdscript/gdscript_styleguide.html)：`gdformat` 负责排版，`gdlint` 查命名、顺序和行长，两个都在 `gdtoolkit` 里。Python 用 `ruff`，命令行脚本用 `shfmt`，JavaScript 和 HTML 用 `prettier`。
 - **给玩家看的字不写在代码里。** 写进 `lang/text.txt`，代码里用 `Lang.t("键")` 取。例外只有三处，都记在 `tools/check_text.py` 里。其中 `hash(day + "撑爆")` 是今日席的随机种子，翻译了各人就不是同一席了。
 - **每帧都变的图形走 `scripts/stage/ink.gd`。** 它把几百个小图形合成一次画完。在每帧重画的地方用 `draw_circle`、`draw_arc` 或 `StyleBoxFlat`，网页和手机上会卡。
+- **不变的图画好了再贴。** 用 `scripts/base/bits.gd` 的 `Bits.put(节点, 名字, 位置, 倍数)`，同一张图连着贴只算画一次。图里不写字，字要跟着语言换；只有标题的两个大字例外，中英文各画了一份。
 - **高帧率时小动静隔帧画。** 每秒八十帧以上，表情、体重条、围观的人分两拨轮着重画，见 `stage.gd` 的 `_split`。要跟手的东西（走位、炮弹）别放进去。
 - **帧率和画质分开管。** 选帧率只限每秒画几次，不许动清晰度；清晰度只听画质那一项。对打时掉到 45 帧以下，只提醒一次，见 `main.gd` 的 `_watch`，不背着玩家改。
 - **不动的东西别每帧重画。** 躺稳的面团、体重条的底板、名字，都是变了才画一次，见 `stage.gd` 的 `_settle` 和 `hud.gd` 的 `_redo`。
 - **舞台外面要改位置，先调 `stage._back()`。** 高刷屏上，画面会在两步规则之间补位。
 - **瘦身引擎里没有的类不能用。** 关掉了哪些见 `engine/profile.json`。用了的话编辑器里正常，网页版会报“找不到这个类”。
+
+## 怎么改图
+
+画面里的图都是 `tools/art/` 里的脚本画的，线会抖、颜色像马克笔涂的。画法在 `doodle.py`，改一处，全部跟着变。要先装三样东西：
+
+```bash
+pip install skia-python numpy Pillow
+```
+
+| 脚本 | 画什么 | 写到哪 |
+|---|---|---|
+| `stalls.py` | 八个摊子 | `stall0` 到 `stall7` |
+| `street.py` | 远处的房子、石板路、月亮 | `roof_far`、`roof_near`、`pave`、`moon` |
+| `tables.py` | 八张台面、桌布、转盘、传送带 | `top*`、`cloth*`、`disc`、`belt` |
+| `bits.py` | 碗碟、围观的点心、灯笼、木桩、绝活的火 | `bits` |
+| `things.py` | 小怪、行头、配料、图标 | `things` |
+| `logo.py` | 标题的大字 | `logo` |
+| `cover.py` | 应用图标、分享图 | `assets/icon`、`docs/images` |
+
+在 `tools/art/` 里跑，比如改了小怪：
+
+```bash
+python3 things.py ../../assets/art
+```
+
+每样东西在图上的位置会自动记进 `scripts/base/bits_map.gd`，别手改。`stalls.py`、`bits.py`、`things.py`、`logo.py` 都要改这份记录，一个跑完再跑下一个。新添一张图，要照旁边的样子配一个写着 `importer="keep"` 的 `.import` 文件，不然打出来的包里没有它。
 
 ## 打包
 

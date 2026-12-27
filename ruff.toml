@@ -5,3 +5,7 @@ line-length = 100
 select = ["E", "F", "W", "I"]
 # 中文字按两格算宽，注释容易误报；代码太长 ruff format 自己会折
 ignore = ["E501"]
+
+[lint.per-file-ignores]
+# 画图的脚本里 l、r 就是左右两边
+"tools/art/*" = ["E741"]

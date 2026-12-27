@@ -19,6 +19,8 @@ const GUT := {
 	gai = Color("6f9f45"),
 	tang = Color("2b2430"),
 }  # 小怪爆出来的馅
+# 桌布一块多大，见 tools/art/tables.py
+const SIDE := [340.0, 480.0, 400.0, 330.0, 440.0, 360.0, 400.0, 360.0]
 const SHADOW := Color(0.12, 0.03, 0.02, 0.55)
 const BUFF := {chili = Color("e8291c"), fire = Color("ff9a1f"), pepper = Color("9c3527")}
 
@@ -36,14 +38,13 @@ var floor_vp := Vector2.ZERO  # 地板照什么样子画的，变了才重画
 var floor_tr := Transform2D()
 var floor_kind := -1
 var floor_up := false
-var piece := SubViewport.new()  # 转盘或履带的一块图
-var piece_c := ColorRect.new()
-var pmat := ShaderMaterial.new()
+var table := -1  # 现在读进来的是哪张台面
 var disc := Sprite2D.new()
 var spots: Array = []  # 会动的地面：水纹或两条履带
 var decal := TextureRect.new()  # 溅上去的馅，画一次就留在图上
 var decal_v := SubViewport.new()
 var decal_n := Node2D.new()
+var halo := Node2D.new()  # 绝活满了脚下那圈火
 var low := Node2D.new()  # 影子、尾巴、还在动的面团
 # 躺稳了的面团：影子在 low 底下，身子在 low 上头。哪块都没动就不重画
 var bed_low := Node2D.new()
@@ -52,11 +53,12 @@ var beds: Array[Sim.Dough] = []
 var bed_key := -1
 var loose: Array[Sim.Dough] = []  # 还在动的
 var gang := Node2D.new()  # 小怪、盘子、丸子、小碟
-var art := MobArt.new()
+var guests := Node2D.new()  # 等着上菜的客人
 var actors := Node2D.new()
 var cam := 0.0  # 两人贴近时镜头跟上去
 var mid := Vector2.ZERO
 var pegs := Node2D.new()  # 木桩不动，只画一次
+var pops := Node2D.new()  # 漫画里“砰”的尖角
 var high := Node2D.new()  # 体重圈、天上掉的面团、粒子
 var fx := Fx.new()
 var crowd := Crowd.new()
@@ -92,20 +94,16 @@ var lumps: Array[Sim.Dough] = []
 var ball_at: Sim.Ball
 var wet := false
 var busy := false
+var popping := false
 var spare := -1  # 这一帧轮到哪拨歇着：0、1，-1 就是都画，见 _split
 
 var _beat := 1.0 / 60
 
 
 func _ready() -> void:
-	for n in [bed_low, low, bed_high, high, over_fx, decal_n, pegs, crowd.under]:
+	for n in [bed_low, low, bed_high, high, over_fx, decal_n, crowd.under]:
 		Ink.use(n)
 	fmat.shader = FLOOR
-	pmat.shader = FLOOR
-	for q in [fmat, pmat]:
-		q.set_shader_parameter("noise", Ink.noise)
-	add_child(art)
-	gang.material = Ink.lay
 	gang.draw.connect(_gang)
 	add_child(world)
 	floor_c.material = fmat
@@ -115,21 +113,17 @@ func _ready() -> void:
 	floor_v.set("disable_3d", true)
 	floor_n.texture = floor_v.get_texture()
 	floor_n.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	add_child(piece)
-	piece.add_child(piece_c)
-	piece_c.material = pmat
-	piece.set("disable_3d", true)
-	piece.transparent_bg = true
-	piece.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	disc.texture = piece.get_texture()
-	disc.material = Ink.lay
+	for n in [disc, halo, guests, pegs, crowd, crowd.props]:
+		Bits.use(n)
+	disc.scale = Vector2.ONE / 1.1
+	halo.draw.connect(_halo)
+	guests.draw.connect(_guests)
 	for i in 2:
 		var c := ColorRect.new()
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		c.material = ShaderMaterial.new()
 		c.material.shader = SPOT
 		c.material.set_shader_parameter("noise", Ink.noise)
-		c.material.set_shader_parameter("tile", piece.get_texture())
 		spots.append(c)
 	add_child(decal_v)
 	decal_v.add_child(decal_n)
@@ -163,7 +157,7 @@ func _ready() -> void:
 	fx.canvas = high
 	for n in [floor_n, disc, spots[0], spots[1], decal, crowd]:
 		world.add_child(n)
-	for n in [bed_low, low, bed_high, gang, actors, pegs, high, fx]:
+	for n in [halo, bed_low, low, bed_high, gang, guests, actors, pegs, pops, high, fx]:
 		world.add_child(n)
 	decal_n.draw.connect(
 		func(): fx.draw_splats(decal_n, decal_v.size.x / sim.size.x if sim else 1.0)
@@ -180,6 +174,7 @@ func _ready() -> void:
 				_dough(bed_high, d, d.pos)
 	)
 	pegs.draw.connect(_pegs)
+	pops.draw.connect(func(): fx.draw_pops(pops))
 	high.draw.connect(_high)
 
 
@@ -427,10 +422,17 @@ func _process(dt: float) -> void:
 		_splats()
 	_settle()
 	low.queue_redraw()
+	halo.queue_redraw()
+	if popping or fx.pops.size():
+		popping = fx.pops.size() > 0
+		pops.queue_redraw()
 	high.queue_redraw()
 	if busy or sim.mobs.size() or sim.ball or sim.dishes.size():
 		busy = sim.mobs.size() > 0 or sim.ball != null or sim.dishes.size() > 0
 		gang.queue_redraw()
+		guests.queue_redraw()
+	elif sim.arena.kind == 5:
+		guests.queue_redraw()
 	if lens.size() or wet:
 		wet = lens.size() > 0
 		over_fx.queue_redraw()
@@ -510,11 +512,11 @@ func _scene() -> void:
 			if k != 4
 			else Vector2(0, 108 + 468 * i) if not p else Vector2(324 + 468 * i, 0)
 		)
-	if k == 2 or k == 4:
-		piece.size = Vector2i(560, 560) if k == 2 else Vector2i(480, 216)
-		piece_c.size = piece.size
-		pmat.set_shader_parameter("part", 1 if k == 2 else 2)
-		piece.render_target_update_mode = SubViewport.UPDATE_ONCE
+	if k == 2:
+		disc.texture = Bits.tex("disc")
+	elif k == 4:
+		for c in spots:
+			c.material.set_shader_parameter("tile", Bits.tex("belt"))
 	var s: float = [0.6, 0.75 if DisplayServer.is_touchscreen_available() else 1.0, 1.25][pic]
 	decal_v.size = Vector2i(sim.size * s)
 	decal.size = sim.size
@@ -561,7 +563,11 @@ func _floor(vp: Vector2, tr: Transform2D) -> void:
 	floor_n.position = org
 	floor_n.size = ext
 	fmat.set_shader_parameter("size", sim.size)
-	fmat.set_shader_parameter("kind", sim.arena.kind)
+	if floor_kind != table:  # 台面图大，只留眼前这一张
+		table = floor_kind
+		fmat.set_shader_parameter("table", Bits.read("top%d" % table))
+		fmat.set_shader_parameter("cloth", Bits.read("cloth%d" % table))
+		fmat.set_shader_parameter("side", SIDE[table])
 	fmat.set_shader_parameter("portrait", sim.portrait)
 	fmat.set_shader_parameter("view", Vector4(org.x, org.y, ext.x, ext.y))
 	floor_v.render_target_update_mode = SubViewport.UPDATE_ONCE
@@ -707,6 +713,8 @@ func _events() -> void:
 				)
 				fx.ring(e.pos, 10, 60 + 90 * big, Color(1, 0.95, 0.8, 0.95), 0.28, 12)
 				if e.m >= 3:
+					fx.pow_at(e.pos, 24 + 46 * big, false)
+				if e.m >= 3:
 					fx.say(
 						(
 							b.pos
@@ -849,6 +857,7 @@ func _events() -> void:
 					0.3,
 					14
 				)
+				fx.pow_at(e.pos, e.r * (2.6 if e.kind == "pao" else 2.1), false)
 				fx.burst_dots(e.pos, Vector2.UP, 12, 560 * big, c, 3, 9, 0.55)
 				for i in 6:
 					fx.p(
@@ -893,6 +902,7 @@ func _events() -> void:
 				shake = 24
 				_snd("burst", 1.5, -4)
 				fx.ring(e.pos, 30, e.r + 40, Color("ff8a3d"), 0.4, 34)
+				fx.pow_at(e.pos, e.r * 0.95, true)
 				fx.burst_dots(e.pos, Vector2.UP, 24, 760, Color("ff6a3d"), 3, 11, 0.6)
 			"clang":
 				fx.say(e.pos, Lang.t("say.clang"), Color("dfe8f0"), 40, 0.5)
@@ -1006,6 +1016,7 @@ func _events() -> void:
 					hint.emit("split")
 				var b := sim.blobs[e.b]
 				fx.pop(b)
+				fx.pow_at(b.pos, maxf(190, b.r() * 2.3), true)
 				views[e.b].visible = false
 				shake = 34
 				stop = 0.08
@@ -1166,6 +1177,7 @@ func _events() -> void:
 				crowd.cheer(1.6 if not sad else 0.5)
 				var b := sim.blobs[e.b]
 				fx.pop(b, Save.d.boom if not sad else 0)
+				fx.pow_at(b.pos, maxf(210, b.r() * 2.5), true)
 				views[e.b].visible = false
 				ko.emit()
 				if e.b == 1 and (sim.t - stats.ult_t < 2.5 or sim.t - b.stunk < 1.4):
@@ -1216,54 +1228,24 @@ func _gang() -> void:
 	if sim == null:
 		return
 	var n := gang
-	var ct := crowd.sheet.get_texture()
 	for q in sim.mobs:
 		if q.kind != "ke":
 			continue
-		# 人坐在桌边外面
-		art.cell(n, 3, 0, q.pos, q.r() * (1 + q.flash * 0.12))
-		var c := sim.size * 0.5
-		var out := (
-			Vector2(signf(q.pos.x - c.x), 0)
-			if absf(q.pos.x - c.x) / sim.size.x > absf(q.pos.y - c.y) / sim.size.y
-			else Vector2(0, signf(q.pos.y - c.y))
-		)
-		var u := 78.0
-		var hurry := q.wait < 4.0
-		var p := (
-			q.pos
-			+ out * 118
-			+ (Vector2(sin(time * 34), 0) * 4 if hurry else Vector2.ZERO)
-			- Vector2(0, absf(sin(time * 3 + q.uid)) * 6)
-		)
-		n.draw_texture_rect_region(
-			ct,
-			Rect2(p - Vector2(u, u) * 0.5 - Vector2(u, u) * 0.25, Vector2(u, u) * 1.5),
-			Rect2(
-				q.look * Crowd.CELL,
-				(Crowd.MID if not hurry else Crowd.CHEER) * Crowd.CELL,
-				Crowd.CELL,
-				Crowd.CELL
-			),
-			Color(1, 0.55, 0.5) if hurry and fmod(time, 0.3) < 0.15 else Color.WHITE
-		)
+		Bits.put(n, "things_plate", q.pos, q.r() * (1 + q.flash * 0.12) / 60)
 	for d in sim.dishes:
 		if d.t > 3 or fmod(time, 0.24) < 0.14:
-			art.cell(
+			Art.add(
 				n,
-				Sim.DISH.find(d.id),
-				6,
+				d.id,
 				d.pos - Vector2(0, d.z - absf(sin(time * 4)) * 8),
-				38 + 3 * sin(time * 6)
+				(38 + 3 * sin(time * 6)) * 1.03
 			)
 	for q in sim.mobs:
 		if q.kind != "ke":
-			art.mob(n, q, time)
+			Art.mob(n, q, time)
 	if sim.ball:
 		var b := sim.ball
-		n.draw_set_transform(b.pos, b.spin)
-		art.cell(n, 3, 2, Vector2.ZERO, b.r * 0.44, Color.WHITE, 2)
-		n.draw_set_transform(Vector2.ZERO)
+		Bits.spin(n, "things_ball", b.pos, b.spin, b.r / 134)
 
 
 # 把面团分成还在动的和躺稳了的。转盘和履带上的一直在挪，都算在动
@@ -1299,6 +1281,52 @@ func _shade(n: Node2D, d: Sim.Dough) -> void:
 	)
 	if d.z > 0:
 		Ink.ring(n, d.pos, q + 8, 4, Color(1, 0.3, 0.2, a))
+
+
+# 火候到了：脚下一圈火，三张图轮着换，放出来才灭
+func _halo() -> void:
+	for b in sim.blobs:
+		if b.dead or b.heat < 1 or state == "ko" or b.air > 0:
+			continue
+		var k := views[b.id].rd * (1.12 + 0.05 * sin(time * 8)) / 99
+		Bits.spin(halo, "aura%d" % (int(time * 9) % 3), b.pos, time * 0.7, k)
+
+
+# 果冻墩子，还有坐在桌边外面等的客人，急了就抖
+func _guests() -> void:
+	for p in sim.posts:
+		if p.k > 1:
+			var w: float = p.hit * sin(p.hit * 14) * 0.24  # 挨了撞就晃
+			Bits.put(
+				guests,
+				"jelly%d" % (0 if int(p.pos.x + p.pos.y) % 200 < 100 else 1),
+				p.pos,
+				p.r * 1.1 / 60,
+				Color.WHITE,
+				Vector2(1 + w, 1 - w)
+			)
+	var c := sim.size * 0.5
+	for q in sim.mobs:
+		if q.kind != "ke":
+			continue
+		var out := (
+			Vector2(signf(q.pos.x - c.x), 0)
+			if absf(q.pos.x - c.x) / sim.size.x > absf(q.pos.y - c.y) / sim.size.y
+			else Vector2(0, signf(q.pos.y - c.y))
+		)
+		var hurry := q.wait < 4.0
+		Bits.put(
+			guests,
+			"folk%d%d" % [q.look, Crowd.MID if not hurry else Crowd.CHEER],
+			(
+				q.pos
+				+ out * 118
+				+ (Vector2(sin(time * 34), 0) * 4 if hurry else Vector2.ZERO)
+				- Vector2(0, absf(sin(time * 3 + q.uid)) * 6)
+			),
+			1.12,
+			Color(1, 0.55, 0.5) if hurry and fmod(time, 0.3) < 0.15 else Color.WHITE
+		)
 
 
 func _low() -> void:
@@ -1361,30 +1389,6 @@ func _low() -> void:
 			Ink.ring(
 				n, b.land, Ult.SLAM * (1 - fposmod(time * 1.8, 1.0)), 6, Color(1, 0.6, 0.3, 0.6)
 			)
-		if b.heat >= 1 and state != "ko" and b.air <= 0:  # 火候到了：脚下一圈光转着，身上一圈火苗，放出来才灭
-			var hot_r := views[b.id].rd * 1.02
-			var ring := hot_r * 1.25 + 48
-			Ink.put(
-				n,
-				Rect2(b.pos - Vector2.ONE * ring * 1.3, Vector2.ONE * ring * 2.6),
-				Ink.SOFT,
-				Color(1, 0.45, 0.05, 0.5 + 0.15 * sin(time * 7))
-			)
-			for k in 3:
-				var a := TAU * k / 3 + time * 2.6
-				Ink.arc(n, b.pos, ring, a - 0.04, a + 1.54, 17, Color(0.24, 0.09, 0.07, 0.75))
-				Ink.arc(n, b.pos, ring, a, a + 1.5, 10, Color(1, 0.62, 0.1))
-			for k in 11:
-				var a := TAU * k / 11 + time * 0.6
-				var l := hot_r * (0.44 + 0.18 * sin(time * 13 + k * 2.1))
-				n.draw_set_transform(b.pos + Vector2.from_angle(a) * (hot_r + l), a + PI)
-				Ink.put(
-					n,
-					Rect2(0, -l * 0.42, l * 1.2, l * 0.84),
-					Ink.TRI,
-					Color(1, 0.5 + 0.25 * sin(time * 9 + k), 0.12, 0.9)
-				)
-			n.draw_set_transform(Vector2.ZERO)
 		if Ult.mouth(b):
 			for k in 7:
 				var t := fposmod(time * 2.2 + k / 7.0, 1.0)
@@ -1466,15 +1470,6 @@ func _low() -> void:
 					lerpf(8, 3, t) * (1 + c * 0.5),
 					Color(1, 1, 1, (1 - t) * (0.45 + c * 0.5))
 				)
-	for p in sim.posts:
-		if p.k > 1:
-			var r: float = p.r * (1.12 + 0.22 * p.hit * absf(sin(p.hit * 12)))
-			Ink.put(
-				n,
-				Rect2(p.pos - Vector2.ONE * r, Vector2.ONE * r * 2),
-				Ink.DOUGH,
-				Color("ff5f86") if int(p.pos.x + p.pos.y) % 200 < 100 else Color("ffa62b")
-			)
 	for d in loose:
 		if d.z <= 0:
 			_dough(n, d, d.pos)
@@ -1524,23 +1519,10 @@ func _pegs() -> void:
 		return
 	if sim.ball:  # 两边的碗，黄的是我的
 		for i in 2:
-			var o := sim.gate(-34 if i == 0 else 1634, 450)
-			var c := Color("ffb52e") if i == 0 else Color("e2452e")
-			Ink.dot(pegs, o, 182, Color("3a1712"))
-			Ink.dot(pegs, o, 174, c)
-			Ink.dot(pegs, o, 150, Color("fffaf0"))
-			Ink.dot(pegs, o, 134, Color("5a3324"))
-			Ink.ring(pegs, o, 160, 5, Color(1, 1, 1, 0.6))
+			Bits.put(pegs, "goal%d" % i, sim.gate(-34 if i == 0 else 1634, 450))
 	for p in sim.posts:
 		if p.k <= 1:  # 木桩
-			var c := Color("a5673a")
-			var o: Vector2 = p.pos - Vector2(0, 6)
-			Ink.dot(pegs, p.pos + Vector2(0, 8), p.r + 3, Color("4d2814"))
-			Ink.dot(pegs, p.pos + Vector2(0, 6), p.r, c.darkened(0.25))
-			Ink.dot(pegs, o, p.r, Color("e2b07a"))
-			for k in 4:
-				Ink.ring(pegs, o, p.r * (0.2 + 0.2 * k), 3, Color("b97a45"))
-			Ink.ring(pegs, o, p.r, 4, Color("4d2814"))
+			Bits.put(pegs, "post", p.pos, p.r / 60)
 
 
 func _high() -> void:

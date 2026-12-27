@@ -2,12 +2,11 @@ class_name Street
 extends Control
 
 # 夜市：天、月亮、屋顶、八个摊子、石板路、灯笼、热气。标题、地图、故事和其他菜单都站在它前面。
-# 不动的东西只画一次，靠挪位置出远近；会动的（灯笼、热气、萤火）用 Ink 一次画完。
+# 房子、摊子、石板路是画好的图（tools/art），靠挪位置出远近；热气、萤火用 Ink 一次画完。
 
 const SKY := [Color("150d2e"), Color("3a1846"), Color("8f3440"), Color("e0803c")]
-const FC := Vector2(720, 530)  # 一个摊子正面多大，落地点在 (360, 515)，图上放大 FZ 倍
-const FO := Vector2(360, 515)
-const FZ := 1.3
+const ROOF := Vector2(1500, 470)  # 一排房子多大，左右接得上
+const PAVE := Vector2(960, 620)
 const DK := Color("3a1712")
 
 var kind := ""  # title 标题 / map 地图 / story 故事 / menu 别的菜单（压暗）
@@ -20,11 +19,12 @@ var time := 0.0
 var wide := true
 var far := Control.new()
 var stars := Control.new()
-var sheet := SubViewport.new()  # 八个摊子的正面画成一张图，之后只贴图
-var shown := -1  # 图上现在画的是哪几摊已入伙
-var roofs := Control.new()
+var roofs: Array[Control] = [Control.new(), Control.new()]
+var next := 0  # 下一个要读的摊子图，一帧读一张，开场才不会顿一下
 var ground := Control.new()
-var lamps := Control.new()  # 摊子后面那串灯笼
+var strings := Control.new()  # 摊子后面那串灯笼：绳子一层，灯笼一层
+var lamps := Control.new()
+var near := Control.new()  # 标题上最靠前的那串
 var row := Control.new()
 var glow := Control.new()
 var live := Control.new()
@@ -46,28 +46,34 @@ var away: Array = []  # 这几个摊的掌柜不在摊上（演戏去了）
 func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	clip_contents = true
-	for n in [far, stars, roofs, lamps, ground, row, glow, live, veil, folk_n]:
+	for n in [
+		far, stars, roofs[0], roofs[1], strings, lamps, ground, row, glow, live, near, veil, folk_n
+	]:
 		n.mouse_filter = MOUSE_FILTER_IGNORE
 		add_child(n)
 	far.draw.connect(_far)
+	Bits.use(far)
 	stars.draw.connect(_stars)
-	roofs.draw.connect(_roofs)
+	for i in 2:
+		roofs[i].draw.connect(_roofs.bind(roofs[i], i))
+		roofs[i].texture_repeat = TEXTURE_REPEAT_ENABLED
+		Bits.use(roofs[i])
+	ground.texture_repeat = TEXTURE_REPEAT_ENABLED
+	Bits.use(ground)
 	ground.draw.connect(_ground)
 	live.draw.connect(_live)
-	lamps.draw.connect(_string.bind(lamps, 0))
+	for q in [[strings, lamps, 0], [live, near, 1]]:
+		q[1].draw.connect(_hang.bind(q[1], q[2]))
+		Bits.use(q[1])
+	strings.draw.connect(_string.bind(strings, 0))
 	glow.draw.connect(_glow)
 
 
 func _ready() -> void:
 	Ink.use(live)
 	Ink.use(glow)
-	Ink.use(lamps)
+	Ink.use(strings)
 	Ink.use(stars)
-	sheet.size = Vector2i(FC * FZ) * Vector2i(4, 2)
-	sheet.transparent_bg = true
-	sheet.set("disable_3d", true)
-	sheet.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	add_child(sheet)
 	for i in 8:
 		var stall: Dictionary = Data.street[i]
 		var n := Control.new()
@@ -89,27 +95,10 @@ func _ready() -> void:
 		v.position = Vector2(0, -196)
 		v.rd = 62
 		v.aim = Vector2(0, 0.3)
-		# 标题页不画招牌，免得跟大字打架
-		a.draw.connect(_back.bind(a, i))
-		b.material = Ink.lay
-		b.draw.connect(
-			func():
-				var top := Vector2(0, 81 if kind == "title" else 0)
-				b.draw_texture_rect_region(
-					sheet.get_texture(),
-					Rect2(top - FO, FC - top),
-					Rect2(
-						Vector2(i % 4, i / 4) * Vector2(Vector2i(FC * FZ)) + top * FZ,
-						(FC - top) * FZ
-					)
-				)
-		)
-		var f := Control.new()
-		f.mouse_filter = MOUSE_FILTER_IGNORE
-		f.position = Vector2(i % 4, i / 4) * Vector2(Vector2i(FC * FZ)) + FO * FZ
-		f.scale = Vector2(FZ, FZ)
-		f.draw.connect(_front.bind(f, i))
-		sheet.add_child(f)
+		for q in [a, b]:
+			Bits.use(q)
+		a.draw.connect(func(): Bits.put(a, "stall%d_back" % i, Vector2.ZERO))
+		b.draw.connect(_front.bind(b, i))
 		stalls.append({node = n, back = a, front = b, keeper = v})
 
 
@@ -118,7 +107,9 @@ func lay(sz: Vector2) -> void:
 	size = sz
 	wide = sz.x >= sz.y
 	gap = 760.0 if wide else sz.x
-	for n in [far, stars, roofs, lamps, ground, row, glow, live, folk_n, veil]:
+	for n in [
+		far, stars, roofs[0], roofs[1], strings, lamps, ground, row, glow, live, near, folk_n, veil
+	]:
 		n.size = sz
 	_spot()
 
@@ -140,7 +131,7 @@ func _spot() -> void:
 	for i in 8:
 		stalls[i].node.position = Vector2(size.x / 2 + i * gap, gy)
 		stalls[i].node.scale = Vector2(k, k)
-	for n in [far, stars, roofs, ground, glow]:
+	for n in [far, stars, roofs[0], roofs[1], ground, glow]:
 		n.queue_redraw()
 	for q in stalls:
 		q.front.queue_redraw()
@@ -158,6 +149,7 @@ func show_as(s: String) -> void:
 		return
 	veil.color = Color(0.13, 0.03, 0.07, 0.8 if s == "menu" else 0.0)
 	live.visible = true
+	near.visible = s == "title"
 	folk_n.visible = s in ["title", "story"]
 	_spot()
 	refresh()
@@ -178,15 +170,8 @@ func refresh() -> void:
 		stall.won = i < r
 		stall.keeper.tint(Color.WHITE if on else Color(0.2, 0.14, 0.28))
 		stall.won = stall.won and kind == "map"
-	var key := 0
-	for i in 8:
-		if stalls[i].won:
-			key |= 1 << i
-	if key != shown:
-		shown = key
-		sheet.render_target_update_mode = SubViewport.UPDATE_ONCE
-		for f in sheet.get_children():
-			f.queue_redraw()
+	for q in stalls:
+		q.front.queue_redraw()
 	glow.queue_redraw()
 
 
@@ -304,8 +289,10 @@ func _step(dt: float) -> void:
 	var x := -cam * gap
 	row.position.x = x
 	glow.position.x = x
-	ground.position.x = fposmod(x, 240.0) - 240.0
-	roofs.position.x = -cam * gap * 0.28
+	ground.position.x = fposmod(x, PAVE.x) - PAVE.x
+	for i in 2:
+		var w := ROOF.x * (1.0 if i else 1.12) * (1.0 if wide else 1.3)
+		roofs[i].position.x = fposmod(x * (0.3 if i else 0.16), w) - w
 	far.position.x = 0
 	if is_instance_valid(strip):
 		strip.position.x = x + strip.get_meta("x0", 0.0)
@@ -348,7 +335,13 @@ func _step(dt: float) -> void:
 			gap_t = randf_range(0.25, 0.7)
 			boom(Vector2(randf_range(0.08, 0.92) * size.x, randf_range(0.08, 0.34) * size.y))
 	live.queue_redraw()
+	strings.queue_redraw()
 	lamps.queue_redraw()
+	if near.visible:
+		near.queue_redraw()
+	if next < 8 and dt > 0:
+		Bits.tex("stall%d" % next)
+		next += 1
 
 
 func _folk(dt: float) -> void:
@@ -436,52 +429,49 @@ func _live() -> void:
 		Ink.dot(n, f[0], 7 * a, Color(f[3].lightened(0.4), a))
 
 
-# 一串灯笼：0 远的，1 近的，近的走得快
-func _string(n: Control, g: int) -> void:
+# 一串灯笼：0 远的，1 近的，近的走得快。给出每一盏挂在哪、哪种颜色
+func _each(g: int) -> Array:
 	var par := 0.55 if g == 0 else 1.18
 	var step := 250.0 if g == 0 else 380.0
 	var y0 := (0.12 if g == 0 else -0.03) * size.y
-	var s := 0.66 if g == 0 else 1.0
-	var u := 1.0 if wide else 1.15
+	var drop := (54.0 if g == 0 else 30.0) * (1.0 if wide else 1.15)
 	var off := fposmod(-cam * gap * par, step)
 	var base := int(floorf(cam * gap * par / step))
+	var out := []
 	for i in range(-1, int(size.x / step) + 2):
-		var x := off + i * step
-		var drop := (54.0 if g == 0 else 30.0) * u
-		var sway := sin(time * 1.1 + i * 1.7 + g) * 0.09
+		out.append([Vector2(off + i * step, y0), step, drop, i, posmod(i + base, 2)])
+	return out
+
+
+func _string(n: Control, g: int) -> void:
+	for q in _each(g):
+		var a: Vector2 = q[0]
 		for j in 6:
-			var a := Vector2(x + step * j / 6.0, y0 + drop * 4 * (j / 6.0) * (1 - j / 6.0))
-			var b := Vector2(
-				x + step * (j + 1) / 6.0, y0 + drop * 4 * ((j + 1) / 6.0) * (1 - (j + 1) / 6.0)
+			var u := j / 6.0
+			var v := (j + 1) / 6.0
+			Ink.line(
+				n,
+				a + Vector2(q[1] * u, q[2] * 4 * u * (1 - u)),
+				a + Vector2(q[1] * v, q[2] * 4 * v * (1 - v)),
+				4.0 if g else 2.6,
+				Color("2a1020")
 			)
-			Ink.line(n, a, b, 4 * s, Color("2a1020"))
-		_lantern(
+		var r := (46.0 if g else 30.0) * (1.0 if wide else 1.15)
+		Ink.put(
 			n,
-			Vector2(x + step * 0.5, y0 + drop),
-			46 * s * u,
-			sway,
-			Color("ff5a34") if posmod(i + base, 2) else Color("ffb02e")
+			Rect2(a + Vector2(q[1] * 0.5 - r * 3.2, q[2] - r * 1.8), Vector2(r, r) * 6.4),
+			Ink.SOFT,
+			Color(Color("ff8a5a") if q[4] else Color("ffd07a"), 0.32)
 		)
 
 
-func _lantern(n: Control, p: Vector2, r: float, a: float, c: Color) -> void:
-	Ink.put(
-		n,
-		Rect2(p + Vector2(-r * 3.2, -r * 2.2), Vector2(r, r) * 6.4),
-		Ink.SOFT,
-		Color(c.lightened(0.2), 0.30)
-	)
-	n.draw_set_transform(p, a)
-	var dk := Color("3a1220")
-	Ink.put(n, Rect2(-2, 0, 4, r * 0.5), Ink.BOX, dk)
-	Ink.put(n, Rect2(-r, r * 0.42, r * 2, r * 1.66), Ink.DOT, dk)
-	Ink.put(n, Rect2(-r * 0.9, r * 0.5, r * 1.8, r * 1.5), Ink.DOT, c)
-	Ink.put(n, Rect2(-r * 0.52, r * 0.5, r * 1.04, r * 1.5), Ink.DOT, c.lightened(0.22))
-	Ink.put(n, Rect2(-r * 0.2, r * 0.52, r * 0.4, r * 1.46), Ink.DOT, c.lightened(0.5))
-	for y in [0.42, 1.88]:
-		Ink.put(n, Rect2(-r * 0.42, r * y, r * 0.84, r * 0.22), Ink.BOX, Color("ffcf5a"))
-	for j in 3:
-		Ink.put(n, Rect2((j - 1) * r * 0.2 - 1.5, r * 2.1, 3, r * 0.7), Ink.BOX, Color("ffcf5a"))
+func _hang(n: Control, g: int) -> void:
+	for q in _each(g):
+		n.draw_set_transform(
+			q[0] + Vector2(q[1] * 0.5, q[2]), sin(time * 1.1 + q[3] * 1.7 + g) * 0.09
+		)
+		var s := (46.0 if g else 30.0) * (1.0 if wide else 1.15) / 44.0
+		Bits.put(n, "lamp%d" % (1 - q[4]), Vector2(0, 66 * s), s)
 	n.draw_set_transform(Vector2.ZERO)
 
 
@@ -516,6 +506,8 @@ func _far() -> void:
 			),
 			PackedColorArray([SKY[i], SKY[i], SKY[i + 1], SKY[i + 1]])
 		)
+	var m := Vector2(w * 0.83, h * 0.27) if wide else Vector2(w * 0.78, h * 0.16)
+	far.draw_texture_rect(Bits.tex("moon"), Rect2(m - Vector2(146, 146), Vector2(292, 292)), false)
 
 
 func _stars() -> void:
@@ -525,241 +517,91 @@ func _stars() -> void:
 	var g := RandomNumberGenerator.new()
 	g.seed = 4
 	for i in 60:
-		Ink.dot(
-			n,
-			Vector2(g.randf() * w, g.randf() * h * 0.6),
-			g.randf_range(1.2, 3),
-			Color(1, 0.95, 0.8, g.randf_range(0.3, 0.9))
-		)
-	var m := Vector2(w * 0.83, h * 0.27) if wide else Vector2(w * 0.78, h * 0.16)
-	var r := 74.0
-	for i in 5:
-		Ink.dot(n, m, r + 90 - i * 18, Color(1, 0.85, 0.55, 0.045))
-	for q in [
-		[0, 0, r, "ffe9b0"],
-		[-20, -14, 15, "f5d692"],
-		[24, 20, 22, "f5d692"],
-		[14, -34, 9, "f5d692"],
-	]:
-		Ink.dot(n, m + Vector2(q[0], q[1]), q[2], Color(q[3]))
+		var p := Vector2(g.randf() * w, g.randf() * h * 0.6)
+		var c := Color(1, 0.95, 0.8, g.randf_range(0.3, 0.9))
+		if i % 6:
+			Ink.dot(n, p, g.randf_range(1.2, 3), c)
+		else:  # 几颗大的，画成十字星
+			var r := g.randf_range(6, 11)
+			for k in 4:
+				var d := Vector2.from_angle(k * PI / 4 + 0.1) * r * (1.0 if k % 2 == 0 else 0.42)
+				Ink.line(n, p - d, p + d, 2.4, c)
 
 
-class Heap:  # 把一大堆平涂的方块和多边形攒成一次画
-	var p := PackedVector2Array()
-	var c := PackedColorArray()
-	var i := PackedInt32Array()
-
-	func rect(r: Rect2, q: Color) -> void:
-		_put(
-			PackedVector2Array(
-				[r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
-			),
-			PackedInt32Array([0, 1, 2, 0, 2, 3]),
-			q
-		)
-
-	func poly(a: PackedVector2Array, q: Color) -> void:
-		_put(a, Geometry2D.triangulate_polygon(a), q)
-
-	func _put(a: PackedVector2Array, t: PackedInt32Array, q: Color) -> void:
-		var o := p.size()
-		p.append_array(a)
-		for k in a.size():
-			c.append(q)
-		for k in t:
-			i.append(o + k)
-
-	func draw(n: CanvasItem) -> void:
-		RenderingServer.canvas_item_add_triangle_array(n.get_canvas_item(), i, p, c)
+# 远处两排房子，一排远一排近，走起来有前有后
+func _roofs(n: Control, near: int) -> void:
+	var u := (1.0 if near else 1.12) * (1.0 if wide else 1.3)
+	var w := size.x + ROOF.x * u
+	n.draw_texture_rect_region(
+		Bits.tex("roof_near" if near else "roof_far"),
+		Rect2(0, gy + 14 - ROOF.y * u, w, ROOF.y * u),
+		Rect2(0, 0, w / u * 0.9, ROOF.y * 0.9),
+		Color.WHITE,
+		false,
+		false
+	)
 
 
-# 远处一排翘檐，窗子亮着
-func _roofs() -> void:
-	var g := RandomNumberGenerator.new()
-	g.seed = 11
-	var span := size.x + 8 * gap * 0.28 + 400
-	var n := Heap.new()
-	for lay_i in 2:
-		var x := -300.0
-		var c: Color = [Color("4a1c40"), Color("2c1230")][lay_i]
-		while x < span:
-			var w := g.randf_range(190, 340)
-			var h := g.randf_range(120, 260) * (1.0 if lay_i else 1.5) * (1.0 if wide else 1.35)
-			var y := gy - h
-			n.rect(Rect2(x + 18, y, w - 36, h + 20), c)
-			for t in 1 + g.randi() % 2:  # 屋顶，两头翘起来
-				var ry := y - t * 58
-				var rw := w * (1 - t * 0.28)
-				var cx := x + w / 2
-				var a := PackedVector2Array()
-				for i in 13:
-					var u := i / 12.0 * 2 - 1
-					a.append(Vector2(cx + u * rw * 0.62, ry - pow(absf(u), 3) * 26 + 12))
-				a.append(Vector2(cx + rw * 0.3, ry - 46))
-				a.append(Vector2(cx - rw * 0.3, ry - 46))
-				n.poly(a, c.darkened(0.18))
-				n.rect(Rect2(cx - rw * 0.3, ry - 52, rw * 0.6, 9), c.lightened(0.08))
-				if t > 0:
-					n.rect(Rect2(cx - rw * 0.32, ry + 6, rw * 0.64, 54), c)
-			for i in int((w - 70) / 46):
-				for j in int(h / 60):
-					if g.randf() < 0.55:
-						n.rect(
-							Rect2(x + 42 + i * 46, y + 34 + j * 58, 22, 30),
-							Color(1, 0.72, 0.34, 0.75 if lay_i else 0.4)
-						)
-			x += w * g.randf_range(0.86, 1.1)
-	n.draw(roofs)
-
-
-# 石板路，一块 240 宽，循环着挪
+# 石板路，一块 PAVE.x 宽，循环着挪
 func _ground() -> void:
 	var n := ground
-	var w := size.x + 480
+	var w := size.x + PAVE.x
+	var h := size.y - gy
+	n.draw_texture_rect_region(
+		Bits.tex("pave"),
+		Rect2(0, gy, w, minf(h, PAVE.y)),
+		Rect2(0, 0, w * 0.9, minf(h, PAVE.y) * 0.9),
+		Color.WHITE,
+		false,
+		false
+	)
+	var dk := Color("2c1018")
+	if h > PAVE.y:
+		n.draw_rect(Rect2(0, gy + PAVE.y - 1, w, h - PAVE.y + 1), dk)
+	var y := gy + minf(h, PAVE.y)
 	n.draw_polygon(
 		PackedVector2Array(
-			[Vector2(0, gy), Vector2(w, gy), Vector2(w, size.y), Vector2(0, size.y)]
+			[Vector2(0, gy + h * 0.2), Vector2(w, gy + h * 0.2), Vector2(w, y), Vector2(0, y)]
 		),
-		PackedColorArray([Color("8a4630"), Color("8a4630"), Color("2c1018"), Color("2c1018")])
+		PackedColorArray([Color(dk, 0), Color(dk, 0), Color(dk, 0.85), Color(dk, 0.85)])
 	)
-	n.draw_rect(Rect2(0, gy, w, 8), Color("4a2020"))
-	var y := gy + 8
-	var r := 0
-	var g := RandomNumberGenerator.new()
-	g.seed = 2
-	while y < size.y:
-		var rh := 34.0 + r * 13
-		n.draw_rect(Rect2(0, y + rh, w, 4), Color(0.12, 0.03, 0.05, 0.4))
-		var x := -120.0 * (r % 2)
-		while x < w:
-			n.draw_rect(Rect2(x, y, 4, rh), Color(0.12, 0.03, 0.05, 0.35))
-			x += 120
-		for i in 2:
-			for j in range(0, int(w / 240) + 1):
-				n.draw_rect(
-					Rect2(j * 240.0 + 120.0 * i - 120.0 * (r % 2) + 4, y, 116, rh),
-					Color(1, 0.8, 0.6, [0.05, 0.0, 0.03, 0.07, 0.02][(r * 2 + i) % 5])
-				)
-		y += rh + 4
-		r += 1
+	n.draw_rect(Rect2(0, gy, w, 7), DK)
 
 
-func _c(n: Control, p: Vector2, r: float, c: Color) -> void:
-	n.draw_circle(p, r + 4, DK, true, -1, true)
-	n.draw_circle(p, r, c, true, -1, true)
-
-
-func _r(n: Control, r: Rect2, c: Color, rad := 8) -> void:
-	var s := StyleBoxFlat.new()
-	s.bg_color = c
-	s.set_corner_radius_all(rad)
-	s.set_border_width_all(5)
-	s.border_color = DK
-	s.corner_detail = 8
-	n.draw_style_box(s, r)
-
-
-func _e(n: Control, p: Vector2, r: Vector2, c: Color) -> void:
-	n.draw_set_transform(p, 0, Vector2(1, r.y / r.x))
-	n.draw_circle(Vector2.ZERO, r.x + 4, DK, true, -1, true)
-	n.draw_circle(Vector2.ZERO, r.x, c, true, -1, true)
-	n.draw_set_transform(Vector2.ZERO)
-
-
-func _back(n: Control, i: int) -> void:
-	for s in [-1, 1]:
-		_r(n, Rect2(s * 268 - 12, -380, 24, 380), Color("7a4326"), 5)
-	n.draw_rect(Rect2(-256, -360, 512, 330), Color("5a2618"))
-	for j in 9:
-		n.draw_rect(Rect2(-256 + j * 57, -360, 4, 330), Color("4a1c12"))
-	n.draw_rect(Rect2(-256, -300, 512, 10), Color("8a4a2a"))
-	var g := RandomNumberGenerator.new()
-	g.seed = i
-	for j in 7:
-		if absf(j - 3) > 0.5:
-			var c: Color = [Color("e8d9c0"), Data.street[i].cloth, Color("ffcf7a")][g.randi() % 3]
-			var x := (j - 3) * 74.0
-			n.draw_rect(Rect2(x - 17, -340, 34, 40), DK)
-			n.draw_rect(Rect2(x - 13, -336, 26, 34), c)
-			n.draw_rect(Rect2(x - 13, -326, 26, 8), c.darkened(0.25))
-
-
+# 图是画好的，招牌上的字跟着语言走，所以现写
 func _front(n: Control, i: int) -> void:
 	var stall: Dictionary = Data.street[i]
-	var c: Color = stall.cloth
-	var won: bool = stalls[i].get("won", false)
-	_r(n, Rect2(-280, -128, 560, 128), Color("a8622f"), 8)
-	for j in 3:
-		n.draw_rect(Rect2(-274, -96 + j * 32, 548, 3), Color(0, 0, 0, 0.16))
-	var pts := PackedVector2Array(
-		[
-			Vector2(-190, -112),
-			Vector2(190, -112),
-			Vector2(176, -22),
-			Vector2(0, -8),
-			Vector2(-176, -22),
-		]
-	)
-	n.draw_colored_polygon(pts, c)
-	pts.append(pts[0])
-	n.draw_polyline(pts, DK, 5, true)
-	n.draw_polyline(
-		PackedVector2Array([Vector2(-172, -36), Vector2(0, -22), Vector2(172, -36)]),
-		UI.YOLK,
-		5,
-		true
+	var top := kind == "title"  # 标题页不画招牌，免得跟大字打架
+	var b: Array = BitsMap.AT["stall%d_front" % i]
+	var r: Rect2 = b[1]
+	var cut: float = maxf(0, b[2].y - 434) if top else 0.0
+	n.draw_texture_rect_region(
+		Bits.tex(b[0]),
+		Rect2(Vector2(0, cut) - b[2], r.size / b[3] - Vector2(0, cut)),
+		Rect2(r.position + Vector2(0, cut * b[3]), r.size - Vector2(0, cut * b[3])),
+		Color.WHITE,
+		false,
+		false
 	)
 	UI.text(
 		n,
-		Vector2(0, -48),
+		Vector2(0, -58),
 		Data.chars[stall.who].name if stall.who >= 0 else "?",
 		40,
 		UI.PAPER,
 		0,
 		0.2,
-		320
+		220
 	)
-	_r(n, Rect2(-298, -146, 596, 26), Color("d08a4a"), 8)
-	_props(n, i)
-	for j in 10:  # 条纹雨棚
-		var x0 := -270 + j * 54.0
-		var a := Vector2(x0 * 1.0, -430)
-		var col := c if j % 2 == 0 else UI.PAPER
-		var q := PackedVector2Array(
-			[a, a + Vector2(54, 0), Vector2((x0 + 54) * 1.16, -338), Vector2(x0 * 1.16, -338)]
-		)
-		n.draw_colored_polygon(q, col)
-		var mid := Vector2((x0 + 27) * 1.16, -338)
-		n.draw_circle(mid, 31, DK, true, -1, true)
-		n.draw_circle(mid + Vector2(0, -2), 27, col, true, -1, true)
-		n.draw_colored_polygon(
-			PackedVector2Array(
-				[
-					Vector2(x0 * 1.16 + 3, -350),
-					Vector2((x0 + 54) * 1.16 - 3, -350),
-					Vector2((x0 + 54) * 1.16 - 3, -338),
-					Vector2(x0 * 1.16 + 3, -338)
-				]
-			),
-			col
-		)
-	n.draw_polyline(
-		PackedVector2Array(
-			[Vector2(-313, -338), Vector2(-270, -430), Vector2(270, -430), Vector2(313, -338)]
-		),
-		DK,
-		6,
-		true
-	)
-	_r(n, Rect2(-160, -500, 320, 88), Color("7a1f1a"), 14)
-	n.draw_rect(Rect2(-146, -488, 292, 64), Color("e8a83a"), false, 4)
-	UI.text(n, Vector2(0, -438), stall.name, 58, UI.YOLK, 0, 0.16, 276)
-	if won:
-		n.draw_set_transform(Vector2(188, -440), 0.18)
-		_r(n, Rect2(-62, -30, 124, 56), Color("4f9d4a"), 12)
+	if top:
+		return
+	UI.text(n, Vector2(0, -436), stall.name, 56, UI.YOLK, 0, 0.16, 250)
+	if stalls[i].get("won", false):
+		n.draw_set_transform(Vector2(196, -424), 0.18)
+		n.draw_style_box(UI.box(Color("4f9d4a"), 14, 0), Rect2(-66, -32, 132, 60))
 		UI.text(
 			n,
-			Vector2(0, 12),
+			Vector2(0, 11),
 			Lang.t("stall.joined" if stall.who >= 0 else "stall.friends"),
 			34,
 			UI.PAPER,
@@ -768,129 +610,3 @@ func _front(n: Control, i: int) -> void:
 			110
 		)
 		n.draw_set_transform(Vector2.ZERO)
-
-
-func _props(n: Control, i: int) -> void:
-	var y := -146.0
-	match i:
-		0:
-			for s in [-1, 1]:
-				for j in 3 if s < 0 else 2:
-					var o := Vector2(s * 178, y - 20 - j * 34)
-					_r(n, Rect2(o.x - 66, o.y - 14, 132, 34), Color("e0b46a"), 9)
-					n.draw_rect(Rect2(o.x - 60, o.y + 4, 120, 5), Color("b5813c"))
-					if j == (2 if s < 0 else 1):
-						_e(n, o + Vector2(0, -16), Vector2(62, 14), Color("f2d49a"))
-		1:
-			_r(n, Rect2(84, y - 18, 176, 18), Color("d9a55c"), 5)
-			for j in 3:
-				_c(n, Vector2(120 + j * 46, y - 36), 20, UI.PAPER)
-			_r(n, Rect2(-236, y - 74, 92, 56), Color("cfd8e0"), 6)
-			_r(n, Rect2(-150, y - 68, 54, 18), Color("5a2618"), 6)
-			_r(n, Rect2(-252, y - 18, 170, 18), Color("d9a55c"), 5)
-		2:
-			for s in [-1, 1]:
-				var o := Vector2(s * 178, y - 10)
-				_e(n, o, Vector2(84, 18), Color("b8602a"))
-				for j in 3:
-					_e(n, o + Vector2((j - 1) * 46, -14), Vector2(21, 9), Color("fffaf0"))
-					_c(
-						n,
-						o + Vector2((j - 1) * 46, -28),
-						12,
-						[Color("d98a3d"), Color("e8486a"), Color("6f9f45")][j]
-					)
-		3:
-			for s in [-1, 1]:
-				for j in 3:
-					var o := Vector2(s * 178 + (j - 1) * 50, y - 32 - (26 if j == 1 else 0))
-					_r(
-						n,
-						Rect2(o.x - 27, o.y - 27, 54, 58),
-						Color(
-							[Color("8a5ac8"), Color("ff7aa8"), Color("6ac8a0")][(j + s + 1) % 3],
-							0.9
-						),
-						14
-					)
-					n.draw_rect(Rect2(o.x - 16, o.y - 18, 10, 22), Color(1, 1, 1, 0.6))
-					_c(n, o + Vector2(0, -32), 7, Color("e23b2e"))
-		4:
-			for s in [-1, 1]:
-				var o := Vector2(s * 176, y - 34)
-				_c(n, o + Vector2(0, -10), 46, Color("e8f6ff"))
-				for j in 6:
-					_c(
-						n,
-						o + Vector2((j % 3 - 1) * 26, -22 - (j / 3) * 22),
-						9,
-						[
-							Color("ff5a7a"),
-							Color("ffc62e"),
-							Color("6fc04a"),
-							Color("b5202a"),
-							Color("fff"),
-							Color("8a5ac8"),
-						][j]
-					)
-					n.draw_colored_polygon(MobArt.arc_poly(o, 62, 0.0), DK)
-					n.draw_colored_polygon(
-						MobArt.arc_poly(o + Vector2(0, 2), 55, 0.0), Color("3a8fd0")
-					)
-		5:
-			_r(n, Rect2(-280, y - 20, 560, 20), Color("8a9098"), 6)
-			for j in 6:
-				var o := Vector2(-236 + j * 94, y - 26)
-				if absf(o.x) > 60:
-					_e(
-						n,
-						o,
-						Vector2(37, 11),
-						[Color("e8486a"), Color("ffc62e"), Color("6fc04a")][j % 3]
-					)
-					_r(n, Rect2(o.x - 23, o.y - 30, 46, 24), Color("fffaf0"), 8)
-					_r(
-						n,
-						Rect2(o.x - 25, o.y - 40, 50, 17),
-						Color("ff7a4a") if j % 2 else Color("e9c45a"),
-						7
-					)
-		6:
-			for j in 5:
-				n.draw_colored_polygon(
-					PackedVector2Array(
-						[
-							Vector2(98 + j * 34, y),
-							Vector2(130 + j * 34, y),
-							Vector2(114 + j * 34, y - 46 - 14 * (j % 2))
-						]
-					),
-					Color("ff7a1c") if j % 2 else Color("ffc62e")
-				)
-			n.draw_colored_polygon(MobArt.arc_poly(Vector2(176, y - 58), 84, 0.0), DK)
-			n.draw_colored_polygon(MobArt.arc_poly(Vector2(176, y - 56), 74, 0.0), Color("4a4450"))
-			_r(n, Rect2(246, y - 70, 44, 14), Color("7a4326"), 6)
-			for j in 5:
-				_c(
-					n,
-					Vector2(134 + j * 21, y - 64 - (j % 2) * 9),
-					10,
-					[Color("6fc04a"), Color("e8486a"), Color("ffc62e")][j % 3]
-				)
-			_r(n, Rect2(-250, y - 84, 44, 84), Color("8a2f1c"), 10)
-			_r(n, Rect2(-190, y - 66, 44, 66), Color("3a2018"), 10)
-			_r(n, Rect2(-130, y - 76, 38, 76), Color("d8a02a"), 10)
-		7:
-			for s in [-1, 1]:
-				for q in [[-46, 0], [0, 0], [46, 0], [-23, -40], [23, -40], [0, -78]]:
-					var o := Vector2(s * 178 + q[0], y - 28 + q[1])
-					_c(n, o, 24, Color("ffc2b8"))
-					n.draw_colored_polygon(
-						PackedVector2Array(
-							[o + Vector2(-9, -20), o + Vector2(0, -34), o + Vector2(9, -20)]
-						),
-						Color("ff6f7d")
-					)
-					n.draw_circle(
-						o + Vector2(0, -8), 13, Color(1, 0.44, 0.49, 0.45), true, -1, true
-					)

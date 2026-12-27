@@ -78,8 +78,7 @@ func _feats() -> void:
 					0
 				)
 				if hot:
-					b.draw_circle(Vector2(b.size.x - 10, 8), 15, UI.INK, true, -1, true)
-					b.draw_circle(Vector2(b.size.x - 10, 8), 11, UI.RED, true, -1, true)
+					Bits.put(b, "things_pip3", Vector2(b.size.x - 10, 8), 0.32)
 		)
 		m.put(
 			b,
@@ -157,8 +156,7 @@ func _card(f: Dictionary, r: Rect2, i: int) -> void:
 				UI.star(b, Vector2(e - 24, cy + 2), 21, true)
 			elif f.need > 1:
 				UI.text(b, Vector2(e, cy - 10), "%d/%d" % [v, f.need], 30, Color("e8c9a8"), 1, 0)
-				b.draw_rect(Rect2(e - 130, cy + 6, 130, 18), UI.INK)
-				b.draw_rect(Rect2(e - 127, cy + 9, 124.0 * v / f.need, 12), UI.YOLK)
+				UI.gauge(b, Rect2(e - 130, cy + 4, 130, 22), float(v) / f.need)
 			else:
 				var wide := UI.font.get_string_size(str(f.pay), HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
 				UI.coin(b, Vector2(e - 26 - wide, cy + 2), 14)
@@ -206,10 +204,7 @@ func _track(c: Vector2, w: float, have: int) -> void:
 	pg._draw(
 		Vector2(c.x, c.y),
 		Vector2(w, 20),
-		func(q: Control):
-			q.draw_rect(Rect2(-6, -2, w + 12, 24), UI.INK)
-			q.draw_rect(Rect2(0, 4, w, 12), Color("8f5a3c"))
-			q.draw_rect(Rect2(0, 4, u * at, 12), UI.YOLK)
+		func(q: Control): UI.gauge(q, Rect2(-6, -3, w + 12, 26), at / (n - 1))
 	)
 	for i in n:
 		var on := i < can
@@ -254,32 +249,7 @@ func _boom_icon(n: Control, k: int, c: Vector2, on: bool) -> void:
 	if not on:
 		UI.text(n, c + Vector2(0, 17), "?", 46, Color("a57a64"), 0, 0)
 		return
-	for j in 8:
-		var v := Vector2.from_angle(TAU * j / 8 + 0.2)
-		var q := c + v * (24 if j % 2 else 17)
-		match k:
-			0:
-				n.draw_circle(q, 7 if j % 2 else 9, Color("a3242f"), true, -1, true)
-			1:
-				n.draw_circle(q, 8, UI.INK, true, -1, true)
-				n.draw_circle(q, 6, Fx.PINK[j % 4], true, -1, true)
-			2:
-				if j % 2:
-					UI.coin(n, q, 8)
-			3:
-				n.draw_circle(q, 9, UI.INK, true, -1, true)
-				n.draw_circle(q, 7, Color("fffbe8") if j % 3 else Color("ffe08a"), true, -1, true)
-			4:
-				n.draw_circle(q, 10 if j % 2 else 6, Color("1d1a22"), true, -1, true)
-			5:
-				n.draw_line(c + v * 9, c + v * 28, Fx.LAMP[j % 6].darkened(0.12), 5)
-			6:
-				n.draw_circle(q, 9, UI.INK, true, -1, true)
-				n.draw_circle(q, 7, Fx.LAMP[j % 6], true, -1, true)
-	if k == 2:
-		UI.coin(n, c, 13)
-	elif k == 4:
-		n.draw_rect(Rect2(c - Vector2(9, 9), Vector2(18, 18)), UI.RED)
+	Bits.put(n, "things_boom%d" % k, c, 0.58)
 
 
 # 拿一个团子炸给你看

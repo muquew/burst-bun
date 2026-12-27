@@ -55,7 +55,6 @@ func init(c: Dictionary) -> BlobView:
 	mat.set_shader_parameter("noise", Ink.noise)
 	Ink.use(feet)
 	Ink.use(face)
-	cap.material = Ink.lay
 	for n in [feet, body, cap, face]:
 		add_child(n)
 	feet.draw.connect(_feet)
@@ -141,21 +140,20 @@ func animate(dt: float, r: float) -> void:
 func _feet() -> void:
 	var c: Color = ch.skin.darkened(0.28)
 	var s := sin(walk * 1.0)
-	var c2: Color = ch.skin.darkened(0.68)
 	for k in [-1, 1]:
 		var p := Vector2(k * rd * 0.4, rd * 0.86 + k * s * rd * 0.07)
 		var r := Vector2(1, 0.72) * rd * 0.21
-		Ink.ell(feet, p, r + Vector2(2, 2), c2)
+		Ink.ell(feet, p, r + Vector2(3, 3), Ink.EDGE)
 		Ink.ell(feet, p, r - Vector2.ONE, c)
 
 
 # 头上长的和戴的，都是现成的图
 func _cap() -> void:
 	var sw := sin(time * 2.4)
-	if Ink.HATS.find(ch.id) >= 0:
-		Ink.hat(cap, ch.id, rd, sw * 0.03 if ch.id == "takoyaki" else 0.0)
+	if Art.HEADS.has(ch.id):
+		Art.hat(cap, ch.id, rd, sw * 0.03 if ch.id == "takoyaki" else 0.0)
 	if hat != "":
-		Ink.hat(
+		Art.hat(
 			cap,
 			hat,
 			rd,
@@ -191,7 +189,12 @@ func _face() -> void:
 				Vector2(0.17, 0.16) * rad * (0.7 + puff * 0.7),
 				pc
 			)
-		Ink.ell(n, cp, Vector2(0.115, 0.075) * rad * (1 + puff * 0.7), cc)
+			Ink.ell(n, cp, Vector2(0.115, 0.075) * rad * (1 + puff * 0.7), cc)
+		else:  # 三道斜杠
+			for j in 3:
+				var q := cp + Vector2((j - 1) * 0.075, 0) * rad
+				var v := Vector2(0.022, -0.055) * rad
+				Ink.line(n, q - v, q + v, maxf(2.0, 0.036 * rad), cc)
 	var scared := maxf(over, clampf((fat - 0.55) * 2.2, 0, 1))
 	var shut := blink < 0 and over <= 0
 	for k in [-1, 1]:

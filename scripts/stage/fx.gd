@@ -20,6 +20,7 @@ const BLOOM := [1.5, 2.1, 1.4]  # 三种样子各开多久
 var parts: Array = []
 var cap := 260  # 画质选流畅时少放点
 var rings: Array = []
+var pops: Array = []  # 漫画里“砰”的尖角：[在哪, 多大, 哪张图, 转多少, 还剩多久, 一共多久]
 var texts: Array = []
 var eyes: Array = []  # 爆掉以后滚出来的两只眼珠
 var canvas: Node2D
@@ -60,6 +61,26 @@ func burst_dots(
 			c.lightened(randf() * 0.15),
 			life * randf_range(0.6, 1.3)
 		)
+
+
+func pow_at(pos: Vector2, r: float, big: bool) -> void:
+	var t := 0.34 if big else 0.2
+	pops.append([pos, r, "things_pow" if big else "things_whack", randf() * TAU, t, t])
+
+
+func draw_pops(n: Node2D) -> void:
+	for a in pops:
+		var u: float = 1 - a[4] / a[5]
+		# 猛地撑开，停一下，再缩没
+		var k := 0.5 + 0.62 * sst(u / 0.22) - 0.12 * sst((u - 0.22) / 0.2)
+		k *= 1 - sst((u - 0.7) / 0.3)
+		Bits.spin(
+			n, a[2], a[0], a[3] + u * 0.12, a[1] * k / (150.0 if a[2] == "things_pow" else 72.0)
+		)
+
+
+static func sst(x: float) -> float:
+	return smoothstep(0, 1, x)
 
 
 func ring(pos: Vector2, r0: float, r1: float, c: Color, life := 0.4, w := 10.0) -> void:
@@ -135,6 +156,7 @@ func clear_all() -> void:
 	night = 0.0
 	parts.clear()
 	rings.clear()
+	pops.clear()
 	for a in texts:
 		_hush(a[8])
 	texts.clear()
@@ -368,6 +390,12 @@ func tick(dt: float, real := 0.0) -> void:
 		if a[4] > 0:
 			k.append(a)
 	rings = k
+	k = []
+	for a in pops:
+		a[4] -= dt
+		if a[4] > 0:
+			k.append(a)
+	pops = k
 	k = []
 	for a in texts:
 		a[4] -= dt

@@ -319,7 +319,7 @@ func show() -> void:
 				UI.PAPER if w != N else Color(0.16, 0.05, 0.05, 0.86), 34, 6 if w != N else 0
 			)
 			if w == N:
-				b.border_color = Color("e8a83a")
+				b.ink = Color("e8a83a")
 			box.draw_style_box(b, Rect2(Vector2.ZERO, box.size))
 			if w != N:
 				var x := clampf(tip, 60, bw - 60)
@@ -354,21 +354,15 @@ func _prop() -> void:
 		var r := 190.0
 		for k in 2:
 			var y := o.y + 30 - k * 60
-			prop.draw_style_box(UI.box(Color("e0b46a"), 20, 0), Rect2(o.x - r, y, r * 2, 66))
-			prop.draw_rect(Rect2(o.x - r + 8, y + 40, r * 2 - 16, 8), Color("b5813c"))
+			Bits.put(prop, "things_tray", Vector2(o.x, y + 33), r / 192)
 		if lid < 1:
-			prop.draw_set_transform(
-				o + Vector2(lid * 420, -34 - sin(lid * PI) * 300 + lid * 130), lid * 5
+			Bits.spin(
+				prop,
+				"things_lidside",
+				o + Vector2(lid * 420, -30 - sin(lid * PI) * 300 + lid * 130),
+				lid * 5,
+				r * 1.02 / 194
 			)
-			prop.draw_colored_polygon(MobArt.arc_poly(Vector2.ZERO, r * 1.02), UI.INK)
-			prop.draw_colored_polygon(MobArt.arc_poly(Vector2(0, -6), r * 0.95), Color("f2d49a"))
-			for k in 5:
-				prop.draw_arc(
-					Vector2(0, -6), r * (0.2 + k * 0.16), PI, TAU, 24, Color("d6ab63"), 5, true
-				)
-			prop.draw_circle(Vector2(0, -r), 22, UI.INK, true, -1, true)
-			prop.draw_circle(Vector2(0, -r), 15, Color("b5813c"), true, -1, true)
-			prop.draw_set_transform(Vector2.ZERO)
 	if m.street.party:
 		_table()
 	if letter > 0:  # 红帖子
@@ -415,22 +409,19 @@ func _table() -> void:
 		)
 		for j in 3:
 			var b := c + Vector2((j - 1) * u * 0.42, -10 - (10 if j == 1 else 0))
-			prop.draw_circle(b, 17, UI.INK, true, -1, true)
-			prop.draw_circle(
+			Art.bun(
+				prop,
 				b,
-				13.5,
+				17,
 				[Color("fff4dc"), Color("ffb0b8"), Color("ffcf5a"), Color("8cc152")][(k + j) % 4],
-				true,
-				-1,
-				true
+				false
 			)
 	var t := o + Vector2(0, -40 if not p else -30)
 	prop.draw_style_box(UI.box(Color("e0b46a"), 18, 6), Rect2(t.x - 105, t.y - 24, 210, 64))
 	for q in [[-60, -34], [0, -34], [60, -34], [-30, -76], [30, -76], [0, -116]]:
 		var b := t + Vector2(q[0], q[1])
-		prop.draw_circle(b, 36, UI.INK, true, -1, true)
-		prop.draw_circle(b, 31, Color("ffd0c6"), true, -1, true)
-		prop.draw_circle(b + Vector2(0, -12), 14, Color("ff8b95"), true, -1, true)
+		Art.bun(prop, b, 35, Color("ffc0bc"))
+		Art.hat(prop, "shoutao", 35, 0.0, b)
 
 
 func tick(dt: float) -> void:

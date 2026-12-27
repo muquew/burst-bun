@@ -281,15 +281,7 @@ func pick() -> void:
 				if a.max > 1:
 					for k in a.max:
 						var q := Vector2(sz.x - 42 - k * 34, 40)
-						b.draw_circle(q, 13, UI.INK, true, -1, true)
-						b.draw_circle(
-							q,
-							9,
-							UI.YOLK if a.max - 1 - k <= have else Color("cdbb9f"),
-							true,
-							-1,
-							true
-						)
+						Bits.put(b, "things_pip%d" % (1 if a.max - 1 - k <= have else 2), q, 0.29)
 		)
 		UI.press(b)
 		b.pressed.connect(
@@ -787,8 +779,7 @@ func book() -> void:
 			for k in 3:
 				var q := Vector2(x, y + 172 + k * 50)
 				UI.text(n, q, bars[k][0], 34, SUB, -1, 0.28, 84)
-				n.draw_rect(Rect2(q + Vector2(92, -26), Vector2(308, 28)), UI.INK)
-				n.draw_rect(Rect2(q + Vector2(97, -21), Vector2(298 * bars[k][1], 18)), UI.YOLK)
+				UI.gauge(n, Rect2(q + Vector2(92, -26), Vector2(308, 28)), bars[k][1])
 	)
 	info.position = Vector2.ZERO
 	if own:  # 重看他的那段故事
@@ -840,9 +831,8 @@ func book() -> void:
 			b.draw.connect(
 				func():
 					var o := Vector2(b.size.x / 2, 50)
-					b.draw_circle(o, 35, UI.INK, true, -1, true)
-					b.draw_circle(o, 30, worn.skin, true, -1, true)
-					b.draw_circle(o + Vector2(0, 4), 13, worn.fillc, true, -1, true)
+					Art.bun(b, o, 33, worn.skin, false)
+					Bits.put(b, "things_bun", o + Vector2(0, 5), 0.25, worn.fillc)
 					UI.text(
 						b,
 						Vector2(b.size.x / 2, 112),
@@ -962,16 +952,11 @@ func closet() -> void:
 					var v := mini(Save.num(e.key), e.need)
 					UI.text(h, Vector2(0, -6), "?", 58, Color("c49a80"), 0, 0)
 					if e.need > 1:
-						h.draw_rect(Rect2(-46, 14, 92, 16), UI.INK)
-						h.draw_rect(Rect2(-43, 17, 86.0 * v / e.need, 10), UI.YOLK)
+						UI.gauge(h, Rect2(-47, 12, 94, 20), float(v) / e.need)
 					return
-				h.draw_circle(Vector2.ZERO, 36, UI.INK, true, -1, true)
-				h.draw_circle(Vector2.ZERO, 32, skin, true, -1, true)
-				for k in [-1, 1]:
-					h.draw_circle(Vector2(k * 11, -3), 4.5, UI.INK)
-				h.draw_arc(Vector2(0, 5), 6, 0.2, PI - 0.2, 8, UI.INK, 3, true)
+				Art.bun(h, Vector2.ZERO, 34, skin)
 				if id != "":
-					Art.hat(h, id, 34, 0.0)
+					Art.hat(h, id, 34)
 		)
 		UI.press(b)
 		b.pressed.connect(_try_hat.bind(id, own))

@@ -88,7 +88,7 @@ godot --editor --path .
 
 - 引擎：[Godot](https://godotengine.org)，[MIT 许可](https://godotengine.org/license)。许可全文和它里面各个库的声明在 [`engine/`](engine/GODOT_LICENSE.txt)。
 - 字体：[站酷快乐体](https://github.com/googlefonts/zcool-kuaile)（中文）和 [Lilita One](https://fonts.google.com/specimen/Lilita+One)（英文），都是 SIL Open Font License 1.1，许可全文在 [`assets/fonts/`](assets/fonts/)。
-- 画面全是游戏自己的代码画的，音乐和音效全由 [`tools/make_audio.py`](tools/make_audio.py) 生成。
+- 画面全由 [`tools/art/`](tools/art/) 里的脚本和游戏自己的代码画出来，音乐和音效全由 [`tools/make_audio.py`](tools/make_audio.py) 生成。
 
 ## 参与
 

@@ -31,83 +31,114 @@ float n2(vec2 p) {
 	return textureLod(noise, (i + f + 0.5) / 256.0, 0.0).r;
 }
 
+// 一条线：离线心 d，半宽 w，边上糊 e
+float ln(float d, float w, float e) {
+	return clamp((w - abs(d)) / e + 0.5, 0.0, 1.0) * min(1.0, w * 2.0 / e); // 收尖的地方一直细到没有
+}
+
 void fragment() {
 	vec2 p = (UV - 0.5) * 3.0;
+	float e = 3.0 * fwidth(UV.x); // 屏幕上一个像素有多宽
 	float s = length(sq);
 	vec2 d = s > 0.001 ? sq / s : vec2(1, 0);
 	vec2 q = vec2(dot(p, d) / (1.0 + s), dot(p, vec2(-d.y, d.x)) * (1.0 + s * 0.7));
 	q = q.x * d + q.y * vec2(-d.y, d.x);
 	float a = atan(q.y, q.x);
+	// 手画的圆不会正圆，隔一会儿重描一遍，线就活了
+	float beat = floor(time * 4.0) * 2.4;
 	float R = 1.0 + wob.x * sin(2.0 * a + wph.x) + wob.y * sin(3.0 * a + wph.y)
 			  + wob.z * sin(4.0 * a + wph.z) + wob.w * sin(5.0 * a + wph.w);
 	R += over * 0.018 * sin(a * 9.0 + time * 31.0);
+	R += 0.008 * sin(3.0 * a + 1.0 + beat) + 0.006 * sin(7.0 * a + beat * 1.7);
 	float l = length(q) / R;
 	vec2 u = q / R;
 	if (l > 1.0) {
 		COLOR = vec4(0.0);
 	} else {
-		float aa = 3.2 / px;
-		float z = sqrt(max(0.0, 1.0 - l * l));
-		vec3 n = normalize(vec3(u * 0.95, z * 0.85 + 0.12));
-		vec3 L = normalize(vec3(-0.42, -0.68, 0.72));
-		float dif = clamp(dot(n, L) * 0.55 + 0.5, 0.0, 1.0);
+		vec3 dk = vec3(0.23, 0.075, 0.07); // 墨
 		vec3 c = skin.rgb;
-		float gloss = 0.35;
-		float grain = n2(u * 26.0) * 0.5 + n2(u * 9.0) * 0.5;
-		c *= 0.965 + grain * 0.06;
-		if (pat == 1) {
-			gloss = 0.9;
-		} else if (pat == 2) { // 包子褶
-			float k = abs(sin(a * 9.0 + l * 3.4));
-			float m = sst(0.62, 0.12, l);
-			c *= 1.0 - m * sst(0.45, 0.0, k) * 0.34;
-			c = mix(c, c * 0.72, sst(0.13, 0.05, l) * 0.6);
+		// 马克笔：一道一道，纸的毛糙
+		float grain = n2(vec2(u.x * 21.0 + u.y * 9.0, u.y * 21.0 - u.x * 9.0));
+		c *= 0.965 + 0.032 * grain + 0.035 * n2(vec2(u.x * 1.6 + u.y * 1.1, u.y * 7.0 - u.x * 4.8));
+		vec3 deep = mix(c, vec3(0.42, 0.12, 0.08), 0.5);
+		if (pat == 2) { // 包子褶：从顶上那个揪往下
+			vec2 v = u + vec2(0.0, 1.0);
+			float n = length(v);
+			float k = atan(v.x, v.y) / 0.36;
+			k = abs(k - floor(k + 0.5)) * 0.36 * n;
+			c = mix(c, deep, ln(k, 0.026 * sst(0.62, 0.2, n), e) * step(0.14, n) * 0.85);
 		} else if (pat == 3) { // 章鱼烧：酱汁和美乃滋
-			c = mix(c, vec3(0.62, 0.3, 0.1), n2(u * 6.0) * 0.55);
-			float w = u.y + sin(u.x * 9.0) * 0.05 + 0.5;
-			c = mix(c, vec3(0.27, 0.1, 0.06), sst(0.2, 0.02, abs(w)) * step(abs(u.x), 0.8) * 0.85);
-			float m = abs(u.y + 0.5 + sin(u.x * 15.0) * 0.09);
-			c = mix(c, vec3(1.0, 0.95, 0.78), sst(0.05, 0.025, m) * step(abs(u.x), 0.66));
-			gloss = 0.6;
-		} else if (pat == 4) {
-			c = mix(c, c * 0.7, sst(0.5, 0.75, n2(u * 13.0)) * 0.35);
-			gloss = 0.7;
-		} else if (pat == 5) { // 芝麻
-			vec2 g = u * 7.0;
+			float y = u.y + 0.2 - 0.09 * sin(u.x * 8.0 + 1.0) - 0.05 * sin(u.x * 15.0);
+			float sauce = clamp(-y / e, 0.0, 1.0) * clamp((0.86 - l) / e, 0.0, 1.0);
+			c = mix(c, vec3(0.42, 0.17, 0.09) * (0.92 + 0.14 * grain), sauce);
+			c = mix(c, dk, ln(y, 0.018, e) * clamp((0.86 - l) / e, 0.0, 1.0) * 0.8);
+			float m = u.y + 0.52 + 0.085 * (abs(fract(u.x * 2.6) - 0.5) * 4.0 - 1.0);
+			c = mix(c, vec3(1.0, 0.95, 0.78), ln(m, 0.036, e) * step(abs(u.x), 0.62));
+		} else if (pat == 4) { // 艾草碎
+			vec2 g = u * 5.5;
+			vec2 id = floor(g);
+			vec2 f = fract(g) - 0.5 + (vec2(h(id + 3.0), h(id + 7.0)) - 0.5) * 0.5;
+			f = vec2(f.x + f.y * 0.7, f.y - f.x * 0.7);
+			c = mix(c, deep, sst(0.16, 0.1, length(f * vec2(0.6, 2.2))) * step(0.45, h(id)) * 0.6);
+		} else if (pat == 5) { // 芝麻，一粒一粒描了边
+			vec2 g = u * 6.0;
 			vec2 id = floor(g);
 			vec2 f = fract(g) - 0.5;
 			float r = h(id) * 6.28;
-			f += (vec2(h(id + 3.0), h(id + 7.0)) - 0.5) * 0.45;
+			f += (vec2(h(id + 3.0), h(id + 7.0)) - 0.5) * 0.4;
 			f = vec2(f.x * cos(r) - f.y * sin(r), f.x * sin(r) + f.y * cos(r));
-			c = mix(c, vec3(1.0, 0.93, 0.74),
-				sst(0.2, 0.14, length(f * vec2(1.0, 1.9))) * step(0.18, h(id + 11.0)));
-		} else if (pat == 6) {
-			float k = sin(u.y * 34.0 + n2(u * 5.0) * 5.0);
-			c = mix(c, vec3(0.77, 0.52, 0.17), sst(0.55, 1.0, k) * 0.5);
-		} else if (pat == 7) {
-			c = mix(c, vec3(1.0, 0.33, 0.42), sst(-0.1, -1.0, u.y) * 0.85 * (1.0 - 0.2 * grain));
-			c = mix(
-				c, c * 0.8, sst(0.045, 0.0, abs(u.x + u.y * u.y * 0.12)) * step(u.y, -0.05) * 0.5);
+			float k = length(f * vec2(1.0, 1.8));
+			float on = step(0.3, h(id + 11.0));
+			c = mix(c, deep, sst(0.27, 0.22, k) * on);
+			c = mix(c, vec3(1.0, 0.94, 0.77), sst(0.2, 0.15, k) * on);
+		} else if (pat == 6) { // 一层一层的酥皮
+			float k = u.y * 5.2 + 0.5 * sin(u.x * 3.2 + 0.6) + 0.22 * sin(u.x * 8.0);
+			float i = floor(k + 0.5);
+			float w = 0.021 * sst(0.0, 0.35, n2(vec2(u.x * 2.4 + i * 5.3, i)) - 0.22);
+			c = mix(c, deep, ln((k - i) / 5.2, w, e) * 0.8);
+		} else if (pat == 7) { // 寿桃：上半边抹红，底边是一道道的笔触
+			float k = u.y + 0.16 * sin(u.x * 3.0) + 0.17 * abs(fract((u.x + u.y * 0.35) * 5.0) - 0.5);
+			c = mix(c, vec3(1.0, 0.42, 0.47) * (0.95 + 0.08 * grain), clamp((-0.24 - k) / e, 0.0, 1.0) * 0.85);
+			c = mix(c, vec3(0.75, 0.18, 0.26), ln(u.x + u.y * u.y * 0.14, 0.02 * sst(-0.02, -0.4, u.y), e));
 		}
-		// 透出来的馅：不匀，会流动
-		float swirl =
-			n2(u * 3.2 + vec2(time * 0.16, -time * 0.11)) * 0.5 + n2(u * 7.0 - time * 0.08) * 0.25;
-		float core = sst(mix(0.12, 1.12, fat), mix(-0.3, 0.42, fat), l - swirl * 0.22)
-					 * sst(0.12, 0.62, fat);
-		vec3 inner = fillc.rgb * (0.78 + swirl * 0.75);
-		c = mix(c, inner, core * mix(0.55, 0.93, fat));
+		// 透出来的馅：一团，边是抖的，会流动
+		if (fat > 0.12) {
+			float swirl = n2(u * 3.2 + vec2(time * 0.16, -time * 0.11)) * 0.62
+						  + n2(u * 7.0 - time * 0.08) * 0.38;
+			float rim = mix(-0.12, 0.86, sqrt(sst(0.1, 1.05, fat))) - l + (swirl - 0.5) * 0.3;
+			vec3 inner = fillc.rgb * (0.94 + 0.1 * grain);
+			inner = mix(inner, inner * 0.72, clamp((swirl - 0.56) / e * 0.12, 0.0, 1.0)); // 深一块浅一块
+			float k = fract((u.x - u.y) * 7.0) - 0.5;
+			c = mix(c, mix(c, inner, 0.6), clamp((rim + 0.12) / e, 0.0, 1.0) * clamp((0.22 - abs(k)) / (e * 7.0), 0.0, 1.0));
+			c = mix(c, inner, clamp(rim / e, 0.0, 1.0) * mix(0.72, 0.96, fat));
+			c = mix(c, inner * 0.5, ln(rim, 0.012, e) * 0.7);
+		}
 		c = mix(c, fillc.rgb * 1.15 + 0.08, over * 0.25 * (0.5 + 0.5 * sin(time * 18.0)));
-		vec3 col = c * mix(vec3(0.74, 0.54, 0.46), vec3(1.07, 1.05, 1.0), sst(0.1, 0.9, dif));
-		col += c * pow(1.0 - z, 3.0) * vec3(0.30, 0.16, 0.10); // 边上透光
-		vec3 H = normalize(L + vec3(0, 0, 1));
-		float sp = pow(max(dot(n, H), 0.0), mix(26.0, 90.0, gloss + fat * 0.4));
-		col += sp * (gloss + fat * 0.55);
+		// 右下一牙影子，排线画的
+		float m = length(u + vec2(0.15, 0.17)) + 0.012 * sin(a * 6.0);
+		float sh = clamp((m - 0.985) / e, 0.0, 1.0);
+		float ht = fract((u.x * 0.73 + u.y * 0.68) * 9.5 + 0.25 * n2(u * 2.0)) - 0.5;
+		deep = mix(c, vec3(0.30, 0.07, 0.07), 0.5);
+		c = mix(c, deep, sh * 0.3);
+		c = mix(c, deep, sh * clamp((0.14 + 0.5 * (m - 1.0) - abs(ht)) / (e * 9.5) + 0.5, 0.0, 1.0) * 0.75);
+		// 左上一道白，后头跟一个点
+		float w = a + 2.32;
+		c = mix(c, vec3(1.0), ln(l - 0.76, 0.042 * sqrt(max(0.0, 1.0 - w * w * 5.2)), e) * 0.92);
+		c = mix(c, vec3(1.0), clamp((0.036 - length(u - vec2(-0.21, -0.74))) / e, 0.0, 1.0) * 0.92);
+		if (pat == 1) { // 汤圆是糯的，多一块亮
+			c = mix(c, vec3(1.0), clamp((0.09 - length((u - vec2(-0.33, -0.47)) * vec2(0.8, 1.1))) / e, 0.0, 1.0) * 0.8);
+		}
 		// 快撑破时的裂纹
-		float cr = abs(n2(u * 4.5 + 3.0) - 0.5) + abs(n2(u * 11.0) - 0.5) * 0.4;
-		col = mix(col, fillc.rgb * 1.25 + 0.1, sst(0.045, 0.0, cr) * sst(0.72, 1.0, fat) * 0.85);
-		col = mix(col, vec3(1.0), flash * 0.55);
-		col = mix(col, c * vec3(0.34, 0.19, 0.16),
-			sst(1.0 - 5.5 / px - aa, 1.0 - 5.5 / px + aa, l) * 0.85);
-		COLOR = vec4(col * tint.rgb, sst(1.0, 1.0 - aa * 2.0, l) * COLOR.a);
+		if (fat > 0.7) {
+			float cr = abs(n2(u * 4.5 + 3.0) - 0.5) + abs(n2(u * 11.0) - 0.5) * 0.4;
+			float k = 0.05 * sst(0.72, 1.0, fat);
+			c = mix(c, dk, clamp((k + 0.012 - cr) / (e * 3.0), 0.0, 1.0) * 0.55);
+			c = mix(c, fillc.rgb * 1.3 + 0.12, clamp((k - 0.012 - cr) / (e * 3.0), 0.0, 1.0));
+		}
+		c = mix(c, vec3(1.0), flash * 0.55);
+		// 墨边，有粗有细
+		float edge = (1.0 + 0.27 * sin(a * 2.0 + 0.7) + 0.16 * sin(a * 5.0 + beat)) * max(5.4 / px, 0.052);
+		c = mix(c, dk, clamp((l - 1.0 + edge) / e + 0.5, 0.0, 1.0));
+		COLOR = vec4(c * tint.rgb, clamp((1.0 - l) / e, 0.0, 1.0) * COLOR.a);
 	}
 }

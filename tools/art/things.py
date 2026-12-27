@@ -1,0 +1,1651 @@
+"""行头、头上长的、小怪、配料、铜板、关卡图标，拼成一张图。
+
+python things.py 输出目录
+"""
+
+import math
+import sys
+
+import numpy as np
+import sheet
+from doodle import (
+    INK,
+    PAPER,
+    RED,
+    TAU,
+    YOLK,
+    Pad,
+    arc,
+    bez,
+    circle,
+    dark,
+    poly,
+    rrect,
+    spath,
+    star,
+    turn,
+)
+from stalls import bun
+
+ITEMS = []
+
+
+def item(name, x0, y0, x1, y1, k, fn):
+    """画布从 (x0, y0) 到 (x1, y1)，原点在 (0, 0)"""
+    d = Pad(x1 - x0, y1 - y0, k, (-x0, -y0), seed=len(ITEMS) + 301)
+    fn(d)
+    ITEMS.append((name, d))
+
+
+# ---- 行头：身子半径 96，圆心在原点，头顶在 (0, -86) ----
+U = 96.0
+TOP = -0.9 * U
+
+
+def P(*p, at=(0, 0)):
+    """按身子半径写的点，从头顶那一点算起"""
+    return np.array(p, float) * U + (at[0] * U, TOP + at[1] * U)
+
+
+def B(*p, n=60, **k):
+    return bez(*P(*p, **k), n=n)
+
+
+def h_chef(d):
+    p = np.vstack(
+        [
+            B(
+                (-0.31, 0.0),
+                (-0.33, -0.2),
+                (-0.52, -0.26),
+                (-0.52, -0.52),
+                (-0.26, -0.64),
+                (-0.1, -0.84),
+                (0.16, -0.82),
+                (0.28, -0.64),
+                (0.54, -0.52),
+                (0.52, -0.26),
+                (0.33, -0.2),
+                (0.31, 0.0),
+                n=110,
+            )
+        ]
+    )
+    d.draw(p, "#fffaf0", 5, (9, 8), True, hg=7, tex=0.4)
+    for a in ((-0.2, -0.24), (0.02, -0.2), (0.2, -0.26)):
+        d.ink(
+            B((a[0], a[1]), (a[0] * 1.15, a[1] - 0.16), (a[0] * 1.4, a[1] - 0.27)),
+            3,
+            color="#c9ad92",
+            taper=0.3,
+        )
+    b = np.vstack(
+        [B((-0.34, -0.12), (0, -0.05), (0.34, -0.12)), B((0.33, 0.09), (0, 0.16), (-0.33, 0.09))]
+    )
+    d.draw(b, "#fffaf0", 5, (5, 4), hg=6, tex=0.4)
+    d.ink(B((-0.32, 0.03), (0, 0.1), (0.32, 0.03)), 5, color=RED)
+
+
+def h_flower(d):
+    x, y = P((0.42, 0.12))[0]
+    for s in (-1, 1):
+        l = turn(bez((0, 0), (14, -9), (34, 0), (14, 9), (0, 0)), 0.9 + s * 0.8) + (x, y)
+        d.draw(l, "#6fae3f", 3.4, None)
+    for k in range(5):
+        a = k * TAU / 5 - 1.2
+        q = turn(bez((2, 0), (12, -13), (27, -9), (27, 9), (12, 13), (2, 0)), a) + (x, y)
+        d.draw(q, "#ff6a84", 4, (4, 4), hg=5)
+        d.ink(turn(poly((8, 0), (18, 0)), a) + (x, y), 2.2, color="#c8304e", taper=0.3)
+    d.draw(circle(x, y, 9.5), "#ffd84d", 3.6, None)
+    for k in range(3):
+        d.dot(x - 3 + k * 3, y - 2 + (k % 2) * 4, 1.4, "#c8781c")
+
+
+def h_shades(d):
+    y = -0.06 * U
+    for s in (-1, 1):
+        q = np.array([(4, -10), (41, -13), (38, 6), (28, 14), (15, 13), (6, 4)], float) * (s, 1) + (
+            0,
+            y,
+        )
+        q = bez(*q, q[0], n=60)
+        d.draw(q, "#2a2338", 4.6, None, tex=0.4)
+        d.ink(poly((s * 23 - 6, y + 2), (s * 23 + 2, y - 7)), 4, color="#ffffff", a=0.8, taper=0.3)
+        d.ink(
+            poly((s * 23 + 2, y + 4), (s * 23 + 7, y - 2)), 2.6, color="#ffffff", a=0.7, taper=0.3
+        )
+    d.ink(poly((-9, y - 8), (0, y - 11), (9, y - 8)), 7)
+    for s in (-1, 1):
+        d.ink(poly((s * 40, y - 9), (s * 62, y - 13)), 5)
+
+
+def h_band(d):
+    a = np.linspace(-math.pi * 0.87, -math.pi * 0.13, 40)
+    c = np.stack([np.cos(a) * 0.98, np.sin(a) * 0.82 + 0.02], 1) * U
+    lo = np.stack([np.cos(a) * 0.95, np.sin(a) * 0.62 + 0.02], 1) * U
+    for k in (1, 0):
+        t = np.vstack(
+            [
+                [(80, -44)],
+                bez((98, -40 + k * 16), (118, -48 + k * 26), (126, -30 + k * 30)),
+                bez((112, -28 + k * 30), (100, -26 + k * 20), (82, -30)),
+            ]
+        )
+        d.draw(t, "#e23b2e", 4, (4, 3), hg=5)
+    q = np.vstack([c, lo[::-1]])
+    d.draw(q, "#e23b2e", 4.8, (3, 5), hg=6)
+    d.draw(circle(0, -0.71 * U, 13, 11.5), "#fff3dc", 3.4, None)
+    d.dot(0, -0.71 * U, 6, "#e23b2e")
+    d.draw(circle(82, -38, 8), "#c42a20", 3.6, None)
+
+
+def h_scarf(d):
+    a = np.linspace(math.pi * 0.06, math.pi * 0.94, 44)
+    o = np.stack([np.cos(a) * 1.0, np.sin(a) * 0.76 + 0.17], 1) * U
+    i = np.stack([np.cos(a) * 0.92, np.sin(a) * 0.50 + 0.14], 1) * U
+    c = "#3f8fd0"
+    t = np.array([(36, 62), (62, 54), (72, 96), (66, 104), (46, 104)], float)
+    d.draw(t, c, 4.4, (5, 5), hg=6)
+    for k in range(4):
+        d.ink(poly((47 + k * 6.5, 102), (48 + k * 7, 112)), 4)
+        d.ink(poly((47 + k * 6.5, 102), (48 + k * 7, 110)), 1.8, color="#fff3dc")
+    d.ink(poly((43, 80), (66, 76)), 4.6, color="#fff3dc")
+    q = np.vstack([o, i[::-1]])
+    d.draw(q, c, 4.8, (3, 5), hg=6)
+    for k in range(4, 42, 6):
+        d.ink(
+            np.array([o[k] * 0.97 + i[k] * 0.03, i[k] * 0.9 + o[k] * 0.1]),
+            5,
+            color="#fff3dc",
+            a=0.95,
+        )
+    d.ink(q, 4.8, True)
+
+
+def h_duck(d):
+    x, y = 0, TOP - 14
+    b = bez(
+        (-31, 0),
+        (-33, -14),
+        (-20, -10),
+        (0, -14),
+        (22, -14),
+        (31, 0),
+        (22, 18),
+        (0, 23),
+        (-22, 18),
+        (-31, 0),
+        n=70,
+    ) + (x, y)
+    d.draw(b, "#ffd42e", 4.6, (7, 6), hg=5.5)
+    d.draw(circle(x + 16, y - 21, 17.5), "#ffd42e", 4.4, (4, 4), True, hg=5)
+    w = bez((-20, -1), (-4, -7), (9, 1), (-2, 11), (-14, 9), (-20, -1), n=40) + (x, y)
+    d.draw(w, "#ffbe1c", 3.2, None)
+    m = poly((29, -27), (47, -22), (44, -14), (30, -13)) + (x, y)
+    d.draw(m, "#ff7a1f", 3.6, None)
+    d.ink(poly((31, -20), (43, -19)) + (x, y), 2)
+    d.dot(x + 20, y - 26, 3.4, INK)
+    d.dot(x + 12, y - 17, 3, "#ff9a7a", 0.8)
+
+
+def h_balloon(d):
+    d.ink(B((0, 0), (0.09, -0.2), (0.06, -0.42), (0.2, -0.64)), 3)
+    x, y = P((0.2, -1.0))[0]
+    p = bez(
+        (0, 34),
+        (-24, 16),
+        (-30, -8),
+        (-17, -31),
+        (0, -35),
+        (17, -31),
+        (30, -8),
+        (24, 16),
+        (0, 34),
+        n=80,
+    ) + (x, y)
+    d.draw(p, "#ff4f5e", 4.8, (9, 8), True, hg=6.5)
+    d.draw(poly((-6, 42), (0, 33), (6, 42)) + (x, y), "#ff4f5e", 3.6, None)
+    d.face(x - 2, y - 4, 26, "u")
+
+
+def h_lid(d):
+    e = circle(0, TOP + 3, 61, 19)
+    d.draw(e, "#c08a48", 4.8, (3, 5), hg=6)
+    q = bez((-57, 0), (-34, -17), (0, -24), (34, -17), (57, 0), n=50) + (0, TOP - 3)
+    q = np.vstack([q, bez((57, 0), (30, 11), (0, 14), (-30, 11), (-57, 0), n=40) + (0, TOP - 3)])
+    d.fill(q, "#f0cd8a", 1.0, ang=0, gap=9)
+    for k in range(-4, 5):
+        d.ink(
+            bez((k * 12.5, 11 - abs(k) * 2.4), (k * 8, -8), (k * 3, -22 + abs(k))) + (0, TOP - 3),
+            2.2,
+            color="#b98a48",
+        )
+    d.shade(q, 9, 5, base="#c08a48", gap=6)
+    d.ink(q, 4.6, True)
+    d.draw(circle(0, TOP - 28, 9), "#b57f3c", 4.2, (3, 3), hg=4)
+
+
+def h_ingot(d):
+    p = np.vstack(
+        [
+            B((-0.48, -0.32), (-0.34, -0.16), (0, -0.09), (0.34, -0.16), (0.48, -0.32)),
+            B(
+                (0.48, -0.32),
+                (0.42, -0.04),
+                (0.27, 0.09),
+                (0, 0.12),
+                (-0.27, 0.09),
+                (-0.42, -0.04),
+                (-0.48, -0.32),
+            ),
+        ]
+    )
+    d.draw(circle(0, TOP - 17, 25, 18), "#ffe27a", 4.2, (4, 3), True, hg=5)
+    d.draw(p, "#ffc62e", 4.8, (9, 6), hg=6)
+    d.ink(B((-0.36, -0.06), (-0.2, 0.02), (-0.04, 0.03)), 4, color="#fff3b8", taper=0.3)
+    d.spark(37, TOP - 34, 9, "#fffbe0", 3)
+
+
+def h_lantern(d):
+    y = TOP - 33
+    for k in (-1, 0, 1):
+        d.ink(bez((k * 5, y + 30), (k * 7, y + 40), (k * 5, y + 48)), 3.4, color="#ffc62e")
+    p = circle(0, y, 36, 28)
+    d.fill(p, "#ee3a24", 0.9, ang=math.pi / 2, gap=9)
+    d.fill(circle(0, y, 19, 27), "#ff7a4a", 0.4, off=(0, 0))
+    d.fill(circle(0, y, 6, 26), "#ffc79a", 0, off=(0, 0))
+    for r in (19, 6):
+        d.ink(circle(0, y, r, 27.4), 2.2, True, "#a81c14")
+    d.shade(p, 8, 6, base="#c42a1c", gap=5.5)
+    d.ink(p, 4.6, True)
+    for s in (-1, 1):
+        d.draw(rrect(-17, y + s * 28 - 6, 34, 11, 4), "#ffc62e", 3.8, None)
+
+
+def h_cracker(d):
+    d.ink(bez((60, -78), (52, -40), (62, 0), (56, 34)), 3)
+    for k in range(6):
+        x, y = 57 + (9 if k % 2 else -9), -70 + k * 16.5
+        q = turn(rrect(-7.5, -13, 15, 26, 4), 0.5 if k % 2 else -0.5)
+        d.draw(q + (x, y), "#ee3322", 3.6, (3, 3), hg=4.5)
+        for v in (-8, 8):
+            d.ink(
+                turn(poly((-6, v), (6, v)), 0.5 if k % 2 else -0.5) + (x, y), 3.4, color="#ffc62e"
+            )
+    for k in range(7):
+        a = k * TAU / 7
+        d.ink(
+            poly(
+                (59 + 5 * math.cos(a), 36 + 5 * math.sin(a)),
+                (59 + 16 * math.cos(a), 36 + 16 * math.sin(a)),
+            ),
+            3.6,
+            color="#ffd84d",
+            taper=0.3,
+        )
+    d.dot(59, 36, 5, "#fff3b8")
+
+
+def h_scallion(d):
+    for k in (0, 2, 1):
+        s = k - 1
+        q = B(
+            (s * 0.05 - 0.04, -0.1),
+            (s * 0.16 - 0.06, -0.42),
+            (s * 0.3, -0.8 + abs(s) * 0.14),
+            (s * 0.22 + 0.06, -0.4),
+            (s * 0.05 + 0.05, -0.1),
+        )
+        d.draw(q, ["#4fa33a", "#6fbc4e", "#5cae44"][k], 4, (3, 0), hg=5)
+        d.ink(
+            B((s * 0.06, -0.2), (s * 0.18, -0.45), (s * 0.27, -0.66 + abs(s) * 0.1)),
+            2,
+            color="#2f6b24",
+            taper=0.3,
+        )
+    w = B(
+        (-0.08, 0.1),
+        (-0.1, -0.12),
+        (-0.07, -0.3),
+        (0, -0.33),
+        (0.07, -0.3),
+        (0.1, -0.12),
+        (0.08, 0.1),
+    )
+    d.draw(w, "#f4fbe4", 4.2, (4, 2), hg=5, tex=0.4)
+    d.ink(poly((-3, TOP - 2), (-3, TOP - 24)), 2, color="#a9cf8f")
+
+
+def h_tanghulu(d):
+    d.ink(P((0.02, 0.1), (0.26, -1.16)), 8.4)
+    d.ink(P((0.02, 0.1), (0.255, -1.13)), 4, color="#f0cd8a")
+    for k in range(3):
+        x, y = P((0.075 + k * 0.06, -0.24 - k * 0.32))[0]
+        d.draw(circle(x, y, 19.5), "#e2202c", 4.6, (5, 5), True, hg=5)
+        d.ink(arc(x + 3, y + 5, 11, 0.2, 1.5), 2.4, color="#ff8a7a", taper=0.3)
+
+
+def h_mill(d):
+    x, y = P((0, -0.62))[0]
+    d.ink(poly((0, TOP + 7), (x, y)), 8)
+    d.ink(poly((0, TOP + 5), (x, y)), 3.8, color="#f0cd8a")
+    for k in range(4):
+        c = ["#ff4f5e", "#ffc62e", "#49b6e8", "#7cc14a"][k]
+        q = turn(poly((0, 0), (46, 0), (40, -23), (2, -7)) + 0.0, k * math.pi / 2 + 0.3) + (x, y)
+        d.draw(q, c, 4.2, None)
+        d.ink(
+            turn(bez((4, -4), (22, -8), (39, -20)), k * math.pi / 2 + 0.3) + (x, y),
+            2.6,
+            color=dark(c, 0.35),
+        )
+    d.draw(circle(x, y, 7), "#fff3dc", 3.8, None)
+
+
+def h_tiger(d):
+    for s in (-1, 1):
+        x, y = s * 0.46 * U, TOP + 1
+        d.draw(circle(x, y, 17.5), "#ffa01f", 4.6, (3, 3), hg=5)
+        d.fill(circle(x, y + 1, 8.5), "#fff0d0", 0.2)
+    a = np.linspace(-math.pi * 0.91, -math.pi * 0.09, 40)
+    q = np.vstack(
+        [
+            np.stack([np.cos(a) * 0.86, np.sin(a) * 1.0], 1) * U,
+            bez(
+                (0.44 * U, -0.52 * U),
+                (0.2 * U, -0.62 * U),
+                (0, -0.56 * U),
+                (-0.2 * U, -0.62 * U),
+                (-0.44 * U, -0.52 * U),
+            ),
+        ]
+    )
+    d.draw(q, "#ffa01f", 4.8, (8, 6), hg=6.5)
+    for k, w in enumerate((13, 17, 13)):
+        yy = (-0.90 + k * 0.085) * U
+        d.ink(bez((-w, yy), (0, yy + 2), (w, yy)), 4)
+    d.ink(poly((0, -0.93 * U), (0, -0.71 * U)), 4)
+    for s in (-1, 1):
+        for k in (0, 1):
+            d.ink(
+                bez(
+                    (s * (74 - k * 8), (-0.5 - k * 0.12) * U),
+                    (s * (62 - k * 8), (-0.54 - k * 0.12) * U),
+                    (s * (54 - k * 8), (-0.52 - k * 0.12) * U),
+                ),
+                4.6,
+                taper=0.4,
+            )
+
+
+def h_crown(d):
+    p = P(
+        (-0.4, 0.07),
+        (-0.47, -0.36),
+        (-0.21, -0.14),
+        (0, -0.48),
+        (0.21, -0.14),
+        (0.47, -0.36),
+        (0.4, 0.07),
+        (0, 0.12),
+    )
+    d.draw(p, "#ffc62e", 5, (9, 4), hg=6)
+    d.ink(B((-0.36, -0.02), (0, 0.03), (0.36, -0.02)), 3, color="#b8781c")
+    for x, y, c in ((-0.47, -0.39, "#ff4f5e"), (0, -0.52, "#ff4f5e"), (0.47, -0.39, "#ff4f5e")):
+        d.draw(circle(*P((x, y))[0], 7.6), c, 3.6, (2, 2), hg=4)
+    d.draw(circle(*P((0, -0.12))[0], 7.4, 9), "#49b6e8", 3.4, (2, 3), hg=4)
+    for s in (-1, 1):
+        d.dot(*P((s * 0.24, -0.06))[0], 4, "#ff7a5e")
+    d.ink(P((-0.36, -0.2), (-0.3, -0.1)), 4, color="#fff3b8", taper=0.3)
+
+
+def h_horns(d):
+    for s in (-1, 1):
+        q = P(
+            (s * 0.18, 0.12),
+            (s * 0.28, -0.22),
+            (s * 0.19, -0.5),
+            (s * 0.38, -0.34),
+            (s * 0.52, -0.8),
+            (s * 0.57, -0.36),
+            (s * 0.76, -0.46),
+            (s * 0.55, -0.1),
+            (s * 0.45, 0.18),
+        )
+        d.draw(q, "#ffc62e", 4.8, (5, 5), hg=6)
+        d.ink(
+            B((s * 0.36, 0.0), (s * 0.41, -0.26), (s * 0.49, -0.52)),
+            3.6,
+            color="#fff0a8",
+            taper=0.3,
+        )
+        for k in range(3):
+            d.ink(
+                B(
+                    (s * (0.3 + k * 0.02), 0.04 - k * 0.1),
+                    (s * (0.38 + k * 0.02), 0.07 - k * 0.1),
+                    (s * (0.46 + k * 0.02), 0.03 - k * 0.1),
+                ),
+                2.4,
+                color="#b8781c",
+            )
+
+
+def h_halo(d):
+    x, y = 0, TOP - 25
+    d.ink(circle(x, y, 63, 17), 17, True)
+    d.ink(circle(x, y, 63, 17), 8.5, True, "#ffc62e")
+    d.ink(arc(x, y, 63, 3.4, 4.6, 17), 3, color="#fff3b8", taper=0.3)
+    for px, py, r in (
+        (-0.36, -0.44, 12),
+        (0.36, -0.44, 12),
+        (-0.66, -0.28, 15),
+        (0.66, -0.28, 15),
+        (0, -0.12, 21),
+    ):
+        d.draw(star(*P((px, py))[0], r, 5, 0.5), "#ffe36a", 4, (3, 3), hg=4.5)
+
+
+def h_wok(d):
+    for s in (-1, 1):
+        d.ink(circle(s * 72, TOP + 1, 12, 10), 8, True)
+        d.ink(circle(s * 72, TOP + 1, 12, 10), 2.4, True, "#8a8694")
+    p = np.vstack(
+        [
+            B(
+                (-0.76, 0.05),
+                (-0.62, -0.26),
+                (-0.3, -0.46),
+                (0, -0.5),
+                (0.3, -0.46),
+                (0.62, -0.26),
+                (0.76, 0.05),
+            ),
+            B((0.76, 0.05), (0, 0.13), (-0.76, 0.05)),
+        ]
+    )
+    d.draw(p, "#5a5560", 5, (12, 6), hg=6.5)
+    d.ink(B((-0.52, -0.16), (-0.38, -0.3), (-0.2, -0.38)), 6, color="#a9a4b4", taper=0.3)
+    d.ink(B((-0.72, 0.0), (0, 0.07), (0.72, 0.0)), 2.6, color="#8a8694")
+    d.draw(circle(0, TOP - 48, 7), "#3a3640", 3.6, None)
+
+
+# ---- 自己头上长的 ----
+def leaf(d, s, y, up, c):
+    f = -1 if up else 1
+    q = np.vstack(
+        [
+            bez(
+                (0, y),
+                (s * 26, y - f * -1 * 0 + (-20 if up else 14)),
+                (s * 62, y + (4 if up else -9)),
+            ),
+            bez((s * 62, y + (4 if up else -9)), (s * 34, y + (10 if up else -14)), (0, y)),
+        ]
+    )
+    d.draw(q, c, 4, (3, 3), hg=5)
+    d.ink(
+        bez((0, y), (s * 28, y + (-5 if up else 0)), (s * 52, y + (2 if up else -6))),
+        2.2,
+        color=dark(c, 0.45),
+        taper=0.3,
+    )
+
+
+def g_qingtuan(d):
+    for s in (-1, 1):
+        leaf(d, s, -90, True, "#3f8a3a")
+    d.draw(circle(0, -90, 5), "#2f6b2e", 3, None, tex=0)
+
+
+def g_shoutao(d):
+    for s in (-1, 1):
+        leaf(d, s, 90, False, "#5fa843")
+
+
+def g_liulian(d):
+    for k in range(9):
+        a = -math.pi / 2 + (k - 4) * 0.34
+        v = np.array([math.cos(a), math.sin(a)])
+        n = np.array([-v[1], v[0]])
+        L = 1.17 if k % 2 == 0 else 1.13
+        q = np.array([v * 0.9 - n * 0.12, v * L, v * 0.9 + n * 0.12]) * U
+        d.draw(q, "#a9b94c", 4, None)
+        d.ink(np.array([v * 0.93, v * (L - 0.07)]) * U, 2.2, color="#6a7a24", taper=0.3)
+
+
+def g_takoyaki(d):
+    t = np.linspace(0, 1, 40)
+    c = np.stack([0.02 + np.sin(t * 4.2) * 0.15 * t, -0.88 - t * 0.38], 1) * U
+    w = (9.6 - t * 6.4)[:, None]
+    g = np.gradient(c, axis=0)
+    g /= np.hypot(g[:, 0], g[:, 1])[:, None]
+    n = np.stack([-g[:, 1], g[:, 0]], 1)
+    q = np.vstack([c + n * w, (c - n * w)[::-1]])
+    d.draw(q, "#d85a84", 4, None)
+    for k in (8, 16, 24):
+        d.ink(circle(c[k][0] + 3, c[k][1], 2.6), 1.8, True, "#8a2648")
+
+
+def g_tangyuan(d):
+    d.ink(arc(-34, -50, 15, math.pi * 0.95, math.pi * 1.5), 6, color="#ffffff", a=0.9, taper=0.3)
+    d.dot(-20, -66, 3.2, "#ffffff", 0.9)
+
+
+HATS = dict(
+    chef=h_chef,
+    flower=h_flower,
+    shades=h_shades,
+    band=h_band,
+    scarf=h_scarf,
+    duck=h_duck,
+    balloon=h_balloon,
+    lid=h_lid,
+    ingot=h_ingot,
+    lantern=h_lantern,
+    cracker=h_cracker,
+    scallion=h_scallion,
+    tiger=h_tiger,
+    crown=h_crown,
+    tanghulu=h_tanghulu,
+    mill=h_mill,
+    horns=h_horns,
+    halo=h_halo,
+    wok=h_wok,
+    qingtuan=g_qingtuan,
+    shoutao=g_shoutao,
+    liulian=g_liulian,
+    takoyaki=g_takoyaki,
+    tangyuan=g_tangyuan,
+)
+
+
+# ---- 小怪：身子半径 60，三张脸 ----
+def mface(d, x, y, f, k=1.0):
+    for s in (-1, 1):
+        ex, ey = x + s * 19 * k, y - 4 * k
+        for q in range(3):
+            d.ink(
+                poly(
+                    (x + s * 33 * k + (q - 1) * 5 * k + 1.5, y + 5 * k),
+                    (x + s * 33 * k + (q - 1) * 5 * k - 1.5, y + 13 * k),
+                ),
+                2.8,
+                color="#ff5a5a",
+                a=0.7,
+                jit=0.3,
+            )
+        if f == 1:
+            d.fill(circle(ex, ey, 11 * k), "#ffffff", 0, off=(0, 0))
+            d.ink(circle(ex, ey, 11 * k), 3.6, True, over=False)
+            d.dot(ex + s * -1.5, ey + 1, 4.2 * k, INK)
+        else:
+            d.dot(ex, ey, 6.8 * k, INK)
+            d.dot(ex - 2 * k, ey - 3 * k, 2.4 * k, "#ffffff")
+            d.ink(poly((ex + s * 9 * k, ey - 15 * k), (ex - s * 8 * k, ey - 9 * k)), 5 * k)
+    if f == 2:
+        m = bez(
+            (x - 13 * k, y + 13 * k),
+            (x, y + 9 * k),
+            (x + 13 * k, y + 13 * k),
+            (x + 9 * k, y + 29 * k),
+            (x, y + 32 * k),
+            (x - 9 * k, y + 29 * k),
+            (x - 13 * k, y + 13 * k),
+            n=40,
+        )
+        d.fill(m, "#a3242f", 0, off=(0, 0))
+        d.fill(circle(x, y + 27 * k, 7 * k, 4.4 * k), "#ff8a8a", 0, off=(0, 0))
+        d.ink(m, 4 * k, True, jit=0.5)
+    elif f == 1:
+        d.ink(
+            bez(
+                (x - 9 * k, y + 24 * k),
+                (x - 3 * k, y + 18 * k),
+                (x + 3 * k, y + 23 * k),
+                (x + 9 * k, y + 18 * k),
+            ),
+            4.4 * k,
+            jit=0.5,
+        )
+    else:
+        d.ink(arc(x, y + 11 * k, 8 * k, 0.3, math.pi - 0.3, n=10), 4.4 * k, jit=0.4)
+
+
+def mob(kind, f):
+    def g(d):
+        if kind != "gao":
+            for s in (-1, 1):
+                d.draw(circle(s * 24, 56, 13, 11), "#c9a888", 4.4, None)
+        if kind == "xiao":
+            p = bez(
+                (-60, 12),
+                (-54, -22),
+                (-30, -48),
+                (0, -62),
+                (30, -48),
+                (54, -22),
+                (60, 12),
+                (42, 46),
+                (0, 56),
+                (-42, 46),
+                (-60, 12),
+                n=110,
+            )
+            d.draw(p, "#fdf0dc", 5.6, (12, 11), True, hg=7.5, tex=0.5)
+            for i in range(-3, 4):
+                d.ink(
+                    bez((i * 2, -57), (i * 7, -42), (i * 11, -29)), 3.4, color="#cfa77c", taper=0.3
+                )
+            d.draw(circle(0, -60, 8), "#fdf0dc", 4, None, tex=0)
+            mface(d, 0, 8, f)
+        elif kind == "dou":
+            p = bez(
+                (0, -66),
+                (30, -54),
+                (41, -26),
+                (30, -4),
+                (46, 22),
+                (32, 56),
+                (0, 68),
+                (-32, 56),
+                (-46, 22),
+                (-30, -4),
+                (-41, -26),
+                (-30, -54),
+                (0, -66),
+                n=130,
+            )
+            d.draw(p, "#dfae66", 5.6, (11, 10), True, hg=7.5)
+            for i in range(6):
+                for j in range(8):
+                    x, y = -30 + i * 12, -50 + j * 14
+                    if (
+                        (i + j) % 2
+                        and abs(x) < 36 - abs(y + 26) * 0.1
+                        and not (abs(x) < 30 and 0 < y < 48)
+                    ):
+                        d.ink(arc(x, y, 3.4, 3.4, 6.0, n=6), 2, color="#a06a2c", jit=0.2)
+            mface(d, 0, 14, f, 0.9)
+            if f == 2:
+                q = circle(0, 34, 14, 13)
+                d.draw(q, "#e8b872", 4.4, None)
+                d.fill(circle(0, 35, 9, 8.5), "#5d2119", 0, off=(0, 0))
+        elif kind == "pao":
+            p = rrect(-41, -52, 82, 108, 20)
+            d.draw(p, "#ea3424", 5.6, (12, 8), True, hg=7)
+            for y in (-36, 40):
+                d.draw(rrect(-41, y - 7, 82, 13, 3), "#ffc62e", 3.6, (8, 0), hg=5)
+            d.ink(bez((2, -54), (6, -72), (22, -74), (28, -62)), 5.4)
+            d.spark(30, -60, 9, "#ffd84d", 4)
+            mface(d, 0, 2, f, 0.82)
+        elif kind == "gao":
+            p = rrect(-68, -50, 136, 104, 24)
+            d.draw(p, "#fff8ea", 5.8, (12, 12), True, hg=8, tex=0.5)
+            d.ink(bez((-58, 34), (0, 38), (58, 34)), 4, color="#d8bfa0")
+            for x in (-17, 0, 17):
+                d.draw(circle(x, -33, 8.5 if x == 0 else 6), "#e2283a", 3, None, tex=0)
+            mface(d, 0, 4, f, 1.1)
+        elif kind == "gai":
+            p = circle(0, 0, 58)
+            d.draw(p, "#cfdfa4", 5.6, (12, 12), True, hg=7.5)
+            for i in range(-3, 4):
+                d.ink(
+                    bez((i * 4, -54), (i * 11, -44), (i * 15, -30)), 3, color="#8fa85a", taper=0.3
+                )
+            mface(d, 0, 6, f)
+        else:
+            p = circle(0, 0, 59)
+            d.draw(p, "#ffa6c0", 5.6, (12, 12), hg=7.5)
+            q = bez(
+                (-24, -54),
+                (-14, -38),
+                (-4, -28),
+                (4, -40),
+                (16, -34),
+                (24, -54),
+                (0, -60),
+                (-24, -54),
+                n=60,
+            )
+            d.draw(q, "#3a2c40", 4, None)
+            d.ink(arc(-30, -26, 15, 3.0, 4.4), 5, color="#ffffff", a=0.9, taper=0.3)
+            mface(d, 0, 8, f)
+
+    return g
+
+
+def plate(d):
+    p = circle(0, 0, 65)
+    d.fill(p, "#fffaf0", 0.5)
+    d.shade(p, 9, 9, base="#caa98a", gap=6.5)
+    d.ink(circle(0, 0, 55), 4.4, True, "#3a6fb5")
+    d.fill(circle(0, 0, 45), "#efe5d3", 0.6, off=(0, 0))
+    d.ink(circle(0, 0, 45), 2.4, True, "#c9ad92")
+    d.ink(arc(0, 0, 38, 3.6, 4.6), 4.4, color="#ffffff", taper=0.3)
+    d.ink(p, 5, True)
+
+
+def lid(d):
+    p = circle(0, 0, 25, 70)
+    d.draw(p, "#aab4be", 5, (7, 10), hg=6)
+    d.ink(circle(-5, -3, 15, 52), 3, True, "#dfe6ee")
+    d.ink(arc(-6, -8, 17, 2.6, 4.0, 48), 5, color="#ffffff", a=0.9, taper=0.3)
+    d.draw(circle(23, 0, 11), "#6a3d2a", 4.4, (3, 3), hg=4)
+
+
+def ball(d):
+    p = circle(0, 0, 134)
+    d.draw(p, "#b5663c", 8, (24, 24), hg=9, gap=20)
+    for i in range(34):
+        a, r = d.g.uniform(0, TAU), 118 * math.sqrt(d.g.random())
+        x, y, q = r * math.cos(a), r * math.sin(a), d.g.uniform(5, 13)
+        d.fill(circle(x, y, q, q * 0.8), "#8a4526" if i % 2 else "#d8905c", 0.4, off=(0, 0))
+        if i % 3 == 0:
+            d.ink(arc(x, y, q, 0.4, 3.2), 2.4, color="#6a2f18")
+    for i in range(10):
+        a, r = i * 2.4, 26 + i * 9
+        x, y = r * math.cos(a), r * math.sin(a)
+        l = turn(rrect(-11, -5, 22, 10, 4), i) + (x, y)
+        d.draw(l, "#7cbc4e", 3, None, tex=0.3)
+    d.gleam(p, w=12, inset=0.17)
+
+
+def coin(d):
+    d.draw(circle(0, 3, 61), "#c07a1c", 5, None)
+    p = circle(0, 0, 59)
+    d.draw(p, "#ffc62e", 4.6, (8, 8), hg=6)
+    d.ink(circle(0, 0, 46), 3.4, True, "#c07a1c")
+    d.gleam(p, w=5.5, inset=0.14)
+    d.fill(rrect(-14, -14, 28, 28, 3), "#7a3c10", 0.5, off=(0, 0))
+    d.ink(rrect(-14, -14, 28, 28, 3), 5, True)
+
+
+# ---- 地图上每关是什么玩法 ----
+def i_duel(d):
+    for s in (-1, 1):
+        q = turn(rrect(-9, -58, 18, 116, 8), s * 0.73)
+        d.draw(q, "#ffc95e" if s > 0 else "#e23b2e", 5.4, (5, 3), hg=5.5)
+        d.ink(
+            turn(poly((-2, -46), (-2, 20)), s * 0.73),
+            3,
+            color="#fff3c8" if s > 0 else "#ff9a84",
+            taper=0.2,
+        )
+
+
+def i_wave(d):
+    for x, y, r in ((-29, 16, 27), (29, 16, 27), (0, -18, 31)):
+        bun(d, x, y, r, "#fdf0dc")
+
+
+def i_serve(d):
+    d.draw(circle(0, 28, 57, 15), "#fffaf0", 5.4, (6, 4), hg=5)
+    p = np.vstack([arc(0, 20, 41, math.pi, TAU, 44), [[41, 20], [-41, 20]]])
+    d.draw(p, "#ffb52e", 5.4, (10, 6), True, hg=6)
+    d.draw(circle(0, -29, 8), "#e23b2e", 4.4, None)
+
+
+def i_ball(d):
+    d.draw(circle(0, -14, 28), "#b5663c", 5.2, (6, 6), True, hg=5.5)
+    q = np.vstack([arc(0, 4, 50, 0, math.pi, 44), [[-50, 4], [50, 4]]])
+    d.draw(q, "#3a7fc4", 5.4, (10, 8), hg=6)
+    d.ink(bez((-42, 16), (0, 24), (42, 16)), 3, color="#cfe6ff")
+    d.draw(circle(0, 4, 50, 7), "#5a9ad8", 4.4, None)
+    d.c.save()
+    d.c.clipPath(spath(rrect(-60, -60, 120, 62, 0)), True)
+    d.draw(circle(0, -14, 28), "#b5663c", 5.2, (6, 6), True, hg=5.5)
+    d.c.restore()
+    d.ink(arc(0, 4, 50, 0.1, math.pi - 0.1, 7), 4.4)
+
+
+def i_boss(d):
+    p = poly((-48, 34), (-55, -30), (-24, -4), (0, -48), (24, -4), (55, -30), (48, 34), (0, 40))
+    d.draw(p, "#ffc62e", 6, (10, 6), hg=6.5)
+    d.ink(bez((-42, 22), (0, 28), (42, 22)), 3.4, color="#b8781c")
+    for x, y in ((-55, -33), (0, -51), (55, -33)):
+        d.draw(circle(x, y, 7.5), "#ff5a5e", 4, None)
+    d.draw(circle(0, 8, 9.5), "#e2283a", 4, (3, 3), hg=4)
+
+
+# ---- 配料：画在半径 62 的小碟上 ----
+R = 62.0
+
+
+def Q(*p):
+    return np.array(p, float) * R
+
+
+def ballet(d, x, y, r, c):
+    d.draw(circle(x * R, y * R, r * R), c, 3.8, (r * 16, r * 16), hg=4.6)
+    d.dot((x - 0.32 * r) * R, (y - 0.36 * r) * R, max(2, r * 11), "#ffffff", 0.9)
+
+
+def a_yeast(d):
+    for x, y, r in (
+        (-0.26, 0.2, 0.22),
+        (0.24, 0.24, 0.27),
+        (0, -0.2, 0.32),
+        (0.38, -0.18, 0.13),
+        (-0.42, -0.14, 0.12),
+    ):
+        ballet(d, x, y, r, "#f3ddb0")
+
+
+def a_chili(d):
+    d.ink(bez(*Q((-0.32, -0.38), (-0.42, -0.52), (-0.54, -0.56))), 9)
+    d.ink(bez(*Q((-0.32, -0.38), (-0.42, -0.52), (-0.54, -0.56))), 4.6, color="#6fae3f")
+    p = bez(
+        *Q(
+            (-0.42, -0.3),
+            (-0.2, -0.46),
+            (0.14, -0.2),
+            (0.38, 0.16),
+            (0.56, 0.54),
+            (0.12, 0.36),
+            (-0.24, 0.06),
+            (-0.42, -0.3),
+        ),
+        n=80,
+    )
+    d.draw(p, "#ee3322", 4.6, (5, 6), hg=5.5)
+    d.ink(bez(*Q((-0.18, -0.26), (0.04, -0.04), (0.2, 0.18))), 4, color="#ffb3a0", taper=0.3)
+
+
+def a_fire(d):
+    p = bez(
+        *Q(
+            (-0.02, -0.66),
+            (0.16, -0.3),
+            (0.34, -0.36),
+            (0.5, 0.1),
+            (0.3, 0.5),
+            (0, 0.56),
+            (-0.3, 0.5),
+            (-0.5, 0.1),
+            (-0.32, -0.22),
+            (-0.16, -0.12),
+            (-0.02, -0.66),
+        ),
+        n=100,
+    )
+    d.draw(p, "#ff6a1f", 4.8, (5, 5), hg=5.5)
+    q = bez(
+        *Q((0.02, -0.14), (0.24, 0.18), (0.14, 0.46), (-0.16, 0.46), (-0.22, 0.18), (0.02, -0.14)),
+        n=50,
+    )
+    d.fill(q, "#ffd23c", 0.4, off=(0, 0))
+    d.ink(q, 2.6, True, "#c84a10")
+
+
+def a_vinegar(d):
+    p = Q(
+        (-0.12, -0.58),
+        (0.12, -0.58),
+        (0.13, -0.3),
+        (0.34, -0.08),
+        (0.34, 0.56),
+        (-0.34, 0.56),
+        (-0.34, -0.08),
+        (-0.13, -0.3),
+    )
+    d.draw(p, "#5a2a22", 4.6, (7, 4), hg=5.5)
+    d.ink(Q((-0.24, 0.0), (-0.24, 0.44)), 3.6, color="#c98a7a", taper=0.3)
+    d.draw(rrect(-15, 2, 32, 22, 3), "#ffe3b0", 3, None)
+    d.scribble(-9, 5, 20, 16, 2, "#c8452e", 2.4)
+    d.draw(rrect(-11, -44, 22, 11, 3), "#e23b2e", 3.8, None)
+
+
+def a_leaven(d):
+    p = bez(
+        *Q(
+            (-0.5, 0.16),
+            (-0.44, -0.2),
+            (-0.14, -0.36),
+            (0.2, -0.38),
+            (0.46, -0.14),
+            (0.5, 0.18),
+            (0.3, 0.46),
+            (-0.1, 0.54),
+            (-0.4, 0.42),
+            (-0.5, 0.16),
+        ),
+        n=90,
+    )
+    d.draw(p, "#e3c596", 4.6, (7, 7), True, hg=5.5)
+    for x, y in ((-0.16, 0.02), (0.14, -0.08), (0.02, 0.24), (0.28, 0.2), (-0.26, 0.28)):
+        d.fill(circle(x * R, y * R, 4), "#a8814e", 0, off=(0, 0))
+        d.ink(arc(x * R, y * R, 4, 3.3, 6.1), 1.8, color="#7a5226")
+
+
+def a_sugar(d):
+    for x, y, a in ((-0.24, 0.18, 0.2), (0.26, 0.22, -0.3), (0.02, -0.24, 0.5)):
+        f = turn(rrect(-13, -8, 26, 20, 3), a) + (x * R, y * R)
+        t = turn(poly((-13, -8), (-6, -16), (19, -16), (13, -8)), a) + (x * R, y * R)
+        s = turn(poly((13, -8), (19, -16), (19, 4), (13, 12)), a) + (x * R, y * R)
+        d.draw(f, "#e2f4ff", 3.4, None, tex=0.4)
+        d.draw(t, "#ffffff", 3.4, None, tex=0.2)
+        d.draw(s, "#b9dcf0", 3.4, None, tex=0.4)
+        d.ink(f, 3.4, True)
+
+
+def a_mint(d):
+    for s in (-1, 1):
+        q = bez(
+            *Q(
+                (0, 0.44),
+                (s * 0.34, 0.3),
+                (s * 0.6, -0.2),
+                (s * 0.3, -0.34),
+                (s * 0.05, -0.04),
+                (0, 0.44),
+            ),
+            n=60,
+        )
+        d.draw(q, "#55bf76", 4.2, (4, 5), hg=5)
+        d.ink(bez(*Q((s * 0.02, 0.36), (s * 0.24, 0.1), (s * 0.42, -0.16))), 2.6, color="#23693a")
+        for k in range(3):
+            x, y = s * (0.12 + k * 0.1), 0.24 - k * 0.13
+            d.ink(Q((x, y), (x + s * 0.14, y + 0.0)), 1.8, color="#23693a", a=0.8)
+
+
+def a_haw(d):
+    d.ink(Q((-0.54, 0.6), (0.54, -0.6)), 7.4)
+    d.ink(Q((-0.52, 0.58), (0.52, -0.58)), 3.4, color="#f0cd8a")
+    for k in range(3):
+        ballet(d, -0.28 + k * 0.28, 0.3 - k * 0.3, 0.23, "#e2283a")
+
+
+def a_lard(d):
+    d.draw(
+        Q((-0.48, -0.12), (0.24, -0.12), (0.24, 0.42), (-0.48, 0.42)),
+        "#fff7e6",
+        4.2,
+        (5, 5),
+        hg=5,
+        tex=0.4,
+    )
+    d.draw(
+        Q((-0.48, -0.12), (-0.2, -0.38), (0.54, -0.38), (0.24, -0.12)),
+        "#ffffff",
+        4.2,
+        None,
+        tex=0.2,
+    )
+    d.draw(
+        Q((0.24, -0.12), (0.54, -0.38), (0.54, 0.16), (0.24, 0.42)), "#ecd9b8", 4.2, None, tex=0.5
+    )
+    d.face(-0.12 * R, 0.12 * R, 22, "^")
+
+
+def a_tapioca(d):
+    for x, y in (
+        (-0.36, -0.28),
+        (0.2, -0.22),
+        (-0.14, -0.08),
+        (-0.32, 0.22),
+        (0.36, 0.12),
+        (0.04, 0.32),
+    ):
+        ballet(d, x, y, 0.17, "#6a3d2a")
+
+
+def a_scallion(d):
+    for k in range(6):
+        a, r = k * 1.26, 0.36 * R if k else 0
+        x, y = r * math.cos(a), r * math.sin(a)
+        d.draw(circle(x, y, 11, 10), "#6fbf52", 3.4, None, tex=0.4)
+        d.fill(circle(x, y, 5.4), "#f0ffe0", 0, off=(0, 0))
+        d.ink(circle(x, y, 5.4), 2, True, "#3f7a2a")
+
+
+def a_sesame(d):
+    for k in range(11):
+        a, r = k * 2.4, R * 0.165 * math.sqrt(k)
+        q = turn(bez((-8, 0), (-3, -5), (5, -4), (8, 0), (5, 4), (-3, 5), (-8, 0)), k * 1.1) + (
+            r * math.cos(a),
+            r * math.sin(a),
+        )
+        d.draw(q, "#ffe9bd", 2.8, None, tex=0.3)
+
+
+def a_malt(d):
+    p = bez(
+        *Q(
+            (0.02, -0.64),
+            (0.22, -0.2),
+            (0.4, 0.16),
+            (0.24, 0.5),
+            (0, 0.56),
+            (-0.24, 0.5),
+            (-0.4, 0.16),
+            (-0.2, -0.2),
+            (0.02, -0.64),
+        ),
+        n=90,
+    )
+    d.draw(p, "#e8921c", 4.6, (7, 7), hg=5.5)
+    d.ink(bez(*Q((-0.2, 0.06), (-0.22, 0.24), (-0.12, 0.38))), 5, color="#fff0c0", taper=0.3)
+
+
+def a_osmanthus(d):
+    for j, (x, y) in enumerate(((-0.24, 0.2), (0.26, 0.16), (0, -0.28))):
+        for k in range(4):
+            a = k * math.pi / 2 + j * 0.6
+            q = turn(bez((1, 0), (7, -7), (17, -4), (17, 4), (7, 7), (1, 0)), a) + (x * R, y * R)
+            d.draw(q, "#ffbe2e", 3, None, tex=0.4)
+        d.dot(x * R, y * R, 3.4, "#d86a10")
+
+
+def a_pepper(d):
+    d.ink(Q((0, -0.6), (0, -0.3), (-0.2, 0.05)), 4, color="#5a6a24")
+    d.ink(Q((0, -0.3), (0.2, 0.08)), 4, color="#5a6a24")
+    for x, y in ((-0.27, 0.22), (0.25, 0.26), (0, -0.2)):
+        d.draw(circle(x * R, y * R, 14.5), "#b0402c", 3.8, (4, 4), hg=4.6)
+        d.ink(arc(x * R + 1, y * R + 2, 7.5, 0.3, 2.6), 4.4)
+        d.ink(arc(x * R + 1, y * R + 2, 7.5, 0.3, 2.6), 2, color="#f3d9a4")
+
+
+def a_shell(d):
+    p = bez(
+        *Q(
+            (0, 0.5),
+            (-0.3, 0.42),
+            (-0.56, 0.02),
+            (-0.36, -0.36),
+            (0, -0.48),
+            (0.36, -0.36),
+            (0.56, 0.02),
+            (0.3, 0.42),
+            (0, 0.5),
+        ),
+        n=90,
+    )
+    d.draw(p, "#ff9fcb", 4.6, (7, 7), hg=5.5)
+    for k in (-2, -1, 0, 1, 2):
+        d.ink(
+            bez(*Q((k * 0.02, 0.42), (k * 0.12, 0.0), (k * 0.17, -0.34 + abs(k) * 0.05))),
+            2.8,
+            color="#d8568c",
+            taper=0.2,
+        )
+    d.ink(bez(*Q((-0.38, -0.12), (-0.26, -0.28))), 5, color="#ffffff", a=0.9, taper=0.3)
+
+
+def saucer(d):
+    d.fill(circle(0, 5, 65), dark("#caa98a", 0.35), 0.4, off=(0, 0))
+    d.ink(circle(0, 5, 65), 4, True)
+    p = circle(0, 0, 63)
+    d.fill(p, "#fffaf0", 0.4)
+    d.shade(p, 7, 7, base="#caa98a", gap=6)
+    d.ink(circle(0, 0, 54), 3.4, True, "#3a6fb5")
+    d.ink(p, 4.4, True)
+
+
+ADDS = dict(
+    yeast=a_yeast,
+    chili=a_chili,
+    fire=a_fire,
+    vinegar=a_vinegar,
+    leaven=a_leaven,
+    sugar=a_sugar,
+    mint=a_mint,
+    haw=a_haw,
+    lard=a_lard,
+    tapioca=a_tapioca,
+    scallion=a_scallion,
+    sesame=a_sesame,
+    malt=a_malt,
+    osmanthus=a_osmanthus,
+    pepper=a_pepper,
+    shell=a_shell,
+)
+
+
+# ---- 按钮上的图标：画在 100 见方里，线要粗，缩小了也认得 ----
+def L(d, *p, w=15, c=INK):
+    a = bez(*p) if len(p) > 2 else poly(*p)
+    v = a[-1] - a[0]
+    v = v / np.hypot(*v)
+    n = np.array([-v[1], v[0]]) * (w / 2 - 1.5)
+    q = np.vstack([a + n, [a[-1] + v * w * 0.32], (a - n)[::-1], [a[0] - v * w * 0.32]])
+    d.fill(q, c, 0, off=(0, 0))
+    d.ink(q, 3, True, c)
+
+
+def k_music(d):
+    d.draw(circle(-24, 28, 15, 13), INK, 0, None, tex=0)
+    d.draw(circle(28, 18, 15, 13), INK, 0, None, tex=0)
+    L(d, (-11, 28), (-11, -34), w=9)
+    L(d, (41, 18), (41, -44), w=9)
+    d.fill(poly((-15, -36), (45, -48), (45, -28), (-15, -16)), INK, 0, off=(0, 0))
+
+
+def k_sfx(d):
+    d.draw(
+        poly((-46, -15), (-24, -16), (4, -42), (4, 42), (-24, 16), (-46, 15)), "#ffb52e", 8, None
+    )
+    d.ink(arc(8, 0, 20, -0.8, 0.8), 9)
+    d.ink(arc(8, 0, 40, -0.8, 0.8), 9)
+
+
+def k_sfx_off(d):
+    d.draw(
+        poly((-46, -15), (-24, -16), (4, -42), (4, 42), (-24, 16), (-46, 15)), "#cbb79d", 8, None
+    )
+
+
+def k_full(d):
+    for x in (-1, 1):
+        for y in (-1, 1):
+            L(d, (x * 12, y * 40), (x * 40, y * 40), w=13)
+            L(d, (x * 40, y * 12), (x * 40, y * 40), w=13)
+
+
+def k_pause(d):
+    for x in (-19, 19):
+        d.draw(rrect(x - 11, -37, 22, 74, 6), INK, 0, None, tex=0)
+        d.ink(rrect(x - 11, -37, 22, 74, 6), 3, True)
+
+
+def chevron(d, x, s, w=17):
+    p = poly((x - s * 16, -36), (x + s * 18, 0), (x - s * 16, 36))
+    a = np.vstack([bez(p[0], p[1])[:-1], bez(p[1], p[2])])
+    d.ink(a, w)
+
+
+def k_left(d):
+    chevron(d, -2, -1)
+
+
+def k_right(d):
+    chevron(d, 2, 1)
+
+
+def k_skip(d):
+    chevron(d, -18, 1, 15)
+    chevron(d, 20, 1, 15)
+
+
+def k_info(d):
+    d.dot(0, -35, 11, INK)
+    L(d, (-17, -8), (3, -9), w=13)
+    L(d, (1, -8), (1, 42), w=17)
+    L(d, (-21, 43), (23, 42), w=13)
+
+
+def k_gear(d):
+    p = []
+    for i in range(8):
+        a = i * TAU / 8
+        for q, r in ((-0.27, 34), (-0.19, 50), (0.19, 50), (0.27, 34)):
+            p.append((r * math.cos(a + q), r * math.sin(a + q)))
+    d.draw(np.array(p), "#b9c0c8", 7.5, (7, 7), hg=8)
+    d.draw(circle(0, 0, 15), "#fff1d6", 7, None, tex=0)
+
+
+def k_hat(d):
+    i_boss(Shift(d, 0.92, (0, 4)))
+
+
+class Shift:
+    """把一样东西缩放着画进来"""
+
+    def __init__(self, d, k, at=(0, 0)):
+        self.d, self.k, self.at = d, k, at
+
+    def __getattr__(self, n):
+        f = getattr(self.d, n)
+        if not callable(f):
+            return f
+
+        def g(*a, **q):
+            self.d.c.save()
+            self.d.c.translate(*self.at)
+            self.d.c.scale(self.k, self.k)
+            r = f(*a, **q)
+            self.d.c.restore()
+            return r
+
+        return g
+
+
+def k_book(d):
+    d.draw(rrect(-40, -42, 82, 86, 7), "#e23b2e", 7.5, (6, 6), hg=7)
+    d.fill(rrect(-28, -33, 62, 66, 4), "#fff1d6", 0.4, off=(0, 0))
+    d.ink(rrect(-28, -33, 62, 66, 4), 4, True)
+    d.draw(circle(4, 0, 18, 16), "#ffb52e", 5.6, (4, 4), hg=5)
+    L(d, (-34, -40), (-34, 42), w=4)
+
+
+def k_tale(d):
+    p = np.vstack([arc(0, -9, 46, math.pi * 0.62, math.pi * 2.52, 34)])
+    p = np.vstack([p, [(4, 24), (-26, 46)]])
+    d.draw(p, "#fff6e2", 7.5, (6, 6), hg=7)
+    for x in (-20, 0, 20):
+        d.dot(x, -8, 6.5, INK)
+
+
+def k_medal(d):
+    for s in (-1, 1):
+        q = poly((s * 4, 6), (s * 34, 0), (s * 42, 48), (s * 24, 38), (s * 10, 52))
+        d.draw(q, "#e23b2e", 6, (4, 4), hg=6)
+    d.draw(circle(0, -14, 36), "#ffb52e", 7, (6, 6), hg=6.5)
+    d.draw(star(0, -13, 21, 5, 0.52), "#fff3b8", 4.4, None, tex=0.3)
+
+
+def k_swap(d):
+    for s in (-1, 1):
+        y = s * 21
+        L(d, (-s * 40, y), (s * 34, y), w=12)
+        d.ink(
+            np.vstack(
+                [bez((s * 18, y - 18), (s * 42, y))[:-1], bez((s * 42, y), (s * 18, y + 18))]
+            ),
+            12,
+        )
+
+
+def k_cross(d):
+    d.ink(bez((-44, -40), (0, 2), (44, 42)), 12, color="#d8371f")
+
+
+def st_on(d):
+    p = star(0, 0, 60, 5, 0.54)
+    p = np.vstack(
+        [
+            bez(p[i - 1] * 0.12 + p[i] * 0.88, p[i], p[(i + 1) % 10] * 0.12 + p[i] * 0.88, n=8)
+            for i in range(10)
+        ]
+    )
+    d.draw(p, "#ffb52e", 9, (8, 8), hg=7)
+    d.ink(bez((-14, -28), (-20, -12), (-34, -10)), 7, color="#fff6d0", taper=0.35)
+
+
+def st_off(d):
+    p = star(0, 0, 60, 5, 0.54)
+    p = np.vstack(
+        [
+            bez(p[i - 1] * 0.12 + p[i] * 0.88, p[i], p[(i + 1) % 10] * 0.12 + p[i] * 0.88, n=8)
+            for i in range(10)
+        ]
+    )
+    d.draw(p, "#8b5a48", 9, (8, 8), hg=7)
+
+
+# ---- 成就牌子的底盘、五种玩法 ----
+def b_on(d):
+    p = circle(0, 0, 62)
+    d.draw(p, "#ffb52e", 7, (6, 6), hg=6)
+    q = circle(0, 0, 50)
+    d.fill(q, "#fff6e2", 0.6, off=(0, 0))
+    d.ink(q, 3.6, True, "#b8781c")
+    d.ink(arc(0, 0, 56, 3.5, 4.5), 4, color="#fff3b8", taper=0.3)
+
+
+def b_off(d):
+    p = circle(0, 0, 62)
+    d.draw(p, "#7d5a43", 7, (6, 6), hg=6)
+    q = circle(0, 0, 50)
+    d.fill(q, "#5a3a2c", 0.6, off=(0, 0))
+    d.ink(q, 3.6, True, "#40261c")
+
+
+def blob(d, x, y, r, c, mood="u"):
+    d.draw(circle(x, y, r), c, 5, (r * 0.2, r * 0.2), True, hg=5.5)
+    d.face(x, y, r, mood)
+
+
+def kd_0(d):
+    blob(d, -19, 8, 20, "#fff6ea")
+    blob(d, 20, -4, 25, "#ffb3c7")
+
+
+def kd_1(d):
+    blob(d, -23, 15, 16, "#e2a65c")
+    blob(d, 23, 15, 16, "#a9cf7f")
+    blob(d, 0, -11, 20, "#f5d879")
+
+
+def kd_2(d):
+    d.draw(circle(0, 12, 42, 19), "#ffffff", 5, (4, 4), hg=5)
+    d.ink(circle(0, 11, 33, 13), 2.6, True, "#3a6fb5")
+    for x, y in ((-19, 0), (19, 0), (0, -8)):
+        blob(d, x, y, 13, "#fff0c8")
+
+
+def kd_3(d):
+    d.draw(circle(0, 0, 31), "#b5663c", 5.4, (6, 6), True, hg=5.5)
+    for k in range(6):
+        a = k * 1.05 + 0.4
+        d.ink(
+            turn(poly((-4, 0), (5, 0)), k) + (17 * math.cos(a), 17 * math.sin(a)),
+            5,
+            color="#7cbc4e",
+        )
+
+
+def kd_4(d):
+    blob(d, 0, 12, 27, "#ff9db0")
+    s = Shift(d, 0.46, (0, 32))
+    h_crown(s)
+
+
+# ---- 能染色的白团子、蒸屉、心、小圆点、盘子牌子 ----
+def white_bun(d):
+    d.draw(circle(0, 0, 60), "#ffffff", 6.5, (13, 13), True, hg=8, tex=0.5)
+
+
+def bun_face(d):
+    d.face(0, -4, 60, "u")
+
+
+def basket(on):
+    def g(d):
+        a, b, line = ("#dfab62", "#f9e6ba", "#caa163") if on else ("#7d5a43", "#5a3a2c", "#6e4c3a")
+        d.draw(circle(0, 8, 104), dark(a, 0.3), 6, None)
+        d.draw(circle(0, 0, 104), a, 6, (10, 10), hg=7)
+        for k in range(26):
+            t = k * TAU / 26
+            d.ink(
+                poly((90 * math.cos(t), 90 * math.sin(t)), (102 * math.cos(t), 102 * math.sin(t))),
+                2.2,
+                color=dark(a, 0.35),
+                a=0.8,
+            )
+        q = circle(0, 0, 87)
+        d.fill(q, b, 1.0, ang=0, gap=13, off=(0, 0))
+        d.c.save()
+        d.c.clipPath(spath(q), True)
+        for k in range(-6, 7):
+            d.ink(poly((k * 14.5, -90), (k * 14.5 + 1, 90)), 3, color=line, a=0.75)
+        d.shade(turn(q, math.pi), -10, -10, base="#8a5a3a", gap=7)
+        d.c.restore()
+        d.ink(q, 5, True)
+
+    return g
+
+
+def heart(c):
+    def g(d):
+        p = bez(
+            (0, 44),
+            (-44, 6),
+            (-42, -28),
+            (-18, -38),
+            (0, -18),
+            (18, -38),
+            (42, -28),
+            (44, 6),
+            (0, 44),
+            n=100,
+        )
+        d.draw(p, c, 8, (7, 7), hg=7)
+        d.ink(
+            bez((-28, -8), (-26, -21), (-16, -25)),
+            7,
+            color="#ffffff",
+            a=0.9 if c == RED else 0.25,
+            taper=0.35,
+        )
+
+    return g
+
+
+def pip(c, on):
+    def g(d):
+        d.draw(circle(0, 0, 44), c, 9, (8, 8), hg=7)
+        if on:
+            d.ink(arc(0, 0, 26, 3.4, 4.5), 7, color="#ffffff", a=0.9, taper=0.35)
+
+    return g
+
+
+def nodeplate(c, inner, on=True):
+    def g(d):
+        d.draw(circle(0, 10, 104, 84), dark(c, 0.35), 6, None)
+        d.draw(circle(0, 0, 104, 84), c, 6, (9, 9), hg=7)
+        q = circle(0, 0, 80, 64)
+        d.fill(q, inner, 0.8, off=(0, 0))
+        d.ink(q, 3.6, True, dark(c, 0.35))
+        if on:
+            d.ink(arc(0, 0, 92, 3.5, 4.4, 73), 6, color="#ffffff", a=0.95, taper=0.3)
+
+    return g
+
+
+def boomer(k):
+    def g(d):
+        cs = [
+            ["#a3242f"],
+            ["#ffb3c7", "#ff7a9c", "#fff0f4", "#e8425f"],
+            ["#ffc62e"],
+            ["#fffbe8", "#ffe08a"],
+            ["#2a2434"],
+            ["#ffb52e", "#ff6a3d", "#49b6e8", "#7cc14a", "#ff7ad0", "#b79bff"],
+            ["#ffb52e", "#ff6a3d", "#49b6e8", "#7cc14a", "#ff7ad0", "#b79bff"],
+        ][k]
+        if k in (0, 4):
+            p = []
+            for i in range(80):
+                a = i * TAU / 80
+                p.append(
+                    (
+                        math.cos(a) * (30 + 15 * abs(math.sin(a * 4.5)) ** 0.7),
+                        math.sin(a) * (30 + 15 * abs(math.sin(a * 4.5 + 0.4)) ** 0.7),
+                    )
+                )
+            d.draw(np.array(p), cs[0], 5, (6, 6), hg=6)
+            for a, r in ((0.5, 54), (2.4, 56), (4.1, 53), (5.5, 55)):
+                d.draw(circle(r * math.cos(a), r * math.sin(a), 6.5), cs[0], 3.6, None)
+            if k == 4:
+                d.draw(rrect(-13, -13, 26, 26, 3), "#d8371f", 0, None)
+            else:
+                d.ink(bez((-20, -6), (-16, -18), (-4, -22)), 5, color="#ffd0d0", taper=0.35)
+            return
+        for j in range(8):
+            a = j * TAU / 8 + 0.2
+            r = 46 if j % 2 else 30
+            x, y, c = r * math.cos(a), r * math.sin(a), cs[j % len(cs)]
+            if k == 1:
+                q = turn(
+                    bez((0, -15), (9, -4), (6, 11), (0, 14), (-6, 11), (-9, -4), (0, -15)), a
+                ) + (x, y)
+                d.draw(q, c, 4, None, tex=0.4)
+            elif k == 2:
+                if j % 2:
+                    coin(Shift(d, 0.26, (x, y)))
+            elif k == 3:
+                for i in range(3):
+                    d.draw(
+                        circle(x + 6 * math.cos(i * 2.1 + a), y + 6 * math.sin(i * 2.1 + a), 8),
+                        c,
+                        3,
+                        None,
+                        tex=0.3,
+                    )
+            elif k == 5:
+                d.ink(
+                    poly(
+                        (16 * math.cos(a), 16 * math.sin(a)), (56 * math.cos(a), 56 * math.sin(a))
+                    ),
+                    10,
+                )
+                d.ink(
+                    poly(
+                        (17 * math.cos(a), 17 * math.sin(a)), (55 * math.cos(a), 55 * math.sin(a))
+                    ),
+                    5,
+                    color=c,
+                )
+            else:
+                d.draw(circle(x, y, 13), c, 4, (3, 3), hg=4)
+        if k == 2:
+            coin(Shift(d, 0.4))
+
+    return g
+
+
+def lid_side(d):
+    """蒸笼盖，侧着看。平口在 y=0"""
+    p = np.vstack([arc(0, 0, 194, math.pi, TAU, 186, 90), [[194, 0], [-194, 0]]])
+    d.draw(circle(0, -190, 21), "#b5813c", 6, (5, 5), hg=5)
+    d.fill(p, "#f2d49a", 1.0, ang=-0.3)
+    for k in range(6):
+        d.ink(
+            arc(0, -4, 194 * (0.18 + k * 0.145), math.pi, TAU, 186 * (0.18 + k * 0.145)),
+            4,
+            color="#c99a52",
+            a=0.9,
+        )
+    for k in range(-3, 4):
+        d.ink(
+            bez((k * 52, -6), (k * 42, -110 + abs(k) * 12), (k * 10, -182)),
+            3,
+            color="#c99a52",
+            a=0.7,
+        )
+    d.shade(p, 18, 10, base="#c99a52", gap=9)
+    d.ink(p, 7, True)
+    d.draw(rrect(-200, -14, 400, 20, 6), "#d8a85c", 6, (10, 4), hg=6)
+
+
+def tray(d):
+    """蒸笼一层，侧着看"""
+    p = rrect(-192, -34, 384, 68, 16)
+    d.fill(p, "#e8bd72", 1.0, ang=0, gap=13)
+    for k in range(-9, 10):
+        d.ink(poly((k * 20, -32), (k * 20 + 1, 32)), 2.4, color="#c08f4a", a=0.6)
+    d.draw(rrect(-192, 10, 384, 13, 3), "#c08f4a", 3, None)
+    d.shade(p, 14, 8, base="#c08f4a", gap=8)
+    d.gleam(p, w=5, inset=0.1)
+    d.ink(p, 6.5, True)
+
+
+def hand(d):
+    """指着的手，指尖在原点"""
+    p = bez(
+        (-17, 6),
+        (-14, -14),
+        (0, -19),
+        (14, -14),
+        (18, 6),
+        (19, 56),
+        (34, 50),
+        (50, 60),
+        (52, 66),
+        (68, 62),
+        (82, 74),
+        (86, 100),
+        (84, 132),
+        (66, 160),
+        (30, 170),
+        (2, 160),
+        (-28, 128),
+        (-46, 98),
+        (-40, 82),
+        (-26, 84),
+        (-17, 96),
+        (-17, 6),
+        n=170,
+    )
+    d.draw(p, "#fff1d6", 7, (10, 9), hg=8)
+    for x, y in ((19, 58), (52, 68)):
+        d.ink(bez((x, y), (x + 3, y + 14), (x + 1, y + 28)), 5)
+    d.ink(arc(0, -2, 9, 3.6, 5.8), 4, color="#e0a080")
+
+
+def arrowtail(d):
+    """气泡的小尾巴"""
+    d.draw(poly((-24, -16), (24, -16), (3, 38)), PAPER, 0, None, tex=0.5)
+    d.ink(poly((-24, -6), (2, 40)), 6.5)
+    d.ink(poly((24, -6), (2, 40)), 6.5)
+
+
+def spiky(r, k, n, seed, lean=0.0):
+    """漫画里“砰”的那种尖角：长短不齐"""
+    g = np.random.default_rng(seed)
+    p = []
+    for i in range(n * 2):
+        a = i * math.pi / n + g.uniform(-0.07, 0.07) + lean
+        q = r * (g.uniform(0.80, 1.0) if i % 2 == 0 else k * g.uniform(0.92, 1.08))
+        p.append((math.cos(a) * q, math.sin(a) * q))
+    return poly(*p)
+
+
+def pow_(d):
+    d.draw(spiky(150, 0.70, 13, 3), "#ff7a2e", 9, (9, 9), hg=9)
+    d.fill(spiky(122, 0.66, 13, 3, 0.03), "#ffc93c", 0.5, off=(0, 0))
+    d.fill(spiky(90, 0.66, 11, 8), "#fff3c4", 0.3, off=(0, 0))
+
+
+def whack(d):
+    d.draw(spiky(72, 0.52, 8, 5), "#ffd257", 6.5, (4, 4), hg=6)
+    d.fill(spiky(46, 0.52, 8, 5, 0.04), "#fff7dc", 0.3, off=(0, 0))
+
+
+if __name__ == "__main__":
+    item("pow", -164, -164, 164, 164, 1, pow_)
+    item("whack", -80, -80, 80, 80, 1, whack)
+    item("bun", -76, -76, 76, 76, 1.25, white_bun)
+    item("bunface", -76, -76, 76, 76, 1.25, bun_face)
+    item("basket1", -116, -116, 116, 124, 1, basket(True))
+    item("basket0", -116, -116, 116, 124, 1, basket(False))
+    item("heart1", -56, -56, 56, 56, 1, heart(RED))
+    item("heart0", -56, -56, 56, 56, 1, heart("#6b3a2c"))
+    item("pip1", -56, -56, 56, 56, 1, pip(YOLK, True))
+    item("pip0", -56, -56, 56, 56, 1, pip("#6b3a2c", False))
+    item("pip2", -56, -56, 56, 56, 1, pip("#cdbb9f", False))
+    item("pip3", -56, -56, 56, 56, 1, pip(RED, True))
+    item("node1", -116, -100, 116, 108, 1, nodeplate("#fffaf0", "#efe2cc"))
+    item("node2", -116, -100, 116, 108, 1, nodeplate("#ffb52e", "#ffd98a"))
+    item("node3", -116, -100, 116, 108, 1, nodeplate("#fffaf0", "#ffcfc4"))
+    item("node0", -116, -100, 116, 108, 1, nodeplate("#6a4a48", "#543634", False))
+    for k in range(7):
+        item(f"boom{k}", -72, -72, 72, 72, 1, boomer(k))
+    item("lidside", -212, -222, 212, 16, 1, lid_side)
+    item("tray", -204, -44, 204, 44, 1, tray)
+    item("hand", -60, -36, 104, 184, 1, hand)
+
+ICONS = dict(
+    music=k_music,
+    sfx=k_sfx,
+    sfx_off=k_sfx_off,
+    full=k_full,
+    pause=k_pause,
+    left=k_left,
+    right=k_right,
+    skip=k_skip,
+    info=k_info,
+    gear=k_gear,
+    hat=k_hat,
+    book=k_book,
+    tale=k_tale,
+    medal=k_medal,
+    swap=k_swap,
+    cross=k_cross,
+)
+
+if __name__ == "__main__":
+    for n, f in ICONS.items():
+        item(f"icon_{n}", -64, -64, 64, 64, 1, f)
+    item("star1", -72, -72, 72, 72, 1, st_on)
+    item("star0", -72, -72, 72, 72, 1, st_off)
+    item("badge1", -72, -72, 72, 72, 1, b_on)
+    item("badge0", -72, -72, 72, 72, 1, b_off)
+    for k in range(5):
+        item(f"kind{k}", -64, -64, 64, 64, 1, globals()[f"kd_{k}"])
+    for n, f in HATS.items():
+        item(f"hat_{n}", -150, -262, 150, 130, 1, f)
+    for k in ("xiao", "dou", "pao", "gao", "gai", "tang"):
+        for f in range(3):
+            item(f"mob_{k}{f}", -84, -88, 84, 84, 1, mob(k, f))
+    item("plate", -76, -76, 76, 76, 1, plate)
+    item("lid", -50, -80, 50, 80, 1, lid)
+    item("ball", -150, -150, 150, 150, 1, ball)
+    item("coin", -72, -72, 72, 72, 1, coin)
+    for n, f in dict(duel=i_duel, wave=i_wave, serve=i_serve, ball=i_ball, boss=i_boss).items():
+        item(f"node_{n}", -72, -72, 72, 72, 1, f)
+    item("saucer", -76, -76, 76, 80, 1, saucer)
+    for n, f in ADDS.items():
+        item(f"add_{n}", -56, -56, 56, 56, 1.25, f)
+    print(sheet.save(f"{sys.argv[1]}/things.webp", "things", ITEMS, 88, 1536))
