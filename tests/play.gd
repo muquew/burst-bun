@@ -2,7 +2,7 @@ extends SceneTree
 # 让电脑把整个游戏真玩一遍，不画面，尽快跑。一次跑全部：tests/run.sh
 #   godot --headless --fixed-fps 60 --path . -s tests/play.gd -- <场景> [参数]
 # 场景：fury 八个掌柜发飙  learn 教学  nav 方向键走遍菜单  save 存档  feats 成就  abuse 乱点乱转  text 两种语言每页都摆得下
-#       versus 切磋页和流水席
+#       versus 切磋页和流水席  games 三种新玩法的死角
 #       street 水平 从 到 [hot] 夜市  run 水平 次数 [种子 最多几桌] 流水席  combo 角色 双人组合  spar 次数 切磋打电脑
 # 每条结果“过”或“没过”开头；有一条没过，退出码就是 1
 var m: Node
@@ -32,6 +32,11 @@ func tell() -> void:
 		)
 	)
 	print("计数 ", save.d.n)
+
+
+# 直接写 UI 会在自动加载之前就去编译它，编不过
+func ui_kit() -> Variant:
+	return load("res://scripts/pages/ui.gd")
 
 
 func show(ok: Array) -> void:
@@ -431,7 +436,7 @@ func go() -> void:
 		"text":  # 每种语言、每种屏幕、每一页：字没有画出屏幕、没有撑出按钮、也没有缩到看不清
 			# 直接写类名会赶在自动加载之前编译，编不过
 			var ok := []
-			var ui: Variant = load("res://scripts/pages/ui.gd")
+			var ui: Variant = ui_kit()
 			for wh in [
 				Vector2i(1600, 900), Vector2i(1200, 900), Vector2i(900, 1600), Vector2i(900, 1200)
 			]:
@@ -988,6 +993,84 @@ func go() -> void:
 					return all
 				if sum.call(b0) <= sum.call(a0) or a0.mode != b0.mode:
 					ok.append(["加注没变难：%s" % a0.mode, false])
+			show(ok)
+		"games":  # 三种新玩法的死角：传不完的炮仗、光站着也能赢的秤、撑爆不算掉锅里
+			var ok := []
+			var s := Sim.new()
+			s.setup(0, [0, 1], false, 3, [{}, {}], {mode = "bomb", goals = 3})
+			while not s.over and s.t < 200:  # 两个人脸贴脸，你一下我一下
+				var acts := []
+				for b in s.blobs:
+					var to: Vector2 = s.blobs[1 - b.id].pos - b.pos
+					acts.append(
+						{move = to.limit_length(1), aim = to.normalized(), hold = b.charge < 0}
+					)
+				s.step(1 / 60.0, acts)
+				s.events.clear()
+			ok.append(["贴着传，炮仗也会炸（%d 秒）" % s.t, s.over])
+			var won := 0
+			for i in 12:
+				s = Sim.new()
+				s.setup(i % 8, [i % 8, (i * 3 + 1) % 8], false, i + 1, [{}, {}], {mode = "scale"})
+				var c := Brain.new(1, 1.0, i)
+				while not s.over and s.t < 300:
+					var idle := {move = Vector2.ZERO, aim = Vector2.RIGHT, hold = false}
+					s.step(1 / 60.0, [idle, c.act(s, 1 / 60.0)])
+					s.events.clear()
+				won += int(s.winner == 0)
+			ok.append(["压秤站着不动赢不了狠的（12 场赢 %d）" % won, won <= 3])
+			s = Sim.new()
+			s.setup(
+				0, [0], false, 1, [{}], {mode = "serve", serve = {need = 9, live = 1, wait = 20}}
+			)
+			var cat := Horde.spawn(s, "mao", Vector2(400, 300))
+			cat.m = cat.limit + 1
+			s.step(1 / 60.0, [{move = Vector2.ZERO, aim = Vector2.RIGHT, hold = false}])
+			ok.append(["熏饱了的馋猫会走", cat.dead])
+			var ui: Variant = ui_kit()
+			for l in ["zh", "en"]:
+				Lang.use(l)
+				for k in ["how.scale", "how.bomb", "how.ring"]:
+					var n: int = ui.lines(Lang.t(k), 30, 412).size()
+					ok.append(["切磋页写得下 %s（%s，%d 行）" % [k, l, n], n <= 3])
+			Lang.use("zh")
+			save.d.versus = 4
+			for k in [5, 4]:  # 滚锅、传炮仗：对手和自己都是撑爆的
+				for loser in [1, 0]:
+					save.d.n = {}
+					save.d.duo = k
+					m._go_duo()
+					m.skip = true
+					await until(func(): return m.stage.state == "fight")
+					m.stage.brains[1] = null
+					var q: Sim = m.stage.sim
+					var full := func():
+						if q.rest <= 0 and not q.blobs[loser].dead:
+							if q.bomb.size():
+								q.bomb.t = 9.0
+							q.lid = Games.LID if q.lid > 0 else q.lid
+							q.blobs[loser].m = 900
+						return m.screen == "result"
+					await until(full)
+					var name: String = m.DUO[k]
+					ok.append(
+						["%s 撑爆的不算掉锅里、炸了" % name, save.num("dunks") == 0 and q.slips == [0, 0]]
+					)
+					ok.append(["%s 结果说的是撑爆" % name, m._popped()])
+			save.d.n = {}
+			save.d.duo = 5
+			m._go_duo()
+			m.skip = true
+			await until(func(): return m.stage.state == "fight")
+			s = m.stage.sim
+			s.t = 20.0
+			s.score = [0, 2]
+			m.stage.stats.t = 20.0
+			m.stage.stats.ate_t = 18.0
+			m.stage.stats.hurt = 3.0
+			s.blobs[0].pos = s.size * 0.5 + Vector2(s.lid + 60, 0)
+			await until(func(): return m.screen == "result")
+			ok.append(["掉锅里不算自己吃撑的", save.num("greedy") == 0 and s.slips == [1, 0]])
 			show(ok)
 		"spar":  # 和电脑切磋：六种玩法、四档强弱，都收得了场。让中等电脑替真人打，看胜率。spar 局数 [只打第几种]
 			for k in range(6) if a.size() < 3 else [int(a[2])]:

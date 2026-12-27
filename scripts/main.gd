@@ -80,6 +80,7 @@ var _pt := -1.0
 var _pn := 0
 var _mt := 0.0  # 菜单里也数一数
 var _mn := 0
+var _ml := 0  # 连着几回跑不动
 var _framed := false
 var _live: Array = []
 var _stick_t := 0.0
@@ -482,12 +483,16 @@ func _sharp() -> void:
 
 # 连着六秒掉到 45 帧以下（选 30 的是 23 以下），就提一句可以调画质，只提一回。清晰度是玩家选的，不背着他改
 func _watch(dt: float) -> void:
-	if street.visible and not street.weak and dt < 0.25:  # 菜单里都跑不动，背景就省着画
+	if street.visible and not street.weak and dt < 0.25:  # 菜单里一直跑不动，背景就省着画
 		_mt += dt
 		_mn += 1
 		if _mt > 3:
 			if _mn / _mt < 0.6 * minf(float(Save.d.cap) if Save.d.cap else 60.0, 60.0):
-				street.tired()
+				_ml += 1
+				if _ml == 3:  # 刚进来那几秒在读图，慢一下不算
+					street.tired()
+			else:
+				_ml = 0
 			_mt = 0.0
 			_mn = 0
 	if stage.state != "fight" or paused or stage.nap or dt > 0.25:
@@ -1451,9 +1456,9 @@ func _games(s: Sim, w: int, st: Dictionary) -> void:
 		Save.add("sunk")
 	Save.add("passes", st.passed)
 	if s.lid > 0:
-		Save.add("dunks", s.score[0])
+		Save.add("dunks", s.slips[1])
 	var kind := "bombkeep" if s.bomb.size() else "ringkeep" if s.lid > 0 else ""
-	if kind != "" and w == 0 and s.score[1] == 0:
+	if kind != "" and w == 0 and s.slips[0] == 0:
 		Save.top(kind, 1)
 
 
@@ -1481,6 +1486,7 @@ func _deeds(w: int, st: Dictionary) -> void:
 	if (
 		w == 1
 		and me.dead
+		and s.fate in ["", "burst"]  # 炸在手里、掉锅里的不算撑的
 		and st.t - maxf(st.hurt, me.stunk) > 2.5
 		and st.ate_t > maxf(st.hurt, me.stunk)
 	):
@@ -1597,7 +1603,11 @@ func _result_ui(anim := false) -> void:
 			+ (
 				["left", "right"][w]
 				if mode == "duo"
-				else (kind if win else "popped" if popped else BAD.get(kind, "popped"))
+				else (
+					("duel" if popped else kind)
+					if win
+					else "popped" if popped else BAD.get(kind, "popped")
+				)
 			)
 		)
 	)
@@ -1806,7 +1816,16 @@ func _result_facing(anim: bool) -> void:
 		var won := i == w
 		var h := UI.label(
 			Lang.t(
-				"end.you." + ("win" if won else {ball = "ball", duel = "burst"}.get(kind, "lose"))
+				(
+					"end.you."
+					+ (
+						"win"
+						if won
+						else {ball = "ball", duel = "burst"}.get(
+							"duel" if _popped() else kind, "lose"
+						)
+					)
+				)
 			),
 			120,
 			UI.YOLK if won else UI.PAPER
@@ -1882,8 +1901,15 @@ func _again() -> void:
 
 
 # 上菜时是自己爆的，不是客人走光
+# 不是对打，可这一下是自己撑爆的
 func _popped() -> bool:
-	return opt.o.get("mode", "") == "serve" and stage.sim.blobs[0].dead
+	var s := stage.sim
+	match opt.o.get("mode", ""):
+		"serve":
+			return s.blobs[0].dead
+		"bomb", "ring":
+			return s.fate == "burst"
+	return false
 
 
 # 输了给一句有用的

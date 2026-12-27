@@ -158,9 +158,9 @@ how.duel|喂胖他，撑爆他|Stuff them till they burst
 how.wave|把扑上来的全撑爆，挤在一起能连爆|Burst them all. Packed together, they chain
 how.serve|把面团吐进盘子里，别让客人等急|Spit dough onto the plates before guests get fed up
 how.ball|把丸子顶进他的碗，先进三个算赢|Knock the meatball into their bowl. First to three
-how.scale|谁重，秤就往谁那边沉，沉到底就赢。太重会爆|The scale sinks for whoever weighs more. Sink it to win, but don't burst
-how.bomb|炮仗在你头上，就打中他传过去。炸在谁手里谁丢一分，先拿三分|Holding it? Hit them to pass it on. Whoever it blows up on loses a point. First to three
-how.ring|把他打进汤里得一分，先拿三分。锅盖越来越小|Knock them into the soup for a point. First to three. The lid keeps shrinking
+how.scale|谁重，秤就往谁那边沉，沉到底就赢。太重会爆|Outweigh them and the scale sinks your way. Too heavy and you burst
+how.bomb|炮仗在你头上，就打中他传过去。炸在谁手里谁丢一分，先拿三分|Hit them to pass it on. If it blows up on you, they score. First to three
+how.ring|把他打进汤里得一分，先拿三分。锅盖越来越小|Knock them into the soup. First to three. The lid keeps shrinking
 how.boss|掌柜更难对付，各有各的花招|Tougher, and full of tricks
 how.rule|%s。%s|%s. %s
 rule.fat|开局就胖|Everyone starts stuffed

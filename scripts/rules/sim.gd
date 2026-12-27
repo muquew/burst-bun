@@ -59,6 +59,8 @@ var dry := 0.0  # 多久没进球了
 var score := [0, 0]
 var goals := 3
 var rest := 0.0  # 进球以后歇一下
+var fate := ""  # 最近那一分是怎么丢的，见 games.gd 的 lose
+var slips := [0, 0]  # 各被炸了、掉锅里几回，自己撑爆的不算
 var scale := {}  # 压秤：{at}，1 是自己这头沉到底。这三样见 games.gd
 var bomb := {}  # 传炮仗：{on 在谁头上, t 还剩几秒, full, lock}
 var lid := 0.0  # 滚锅：锅盖现在多大，0 就是没有
@@ -613,7 +615,7 @@ func _burst(b: Blob) -> void:
 		return
 	if scale.size() or bomb.size() or lid > 0:
 		events.append({k = "bust", b = b.id, pos = b.pos, r = b.r()})
-		Games.lose(self, b, 2.0 if scale.size() else 1.3)
+		Games.lose(self, b, "burst", 2.0 if scale.size() else 1.3)
 		return
 	if ball:
 		b.back_t = 2.6
@@ -637,7 +639,7 @@ func _wake(b: Blob, dt: float) -> void:
 	b.back_t -= dt
 	if b.back_t <= 0:
 		b.dead = false
-		b.m = START
+		b.m = START if scale.is_empty() else Games.SLIM
 		b.ammo = 0.0
 		b.caught = false
 		b.gape = 0.0

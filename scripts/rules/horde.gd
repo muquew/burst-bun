@@ -312,6 +312,9 @@ static func _cat(s: Sim, q: Sim.Mob, dt: float) -> void:
 			if w > top:
 				top = w
 				goal = o
+	if q.m >= q.limit:  # 臭气也能把它熏饱
+		pop(s, q)
+		return
 	q.fuse = 0.0  # >0 就是正在吃
 	var want := Vector2.ZERO
 	if goal:

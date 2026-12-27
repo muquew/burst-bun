@@ -9,7 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - Three new ways to play, on the street, in Versus and at the Endless Feast:
-  - Heavyweight: the scale sinks for whoever weighs more. Sink it to win, but don't burst.
+  - Heavyweight: the scale sinks for whoever weighs more. Sink it to win; every burst tips it a long way toward the other side.
   - Firecracker: when you hold it, hit them to pass it on. Whoever it blows up on loses a point.
   - Hot Pot: stand on the lid and knock them into the soup, while the lid keeps shrinking.
 - A fourth computer level in Versus, CPU Brutal, which shows no mercy.

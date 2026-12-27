@@ -100,7 +100,7 @@ static func table(run: Dictionary) -> Dictionary:
 			o.mode = _games(run, n / 5)[turn / 2]
 			o.goals = 3
 		2:
-			o.merge(_crowd(_g(run, 4000 + n), n + (3 if bet else 0)), true)
+			o.merge(_crowd(_g(run, 4000 + n), n, bet), true)
 		4:
 			for k in ["fury", "split", "lives"]:
 				if boss.has(k):
@@ -140,9 +140,11 @@ static func _games(run: Dictionary, lap: int) -> Array:
 
 
 # 一窝小的，或者一桌客人
-static func _crowd(g: RandomNumberGenerator, n: int) -> Dictionary:
+static func _crowd(g: RandomNumberGenerator, n: int, bet: bool) -> Dictionary:
 	if g.randf() < 0.5:
-		return {mode = "wave", waves = range(3).map(func(k): return Horde.wave(n / 2 + k, g))}
+		var from := 3 + n * 2 / 5 + (4 if bet else 0)
+		return {mode = "wave", waves = range(3).map(func(k): return Horde.wave(from + k, g))}
+	n += 4 if bet else 0
 	return {
 		mode = "serve",
 		serve =

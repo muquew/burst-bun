@@ -6,6 +6,8 @@ class_name Games
 
 const LID := 430.0  # 锅盖开始多大
 const LID_MIN := 215.0  # 最小缩到这么大
+const SLIM := 60.0  # 压秤时撑爆了，揉回来只剩这么重
+const DROP := 0.4  # 撑爆一回，秤往对面沉这么多
 const HOLD := 0.7  # 刚传过来，这么久以内传不回去
 
 
@@ -47,8 +49,10 @@ static func step(s: Sim, dt: float) -> void:
 		_lid(s, dt)
 
 
-# 谁丢了一分。b 得已经爆了或者掉下去了
-static func lose(s: Sim, b: Sim.Blob, wait := 1.3) -> void:
+# 谁丢了一分。why 是怎么丢的：burst 自己撑爆，boom 炸在手里，fell 掉锅里
+static func lose(s: Sim, b: Sim.Blob, why: String, wait := 1.3) -> void:
+	s.fate = why
+	s.slips[b.id] += int(why != "burst")
 	b.dead = true
 	b.over = 0.0
 	b.charge = -1.0
@@ -56,7 +60,7 @@ static func lose(s: Sim, b: Sim.Blob, wait := 1.3) -> void:
 	b.air = 0.0
 	b.back_t = wait
 	if s.scale.size():  # 秤上没人了，对面一头沉下去
-		s.scale.at += 0.3 if b.id == 1 else -0.3
+		s.scale.at += DROP if b.id == 1 else -DROP
 		return
 	s.score[1 - b.id] += 1
 	s.events.append({k = "point", by = 1 - b.id, pos = b.pos, score = s.score.duplicate()})
@@ -89,7 +93,7 @@ static func _scale(s: Sim, dt: float) -> void:
 	for b in s.blobs:
 		w.append(0.0 if b.dead else b.m)
 	var v := clampf((w[0] - w[1]) / 50.0, -1, 1)
-	s.scale.at = clampf(s.scale.at + v * 0.05 * (1 + s.t * 0.014) * dt, -1, 1)
+	s.scale.at = clampf(s.scale.at + v * 0.036 * (1 + s.t * 0.012) * dt, -1, 1)
 	if absf(s.scale.at) >= 1:
 		s.over = true
 		s.winner = 0 if s.scale.at > 0 else 1
@@ -99,7 +103,7 @@ static func _scale(s: Sim, dt: float) -> void:
 # 点一个新的，先给这个人拿着
 static func _light(s: Sim, who: int) -> void:
 	var full := maxf(6.5, s.rng.randf_range(10.0, 14.0) - (s.score[0] + s.score[1]) * 0.8)
-	s.bomb = {on = who, t = full, full = full, lock = HOLD, tick = 0.0}
+	s.bomb = {on = who, t = full, full = full, lock = HOLD, tick = 0.0, gasp = 1.2}
 
 
 static func _bomb(s: Sim, dt: float) -> void:
@@ -111,16 +115,12 @@ static func _bomb(s: Sim, dt: float) -> void:
 	if q.tick <= 0:  # 越到后面敲得越急
 		q.tick = lerpf(0.13, 0.75, clampf(q.t / 9.0, 0, 1))
 		s.events.append({k = "drum", pos = b.pos, left = q.t})
-	var f := s.blobs[1 - q.on]
-	if not b.dead and not f.dead and b.air <= 0 and f.air <= 0:  # 撞上也算传到了
-		if b.pos.distance_to(f.pos) < b.r() + f.r() + 4:
-			hand(s, b.id)
 	if q.t <= 0 and not b.dead:
 		s.events.append({k = "boom", b = b.id, pos = b.pos, r = 230.0, big = true})
 		for o in s.blobs:
 			if o != b and not o.dead:
 				o.vel += (o.pos - b.pos).normalized() * 700
-		lose(s, b)
+		lose(s, b, "boom")
 
 
 # 传给对面
@@ -130,7 +130,9 @@ static func hand(s: Sim, from: int) -> void:
 		return
 	q.on = 1 - from
 	q.lock = HOLD
-	q.t = maxf(q.t, 1.2)  # 最后一刻传过去的，也给人留口气
+	if q.t < q.gasp:  # 最后一刻传过去的，也给人留口气。一回比一回短，不然能传到天亮
+		q.t = q.gasp
+		q.gasp *= 0.75
 	s.events.append({k = "pass", b = q.on, pos = s.blobs[q.on].pos})
 
 
@@ -149,7 +151,7 @@ static func _lid(s: Sim, dt: float) -> void:
 			continue
 		if l > s.lid + 4:
 			s.events.append({k = "fall", b = b.id, pos = b.pos})
-			lose(s, b)
+			lose(s, b, "fell")
 			return
 	# 掉进汤里的面团就没了
 	var sunk := false

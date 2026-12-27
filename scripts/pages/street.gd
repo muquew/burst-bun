@@ -395,7 +395,7 @@ func _step(dt: float) -> void:
 			boom(Vector2(randf_range(0.08, 0.92) * size.x, randf_range(0.08, 0.34) * size.y))
 	veil.visible = veil.color.a > 0
 	rest -= dt
-	if film.visible and rest > 0 and (kind != "map" or cam == to):
+	if film.visible and rest > 0 and (kind in ["title", "menu"] or cam == to):
 		if live.get_parent() == self:
 			live.queue_redraw()
 	else:

@@ -145,14 +145,19 @@ func _cell(room: Rect2, k: int, cols: int, sz: Vector2, gap: float, n: int) -> V
 	)
 
 
-# 图在左、字在右的卡片
+# 横着的卡片图在左、字在右；方一点的，说明写在图和名字底下，用得上整张卡的宽
 func _line(b: Button, sz: Vector2, art: String, name: String, note: String) -> void:
+	if sz.y >= 180:
+		Bits.put(b, "things_node_" + art, Vector2(74, 72), 0.8)
+		UI.text(b, Vector2(140, 88), name, 50, UI.INK, -1, 0, sz.x - 170)
+		UI.para(b, Vector2(32, (sz.y + 134) * 0.5), note, 30, SOFT, -1, 0, sz.x - 60)
+		return
 	var r := minf(sz.y * 0.34, 64)
 	Bits.put(b, "things_node_" + art, Vector2(r + 34, sz.y / 2 - 4), r / 62)
 	var x := r * 2 + 62
 	var room := sz.x - x - 24
-	UI.text(b, Vector2(x, sz.y * 0.5 - (22 if sz.y < 180 else 38)), name, 50, UI.INK, -1, 0, room)
-	UI.para(b, Vector2(x, sz.y * 0.5 + (32 if sz.y < 180 else 42)), note, 30, SOFT, -1, 0, room)
+	UI.text(b, Vector2(x, sz.y * 0.5 - 22), name, 50, UI.INK, -1, 0, room)
+	UI.para(b, Vector2(x, sz.y * 0.5 + 32), note, 30, SOFT, -1, 0, room)
 
 
 func _modes(room: Rect2) -> void:

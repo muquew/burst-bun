@@ -227,7 +227,7 @@ static var street: Array = [
 				serve = {need = 10, live = 3, wait = 16.0, cat = 14.0, taste = ["rush", "picky"]},
 				goals = ["nomiss", "fast:42"],
 			},
-			{t = "bomb", who = 1, skill = 0.2, goals = ["keep", "fast:45"]},
+			{t = "bomb", who = 1, skill = 0.2, goals = ["keep", "fast:55"]},
 			{
 				t = "duel",
 				who = 2,

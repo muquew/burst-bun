@@ -169,7 +169,7 @@ func _worth(s: Sim, b: Sim.Blob, f: Sim.Blob, dist: float) -> bool:
 	if b.heat >= 1 or f.over > 0 or b.caught:
 		return true
 	if s.scale.size():  # 开炮自己变轻、他变重，秤就往他那边沉。所以要么快撑爆他，要么自己太胖
-		if f.fat > 0.42 or b.fat > 0.72 or f.dead:
+		if f.fat > lerpf(0.42, 0.55, skill) or b.fat > 0.72 or f.dead:
 			return not f.dead
 		return rng.randf() < 0.02 + 0.05 * (1 - skill)
 	if s.bomb.size():
