@@ -807,7 +807,7 @@ func go() -> void:
 				code.substr(0, code.length() - 9),
 				code.replace("A", "B"),
 				"你好",
-				code + ".1",
+				code.replace("BUN1", "BUN2"),
 				"BUN1.9999999.AAAA.1",
 				(
 					"BUN1.40.%s.%d"
@@ -819,6 +819,7 @@ func go() -> void:
 			]:
 				bad += int(save.peek(s).is_empty() and not save.unpack(s))
 			ok.append(["坏码一律不认，存档没动", bad == 9 and save.d.map == full.map])
+			ok.append(["码后面多粘了东西也认", not save.peek(code + ".1").is_empty()])
 			save.d.run = {n = 1}
 			save.d.skins = {0: 5, 1: [1, 9]}
 			save.d.by = {3: "x"}
