@@ -217,6 +217,42 @@ const check = (ok, name, more = '') => {
           B = port ? [W / 2, H * 0.18] : [W * 0.75, H * 0.7];
         await drag(k + ' 一号', 0, A, port ? [0, -1] : [1, 0]);
         await drag(k + ' 二号', 1, B, port ? [0, 1] : [-1, 0]);
+        if (k === 'duel') {
+          // 我正按着，对方的手指按过界，不能抢走我的摇杆，也不能替我开炮
+          const over = port ? [W / 2 + 40, H * 0.56] : [W * 0.44, H * 0.6];
+          await touch('touchStart', [[...A, 1]]);
+          await wait(250);
+          const mine = (await st()).base;
+          await touch('touchStart', [
+            [...A, 1],
+            [...over, 2],
+          ]);
+          await wait(200);
+          const held = (await st()).base;
+          await touch('touchMove', [[...A, 1]]); // 少报一根，就是那根抬起来了
+          await wait(200);
+          const left = await st();
+          await touch('touchEnd', []);
+          await wait(300);
+          const same2 = (a, b) => a.length && b.length && a[0] === b[0] && a[1] === b[1];
+          check(same2(mine, held), '过界的手指抢不走摇杆', held + '');
+          check(
+            same2(mine, left.base) && left.blobs[0][3] >= 0,
+            '它抬起来也不会替我开炮',
+            left.base + ' 蓄到 ' + left.blobs[0][3],
+          );
+          // 反过来，过界的先按着，我一按还是我的
+          await touch('touchStart', [[...over, 1]]);
+          await wait(200);
+          await touch('touchStart', [
+            [...over, 1],
+            [...A, 2],
+          ]);
+          await wait(200);
+          check(same2(mine, (await st()).base), '过界的占着时，我一按就拿回来');
+          await touch('touchEnd', []);
+          await wait(300);
+        }
         await leave();
         await until((s) => s.screen !== 'fight', '回去');
         if ((await st()).screen === 'versus') await press('back');

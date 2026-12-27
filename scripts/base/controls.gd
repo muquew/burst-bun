@@ -98,11 +98,21 @@ func _press(id: int, at: Vector2) -> void:
 	var s := side_of(at)
 	touch_used = true
 	_touch_ms = Time.get_ticks_msec()
+	# 同屏两个人时，同一边有两根手指，靠中线的那根多半是对方按过界的，不理它
+	var t: Variant = stick(s)
+	if duo and t != null and _deep(at) < _deep(t.pos):
+		return
 	# 同一边以新按下的为准
 	for k in touches.keys():
 		if touches[k].side == s:
 			touches.erase(k)
 	touches[id] = {side = s, start = home(s) if pinned(s) else at, pos = at}
+
+
+# 离两人之间那条中线多远
+func _deep(p: Vector2) -> float:
+	var v := get_viewport().get_visible_rect().size
+	return absf(p.y - v.y * 0.5) if portrait else absf(p.x - v.x * 0.5)
 
 
 # 这一边的手指管不管走路

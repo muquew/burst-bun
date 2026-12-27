@@ -20,6 +20,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - On phones set to 120 FPS, fights dropped to about 60. Each frame simply had too much to do; that work has been cut.
 - Music skipped now and then on slow phones.
+- With two players on one screen, a finger straying over the line took the other player's stick, and fired their shot when it lifted.
 
 ## [1.2.1] - 2026-12-27
 
