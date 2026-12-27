@@ -756,7 +756,7 @@ set.move|存档搬家|Move Save
 set.wipe|清空存档|Erase Save
 set.wipe.sure|真的清空？|Erase it all?
 set.wiped|存档清空了|Save erased
-set.credit|字体：站酷快乐体、Lilita One    用 Godot 做的|Fonts: ZCOOL KuaiLe, Lilita One    Made with Godot
+set.credit|字体：站酷快乐体、Lilita One\n引擎：Godot（godotengine.org/license）|Fonts: ZCOOL KuaiLe, Lilita One\nEngine: Godot (godotengine.org/license)
 move.how|星星、成就、花色都在一串码里。\n在这边复制，到另一台设备上贴进来|Stars, feats and flavors all fit in one code.\nCopy it here, paste it on your other device
 move.copy|复制我的存档码|Copy My Code
 move.paste|贴一份进来|Paste a Code

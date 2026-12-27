@@ -1,23 +1,67 @@
-# 更新记录
+# Changelog
 
-## 1.2.0（2026-12-26）
+[简体中文](CHANGELOG.zh.md)
 
-- 有英文了。第一次打开跟着系统走，设置里随时能换；加载页和网页标题也跟着换。
-- 文案从头改过一遍：说法统一，“鼓劲”都叫“蓄力”，提示更短、更好懂。
-- 帧率可以选 30、60、90、120、144，或者跟屏幕走；“显示帧率”改成实时 FPS。
-- 新图标和分享图：一只撑到裂开的包子。安卓跟着桌面裁形状，也支持单色主题。
-- 仓库整理：所有的字收进一张表，脚本按用处分了文件夹，测试进了 `tests/`，文档重写，加了英文说明。
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/): new ways to play raise the middle number, fixes alone raise the last one.
 
-## 1.1.0（2026-12-26）
+## [Unreleased]
 
-- 夜市：八个摊、三十二关，有开场和两个结局；五种关、三颗星、加辣再走一遍。
-- 八个角色各有绝活；二十四种花色、十九样行头。
-- 六十四个成就、七种爆法、战绩页。
-- 流水席、今日席、接住、教学。
-- 切磋三种玩法，能和朋友打，也能找电脑陪。
-- 存档搬家；网页版断网也能玩，第一次下载从 14 MB 降到 9 MB。
-- 解决网页和手机上的卡顿；修好手机上左边摇杆拖不动、键盘走位会断。
+### Added
 
-## 1.0.0（2026-12-26）
+- Settings now link to the license of the engine. The website and the Windows package carry the full license texts of the engine and the fonts.
+- English versions of all documents, a contributing guide, and templates for issues and pull requests.
 
-- 第一版：单人、双人对打，八个角色，八个场地。网页、Windows 和安卓都能玩。
+### Changed
+
+- `README.md` is now the English one; the Chinese one is `README.zh.md`.
+
+### Fixed
+
+- The loading page and the home-screen name fall back to English for words a new language has not translated yet.
+- Mistakes in the documents: how long tests take, the size of the first download, and how snacks are counted when balancing.
+
+## [1.2.0] - 2026-12-26
+
+### Added
+
+- English. The first start follows your system, and you can switch in Settings at any time.
+- FPS choices: 30, 60, 90, 120, 144, or match the screen.
+- A new icon and a share image. On Android the icon takes the shape your home screen uses and supports themed icons.
+
+### Changed
+
+- All Chinese text was rewritten: one name for one thing, and shorter hints.
+- Show FPS now shows the live number.
+- Every word moved into one table, scripts were sorted into folders, and tests moved to `tests/`.
+
+## [1.1.0] - 2026-12-26
+
+### Added
+
+- Night Market: eight stalls, 32 stages of five kinds, three stars each, an opening, and two endings, the second one for finishing the street again Extra Spicy.
+- A special move for each of the eight snacks.
+- 24 flavors to buy, one more from the story, and 19 hats.
+- 64 feats, seven kinds of burst, and a records page.
+- Endless Feast, Daily Feast, catching, and a tutorial.
+- Versus with three modes, against a friend or the CPU.
+- Move Save, and offline play in the web version.
+
+### Changed
+
+- The first download of the web version shrank from about 14 MB to under 10 MB.
+
+### Fixed
+
+- Stutter on the web and on phones.
+- The left stick on phones could not be dragged, and walking with the keyboard cut out.
+
+## [1.0.0] - 2026-12-26
+
+### Added
+
+- First version: duels against the CPU or a friend, eight snacks, eight arenas, on the web, Windows and Android.
+
+[Unreleased]: https://github.com/muquew/burst-bun/compare/becaedf...main
+[1.2.0]: https://github.com/muquew/burst-bun/compare/70f6337...becaedf
+[1.1.0]: https://github.com/muquew/burst-bun/compare/af65b25...70f6337
+[1.0.0]: https://github.com/muquew/burst-bun/commits/af65b25

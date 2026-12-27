@@ -1,65 +1,95 @@
-# 撑爆 Burst Bun
+# Burst Bun
 
-[English](README.en.md)
+![Burst Bun](docs/images/en/banner.png)
 
-[![撑爆](docs/images/zh/banner.png)](https://muquew.github.io/burst-bun/)
+[简体中文](README.zh.md)
 
-子弹是你身上的肉。喂胖他，撑爆他。
+Your ammo is your own dough. Stuff them till they burst.
 
-**[点开就玩](https://muquew.github.io/burst-bun/)**：手机电脑都行，中文英文都有。第一次要下载大约 9 MB，之后断网也能玩。
+A duel between two dim sum snacks: every shot is a piece of yourself, and everything that lands makes the other one bigger and more dangerous. Made with [Godot](https://godotengine.org).
+
+**[Play in your browser](https://muquew.github.io/burst-bun/)** on a phone or a computer, in English or Chinese. The first visit downloads just under 10 MB; after that it also works offline.
 
 | | |
 |---|---|
-| ![标题](docs/images/zh/title.jpg) | ![绝活](docs/images/zh/ult.jpg) |
-| ![群殴](docs/images/zh/wave.jpg) | ![夜市地图](docs/images/zh/market.jpg) |
-| ![成就](docs/images/zh/feats.jpg) | ![烟花爆法](docs/images/zh/boom.jpg) |
+| ![Title](docs/images/en/title.jpg) | ![Special move](docs/images/en/ult.jpg) |
+| ![Swarm](docs/images/en/wave.jpg) | ![Night Market map](docs/images/en/market.jpg) |
+| ![Feats](docs/images/en/feats.jpg) | ![Firework burst](docs/images/en/boom.jpg) |
 
-## 规则
+## Install
 
-- 开炮吐的是自己的肉：打出去你就瘦，打中他他就胖。
-- 胖过头还有一秒能憋住。赶紧吐肉就能活，这时再挨一下就炸。
-- 没打中的面团留在地上，谁都能捡回来吃。
-- 炮飞到眼前那一下按住，能一口接住。还回去的更快，也更撑人。
-- 火候攒满以后，蓄到底再松手，放绝活。八个角色八样。
+There is nothing to install for playing: use the link above.
 
-## 玩法
+To run the source you need [Godot 4.8](https://godotengine.org/download) (the standard build, not .NET):
 
-| 模式 | |
-|---|---|
-| 夜市 | 八个摊、三十二关，一路打一路收伙伴，有头有尾有故事。五种关：对打、群殴、上菜、抢丸子、掌柜。全过之后可以加辣再来一遍，另有一个结局 |
-| 流水席 | 赢一桌，挑一样配料；输一桌，被对手吃掉一样。看能吃到第几桌 |
-| 今日席 | 每天一套，所有人的角色、对手和配料都一样，吃完能复制战绩找朋友比 |
-| 切磋 | 对打、抢丸子、一起扛。两个人用同一块屏幕或同一副键盘，也可以找电脑陪，分易、中、难 |
-| 点心谱 | 八个角色的本事、绝活、花色和故事，还有十九样靠战绩解锁的行头 |
-| 成就 | 八组六十四个，能领铜板、换行头，攒够数还能换爆开的样子。旁边是战绩 |
+```bash
+git clone https://github.com/muquew/burst-bun.git
+cd burst-bun
+godot --editor --path .
+```
 
-## 操作
+Then press F5. Building the web, Windows and Android versions is covered in the [developer notes](docs/developing.md).
 
-| | 走 | 打（按住蓄力，松手开炮） |
+## Usage
+
+### Rules
+
+- Every shot is a piece of you. Fire and you get thinner; hit someone and they get fatter.
+- Get too fat and you have one second to hold it in. Spit dough out and you live. Take one more hit and you burst.
+- Dough that misses stays on the floor. Anyone can eat it.
+- Press right as a shot reaches you to catch it. What you send back flies faster and fills more.
+- When your heat is full, charge all the way and let go for your special. Eight snacks, eight specials.
+
+### Controls
+
+| | Move | Fire (hold to charge, let go to shoot) |
 |---|---|---|
-| 电脑，一个人 | WASD | 鼠标瞄准，按住左键；或者按空格，自动瞄准 |
-| 电脑，两个人 | WASD / 方向键 | 空格 / 回车，自动瞄准 |
-| 手机，一个人 | 左拇指 | 右拇指，拖着瞄准，不拖就自动瞄 |
-| 手机，两个人 | 一人一根拇指，按住走 | 松手打 |
-| 手柄 | 左摇杆 | 右摇杆瞄准，RT 或 A |
+| Computer, one player | WASD | Aim with the mouse and hold the left button, or hold Space to auto-aim |
+| Computer, two players | WASD / arrow keys | Space / Enter, auto-aim |
+| Phone, one player | Left thumb | Right thumb: drag to aim, or don't drag to auto-aim |
+| Phone, two players | One thumb each: hold to move | Let go to fire |
+| Gamepad | Left stick | Right stick to aim, RT or A |
 
-菜单用键盘和手柄也能操作。
+Menus work with a keyboard or a gamepad too.
 
-## 设置里有什么
+### Modes
 
-- **语言**：中文、英文。第一次打开跟着系统走。
-- **帧率**：跟屏幕走，或者 30、60、90、120、144。超过屏幕上限的档位颜色会淡，选了也只能跑到上限。iPhone 的 Safari 默认把网页锁在 60 帧。
-- **存档搬家**：复制一串码，贴到另一台设备上，进度就过去了。
-- 音量、震动、画面晃动、流畅优先、左右手对调。
+| Mode | |
+|---|---|
+| Night Market | Eight stalls, 32 stages, a story with an ending, and friends who join along the way. Five kinds of stage: Duel, Swarm, Serving, Meatball and Boss. Finish it and you can walk the street again, Extra Spicy, for another ending |
+| Endless Feast | Win a table and pick a topping. Lose one and they eat a topping. How many tables can you clear? |
+| Daily Feast | One feast a day with the same snack, the same rivals and the same luck for everyone. Copy your result and compare |
+| Versus | Duel, Meatball or Co-op, for two on one screen or one keyboard, or with a CPU on Easy, Medium or Hard |
+| Snack Book | Skills, specials, flavors and stories of all eight snacks, plus 19 hats to earn |
+| Feats | 64 feats in eight groups. They pay coins, unlock hats and change what a burst looks like. Your records are on the next tab |
 
-## 自己改
+### Settings
 
-用 [Godot 4.8](https://godotengine.org) 打开 `project.godot`，按 F5 就能跑。
+- **Language**: English or Chinese. The first start follows your system.
+- **FPS**: match the screen, or 30, 60, 90, 120, 144. Choices above what your screen can show are dimmed. Safari on iPhone holds web pages at 60 by default.
+- **Move Save**: copy a code, paste it on your other device, and your progress comes along.
+- Music and sound volume, vibration, screen shake, smooth mode, and swapped hands.
 
-- [开发说明](docs/developing.md)：代码怎么分的、想改什么去哪改、怎么打包、怎么测
-- [加一种语言](docs/translating.md)
-- [更新记录](CHANGELOG.md)
+## Documentation
 
-## 用到的字体
+- [Developer notes](docs/developing.md): how the code is laid out, where to change things, building and testing
+- [Adding a language](docs/translating.md)
+- [Changelog](CHANGELOG.md)
 
-站酷快乐体（中文）和 Lilita One（英文），都是 SIL Open Font License 1.1，许可全文在 `assets/fonts/`。
+## Maintainers
+
+[@muquew](https://github.com/muquew)
+
+## Credits
+
+- Engine: [Godot](https://godotengine.org), under the [MIT license](https://godotengine.org/license). The full text and the notices of the libraries inside it are in [`engine/`](engine/GODOT_LICENSE.txt).
+- Fonts: [ZCOOL KuaiLe](https://github.com/googlefonts/zcool-kuaile) (Chinese) and [Lilita One](https://fonts.google.com/specimen/Lilita+One) (English), both under the SIL Open Font License 1.1. The full texts are in [`assets/fonts/`](assets/fonts/).
+- All graphics are drawn by the game's own code, and all music and sound effects are generated by [`tools/make_audio.py`](tools/make_audio.py).
+
+## Contributing
+
+Questions, bugs and ideas are welcome in the [issues](https://github.com/muquew/burst-bun/issues). Before you send a pull request, please read [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+UNLICENSED © [muquew](https://github.com/muquew). No license has been chosen for this game's own code and art yet, so all rights are reserved. The engine and the fonts keep their own licenses, listed under [Credits](#credits).

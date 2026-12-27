@@ -1,0 +1,11 @@
+name: Idea / 出主意
+description: Something you would like to see in the game / 希望游戏里有什么
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea / 你的主意
+      description: What would it add for the player? / 它会让玩的人多得到什么？
+    validations:
+      required: true

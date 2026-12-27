@@ -6,4 +6,4 @@ set -e; cd "$(dirname "$0")/.."; mkdir -p build/win build/android; touch build/.
 godot --headless --path . --import >/dev/null 2>&1
 godot --headless --path . --export-release Windows build/win/burst-bun.exe 2>&1 | grep -E "ERROR|rror:|WARN" || true
 godot --headless --path . --export-release Android build/android/burst-bun.apk 2>&1 | grep -E "ERROR|rror:|WARN" || true
-(cd build/win && python3 -c "import zipfile; z=zipfile.ZipFile('burst-bun-windows.zip','w',zipfile.ZIP_DEFLATED,compresslevel=9); z.write('burst-bun.exe')"); ls -la build/win build/android
+(cd build/win && python3 -c "import zipfile; z=zipfile.ZipFile('burst-bun-windows.zip','w',zipfile.ZIP_DEFLATED,compresslevel=9); z.write('burst-bun.exe'); [z.write('../../' + p, 'licenses/' + p.split('/')[-1]) for p in ['engine/GODOT_LICENSE.txt', 'engine/GODOT_COPYRIGHT.txt', 'assets/fonts/OFL-kuaile.txt', 'assets/fonts/OFL-lilita.txt']]"); ls -la build/win build/android

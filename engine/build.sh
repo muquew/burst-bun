@@ -1,6 +1,6 @@
 #!/bin/bash
 # 编一个瘦身的网页版引擎：只留《撑爆》用得到的部分，下载量比官方的小四成多，脚本也快一点。
-# 用法：engine/build.sh [放源码的目录]。四核电脑大约十分钟，结果写到 engine/web_release.zip，tools/build_web.sh 会自动用它。
+# 用法：engine/build.sh [放源码的目录]。四核电脑编译约五分钟，第一次还要下载源码和编译工具。结果写到 engine/web_release.zip，tools/build_web.sh 会自动用它。
 # 什么时候要重编：换 Godot 版本，或者游戏里用上了 profile.json 里关掉的类（网页版会报“找不到这个类”，编辑器里不会）。
 set -e; here=$(cd "$(dirname "$0")" && pwd); W=${1:-$here/../build/engine}; mkdir -p "$W"; cd "$W"
 pip3 show scons zstandard >/dev/null 2>&1 || pip3 install scons zstandard

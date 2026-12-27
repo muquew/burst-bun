@@ -9,7 +9,7 @@ def swap(a, b):
     global s
     if s.count(a) != 1: sys.exit('pages_site: index.html 里找不到：' + a)
     s = s.replace(a, b)
-rows = [l.split('|') for l in open(os.path.join(os.path.dirname(__file__), '../lang/text.txt'), encoding='utf8').read().splitlines() if l and l[0] != '#']; codes = rows[0][1:]; say = {r[0]: r[1:] for r in rows}
+rows = [l.split('|') for l in open(os.path.join(os.path.dirname(__file__), '../lang/text.txt'), encoding='utf8').read().splitlines() if l and l[0] != '#']; codes = rows[0][1:]; say = {r[0]: [t or r[1 + codes.index('en')] for t in r[1:]] for r in rows} # 没翻的用英文
 home = 'https://muquew.github.io/burst-bun/'; name = '撑爆 Burst Bun'; about = html.escape(' '.join(x for x in say['title.sub'] if x)) # 预览卡片不知道看的人用什么语言，几种都写上
 swap('<script src="index.js">', f'<script src="index.js{q}">'); swap("const Q = ''", f"const Q = '{q}'")
 swap('<!--pages-->', f'''<link rel="manifest" id="app" href="app.en.webmanifest">
@@ -32,6 +32,8 @@ open(f('index.html'), 'w').write(s)
 pic = lambda n: Image.open(os.path.join(os.path.dirname(__file__), '..', n))
 for to, src, z in [('icon192', 'icon', 192), ('icon512', 'icon', 512), ('icon180', 'full', 180), ('mask512', 'mask', 512)]: # 180 是苹果桌面用的，mask 留了边，随安卓桌面裁成什么形状
     pic(f'assets/icon/{src}.png').convert('RGB' if src != 'icon' else 'RGBA').resize((z, z), Image.LANCZOS).save(f(to + '.png'), optimize=True)
+here = os.path.join(os.path.dirname(__file__), '..')
+open(f('licenses.txt'), 'w', encoding='utf8').write('\n\n'.join(open(os.path.join(here, p), encoding='utf8').read() for p in ['engine/GODOT_LICENSE.txt', 'engine/GODOT_COPYRIGHT.txt', 'assets/fonts/OFL-kuaile.txt', 'assets/fonts/OFL-lilita.txt'])) # 引擎和字体的许可
 pic('docs/images/share.png').convert('RGB').save(f('cover.jpg'), quality=90) # 发链接时的预览图
 for i, c in enumerate(codes): # 每种语言一份“装到桌面”的说明，页面按正在用的语言挑
     json.dump({'name': say['title.name'][i], 'short_name': say['title.name'][i], 'description': say['title.sub'][i], 'lang': c, 'start_url': './', 'scope': './', 'display': 'fullscreen', 'background_color': '#c7331f', 'theme_color': '#c7331f', 'icons': [{'src': f'icon{z}.png', 'sizes': f'{z}x{z}', 'type': 'image/png', 'purpose': 'any'} for z in (192, 512)] + [{'src': 'mask512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'maskable'}]}, open(f(f'app.{c}.webmanifest'), 'w'), ensure_ascii=False)

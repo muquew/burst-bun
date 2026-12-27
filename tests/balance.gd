@@ -27,7 +27,7 @@ func street(st: int, k: int, sk: float, N: int, hot: bool) -> void:
 	var L: Dictionary = Data.hot(st, k) if hot else Data.STREET[st].nodes[k]; var w := 0; var ts := []; var goals := [0, 0]; var bad := 0; var ults := 0; var foe_ult := 0; var why := {}
 	for i in N:
 		var s := Sim.new(); var who: int = L.get("who", 0); var me := i % (st + 1) if st else 0; var solo: bool = L.t in ["wave", "serve"]; var o: Dictionary = L.duplicate(true); o.mode = "duel" if L.t == "boss" else L.t; o.boss = L.t == "boss"; o.erase("goals"); if L.t == "ball": o.goals = 3
-		s.setup(Data.STREET[st].arena, [me] if solo else [me, me if who < 0 else who], i % 2 == 1, i * 17 + 3, [{}, L.get("adds", {})], o); var br := [Brain.new(0, sk, i * 7 + 1), Brain.new(1, L.get("skill", 0.0), i * 13 + 5)]; var g := { ult = 0, catch = 0, saves = 0, lost = 0, combo = 0, miss = 0, against = 0, t = 0.0, max = 100.0 }
+		s.setup(Data.STREET[st].arena, [me] if solo else [me, me if who < 0 else who], i % 2 == 1, i * 17 + 3, [{}, L.get("adds", {})], o); var br := [Brain.new(0, sk, i * 7 + 1), Brain.new(1, L.get("skill", 0.0), i * 13 + 5)]; var g := { ult = 0, catch = 0, saves = 0, lost = 0, overs = 0, combo = 0, miss = 0, against = 0, t = 0.0, max = 100.0 }
 		while not s.over and s.t < 240:
 			var inp := [br[0].act(s, 1.0 / 60)]; if not solo: inp.append(br[1].act(s, 1.0 / 60))
 			s.step(1.0 / 60, inp); g.max = maxf(g.max, s.blobs[0].m)
@@ -39,7 +39,7 @@ func street(st: int, k: int, sk: float, N: int, hot: bool) -> void:
 				elif e.k == "goal" and e.by == 1: g.against += 1
 			s.events.clear()
 			if not s.blobs[0].pos.is_finite(): bad += 1; break
-		g.t = s.t; g.combo = s.top; ults += g.ult; ts.append(s.t); if s.t >= 240: bad += 1
+		g.t = s.t; g.combo = s.top; g.overs = s.blobs[0].overs; ults += g.ult; ts.append(s.t); if s.t >= 240: bad += 1
 		if s.winner == 0: w += 1; for j in 2: goals[j] += int(Data.met(L.goals[j], g))
 	ts.sort(); print("%d-%d %s%s\t过关 %3.0f%%  %3.0f/%3.0f/%3.0f 秒  目标 %s %.0f%% / %s %.0f%%  绝活 %.1f:%.1f%s" % [st + 1, k + 1, Data.node_name(L), "辣" if hot else "", 100.0 * w / N, ts[N / 10], ts[N / 2], ts[N * 9 / 10], L.goals[0], 100.0 * goals[0] / maxi(1, w), L.goals[1], 100.0 * goals[1] / maxi(1, w), float(ults) / N, float(foe_ult) / N, "  异常 %d" % bad if bad else ""])
 

@@ -1,7 +1,7 @@
 #!/bin/bash
 # 跑全部自动测试（不含浏览器，那个在 tests/web/run.sh）。有一条没过，就以 1 退出
 cd "$(dirname "$0")/.."; [ -d .godot ] || godot --headless --path . --import >/dev/null 2>&1
-code=0; out=$(mktemp -d); python3 tools/check_text.py || code=1
+code=0; out=$(mktemp -d); python3 tools/check_text.py || code=1; python3 tools/check_docs.py || code=1
 play() { # 名字 语言 场景 参数…
   local n=$1 l=$2 t=$SECONDS; shift 2; BUN_LANG=$l timeout 75 godot --headless --fixed-fps "${FPS:-60}" --path . -s tests/play.gd -- "$@" > "$out/$n" 2>&1; local r=$?
   # 脚本报错时 Godot 不一定以 1 退出，所以再从输出里找一遍

@@ -1,0 +1,48 @@
+# 查说明文档：python3 tools/check_docs.py。有问题就列出来，并以 1 退出
+# 查什么：链接和锚点、提到的文件在不在、中英文两份的章节和命令一不一样、数字和游戏对不对得上
+import re, glob, os, sys
+os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')); bad = []
+read = lambda p: open(p, encoding='utf8').read()
+docs = {p: read(p) for p in sorted(glob.glob('*.md') + glob.glob('docs/*.md') + glob.glob('.github/*.md'))}
+bare = lambda s: re.sub(r'^( *)```.*?^ *```', '', s, flags=re.S | re.M)   # 去掉代码块
+heads = lambda s: re.findall(r'^(#+) (.+)$', bare(s), re.M)
+slug = lambda t: re.sub(r'[^\w\- ]', '', re.sub(r'\[([^\]]*)\](\([^)]*\))?', r'\1', t).lower()).replace(' ', '-')   # GitHub 给标题起锚点的办法
+
+for p, s in docs.items():
+    here = os.path.dirname(p)
+    for link in re.findall(r'\]\(([^)\s]+)\)', bare(s)):
+        if re.match(r'https?:', link): continue
+        to, _, at = link.partition('#'); q = os.path.normpath(os.path.join(here, to)) if to else p
+        if not os.path.exists(q): bad.append(f'{p}：链接 {link} 打不开')
+        elif at and at not in [slug(t) for _, t in heads(read(q))]: bad.append(f'{p}：{q} 里没有 #{at} 这一节')
+    if p.startswith('CHANGELOG'): continue   # 旧版本提到的文件可以已经不在了
+    for f in set(re.findall(r'(?:\./)?\b((?:assets|docs|engine|lang|scripts|shaders|tests|tools)/[\w./-]*)', s)):
+        if not os.path.exists(f): bad.append(f'{p}：没有 {f}')
+
+for p in docs:   # 每份文档都有两种语言
+    if p.endswith('.zh.md') or p.startswith('.github'): continue
+    z = p[:-3] + '.zh.md'
+    if z not in docs: bad.append(f'{p} 没有中文版'); continue
+    a, b = docs[p], docs[z]
+    if [h for h, _ in heads(a)] != [h for h, _ in heads(b)]: bad.append(f'{p} 和 {z} 的章节不一样')
+    if re.findall(r'^ *```bash\n(.*?)^ *```', a, re.S | re.M) != re.findall(r'^ *```bash\n(.*?)^ *```', b, re.S | re.M): bad.append(f'{p} 和 {z} 里的命令不一样')
+    if a.count('\n|') != b.count('\n|'): bad.append(f'{p} 和 {z} 的表格行数不一样')
+
+# 数字从代码里数出来，再看 README 是不是这么写的
+data, feats = read('scripts/rules/data.gd'), read('scripts/rules/feats.gd')
+part = lambda name: re.search(r'static var %s: Array = \[\n(.*?)^\]' % name, data, re.S | re.M)[1]
+n = {'stages': len(re.findall(r'\{ t = "', part('STREET'))), 'stalls': len(re.findall(r'nodes = \[', part('STREET'))), 'kinds': len(set(re.findall(r'\{ t = "(\w+)"', part('STREET')))),
+     'hats': len(re.findall(r'hat = "\w+"', part('FEATS'))), 'feats': len(re.findall(r'^\t\{ id = ', feats, re.M)), 'groups': len(set(re.findall(r'\bg = (\d+)', feats))), 'snacks': len(re.findall(r'\{ id = ', part('CHARS')))}
+en = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']; digit = '零一二三四五六七八九'
+def cn(k): return digit[k] if k < 10 else ('' if k < 20 else digit[k // 10]) + '十' + (digit[k % 10] if k % 10 else '')
+word = lambda k: en[k] if k <= 10 else str(k)
+caps = [x for x in re.search(r'const CAPS := \[(.*?)\]', read('scripts/main.gd'))[1].split(', ') if x != '0']
+for p, want in {'README.md': [f'{word(n["stalls"])} stalls, {word(n["stages"])} stages', f'{word(n["kinds"])} kinds of stage', f'{word(n["hats"])} hats', f'{word(n["feats"])} feats in {word(n["groups"])} groups', f'{word(n["snacks"])} snacks, {word(n["snacks"])} specials', ', '.join(caps)],
+                'README.zh.md': [f'{cn(n["stalls"])}个摊、{cn(n["stages"])}关', f'{cn(n["kinds"])}种关', f'{cn(n["hats"])}样靠战绩解锁的行头', f'{cn(n["groups"])}组{cn(n["feats"])}个', f'{cn(n["snacks"])}个角色{cn(n["snacks"])}样', '、'.join(caps)]}.items():
+    for w in want:
+        if w.lower() not in docs[p].lower(): bad.append(f'{p}：照代码该写“{w}”，没找到')
+v = re.search(r'config/version="(.*?)"', read('project.godot'))[1]
+for p in ['CHANGELOG.md', 'CHANGELOG.zh.md']:
+    if f'## [{v}]' not in docs[p]: bad.append(f'{p}：没有现在这一版 {v}')
+
+print('\n'.join(bad) if bad else f'没问题：{len(docs)} 份文档'); sys.exit(bool(bad))

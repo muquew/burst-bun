@@ -1,114 +1,119 @@
-# 开发说明
+# Developer notes
 
-## 目录
+[简体中文](developing.zh.md)
+
+## Layout
 
 ```
-main.tscn            入口，只挂着 scripts/main.gd
-lang/text.txt        游戏里所有的字，一行一条
+main.tscn            entry point; it only holds scripts/main.gd
+lang/text.txt        every word in the game, one entry per line
 scripts/
-  main.gd            流程：标题、地图、对局、结算，页面怎么切换
-  rules/             规则和数值，不碰画面，能在命令行里成千上万局地跑
-  stage/             对局时看到的一切
-  pages/             菜单、夜市街景、故事、教学
-  base/              存档、声音、语言、操作
-shaders/             团子、地面和小图形的着色器
-assets/              字体、图标、音效、音乐
-tools/               打包、发布、截图、生成素材
-tests/               自动测试和调平衡
-engine/              瘦身过的网页版引擎，和重编它的脚本
+  main.gd            the flow: title, map, fights, results, switching pages
+  rules/             rules and numbers; no drawing, so thousands of rounds can run on the command line
+  stage/             everything you see during a fight
+  pages/             menus, the night market street, story, tutorial
+  base/              saves, sound, languages, controls
+shaders/             shaders for the snacks, the floor and small shapes
+assets/              fonts, icons, sound effects, music
+tools/               building, publishing, screenshots, text and docs checks, asset generators
+tests/               automated tests and balancing
+engine/              the slimmed-down web engine, the script that builds it, Godot's license
 ```
 
-`rules/` 里的 `Sim` 是整局的规则，一秒走 120 步。`stage/` 里的 `Stage` 每帧推它往前走，再照着它的状态画。规则从不反过来问画面，所以电脑能自己跟自己打，也能不画面地测。
+`Sim` in `rules/` holds the rules of a whole match and runs 120 steps a second. `Stage` in `stage/` pushes it forward every frame, then draws what it finds. The rules never ask the screen anything, so the computer can play itself and tests need no window.
 
-## 想改什么，去哪改
+Comments in the code are in Chinese.
 
-| 想改 | 去哪 |
+## Where to change things
+
+| To change | Look in |
 |---|---|
-| 文案 | `lang/text.txt`。改完跑 `python3 tools/check_text.py` |
-| 加一种语言 | 见 [translating.md](translating.md) |
-| 角色、场地、配料、行头、花色、三十二关 | `scripts/rules/data.gd`，名字和说明在 `lang/text.txt` |
-| 规则和节奏 | `scripts/rules/sim.gd` 开头几行常量 |
-| 绝活 | `scripts/rules/ult.gd`（规则）、`scripts/stage/cutin.gd`（特写） |
-| 小怪、一波一波怎么来、上菜的客人 | `scripts/rules/horde.gd` |
-| 电脑怎么打 | `scripts/rules/brain.gd` |
-| 流水席怎么越来越难 | `scripts/rules/feast.gd` |
-| 成就 | `scripts/rules/feats.gd`（名目）、`scripts/pages/wall.gd`（页面） |
-| 爆开的样子 | `scripts/stage/fx.gd` |
-| 故事 | `scripts/pages/story.gd`（谁说、发生什么），台词在 `lang/text.txt` 的 `story.` |
-| 夜市的街景 | `scripts/pages/street.gd` |
-| 教学 | `scripts/pages/lesson.gd` |
-| 音效和音乐 | `tools/make_audio.py`（要 `numpy` 和 `ffmpeg`） |
-| 图标 | `tools/icon.gd`，各个平台要的大小和留边都从这里出 |
-| 分享图、说明最上面那张图 | `tools/share.gd` |
-| 帧率档位 | `scripts/main.gd` 的 `CAPS`、`goal()` 和 `_pace()`。网页的限帧在 `tools/shell.html` 的 `burstRaf` |
+| Words | `lang/text.txt`, then run `python3 tools/check_text.py` |
+| Add a language | See [translating.md](translating.md) |
+| Snacks, arenas, toppings, hats, flavors, the 32 stages | `scripts/rules/data.gd`; names and descriptions are in `lang/text.txt` |
+| Rules and pacing | The constants at the top of `scripts/rules/sim.gd` |
+| Specials | `scripts/rules/ult.gd` (rules), `scripts/stage/cutin.gd` (close-up) |
+| Small foes, their waves, and the guests in Serving | `scripts/rules/horde.gd` |
+| How the CPU plays | `scripts/rules/brain.gd` |
+| How Endless Feast gets harder | `scripts/rules/feast.gd` |
+| Feats | `scripts/rules/feats.gd` (list), `scripts/pages/wall.gd` (page) |
+| What a burst looks like | `scripts/stage/fx.gd` |
+| Story | `scripts/pages/story.gd` (who speaks, what happens); the lines are under `story.` in `lang/text.txt` |
+| The night market street | `scripts/pages/street.gd` |
+| Tutorial | `scripts/pages/lesson.gd` |
+| Sound effects and music | `tools/make_audio.py` (needs `numpy` and `ffmpeg`) |
+| Icon | `tools/icon.gd`, which makes every size and margin the platforms ask for |
+| Share image and the banner of the README | `tools/share.gd` |
+| Screenshots in the README | `tools/docs_images.sh`, which retakes them in both languages |
+| FPS choices | `CAPS`, `goal()` and `_pace()` in `scripts/main.gd`. The web limiter is `burstRaf` in `tools/shell.html` |
 
-## 几条规矩
+## House rules
 
-- **给玩家看的字不写在代码里。** 写进 `lang/text.txt`，代码里用 `Lang.t("键")` 取。`hash(day + "撑爆")` 是例外：它是今日席的随机种子，翻译了各人就不是同一席了。
-- **每帧都变的图形走 `scripts/stage/ink.gd`。** 它把几百个小图形合成一次画完。在每帧重画的地方用 `draw_circle`、`draw_arc` 或 `StyleBoxFlat`，网页和手机上会卡。
-- **舞台外面要改位置，先调 `stage._back()`。** 高刷屏上，画面会在两步规则之间补位。
-- **瘦身引擎里没有的类不能用。** 关掉了哪些见 `engine/profile.json`。用了的话编辑器里正常，网页版会报“找不到这个类”。
+- **No player-facing words in code.** Put them in `lang/text.txt` and fetch them with `Lang.t("key")`. There are only three exceptions, listed in `tools/check_text.py`. One of them, `hash(day + "撑爆")`, is the seed of the Daily Feast: translate it and players no longer share the same feast.
+- **Shapes that change every frame go through `scripts/stage/ink.gd`.** It draws hundreds of small shapes in one batch. Using `draw_circle`, `draw_arc` or `StyleBoxFlat` in something redrawn every frame makes the web and phones stutter.
+- **Call `stage._back()` before moving things from outside the stage.** On fast screens the picture is placed in between two rule steps.
+- **Don't use classes the slim engine lacks.** `engine/profile.json` lists what is switched off. Such a class works in the editor but not in the web version.
 
-## 打包
+## Building
 
-网页版。要先装好 Godot 的导出模板，命令行里能用 `godot`，Python 装了 `fonttools` 和 `Pillow`：
+Web version. You need Godot's export templates, the `godot` command, and Python with `fonttools` and `Pillow`:
 
 ```bash
 tools/build_web.sh
 ```
 
-结果在 `build/site`，整个文件夹放到任何静态网站上就能玩。
+The result is in `build/site`; put that folder on any static host.
 
-发布到 GitHub Pages。线上只认发布过的包，光推代码不会变：
+Publishing to GitHub Pages. The live site only shows what was published; pushing code alone does not change it:
 
 ```bash
 tools/publish_web.sh
 ```
 
-Windows 和安卓版。安卓要 Android SDK 和自己的签名钥匙，要设的变量写在脚本开头：
+Windows and Android versions. Android needs the paths of the Android SDK and Java in Godot's editor settings, and your own signing key; the variables to set are at the top of the script. Before a new release, raise `version/code` in `export_presets.cfg` by one:
 
 ```bash
 tools/build_apps.sh
 ```
 
-重编瘦身引擎。换 Godot 版本，或者要用 `engine/profile.json` 里关掉的类时才需要，四核电脑大约十分钟：
+Rebuilding the slim engine. Only needed for a new Godot version, or to use a class that `engine/profile.json` switches off. Compiling takes about five minutes on four cores, and the first run also downloads the source and the compiler:
 
 ```bash
 engine/build.sh
 ```
 
-## 测试
+## Testing
 
-一次跑完词条检查和各种场景，大约一分钟：
+The text check, the docs check and all scenes in one go, about twenty seconds on four cores:
 
 ```bash
 tests/run.sh
 ```
 
-在真浏览器里把手机、电脑、两种语言的流程走一遍，大约一分多钟，要先装好 [Playwright](https://playwright.dev)：
+A walk through the phone and computer flows in a real browser, in both languages, a little over a minute on four cores. Install [Playwright](https://playwright.dev) first:
 
 ```bash
 tests/web/run.sh
 ```
 
-单独跑一个场景：
+A single scene:
 
 ```bash
 godot --headless --fixed-fps 60 --path . -s tests/play.gd -- street .4 0 8
 ```
 
-这一条让一个水平 0.4 的电脑把夜市从头打到尾，报每关试了几次、拿了几颗星。能换成别的场景，写法在 `tests/play.gd` 开头。前面加 `BUN_LANG=en` 就用英文跑。改了画面或教学，把 `60` 换成 `144` 再跑一遍，有些毛病只在高刷屏上出现。
+This one has a CPU of skill 0.4 play the night market from start to end and reports how many tries and stars each stage took. The other scenes are listed at the top of `tests/play.gd`. Put `BUN_LANG=en` in front to run it in English. After changing visuals or the tutorial, run it again with `144` in place of `60`; some faults only show on fast screens.
 
-调平衡：
+Balancing:
 
 ```bash
 godot --headless --path . -s tests/balance.gd -- len 24 .5
 ```
 
-这一条看一局多长、翻盘几次。`chars 10 3` 看第 3 个角色的胜率，`adds 40 0 1 2` 看配料值不值，`street 16 7 3 .4` 单看 8-4 这一关的过关率。
+This one shows how long a round lasts and how often the lead changes. Snacks, toppings, stalls and stages count from 0: `chars 10 3` gives Takoyaki's win rate, `adds 40 0 1 2` tells whether the first three toppings are worth it, and `street 16 7 3 .4` gives the clear rate of stage 8-4 alone.
 
-给任何一页或一关拍照：
+Pictures of every menu page. `tools/capture.gd` lists the other scenes; the folder must already exist:
 
 ```bash
-xvfb-run godot --rendering-driver opengl3 --fixed-fps 60 --path . -s tools/capture.gd -- menus /tmp/shots 1600x900
+xvfb-run godot --rendering-driver opengl3 --fixed-fps 60 --path . -s tools/capture.gd -- menus /tmp 1600x900
 ```

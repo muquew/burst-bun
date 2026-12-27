@@ -201,7 +201,7 @@ func _card() -> void:
 		m.shade_bg(.42)
 		var h := UI.label(Lang.t("story.%s.title" % id), 170 if not p else 140, UI.YOLK); m.put(h, Vector2(c.x, V.y * (.2 if not p else .16))); m.pop_in(h)
 		m.put(UI.label(Lang.t("story.sum", [Save.num("wins") + Save.num("pops"), Save.num("combo"), Save.num("catch"), Save.stars(id == "hot")]), 44 if not p else 34), Vector2(c.x, V.y * (.2 if not p else .16) + 140)); m.put(UI.label(Lang.t("story.%s.more" % id), 40, Color("ffd9a0")), Vector2(c.x, V.y * (.2 if not p else .16) + 206))
-		a = UI.btn(Lang.t("story.bye" if not again else "word.back"), 56, UI.YOLK, _done); m.put(UI.label(Lang.t("story.thanks") + "    " + Lang.t("set.credit"), 28, UI.PAPER), Vector2(c.x, V.y - 26))
+		a = UI.btn(Lang.t("story.bye" if not again else "word.back"), 56, UI.YOLK, _done); m.put(UI.label(Lang.t("story.thanks") + "    " + m.pages.credit(p), 28, UI.PAPER), Vector2(c.x, V.y - (26 if not p else 42)))
 	else:
 		m.shade_bg(.8); var s := int(id.substr(4)); var w: int = Data.STREET[s].who; var ch: Dictionary = Data.CHARS[maxi(w, 0)]; var rays := Control.new(); rays.mouse_filter = Control.MOUSE_FILTER_IGNORE; m.root.add_child(rays); var o := Vector2(c.x, V.y * (.33 if not p else .34)); rays.position = o
 		rays.draw.connect(func(): for k in 14: rays.draw_colored_polygon(PackedVector2Array([Vector2.ZERO, Vector2.from_angle(TAU * k / 14) * 1100, Vector2.from_angle(TAU * (k + .5) / 14) * 1100]), Color(1, .75, .3, .13))); var t := rays.create_tween().set_loops(); t.tween_property(rays, "rotation", TAU, 40.0).from(0.0)

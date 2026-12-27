@@ -20,6 +20,6 @@ for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../lang/
     k, *a = l.split('|')
     if codes is None: codes = a; words = {c: {} for c in codes}
     elif k.startswith('web.'):
-        for c, t in zip(codes, a): words[c][k[4:]] = t
+        for c, t in zip(codes, a): words[c][k[4:]] = t or a[codes.index('en')] # 没翻的用英文
 swap('{/*words*/}', json.dumps(words, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/'))
 open(p, 'w').write(s)

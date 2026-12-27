@@ -276,7 +276,9 @@ func options() -> void:
 		options())
 	var l := [a, c, b]; for k in 3: l[k].custom_minimum_size = Vector2(270, 104); m.put(l[k], Vector2(V.x / 2 + (k - 1) * 288, y))
 	if m._can_full(): m.put(UI.icon("full", 92, m._full), Vector2(V.x - 80, 80))
-	m.put(UI.label(Lang.t("set.credit"), 28, Color("c49a80")), Vector2(V.x / 2, V.y - (34 if not p else 50)))
+	m.put(UI.label(credit(p), 28, Color("c49a80")), Vector2(V.x / 2, V.y - (34 if not p else 56)))
+
+static func credit(tall: bool) -> String: return Lang.t("set.credit") if tall else Lang.t("set.credit").replace("\n", "    ") # 横屏够宽，摆成一行，免得压到按钮
 
 # ---------------- 存档搬家：换手机、换浏览器，进度带着走 ----------------
 var code := ""                   # 贴进来、等着确认的那串
