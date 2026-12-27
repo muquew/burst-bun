@@ -67,10 +67,11 @@ Menus work with a keyboard or a gamepad too.
 
 - **Language**: English or Chinese. The first start follows your system.
 - **FPS**: match the screen, or 30, 60, 90, 120, 144. Choices above what your screen can show are dimmed. Safari on iPhone holds web pages at 60 by default.
-- **Quality**: low, mid or high. This alone decides how sharp the picture is; FPS never changes it.
+- **Quality**: low, auto or high. Auto draws as sharp as your screen allows and eases off only when the graphics chip can't reach the FPS you asked for. High always draws at its sharpest.
 - **Stick** on phones: fixed where you put it, wherever your thumb lands, or following your thumb. With two players face to face, a fixed stick sits in front of each.
 - **Two on one screen** (chosen on the Versus page): one finger each, drag to move and let go to fire; or two fingers each, left hand moves and right hand fires.
 - **Back Up Save**: progress lives only on your own device. Copy it as a code or save it to a file, and you can load it on a new phone or after clearing the browser. If you erase or switch saves, the previous one can be brought back.
+- **Rotate** on phones: the tilted phone in the top right corner turns the picture sideways or upright, even when the phone's own rotation is locked.
 - Music and sound volume, vibration, screen shake, and swapped hands.
 
 ## Documentation

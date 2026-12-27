@@ -9,7 +9,7 @@
     />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     />
     <meta name="theme-color" content="#c7331f" />
     <link rel="icon" type="image/png" href="icon.png" />
@@ -24,6 +24,8 @@
         overscroll-behavior: none;
       }
       body {
+        position: fixed;
+        inset: 0;
         -webkit-user-select: none;
         user-select: none;
         -webkit-touch-callout: none;
@@ -37,6 +39,15 @@
         height: 100%;
         touch-action: none;
         outline: none;
+        transform-origin: 0 0;
+      }
+      /* 刘海、圆角、底部横条各占多少，游戏从这里量 */
+      #safe {
+        position: fixed;
+        visibility: hidden;
+        pointer-events: none;
+        padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+          env(safe-area-inset-left);
       }
       #load {
         position: fixed;
@@ -158,6 +169,7 @@
   </head>
   <body>
     <canvas id="canvas" tabindex="0"></canvas>
+    <div id="safe"></div>
     <div id="load" role="status">
       <div id="bun">
         <svg viewBox="0 0 200 200" aria-hidden="true">
@@ -259,14 +271,40 @@
           load = document.getElementById('load'),
           say = document.getElementById('say'),
           bun = document.getElementById('bun');
-        // 画布画多少像素，由设置里的画质定：流畅、标准、高清（见 scripts/main.gd 的 _sharp）。和帧率无关
+        // 画面朝哪边。手机锁了方向，或者浏览器不许网页转屏（苹果手机），就自己把画布转九十度
+        // want 是玩家要的：land 横着，port 竖着，空的是跟着手机走
+        const coarse = matchMedia('(pointer: coarse)'),
+          touchy = coarse.matches;
+        let want = '';
+        // 平板接上键盘就当电脑用了，转屏键不在，画面也得是正的
+        const spun = () =>
+          coarse.matches && want !== '' && (want === 'port') !== innerHeight > innerWidth;
+        window.burstSpun = spun;
+        window.burstBox = () => (spun() ? [innerHeight, innerWidth] : [innerWidth, innerHeight]);
+        window.burstTurn = (s) => {
+          want = s;
+          moved = true;
+        };
+        // 游戏的左上右下各要让开多少、画面多宽多高，都按网页的像素算
+        window.burstView = () => {
+          const c = getComputedStyle(document.getElementById('safe')),
+            [t, r, b, l] = ['Top', 'Right', 'Bottom', 'Left'].map(
+              (k) => parseFloat(c['padding' + k]) || 0,
+            );
+          return (spun() ? [t, r, b, l] : [l, t, r, b]).concat(burstBox()).join();
+        };
+        // 画布画多少像素，由设置里的画质定：流畅、自动、高清（见 scripts/main.gd 的 _sharp）。和帧率无关
+        // 自动：先照屏幕最清楚的画，显卡跟不上再一档一档往下降（见下面的 gauge）
         const own = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio') || {},
           real = () => (own.get ? own.get.call(window) : own.value || 1);
         let pic = 1,
-          most = matchMedia('(pointer: coarse)').matches
-            ? [1e6, 1.5e6, 3.8e6]
-            : [1.5e6, 2.4e6, 8.3e6],
+          most = touchy ? [1e6, 4e6, 6e6] : [1.5e6, 5e6, 8.3e6],
+          fine = 0, // 自动时降了几档
           soft = null;
+        const budget = () =>
+          pic === 1 && !soft
+            ? Math.min(most[1], real() ** 2 * innerWidth * innerHeight) * 0.72 ** fine
+            : most[pic];
         // 有的电脑没有显卡，或者浏览器不肯用，画面全靠处理器一个点一个点算。认出来就少画些点；高清是玩家自己选的，照画
         window.burstSoft = () => {
           if (soft === null) {
@@ -286,7 +324,7 @@
                 real(),
                 Math.max(
                   soft ? 0.45 : 0.6,
-                  Math.sqrt(most[pic] / Math.max(1, innerWidth * innerHeight)),
+                  Math.sqrt(budget() / Math.max(1, innerWidth * innerHeight)),
                 ),
               ),
           });
@@ -587,6 +625,7 @@
         const beat = (t) => {
           const g = t - last;
           last = t;
+          if (g > 400) from = 0; // 切走过，或者在读东西，这一段不算
           if (g <= 1 || g > 100) return;
           gaps.push(g);
           if (gaps.length < 90) return;
@@ -597,6 +636,65 @@
           if (hz === seen) top = Math.max(top, hz); // 连着两回一样才算，免得哪次量歪了
           seen = hz;
           gaps = [];
+        };
+        // 画质选自动时，两秒看一回：帧数不够、处理器又闲着，就是显卡画不完，少画些点
+        // 降了两档还是一样慢，说明不是画质的事（比如手机开了省电），换回原来的清晰度，不再动
+        const day = () => new Date().toDateString();
+        try {
+          const [n, d] = (localStorage.burstFine || '').split('@');
+          fine = Math.max(0, (+n || 0) - (d === day() ? 0 : 1)); // 每天往回试一档
+          if (n) localStorage.burstFine = `${fine}@${day()}`;
+        } catch (e) {}
+        let from = 0,
+          frames = 0,
+          work = 0,
+          slow = 0,
+          trial = null;
+        const settle = (n) => {
+          fine = n;
+          moved = true;
+          try {
+            localStorage.burstFine = `${n}@${day()}`;
+          } catch (e) {}
+        };
+        const gauge = (t, ms) => {
+          if (pic !== 1 || soft || trial === 'off') return;
+          if (!from) {
+            from = t;
+            frames = work = 0;
+            return;
+          }
+          if (t < from) return;
+          frames++;
+          work += ms;
+          const d = t - from;
+          if (d < 2000) return;
+          const full = Math.max(60, top || hz), // 一上来就慢的，量到的屏幕也慢，不能照那个来
+            goal = cap && cap < full ? cap : full,
+            fps = (frames * 1000) / d,
+            idle = work / frames < 550 / goal; // 处理器一帧忙多久，照这个能不能赶上
+          from = 0;
+          if (fps > goal * 0.85 || !idle) {
+            slow = 0;
+            if (idle) trial = null;
+            return;
+          }
+          if (++slow < 2) return;
+          slow = 0;
+          trial = trial || { n: 0, fine, fps };
+          const room = budget() * 0.72 > (goal > 70 ? 1.25e6 : 1e6); // 再少就看得出糊了
+          if (trial.n < 2 && room) {
+            trial.n++;
+            settle(fine + 1);
+          } else if (fps < trial.fps * 1.08) {
+            settle(trial.fine);
+            trial = 'off';
+          } else if (room) {
+            trial = { n: 1, fine, fps };
+            settle(fine + 1);
+          } else trial = 'off';
+          from = t + 1000; // 刚换了大小，先不算
+          frames = work = 0;
         };
         const go = (t, cb) => {
           if (gone) return;
@@ -610,30 +708,43 @@
             next += 1000 / cap;
             if (next < t) next = t + 1000 / cap;
           }
+          const a = performance.now();
           cb(t);
+          gauge(t, performance.now() - a);
         };
         window.burstRaf = (cb) => requestAnimationFrame((t) => go(t, cb));
         window.burstCap = (n) => {
           cap = n;
           next = 0;
         };
-        window.burstTop = () => top || hz;
+        window.burstTop = () => Math.max(60, top || hz); // 省电时浏览器只给 30，屏幕还是那块屏幕
         // 引擎每帧都要量一遍网页多大。没人动过窗口就不用量，隔一阵再看一眼，免得有的浏览器改了大小不吭声
         let moved = true,
           since = 0;
         const move = () => (moved = true);
         for (const k of ['resize', 'orientationchange']) window.addEventListener(k, move);
+        coarse.addEventListener('change', move);
+        // 横着掉个头，大小没变，刘海却换到了另一边
+        window.addEventListener('orientationchange', () =>
+          setTimeout(() => window.burstFlip && window.burstFlip(), 400),
+        );
         document.addEventListener('fullscreenchange', move);
         if (window.visualViewport) visualViewport.addEventListener('resize', move);
         window.burstMoved = () => {
           if (!moved && ++since < 12) return false;
           moved = false;
           since = 0;
+          const turn = spun() ? `translateX(${innerWidth}px) rotate(90deg)` : '';
+          if (cv.style.transform !== turn) cv.style.transform = turn;
           return true;
         };
         window.burstPic = (n) => {
-          pic = Math.max(0, Math.min(2, n));
+          n = Math.max(0, Math.min(2, n));
           moved = true;
+          if (n === pic) return; // 每次换大小也会报一遍，那不算玩家改了画质
+          pic = n;
+          from = slow = 0;
+          trial = null;
         };
         // 说了没加载成功，就别再让进度把这句话盖掉
         let broke = false;
@@ -650,6 +761,21 @@
           if (document.hidden && window.burstLeft) window.burstLeft();
         });
         document.addEventListener('contextmenu', (e) => e.preventDefault());
+        // 苹果手机上两根手指一捏会把整个网页放大
+        for (const k of ['gesturestart', 'gesturechange'])
+          document.addEventListener(k, (e) => e.preventDefault(), { passive: false });
+        // 眼下屏幕上真有哪几根手指。系统手势、来电会吞掉“抬手”，游戏靠这个对一对
+        let fingers = [];
+        for (const k of ['touchstart', 'touchend', 'touchcancel'])
+          window.addEventListener(
+            k,
+            (e) => (fingers = [...e.touches].map((x) => x.identifier | 0)),
+            {
+              capture: true,
+              passive: true,
+            },
+          );
+        window.burstFingers = () => fingers.join();
         // 引擎只听画布上的键盘。页面还在前台、焦点却不在画布上时，把按键转给画布，再把焦点要回来，不然走着走着键就断了
         const cv = document.getElementById('canvas'),
           back = () => {
@@ -712,7 +838,10 @@
           return 1;
         };
         // 新开一个页面，旧的那个就停下让位，点一下再接回来
-        const leave = () => {
+        const leave = () => halt(w('away'));
+        // 切到后台久了，手机会把显卡里的东西收走，画面回不来，只能重新加载。进度早存好了
+        window.burstLost = () => halt(w('lost'));
+        const halt = (why) => {
           if (gone) return;
           gone = true;
           if (window.burstCtx) window.burstCtx.suspend().catch(() => {});
@@ -721,7 +850,7 @@
           asking.id = 'ask';
           asking.className = 'away';
           asking.innerHTML = '<p></p><div><button type="button"></button></div>';
-          asking.firstChild.textContent = w('away');
+          asking.firstChild.textContent = why;
           const b = asking.querySelector('button');
           b.textContent = w('here');
           b.onclick = () => location.reload();

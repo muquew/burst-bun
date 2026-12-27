@@ -399,7 +399,7 @@ func _step(dt: float) -> void:
 		if live.get_parent() == self:
 			live.queue_redraw()
 	else:
-		rest = 0.16 if weak else 1 / 15.0
+		rest = 0.16 if weak else 1 / 40.0  # 再慢，街景挪起来就看得出一顿一顿
 		if film.visible:
 			pane.render_target_update_mode = SubViewport.UPDATE_ONCE
 		live.queue_redraw()

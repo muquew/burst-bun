@@ -102,6 +102,8 @@ class Blob:
 	var over := 0.0  # 超重计时
 	var dead := false
 	var stomp := 6.0
+	var went := Vector2.ZERO  # 上一步走完时的速度。和现在差得多，就是挨了一下
+	var shove := 0.0  # 刚被撞飞，这么久里站不稳
 	var still := 0.0  # 站着不动多久了，站久了大家都来欺负
 	var overs := 0  # 撑过头几回
 	var flash := 0.0
@@ -691,7 +693,14 @@ func _blob(b: Blob, inp: Dictionary, dt: float) -> void:
 	var grip := grip_of(b)
 	var want: Vector2 = inp.move.limit_length(1.0) * top
 	if not Ult.rolling(b) and b.air <= 0 and not Fury.rushing(self, b):
+		# 松手、掉头时抓得更牢，停得住；被打飞的那一阵不算，该滑多远还是多远
+		if b.vel.distance_squared_to(b.went) > 100 * 100:
+			b.shove = 0.35
+		b.shove = maxf(0, b.shove - dt)
+		if b.shove <= 0:
+			grip *= 1.0 + minf(1.0 - want.normalized().dot(b.vel.normalized()), 1.0)
 		b.vel = b.vel.lerp(want, 1.0 - exp(-grip * dt))
+	b.went = b.vel
 	b.pos += b.vel * dt
 	if b.vacuum and b.charge > 0.15:
 		for d in doughs:

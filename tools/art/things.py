@@ -1164,6 +1164,16 @@ def k_unfull(d):
             L(d, (x * 42, y * 14), (x * 14, y * 14), w=13)
 
 
+def k_turn(d):  # 一台斜着的手机，两头各一个转弯的箭头
+    d.draw(turn(rrect(-17, -31, 34, 62, 8), 0.7), "#fff6ea", 10, None, tex=0)
+    for s in (0, math.pi):
+        a = arc(0, 0, 45, s - 1.72, s - 0.32)
+        d.ink(a, 9)
+        t = a[-1]
+        q = turn(poly((-15, -5), (15, -11), (4, 17)), s) + t
+        d.draw(q, INK, 3, None, tex=0)
+
+
 def k_pause(d):
     for x in (-19, 19):
         d.draw(rrect(x - 11, -37, 22, 74, 6), INK, 0, None, tex=0)
@@ -1820,6 +1830,7 @@ ICONS = dict(
     sfx_off=k_sfx_off,
     full=k_full,
     unfull=k_unfull,
+    turn=k_turn,
     pause=k_pause,
     left=k_left,
     right=k_right,

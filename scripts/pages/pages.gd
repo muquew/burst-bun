@@ -33,7 +33,7 @@ func _head(s: String, back: Callable, coin := false) -> void:
 
 # 右上角的全屏和铜板，返回左边还剩到哪
 func top_right(coin: bool) -> float:
-	var x: float = m.view.x - (138 if m.full_key(Vector2(m.view.x - 80, 80)) else 26)
+	var x: float = m.corner(false, coin)
 	return x - m.chip(Vector2(x, 80), str(Save.d.coin), "coin") if coin else x
 
 
@@ -1115,7 +1115,8 @@ func knobs(c: Vector2, w: float) -> float:
 			Save.put()
 			m.ctl.swap = o
 		knob.append(UI.toggle(Lang.t("set.swap"), 42, Save.d.swap, set_swap))
-	var cols := 2 if w > 940 else 1
+	var cols := 2 if w > 860 else 1
+	var pair := w > 940  # 几选一的那两条并不并排
 	var wide := _span(w)
 	var never := func(_i: int): return false
 	var set_pic := func(i: int):
@@ -1134,11 +1135,11 @@ func knobs(c: Vector2, w: float) -> float:
 			place()
 	var words := func(k: String, ids: Array) -> Array:
 		return ids.map(func(id: String): return Lang.t("set.%s.%s" % [k, id]))
-	# 两组三选一：横屏并排，竖屏各占一行
+	# 两组几选一：横屏并排，竖屏各占一行
 	var trio := []
 	var pics: Array = words.call("pic", ["low", "mid", "high"])
 	var side := wide * 0.5 - 20 if cols == 2 else 430.0
-	var half := side if cols == 2 and touch else wide
+	var half := side if pair and touch else wide
 	trio.append(UI.pick(Lang.t("set.pic"), 42, half, pics, Save.d.pic, never, set_pic, 158.0))
 	if touch:
 		var ways: Array = words.call("stick", ["fixed", "here", "follow"])
@@ -1146,15 +1147,15 @@ func knobs(c: Vector2, w: float) -> float:
 			UI.pick(Lang.t("set.stick"), 42, half, ways, Save.d.stick, never, set_stick, 158.0)
 		)
 	var top := ceili(knob.size() / float(cols))
-	var rows := top + (trio.size() if cols == 1 else 1) + 1
-	var gap := 104.0 if cols == 1 else 95.0
+	var rows := top + (1 if pair else trio.size()) + 1
+	var gap := 90.0 if pair else 104.0
 	var spot := func(i: int, row: int, n: int) -> Vector2:
 		return c + Vector2((i % n - (n - 1) * 0.5) * (side + 40), (row - (rows - 1) * 0.5) * gap)
 	for i in knob.size():
 		knob[i].custom_minimum_size.x = side
 		m.put(knob[i], spot.call(i, i / cols, cols))
 	for i in trio.size():
-		m.put(trio[i], spot.call(i, top + i / cols, mini(cols, trio.size())))
+		m.put(trio[i], spot.call(i, top + (0 if pair else i), trio.size() if pair else 1))
 	var hz: float = m.screen_hz()
 	var caps: Array = m.CAPS
 	var end := c + Vector2(0, (rows - 1) * 0.5 * gap)
@@ -1193,9 +1194,9 @@ func place() -> void:
 	pad.draw.connect(
 		func():
 			var at: Vector2 = m.ctl.home(0) - pad.global_position
-			pad.draw_circle(at, Controls.STICK, Color(1, 1, 1, 0.3), true, -1, true)
-			pad.draw_arc(at, Controls.STICK, 0, TAU, 64, Color(1, 1, 1, 0.8), 5, true)
-			pad.draw_circle(at, 34, Color(1, 1, 1, 0.9), true, -1, true)
+			pad.draw_circle(at, m.ctl.ring, Color(1, 1, 1, 0.3), true, -1, true)
+			pad.draw_arc(at, m.ctl.ring, 0, TAU, 64, Color(1, 1, 1, 0.8), 5, true)
+			pad.draw_circle(at, m.ctl.ring * 0.44, Color(1, 1, 1, 0.9), true, -1, true)
 	)
 	pad.gui_input.connect(
 		func(e: InputEvent):
@@ -1209,7 +1210,7 @@ func place() -> void:
 			var at: Vector2 = pad.global_position + e.position
 			if m.ctl.swap:
 				at.x = full.x - at.x
-			var edge := Controls.STICK + 12.0
+			var edge: float = m.ctl.ring + 12.0
 			# 对调后横着是从右边量的，留边也看右边
 			var rim: float = m.inset.z if m.ctl.swap else m.inset.x
 			at.x = clampf(at.x, edge + rim, full.x * 0.5 - edge)
@@ -1244,7 +1245,7 @@ func options() -> void:
 	var p: bool = m.port()
 	var c0 := view.y * (0.52 if not p else 0.47)
 	var h := knobs(Vector2(view.x / 2, c0), view.x)
-	var y := c0 + h * 0.5 + (64 if not p else 110)
+	var y := c0 + h * 0.5 + (84 if not p else 110)
 	var choose := func(i: int):
 		m.speak(Lang.codes[i])
 		options()

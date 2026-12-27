@@ -12,6 +12,7 @@ const KEEP := [
 	"spot",
 	"two",
 	"pic",
+	"turn",
 	"fps",
 	"cap",
 	"slow",
@@ -48,6 +49,7 @@ static func fresh() -> Dictionary:
 		spot = Controls.SPOT.duplicate(),
 		two = false,  # 同屏两个人，每人两根手指
 		pic = 1,
+		turn = "",  # 画面朝哪边：空着跟手机走，land 横着，port 竖着
 		who = 0,
 		seen = {},
 		p1 = 0,
@@ -224,6 +226,7 @@ func mend() -> void:
 	d.arena = clampi(d.arena, -1, 7)
 	d.pic = clampi(d.pic, 0, 2)
 	d.stick = clampi(d.stick, 0, 2)
+	d.turn = d.turn if d.turn in ["land", "port"] else ""
 	if d.spot.size() != 4 or not d.spot.all(func(x): return x is float and x > 0 and x < 1):
 		d.spot = Controls.SPOT.duplicate()
 	d.cap = int(d.cap) if int(d.cap) in [0, 30, 60, 90, 120, 144] else 0

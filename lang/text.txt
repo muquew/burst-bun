@@ -847,7 +847,7 @@ set.buzz|震动|Vibration
 set.swap|左右手对调|Swap Hands
 set.pic|画质|Quality
 set.pic.low|流畅|Low
-set.pic.mid|标准|Mid
+set.pic.mid|自动|Auto
 set.pic.high|高清|High
 set.stick|摇杆|Stick
 set.stick.fixed|固定|Fixed
@@ -860,7 +860,7 @@ place.title|摆摇杆|Stick Position
 place.how|拖到拇指最顺的地方。以后想改，再点一次“固定”|Drag it to where your thumb rests. Tap Fixed again to change it
 place.reset|放回原处|Reset
 place.done|好了|Done
-set.slow|觉得卡？设置里把画质调低一档|Running slow? Try a lower Quality in Settings
+set.slow|觉得卡？设置里画质选“流畅”试试|Running slow? Try Low Quality in Settings
 set.cap|帧率|FPS
 set.cap.auto|跟屏幕|Auto
 set.cap.top|这块屏幕最高 %d 帧|This screen goes up to %d FPS
@@ -915,5 +915,6 @@ web.done|贴好了|Done
 web.copied|复制好了|Copied
 web.file|选文件|Choose File
 web.away|游戏在另一个页面里打开了|The game is open in another tab
+web.lost|系统把画面收走了，进度都在|Your device put the picture away. Progress is safe
 web.here|在这里接着玩|Play Here
 web.hold|长按上面的字来复制|Hold the text above to copy it

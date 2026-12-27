@@ -1,5 +1,5 @@
 # 打包后的收尾：python3 tools/tune_web.py <网页包目录>
-# 一是改引擎导出的 index.js 五处、声音脚本一处，找不到就报错停下，免得换了引擎版本悄悄失效；二是把加载页要说的话填进 index.html
+# 一是改引擎导出的 index.js 十来处、声音脚本一处，找不到就报错停下，免得换了引擎版本悄悄失效；二是把加载页要说的话填进 index.html
 import json
 import os
 import sys
@@ -39,6 +39,37 @@ swap(
     "function _godot_js_display_size_update(){",
     "function _godot_js_display_size_update(){if(!window.burstMoved())return 0;",
 )
+# 画面能自己转九十度（见 shell.html 里的 burstTurn）：量大小、算手指在哪，都照转过以后的来
+swap(
+    "width=Math.floor(window.innerWidth*scale);height=Math.floor(window.innerHeight*scale)}"
+    "const csw=`${Math.floor(width/scale)}px`;const csh=`${Math.floor(height/scale)}px`;",
+    "const box=window.burstBox();"
+    "width=Math.floor(box[0]*scale);height=Math.floor(box[1]*scale);dress=box}"
+    # 原来是拿像素数倒推，会少一个点，手机上右边和下边就露出一条缝
+    "const csw=`${dress?dress[0]:Math.floor(width/scale)}px`;"
+    "const csh=`${dress?dress[1]:Math.floor(height/scale)}px`;",
+)
+swap(
+    "let width=dWidth;let height=dHeight;if(noResize)",
+    "let width=dWidth;let height=dHeight;let dress=null;if(noResize)",
+)
+swap(
+    "computePosition:function(evt,rect){const canvas=GodotConfig.canvas;",
+    "computePosition:function(evt,rect){const canvas=GodotConfig.canvas;"
+    "if(window.burstSpun()){const box=window.burstBox();"
+    "return[evt.clientY*canvas.width/box[0],(innerWidth-evt.clientX)*canvas.height/box[1]]}",
+)
+# 全屏的是整个网页，不是画布：浏览器不许全屏的那个元素自己转
+swap(
+    "return 1}const canvas=GodotConfig.canvas;try{const promise=(canvas.requestFullscreen",
+    "return 1}const canvas=document.documentElement;try{const promise=(canvas.requestFullscreen",
+)
+swap(
+    "if(elem){return elem===GodotConfig.canvas}", "if(elem){return elem===document.documentElement}"
+)
+swap("function change_cb(evt){if(evt.target===canvas){", "function change_cb(evt){{")
+# 显卡里的东西被系统收走时，原来弹一句英文
+swap('alert("WebGL context lost, please reload the page")', "window.burstLost()")
 open(p, "w").write(s)
 
 # 放音乐时，声音脚本每秒要叫主线程三四百次。攒够四份再叫一次。project.godot 里的声音缓冲也跟着加长了，免得断

@@ -50,6 +50,8 @@ func _physics_process(d: float) -> void:
 		state = stage.state,
 		at = [at.x, at.y],
 		lang = Lang.code(),
+		port = port(),
+		aim = [stage.sim.blobs[0].aim.x, stage.sim.blobs[0].aim.y] if stage.sim else [],
 		spot = [ctl.home(0).x / k.x, ctl.home(0).y / k.y],
 		base = [ctl.stick(0).start.x / k.x, ctl.stick(0).start.y / k.y] if ctl.stick(0) else [],
 		view = k.x,

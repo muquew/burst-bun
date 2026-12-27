@@ -49,8 +49,9 @@ engine/              瘦身过的网页版引擎，重编它的脚本，Godot �
 | 按钮和面板的框 | `scripts/base/doodle.gd` |
 | README 里的截图 | `tools/docs_images.sh`，两种语言一起重拍 |
 | 帧率档位 | `scripts/main.gd` 的 `CAPS`、`cap_to()` 和 `pace_to()`。网页的限帧在 `tools/shell.html` 的 `burstRaf` |
-| 画质档位 | `scripts/main.gd` 的 `apply_pic()` 和 `_sharp()`。网页画多少像素在 `tools/shell.html` 的 `burstPic` |
-| 摇杆的三种方式 | `scripts/base/controls.gd` 的 `FIXED`、`HERE`、`FOLLOW`，摆位置的页面是 `scripts/pages/pages.gd` 的 `place()` |
+| 画质档位 | `scripts/main.gd` 的 `apply_pic()` 和 `_sharp()`。网页画多少像素在 `tools/shell.html` 的 `burstPic`，“自动”什么时候少画在同一处的 `gauge` |
+| 摇杆的三种方式 | `scripts/base/controls.gd` 的 `FIXED`、`HERE`、`FOLLOW`，摆位置的页面是 `scripts/pages/pages.gd` 的 `place()`。死区、满速要推多远，是 `controls.gd` 开头那几个数 |
+| 转屏 | `scripts/main.gd` 的 `_turn()` 和 `apply_turn()`。网页在 `tools/shell.html` 的 `burstTurn` |
 
 ## 几条规矩
 
@@ -59,8 +60,10 @@ engine/              瘦身过的网页版引擎，重编它的脚本，Godot �
 - **每帧都变的图形走 `scripts/stage/ink.gd`。** 它把几百个小图形合成一次画完。在每帧重画的地方用 `draw_circle`、`draw_arc` 或 `StyleBoxFlat`，网页和手机上会卡。
 - **不变的图画好了再贴。** 用 `scripts/base/bits.gd` 的 `Bits.put(节点, 名字, 位置, 倍数)`，同一张图连着贴只算画一次。图里不写字，字要跟着语言换；只有标题的两个大字例外，中英文各画了一份。
 - **高帧率时小动静隔帧画。** 每秒八十帧以上，表情、体重条、围观的人分两拨轮着重画，见 `stage.gd` 的 `_split`。要跟手的东西（走位、炮弹）别放进去。
-- **帧率和画质分开管。** 选帧率只限每秒画几次，不许动清晰度；清晰度只听画质那一项。对打时掉到 45 帧以下，只提醒一次，见 `main.gd` 的 `_watch`，不背着玩家改设置。自动做的只有一样：菜单一直跑不动时，背后的街景少画几次。
-- **没有显卡也要能玩。** 这种电脑上每个像素都是处理器算的，所以能不叠就不叠：透明度是零的整屏方块也要钱。菜单后面的街景先画成一张半大的图，一秒只换几次，见 `street.gd` 的 `_shoot`；网页认出没有显卡，会让“流畅”和“标准”少画些像素，见 `tools/shell.html` 的 `burstSoft`。
+- **帧率和画质分开管。** 选帧率只限每秒画几次，不许动清晰度；清晰度只听画质那一项：“流畅”和“高清”是定死的，“自动”在显卡画不到要的帧数时少画些像素，少画了也不管用就换回来，见 `tools/shell.html` 的 `gauge`。对打时掉到 45 帧以下，只提醒一次，见 `main.gd` 的 `_watch`，不背着玩家改设置。自动做的只有一样：菜单一直跑不动时，背后的街景少画几次。
+- **没有显卡也要能玩。** 这种电脑上每个像素都是处理器算的，所以能不叠就不叠：透明度是零的整屏方块也要钱。菜单后面的街景先画成一张半大的图，一秒只换几次，见 `street.gd` 的 `_shoot`；网页认出没有显卡，会让“流畅”和“自动”少画些像素，见 `tools/shell.html` 的 `burstSoft`。
+- **手指的远近按真实大小算。** `scripts/base/controls.gd` 里的数都是手指的单位，约六分之一毫米，乘上 `unit` 才是画面里的长度。直接写画面里的长度，换块屏幕手感就变了。
+- **画面可能是斜着贴的。** iPhone 的浏览器不让网页锁方向，转屏是把画布转了九十度，手指的位置再换算回来。网页里要用屏幕大小，问 `burstBox()`，别直接拿 `innerWidth`。
 - **不动的东西别每帧重画。** 躺稳的面团、体重条的底板、名字，都是变了才画一次，见 `stage.gd` 的 `_settle` 和 `hud.gd` 的 `_redo`。
 - **舞台外面要改位置，先调 `stage._back()`。** 高刷屏上，画面会在两步规则之间补位。
 - **瘦身引擎里没有的类不能用。** 关掉了哪些见 `engine/profile.json`。用了的话编辑器里正常，网页版会报“找不到这个类”。

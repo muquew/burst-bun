@@ -441,27 +441,27 @@ func _bars() -> void:
 		for i in 2:
 			if ctl.pinned(i) and ctl.stick(i) == null:
 				var at := ctl.home(i) - position
-				Ink.dot(n, at, Controls.STICK, Color(0.24, 0.09, 0.07, 0.16))
-				Ink.ring(n, at, Controls.STICK, 5, Color(1, 1, 1, 0.6))
-				Ink.dot(n, at, 34, Color(1, 1, 1, 0.55))
+				Ink.dot(n, at, ctl.ring, Color(0.24, 0.09, 0.07, 0.16))
+				Ink.ring(n, at, ctl.ring, 5, Color(1, 1, 1, 0.6))
+				Ink.dot(n, at, ctl.ring * 0.44, Color(1, 1, 1, 0.55))
 	for k in ctl.touches:
 		var t: Dictionary = ctl.touches[k]
 		var at: Vector2 = t.start - position
 		var to: Vector2 = t.pos - position
 		var hot := _hot_hand(t.side)
 		var c := Color("ff9a1f") if hot else Color.WHITE
-		Ink.dot(n, at, Controls.STICK, Color(c, 0.4 if hot else 0.26))
+		Ink.dot(n, at, ctl.ring, Color(c, 0.4 if hot else 0.26))
 		if hot:
-			Ink.ring(n, at, Controls.STICK + 5 + 5 * sin(time * 9), 16, Color(UI.INK, 0.6))
-			Ink.ring(n, at, Controls.STICK + 5 + 5 * sin(time * 9), 9, c)
+			Ink.ring(n, at, ctl.ring + 5 + 5 * sin(time * 9), 16, Color(UI.INK, 0.6))
+			Ink.ring(n, at, ctl.ring + 5 + 5 * sin(time * 9), 9, c)
 		else:
-			Ink.ring(n, at, Controls.STICK, 5, Color(c, 0.7))
-		Ink.dot(n, at + (to - at).limit_length(Controls.STICK), 34, Color(c, 0.85))
+			Ink.ring(n, at, ctl.ring, 5, Color(c, 0.7))
+		Ink.dot(n, at + (to - at).limit_length(ctl.ring), ctl.ring * 0.44, Color(c, 0.85))
 	if touch_help > 0 and ctl.touches.is_empty():
 		var a := minf(1, touch_help) * (0.75 + 0.25 * sin(time * 5))
 		for s in _spots():
-			Ink.dot(n, s[0], 82, Color(1, 1, 1, 0.22 * a))
-			Ink.ring(n, s[0], 82, 6, Color(1, 1, 1, 0.8 * a))
+			Ink.dot(n, s[0], ctl.ring, Color(1, 1, 1, 0.22 * a))
+			Ink.ring(n, s[0], ctl.ring, 6, Color(1, 1, 1, 0.8 * a))
 	if demo >= 0:
 		_gesture(n, _spots()[demo][0])
 
@@ -481,18 +481,18 @@ func _gesture(n: Control, at: Vector2) -> void:
 	var a := smoothstep(0.0, 0.08, t) * (1 - smoothstep(0.9, 1.0, t))
 	var go := smoothstep(0.2, 0.5, t)
 	var tip := at
-	Ink.dot(n, at, Controls.STICK, Color(0.24, 0.09, 0.07, 0.3 * a))
-	Ink.ring(n, at, Controls.STICK, 5, Color(1, 1, 1, (0.35 + 0.5 * on) * a))
+	Ink.dot(n, at, ctl.ring, Color(0.24, 0.09, 0.07, 0.3 * a))
+	Ink.ring(n, at, ctl.ring, 5, Color(1, 1, 1, (0.35 + 0.5 * on) * a))
 	if demo == 0:
-		tip += demo_to * Controls.STICK * go
-		Ink.dot(n, tip, 34, Color(1, 1, 1, 0.85 * on * a))
+		tip += demo_to * ctl.ring * go
+		Ink.dot(n, tip, ctl.ring * 0.44, Color(1, 1, 1, 0.85 * on * a))
 	else:
 		var up := smoothstep(0.16, 0.7, t)
 		if t < 0.76:
-			Ink.arc(n, at, 92, 12, -PI / 2, TAU * up - PI / 2, Color(UI.YOLK, a))
+			Ink.arc(n, at, ctl.ring + 18, 12, -PI / 2, TAU * up - PI / 2, Color(UI.YOLK, a))
 		else:  # 松手，炮出去了
 			var k := (t - 0.76) / 0.24
-			Ink.ring(n, at, 92 + 50 * k, 12 * (1 - k), Color(UI.YOLK, a))
+			Ink.ring(n, at, ctl.ring + 18 + 50 * k, 12 * (1 - k), Color(UI.YOLK, a))
 	var x := -1.0 if at.x < size.x * 0.5 else 1.0
 	var lift := (1 - on) * 26
 	n.draw_set_transform(tip + Vector2(x * lift, lift), -0.4 * x, Vector2(x, 1))

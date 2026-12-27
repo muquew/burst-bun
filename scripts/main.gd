@@ -53,6 +53,7 @@ var mercy_at := Vector2i(-1, 0)
 var run := 0  # 每开一局或离开对局加一，作废还在等的倒计时
 var warned := false  # 这个浏览器存不住进度，说过一次了
 var hid: JavaScriptObject  # 网页切到后台时会喊的那一声，得留着，不然就没了
+var flip: JavaScriptObject  # 手机横着掉头时，网页从这里告诉一声
 var queue: Array = []  # 等着落下来的小条：[行头, 字, 图标]
 var slip: Control  # 正挂着的那条
 # 左下角的实时帧率，半秒换一次数
@@ -141,6 +142,8 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		hid = JavaScriptBridge.create_callback(func(_a): _away())
 		JavaScriptBridge.get_interface("window").burstLeft = hid
+		flip = JavaScriptBridge.create_callback(func(_a): _resize())
+		JavaScriptBridge.get_interface("window").burstFlip = flip
 	_measure()
 	at = Save.at()
 	title()
@@ -191,12 +194,19 @@ func _measure() -> void:
 		w.content_scale_size = want
 	full = get_viewport().get_visible_rect().size
 	inset = Vector4.ZERO
+	var dot := 160.0 if OS.has_feature("mobile") else 96.0
+	ctl.unit = full.x / w.size.x * maxf(1, DisplayServer.screen_get_dpi() / dot)
+	if OS.has_feature("web"):
+		var a := str(JavaScriptBridge.eval("window.burstView?burstView():''")).split_floats(",")
+		if a.size() == 6 and a[4] > 0:
+			ctl.unit = full.x / a[4]
+			inset = Vector4(a[0], a[1], a[2], a[3]) * ctl.unit
 	if OS.has_feature("mobile"):
 		var s := Rect2(DisplayServer.get_display_safe_area())
 		var k := full / Vector2(w.size)
 		var gap := (Vector2(w.size) - s.end) * k
 		inset = Vector4(s.position.x * k.x, s.position.y * k.y, gap.x, gap.y)
-		inset = inset.clamp(Vector4.ZERO, Vector4.ONE * 160)
+	inset = inset.clamp(Vector4.ZERO, Vector4.ONE * 160)
 	view = full - Vector2(inset.x + inset.z, inset.y + inset.w)
 	stage.over_fx.size = full
 	for n in [hud, root, tips]:
@@ -214,10 +224,11 @@ func port() -> bool:
 
 func _resize() -> void:
 	var was := full
+	var edge := inset
 	_sharp()
 	_measure()
 	# 只是清晰度变了，手指按着的不能松
-	if (was - full).length() < 12:
+	if (was - full).length() < 12 and (edge - inset).length() < 4:
 		stage.floor_vp = Vector2.ZERO
 		stage.wake = 3
 		return
@@ -394,8 +405,8 @@ func gifts() -> void:
 		toast(f.hat, Lang.t("wall.got", f.name), f.art)
 
 
-# 画质：0 流畅（少放粒子，不画看热闹的，少画点像素）、1 标准、2 高清（屏幕有多细就画多细）。
-# 和帧率是两回事，选哪档帧率都不动它
+# 画质：0 流畅（少放粒子，不画看热闹的，少画点像素）、1 自动（照屏幕最清楚的画，显卡跟不上才降，见 tools/shell.html）、
+# 2 高清（一直照最清楚的画）
 func apply_pic() -> void:
 	var low: bool = Save.d.pic == 0
 	stage.fx.cap = 110 if low else 260
@@ -413,6 +424,7 @@ func apply_all() -> void:
 	ctl.swap = Save.d.swap
 	ctl.stick_mode = Save.d.stick
 	ctl.spot = Save.d.spot
+	apply_turn()
 	apply_pic()
 	meter()
 	pace_to()
@@ -483,11 +495,11 @@ func _sharp() -> void:
 
 # 连着六秒掉到 45 帧以下（选 30 的是 23 以下），就提一句可以调画质，只提一回。清晰度是玩家选的，不背着他改
 func _watch(dt: float) -> void:
-	if street.visible and not street.weak and dt < 0.25:  # 菜单里一直跑不动，背景就省着画
+	if street.visible and not street.weak and dt < 0.25:  # 菜单里慢得没法看，背景就省着画
 		_mt += dt
 		_mn += 1
 		if _mt > 3:
-			if _mn / _mt < 0.6 * minf(float(Save.d.cap) if Save.d.cap else 60.0, 60.0):
+			if _mn / _mt < 20:  # 手机省电时只给 30 帧，那不算
 				_ml += 1
 				if _ml == 3:  # 刚进来那几秒在读图，慢一下不算
 					street.tired()
@@ -558,17 +570,54 @@ func _is_full() -> bool:
 	return DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 
 
-func _full_icon() -> Button:
-	return UI.icon("unfull" if _is_full() else "full", 92, _full)
+# 电脑上转屏没意义，只给手机和平板
+func _can_turn() -> bool:
+	if OS.has_feature("web"):
+		return bool(JavaScriptBridge.eval("matchMedia('(pointer: coarse)').matches"))
+	return OS.has_feature("mobile")
 
 
-# 每一页都在同一个角上放一个。不能全屏的地方不放。
-# 摆上了返回 true，页面好给它让位
-func full_key(c: Vector2) -> bool:
+# 每一页的右上角都有全屏和转屏，用不上的不放。返回它们占到哪儿，页面好给它们让位。
+# 竖着又窄的页面，down 是把转屏排到底下，lone 是只留一个
+func corner(down := false, lone := false) -> float:
+	var l := []
 	if _can_full():
-		put(_full_icon(), c)
-		return true
-	return false
+		l.append(UI.icon("unfull" if _is_full() else "full", 92, _full))
+	if _can_turn() and not (lone and port() and l.size()):
+		l.append(UI.icon("turn", 92, _turn))
+	down = down and port()
+	for i in l.size():
+		put(l[i], Vector2(view.x - 80 - (0 if down else 112 * i), 80 + (112 * i if down else 0)))
+	return view.x - (26 if l.is_empty() else 34 + 112 * (1 if down else l.size()))
+
+
+# 换个方向：现在横着就竖过来，竖着就横过来。转回手机本来的方向，就重新跟着手机走
+func _turn() -> void:
+	var to := "land" if port() else "port"
+	if OS.has_feature("web"):
+		if JavaScriptBridge.eval("innerHeight>innerWidth?'port':'land'") == to:
+			to = ""
+	Save.d.turn = to
+	Save.put()
+	apply_turn()
+
+
+func apply_turn() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.burstTurn&&burstTurn('%s')" % Save.d.turn)
+	elif OS.has_feature("mobile"):
+		(
+			DisplayServer
+			. screen_set_orientation(
+				(
+					{
+						land = DisplayServer.SCREEN_SENSOR_LANDSCAPE,
+						port = DisplayServer.SCREEN_SENSOR_PORTRAIT,
+					}
+					. get(Save.d.turn, DisplayServer.SCREEN_SENSOR)
+				)
+			)
+		)
 
 
 func _full() -> void:
@@ -643,40 +692,27 @@ func title(keep := false) -> void:
 			if Save.due().size():
 				Bits.put(cup, "things_pip3", Vector2(84, 10), 0.4)
 	)
-	var side := [UI.icon("gear", 92, pages.options), cup]
-	if _can_full():
-		side.append(_full_icon())
-	var info := UI.icon("info", 92, about.show)
+	var side := [UI.icon("gear", 92, pages.options), cup, UI.icon("info", 92, about.show)]
+	corner()
 	if port():
-		side.append(info)
-		l.position = Vector2(view.x / 2, view.y * 0.15)
-		put(s, Vector2(view.x / 2, view.y * 0.15 + 212), root, view.x - 100)
+		l.position = Vector2(view.x / 2, maxf(view.y * 0.15, 256))
+		put(s, Vector2(view.x / 2, maxf(view.y * 0.15, 256) + 212), root, view.x - 100)
 		put(a, Vector2(view.x / 2, view.y - 440))
 		put(c, Vector2(view.x / 2 - 210, view.y - 280))
 		put(b, Vector2(view.x / 2 + 210, view.y - 280))
 		put(d, Vector2(view.x / 2 - 210, view.y - 132))
 		for i in side.size():
-			put(
-				side[i],
-				Vector2(
-					(
-						view.x / 2
-						+ 210
-						+ (i - (side.size() - 1) * 0.5) * (120 if side.size() < 4 else 104)
-					),
-					view.y - 132
-				)
-			)
+			put(side[i], Vector2(view.x / 2 + 210 + (i - 1) * 120, view.y - 132))
 	else:
 		l.position = Vector2(view.x / 2, view.y * 0.22)
 		put(s, Vector2(view.x / 2, view.y * 0.22 + 206))
-		var x := view.x / 2 - 480.0
+		var x := view.x / 2 - 662.0
 		for q in [a, c, b, d]:
-			put(q, Vector2(x, view.y - 112))
-			x += 340.0 if q == a else 315.0
+			var w: float = q.custom_minimum_size.x
+			put(q, Vector2(x + w / 2, view.y - 112))
+			x += w + 20
 		for i in side.size():
 			put(side[i], Vector2(80 + i * 112, 80))
-		put(info, Vector2(view.x - 80, 80))
 	root.set_meta("main", a)
 	if Save.loose and not warned:
 		warned = true
@@ -893,7 +929,7 @@ func market() -> void:
 	)
 	# 顶上一排
 	put(UI.icon("back", 92, func(): title(true)), Vector2(80, 80))
-	var x := view.x - (138 if full_key(Vector2(view.x - 80, 80)) else 26)
+	var x := corner(true)
 	x -= chip(Vector2(x, 60), str(Save.d.coin), "coin") + 14
 	chip(Vector2(x, 60), "%d/96" % Save.stars(hot), "star" if not hot else "chili")
 	put(UI.icon("book", 92, pages.book), Vector2(190, 80))
@@ -1955,7 +1991,7 @@ func _pause_ui() -> void:
 	root = pause_box
 	shade_bg(0.8)
 	var c := view / 2
-	full_key(Vector2(view.x - 80, 80))
+	corner()
 	put(UI.label(Lang.t("pause.title"), 110, UI.YOLK), Vector2(c.x, view.y * 0.13))
 	pages.knobs(Vector2(c.x, view.y * 0.45), view.x)
 	var a := UI.btn(Lang.t("word.go_on"), 60, UI.YOLK, _resume)

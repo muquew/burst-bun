@@ -7,7 +7,13 @@ extends Node
 enum { FIXED, HERE, FOLLOW }
 
 const KEYS := [[KEY_W, KEY_S, KEY_A, KEY_D], [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]]
-const STICK := 74.0
+# 摇杆的远近都按手指真实的大小算（一格约六分之一毫米，网页里是一个像素），大屏小屏、横着竖着，手感都一样
+const RING := 52.0  # 摇杆多大
+const FULL := 36.0  # 推出去这么远就是全速
+const DEAD := 9.0  # 推不到这么远不算动：手指放着不动也会抖
+const LEASH := 56.0  # 手指拖出了圈，底座就跟上来
+const AIM := 22.0  # 打的那只手拖出这么远才算自己瞄准。按着蓄力时拇指总会滚一点，近了还是自动瞄
+const ASSIST := 0.15  # 自己瞄的方向和对手差不到这么多，就替他瞄准
 const SPOT := [0.16, 0.74, 0.25, 0.86]  # 钉住时在哪：横屏的横竖、竖屏的横竖，各占屏幕几分之几
 
 var duo := false
@@ -16,7 +22,8 @@ var portrait := false
 var swap := false  # 左撇子：左右两只手对调
 var stick_mode := FOLLOW
 var spot: Array = SPOT
-# 手指编号 -> {side, start, pos}。side 单人时 0 走 1 打；双人时 0、1 是两个人，双指时 2、3 是他俩打的那只手
+# 手指编号 -> {side, start, pos, at, on}。at 是按下的地方，on 是推过死区没有。
+# side 单人时 0 走 1 打；双人时 0、1 是两个人，双指时 2、3 是他俩打的那只手
 var touches := {}
 var touch_used := false
 var mouse := Vector2.ZERO
@@ -26,11 +33,16 @@ var down := {}  # 正按着的键 -> 第几个按下的
 var pad_used := false  # 最近在用手柄，教学里说手柄的话
 var by_hand := false  # 说“用手指按”还是“按哪个键”。带触屏的笔记本两样都行，看最近用的是哪样
 var auto_aim := false  # 只用键盘或手柄时自动瞄准
+var unit := 1.9:  # 一格等于画面里多少，见 main.gd 的 _measure
+	set(v):
+		unit = clampf(v, 1.0, 4.0)
+		ring = maxf(74.0, RING * unit)
+var ring := RING * 1.9  # 摇杆画多大
 
 var _nth := 0
 var _touch_ms := -9999  # 上一次碰屏幕的时间
-var _spare := {}  # 同屏双人时，按着但没在管事的手指：编号 → 位置
-var _last_aim := [Vector2.ZERO, Vector2.ZERO]
+var _spare := {}  # 按着但没在管事的手指：编号 → 位置
+var _trail := [[], []]  # 打的那只手最近十分之一秒拖到过哪：[[时刻, 离底座多远], …]
 
 
 func _ready() -> void:
@@ -81,11 +93,30 @@ func _input(e: InputEvent) -> void:
 		elif not down.has(k):
 			_nth += 1
 			down[k] = _nth
-	if e is InputEventScreenTouch and not e.pressed:
-		touches.erase(e.index)
-		_spare.erase(e.index)
-		_pass_on()
-		_touch_ms = Time.get_ticks_msec()
+	if e is InputEventScreenTouch:
+		if e.pressed:  # 编号会重复用。上回没收到抬手的话，旧的那根还占着位子
+			touches.erase(e.index)
+			_spare.erase(e.index)
+		_ghosts(e.index)
+		if not e.pressed:
+			touches.erase(e.index)
+			_spare.erase(e.index)
+			_pass_on()
+			_touch_ms = Time.get_ticks_msec()
+
+
+# 系统手势、来电会把手指“吃掉”，抬起来也不告诉我们，人就自己一直走。每次有手指动静，问一下网页还有哪几根按着
+func _ghosts(but: int) -> void:
+	if not OS.has_feature("web") or touches.size() + _spare.size() == 0:
+		return
+	var l := str(JavaScriptBridge.eval("window.burstFingers?burstFingers():'?'"))
+	if l == "?":
+		return
+	var live := l.split(",")
+	for box in [touches, _spare]:
+		for k in box.keys():
+			if k != but and not str(k) in live:
+				box.erase(k)
 
 
 # 浏览器会给手指的每一次点按、拖动再补发一份鼠标的，不能因此当成换了鼠标
@@ -107,8 +138,13 @@ func _unhandled_input(e: InputEvent) -> void:
 		_touch_ms = Time.get_ticks_msec()
 		touch_used = true
 		if _spare.has(e.index):
-			_spare[e.index] = e.position
-			_pass_on()
+			if duo:
+				_spare[e.index] = e.position
+				_pass_on()
+			# 手掌边搁在屏幕上也算一根手指，单人时它真挪动了、那只手又空着，才让它管事
+			elif _spare[e.index].distance_to(e.position) > AIM * unit:
+				if stick(side_of(e.position)) == null:
+					_press(e.index, e.position)
 			return
 		if not touches.has(e.index):  # 倒计时时就按着、或者中途换过屏幕方向：手指一动就接上
 			if stick(side_of(e.position)) == null:
@@ -118,8 +154,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		t.pos = e.position
 		var v: Vector2 = t.pos - t.start
 		# 瞄准那只手的底座一直跟着，免得拖出界
-		if (stick_mode == FOLLOW or not _walks(t.side)) and v.length() > STICK * 1.35:
-			t.start = t.pos - v.normalized() * STICK * 1.35
+		if stick_mode == FOLLOW or not _walks(t.side):
+			t.start = t.pos - v.limit_length(LEASH * unit)
 	elif e is InputEventMouse and not _echo(e):
 		mouse = e.position
 		auto_aim = false
@@ -132,26 +168,46 @@ func _press(id: int, at: Vector2) -> void:
 	var s := side_of(at)
 	touch_used = true
 	_touch_ms = Time.get_ticks_msec()
-	# 同屏两个人时，同一边有两根手指，靠中线的那根多半是对方按过界的，不理它
 	var t: Variant = stick(s)
-	if duo and t != null and _deep(at) < _deep(t.pos):
-		_spare[id] = at
-		return
+	if t != null:
+		if duo:
+			# 同屏两个人时，同一边有两根手指，靠中线的那根多半是对方按过界的，不理它
+			if _deep(at) < _deep(t.pos):
+				_spare[id] = at
+				return
+		else:
+			s = _share(s, at, t)
+			if s < 0:
+				_spare[id] = at
+				return
 	# 同一边以新按下的为准
 	for k in touches.keys():
 		if touches[k].side == s:
-			if duo:
-				_spare[k] = touches[k].pos
+			_spare[k] = touches[k].pos
 			touches.erase(k)
 	_spare.erase(id)
-	touches[id] = {side = s, start = home(s) if pinned(s) else at, pos = at}
+	touches[id] = {side = s, start = home(s) if pinned(s) else at, pos = at, at = at, on = false}
+
+
+# 单人时两根手指按在了同一边（竖着拿手机，拇指常常越过中线）：一根走、一根打，不能互相抢。
+# 返回新按的这根该管哪样，-1 是不管事。t 是这一边原来那根
+func _share(s: int, at: Vector2, t: Dictionary) -> int:
+	if stick(1 - s) != null:  # 两只手都有活干了，多出来的是手掌边
+		return -1
+	var far := _deep(at) - _deep(t.at)
+	var near := _deep(t.at) < get_viewport().get_visible_rect().size.x * 0.12
+	if side_of(t.at) != s or far > ring and near:  # 原来那根是从对面按过来的，各归各位
+		var from: Vector2 = home(1 - s) if pinned(1 - s) else t.pos
+		t.merge({side = 1 - s, start = from, on = false}, true)
+		return s
+	return 1 - s if far < -ring else -1  # 靠外的多半是手掌边
 
 
 # 换手：原来那根抬起来了，同一边还按着的另一根马上接上，不用等它动。
 # 对面自己那边没有手指、这根又紧挨着中线，那就是对方按过界的，不接
 func _pass_on() -> void:
 	var v := get_viewport().get_visible_rect().size
-	for id in _spare.keys():
+	for id in _spare.keys() if duo else []:
 		var at: Vector2 = _spare[id]
 		var s := side_of(at)
 		if stick(s) != null:
@@ -161,10 +217,10 @@ func _pass_on() -> void:
 			_press(id, at)
 
 
-# 离两人之间那条中线多远
+# 离中线多远。单人是左右手之间那条，双人是两个人之间那条
 func _deep(p: Vector2) -> float:
 	var v := get_viewport().get_visible_rect().size
-	return absf(p.y - v.y * 0.5) if portrait else absf(p.x - v.x * 0.5)
+	return absf(p.y - v.y * 0.5) if portrait and duo else absf(p.x - v.x * 0.5)
 
 
 # 这一边的手指管不管走路
@@ -254,8 +310,7 @@ func read(i: int, s: Sim, world: Transform2D) -> Dictionary:
 			_mix(out, _pad(pads[d]))
 		var t: Variant = stick(i)
 		if t != null:  # 一根手指就够：按住走，松手打
-			var v: Vector2 = t.pos - t.start
-			out.move = (v / STICK).limit_length(1) if v.length() > 10 else Vector2.ZERO
+			out.move = _walk(t)
 			out.hold = not both
 		if both:
 			_shot(out, i, stick(i + 2), b)
@@ -265,9 +320,7 @@ func read(i: int, s: Sim, world: Transform2D) -> Dictionary:
 		var l: Variant = stick(0)
 		var r: Variant = stick(1)
 		if l != null:
-			var v: Vector2 = l.pos - l.start
-			if v.length() > 8:
-				out.move = (v / STICK).limit_length(1)
+			out.move = _walk(l)
 		out.aim = auto(s, i)
 		_shot(out, i, r, b)
 		out.hold = out.hold or down.has(KEY_SPACE)  # 触屏外接键盘的，点过屏幕以后空格照样能用
@@ -287,18 +340,43 @@ func read(i: int, s: Sim, world: Transform2D) -> Dictionary:
 	return out
 
 
+# 走的那只手推了多少。推过死区才起步，起步以后缩回来一些也不停，免得在边上一走一停
+func _walk(t: Dictionary) -> Vector2:
+	var v: Vector2 = (t.pos - t.start) / unit
+	var l := v.length()
+	t.on = l > (DEAD * 0.6 if t.on else DEAD)
+	if not t.on:
+		return Vector2.ZERO
+	return v / l * clampf(remap(l, 0, FULL, 0.2, 1), 0, 1)
+
+
 # 打的那只手：按住蓄力。不拖就自动瞄，拖了就听手指的，松手那一下也还算
 func _shot(out: Dictionary, i: int, t: Variant, b: Sim.Blob) -> void:
+	var trail: Array = _trail[i]
+	var now := Time.get_ticks_msec()
+	var v := Vector2.ZERO
 	if t != null:
-		var v: Vector2 = t.pos - t.start
 		out.hold = true
-		_last_aim[i] = v if v.length() > 18 else Vector2.ZERO
-		if _last_aim[i] != Vector2.ZERO:
-			out.aim = v
+		v = (t.pos - t.start) / unit
+		t.on = v.length() > (AIM * 0.65 if t.on else AIM)
+		if not t.on:
+			v = Vector2.ZERO
+		trail.append([now, v])
+		while now - trail[0][0] > 100:
+			trail.pop_front()
+	elif trail.size() and b.charge >= 0:
+		# 抬手时指头会滚一下，方向就偏了，所以用抬手前一刻的。真是一甩就放的，才用最后那下
+		v = trail[-1][1]
+		for q in trail:
+			if now - q[0] >= 50 and q[1].distance_to(v) < 16:
+				v = q[1]
+		trail.clear()
+	else:
+		trail.clear()
+	if v == Vector2.ZERO:
 		return
-	if b.charge >= 0 and _last_aim[i] != Vector2.ZERO:
-		out.aim = _last_aim[i]
-	_last_aim[i] = Vector2.ZERO
+	var best: Vector2 = out.aim
+	out.aim = best if absf(v.angle_to(best)) < ASSIST else v
 
 
 func _mix(o: Dictionary, p: Dictionary) -> void:

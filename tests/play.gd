@@ -2,6 +2,7 @@ extends SceneTree
 # 让电脑把整个游戏真玩一遍，不画面，尽快跑。一次跑全部：tests/run.sh
 #   godot --headless --fixed-fps 60 --path . -s tests/play.gd -- <场景> [参数]
 # 场景：fury 八个掌柜发飙  learn 教学  nav 方向键走遍菜单  save 存档  feats 成就  abuse 乱点乱转  text 两种语言每页都摆得下
+#       hands 手指怎么翻译成走和打，松手停不停得住
 #       versus 切磋页和流水席  games 三种新玩法的死角
 #       street 水平 从 到 [hot] 夜市  run 水平 次数 [种子 最多几桌] 流水席  combo 角色 双人组合  spar 次数 切磋打电脑
 # 每条结果“过”或“没过”开头；有一条没过，退出码就是 1
@@ -37,6 +38,150 @@ func tell() -> void:
 # 直接写 UI 会在自动加载之前就去编译它，编不过
 func ui_kit() -> Variant:
 	return load("res://scripts/pages/ui.gd")
+
+
+# 每一条都从一双干净的手开始。远近按手指的真实大小说，n 根手指各按各的编号
+func hands(port: bool) -> Array:
+	var ok := []
+	var c := Controls.new()
+	root.add_child(c)
+	c.portrait = port
+	c.set_process_input(false)
+	c.set_process_unhandled_input(false)
+	var v := root.get_visible_rect().size
+	var u := c.unit
+	var s := Sim.new()
+	s.setup(0, [0, 1], false, 1, [{}, {}], {mode = "duel"})
+	var foe := (s.blobs[1].pos - s.blobs[0].pos).normalized()
+	var put := func(id: int, at: Vector2, on := true):
+		var e := InputEventScreenTouch.new()
+		e.index = id
+		e.position = at
+		e.pressed = on
+		c._input(e)
+		c._unhandled_input(e)
+	var pull := func(id: int, at: Vector2):
+		var e := InputEventScreenDrag.new()
+		e.index = id
+		e.position = at
+		c._unhandled_input(e)
+	var look := func(): return c.read(0, s, Transform2D())
+	var clean := func():
+		c.reset()
+		c.enabled = true
+		s.blobs[0].charge = -1.0
+		look.call()
+	var l := Vector2(v.x * 0.2, v.y * 0.7)
+	var r := Vector2(v.x * 0.8, v.y * 0.7)
+
+	clean.call()
+	put.call(1, l)
+	pull.call(1, l + Vector2(6, 3) * u)
+	ok.append(["拇指搁着抖一抖，人不动", look.call().move == Vector2.ZERO])
+	pull.call(1, l + Vector2(12, 0) * u)
+	var slow: float = look.call().move.x
+	pull.call(1, l + Vector2(40, 0) * u)
+	ok.append(["推得越远走得越快", slow > 0.3 and slow < 0.7 and look.call().move.x > 0.99])
+	pull.call(1, l + Vector2(7, 0) * u)
+	ok.append(["走起来以后缩回一点还在走", look.call().move.x > 0.2])
+	pull.call(1, l + Vector2(3, 0) * u)
+	ok.append(["缩回中间就停", look.call().move == Vector2.ZERO])
+	pull.call(1, l + Vector2(200, 0) * u)
+	pull.call(1, l + Vector2(150, 0) * u)
+	ok.append(["拖远了再往回带，马上掉头", look.call().move.x < 0.99])
+	put.call(1, l, false)
+	ok.append(["松手就停", look.call().move == Vector2.ZERO])
+
+	clean.call()
+	put.call(2, r)
+	pull.call(2, r - foe * 16 * u)
+	var o: Dictionary = look.call()
+	ok.append(["蓄力时拇指滚一点，还是自动瞄", o.hold and o.aim.normalized().dot(foe) > 0.9])
+	pull.call(2, r - foe * 45 * u)
+	ok.append(["真拖出去就听手指的", look.call().aim.normalized().dot(foe) < -0.99])
+	OS.delay_msec(70)
+	look.call()
+	s.blobs[0].charge = 0.5
+	pull.call(2, r - foe.rotated(0.25) * 38 * u)
+	look.call()
+	put.call(2, r, false)
+	o = look.call()
+	ok.append(["抬手时滚一下，不带偏方向", not o.hold and o.aim.normalized().dot(foe) < -0.99])
+	clean.call()
+	put.call(2, r)
+	look.call()
+	s.blobs[0].charge = 0.2
+	pull.call(2, r - foe * 60 * u)
+	look.call()
+	put.call(2, r, false)
+	ok.append(["一甩就放，按甩的方向打", look.call().aim.normalized().dot(foe) < -0.99])
+	clean.call()
+	put.call(2, r)
+	pull.call(2, r + foe.rotated(0.1) * 45 * u)
+	ok.append(["瞄得差一点点，帮着对准", look.call().aim.normalized().dot(foe) > 0.995])
+
+	clean.call()
+	put.call(1, l)
+	pull.call(1, l + Vector2(0, -40) * u)
+	put.call(3, Vector2(v.x * 0.04, v.y * 0.9))
+	o = look.call()
+	ok.append(["手掌边碰到屏幕，照样往上走", o.move.y < -0.99 and not o.hold])
+	put.call(3, Vector2.ZERO, false)
+	put.call(1, l, false)
+	o = look.call()
+	ok.append(["都抬起来就都停", o.move == Vector2.ZERO and not o.hold])
+	clean.call()
+	put.call(1, l)
+	pull.call(1, l + Vector2(0, -40) * u)
+	put.call(2, Vector2(v.x * 0.46, v.y * 0.7))
+	o = look.call()
+	ok.append(["右手按过了中线，还是走归走打归打", o.move.y < -0.99 and o.hold])
+	clean.call()
+	put.call(2, Vector2(v.x * 0.46, v.y * 0.7))
+	put.call(1, l)
+	pull.call(1, l + Vector2(0, -40) * u)
+	o = look.call()
+	ok.append(["右手先按过中线，左手一按各归各位", o.move.y < -0.99 and o.hold])
+
+	put.call(3, Vector2(v.x * 0.97, v.y * 0.6))
+	o = look.call()
+	ok.append(["两只手都在忙，手掌边插不进来", o.move.y < -0.99 and o.hold and c.stick(1).at.x < v.x * 0.5])
+	clean.call()
+	put.call(1, l)
+	pull.call(1, l + Vector2(0, -40) * u)
+	put.call(1, l + Vector2(5, 5))
+	pull.call(1, l + Vector2(5, 45) * u)
+	ok.append(["上回没收到抬手，同一根再按，听新的", look.call().move.y > 0.9])
+	clean.call()
+	c.stick_mode = Controls.FIXED
+	put.call(2, Vector2(v.x * 0.46, v.y * 0.7))
+	put.call(1, l)
+	ok.append(["固定的摇杆，各归各位以后还在原地", c.stick(0).start == c.home(0)])
+	c.stick_mode = Controls.FOLLOW
+
+	# 松手停得住，挨了炮照样飞出去
+	var b := s.blobs[0]
+	var idle := {move = Vector2.ZERO, aim = Vector2.UP, hold = false}
+	var go2 := {move = Vector2.RIGHT, aim = Vector2.UP, hold = false}
+	var slide := func(kick: float) -> float:
+		s.setup(0, [0, 1], false, 1, [{}, {}], {mode = "duel"})
+		b = s.blobs[0]
+		b.pos = s.size * Vector2(0.3, 0.5)
+		s.blobs[1].pos = s.size * Vector2(0.9, 0.1)
+		s.doughs.clear()
+		for i in 60 if kick == 0 else 1:
+			s._blob(b, go2 if kick == 0 else idle, 1 / 120.0)
+		b.vel.x += kick
+		var from := b.pos.x
+		for i in 120:
+			s._blob(b, idle, 1 / 120.0)
+		return b.pos.x - from
+	var stop: float = slide.call(0.0)
+	ok.append(["松手滑不到半个身子（%d）" % stop, stop > 5 and stop < b.r() * 0.6])
+	var fly: float = slide.call(900.0)
+	ok.append(["被打飞照样飞得远（%d）" % fly, fly > stop * 4])
+	c.queue_free()
+	return ok
 
 
 func show(ok: Array) -> void:
@@ -218,6 +363,12 @@ func go() -> void:
 			m.ctl.by_hand = true
 			var calm := [0]
 			var burst := [false]
+			var bite := [0]  # 上一回挨打、接炮、吃东西是第几帧，那时胖一截是应该的
+			m.stage.event.connect(
+				func(e: Dictionary):
+					if e.k in ["hit", "catch", "eat"]:
+						bite[0] = Engine.get_process_frames()
+			)
 			var coach := func():
 				if m.study == null:
 					return true
@@ -229,7 +380,8 @@ func go() -> void:
 				if not study.step in seen:
 					seen.append(study.step)
 					for i in 2:
-						if fat[i] > 0 and absf(s.blobs[i].m - fat[i]) > 12:
+						var jump: bool = fat[i] > 0 and absf(s.blobs[i].m - fat[i]) > 12
+						if jump and Engine.get_process_frames() - bite[0] > 2:
 							hop.append("换到第 %d 步体重跳了" % study.step)
 				fat[0] = b.m
 				fat[1] = f.m
@@ -926,6 +1078,9 @@ func go() -> void:
 			save.mend()
 			ok.append(["好的席面原样留着", save.d.run == good])
 			show(ok)
+		"hands":  # 手指怎么翻译成走和打：不抖、不抢、不误开炮，松手停得住
+			show(hands(false))
+			show(hands(true))
 		"versus":  # 切磋页：点什么人都不抖；六种玩法都打得完，流水席花样够多，全屏键到处都有
 			var ok := []
 			save.d.versus = 2
@@ -1147,6 +1302,7 @@ func go() -> void:
 				)
 				ok.append(["%s 发飙了两回，人都还在桌上" % s.fury, cast and inside])
 				s.blobs[0].m = 60.0
+				s.blobs[0].limit = INF  # 他胖成那样，打来的一炮也大得离谱
 				s.blobs[1].air = 0.0
 				s.blobs[1].lives = 2  # 让他接着打，好看看收拾干净没有
 				s.blobs[1].m = 99999.0

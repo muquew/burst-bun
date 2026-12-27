@@ -17,7 +17,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - A new group of eight feats, Games, for seventy-two in all.
 - Full screen from the pause page and every menu. Before, only the title screen had it.
 - Each of the eight bosses has its own rage move: tangyuan guards, a tipping table, tentacles from below, sticky rice, a bull rush, durian spikes, three shadows, and longevity noodles sweeping the table. The first time you meet one, a hint tells you how to beat it.
-- Quality: low, mid or high. Smooth Mode is now part of low.
+- A rotate key on the title, the pause page and most menus turns the picture sideways or upright, even when the phone's own rotation is locked.
+- Quality: low, auto or high. Auto draws as sharp as the screen allows and only eases off when the graphics chip can't keep up. Smooth Mode is now part of low.
 - Three joystick styles on phones: fixed (you choose the spot, separately for portrait and landscape), free, and follow.
 - Two players on one screen can use two fingers each: left hand moves, right hand fires, so walking no longer fires by itself.
 - Back Up Save: besides copying a code, you can save to a file. The game reminds you once in a while when a lot of new stars have no backup.
@@ -26,21 +27,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- Touch controls are rebuilt. Distances now follow the real size of a thumb, the same on every screen. A resting thumb no longer nudges the bun, and pushing further walks faster. Letting go or turning around stops you quickly instead of sliding on, while getting knocked away works as before.
+- The firing thumb has to drag a little before you aim by hand, so a rolling thumb keeps the automatic aim. Near misses snap onto the target, and the wobble of lifting your thumb no longer spoils the shot.
 - The Versus page is split into four tabs, Mode, Rival, Buns and Table, and every table has a picture.
 - The street is reshuffled: Meatball drops from four stages to two, and each new mode takes two.
 - The Endless Feast runs in rounds of five tables: a duel, a game, a swarm or a serving, another game, then a boss.
 - Serving is tighter: some guests are in a hurry, some only take charged shots, a cat steals dough off the plates, and serving in a row pays extra.
 - The computer plays better: it leads its shots, steers around danger and uses the table. In Meatball it gets behind the ball and knocks it toward your bowl.
-- On computers without a graphics chip, menus run more than twice as fast and fights about 40% faster. Only on such computers, Low and Mid quality draw a little coarser; High is unchanged.
+- On computers without a graphics chip, menus run more than twice as fast and fights about 40% faster. Only on such computers, Low and Auto quality draw a little coarser; High is unchanged.
 - Bosses get furious earlier and repeat their move every few seconds. Before, all eight shared one ring of dough at half full. After a few losses in a row they do it less often.
 - All the art is redrawn as hand-made doodles: the eight stalls and tables, the street, the snacks, mobs, hats, ingredients, buttons, title and icons. Dishes and small onlookers now sit around the table, and hits and bursts flash a comic-book star.
 - A ready special is easier to see: an orange ring spins under the bun, the flames are bigger, and on touch screens the circle under your firing thumb turns orange.
 - The tutorial is easier to follow: a hand shows how to move and fire, your sparring partner walks back after being pushed, and you swell up gradually before "about to burst" instead of all at once.
-- FPS and sharpness are separate: the picture is equally sharp at every FPS choice. If a fight drops below 45 FPS, the game suggests a lower quality once instead of lowering the sharpness by itself.
+- FPS and sharpness are separate: the picture is equally sharp at every FPS choice. Only Auto quality draws a little less, when the graphics chip can't reach the FPS you asked for. If a fight drops below 45 FPS, the game suggests a lower quality once.
 - Fights take less work: at high frame rates small motions are redrawn every other frame, things that stand still are drawn once, scripts reach their variables faster, and the web version sends the graphics chip about three quarters fewer commands and skips one full-screen copy.
 
 ### Fixed
 
+- The picture looked soft on phones: the default quality drew only about two thirds of the screen's pixels.
+- A thin dark line showed along the right and bottom edges on phones. On phones with a notch the picture now reaches the edges in landscape too, and buttons keep clear of the notch.
+- The edge of a palm, or a right thumb past the middle of the screen, took over from the thumb already in use.
+- After a system gesture or a call took a finger away, the bun kept walking by itself.
+- When the system took the graphics chip away, the page showed a raw error in English. It now explains and reloads with one tap.
+- On phones saving power at 30 FPS, the street behind the menus stood still.
 - The lower half of the picture sometimes flashed red.
 - On pages with two buns, both of them jumped at every tap.
 - On phones set to 120 FPS, fights dropped to about 60. Each frame simply had too much to do; that work has been cut.

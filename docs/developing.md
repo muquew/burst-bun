@@ -51,8 +51,9 @@ Comments in the code are in Chinese.
 | The frames of buttons and panels | `scripts/base/doodle.gd` |
 | Screenshots in the README | `tools/docs_images.sh`, which retakes them in both languages |
 | FPS choices | `CAPS`, `cap_to()` and `pace_to()` in `scripts/main.gd`. The web limiter is `burstRaf` in `tools/shell.html` |
-| Quality choices | `apply_pic()` and `_sharp()` in `scripts/main.gd`. How many pixels the web version draws is `burstPic` in `tools/shell.html` |
-| The three joystick styles | `FIXED`, `HERE` and `FOLLOW` in `scripts/base/controls.gd`; the page for placing the stick is `place()` in `scripts/pages/pages.gd` |
+| Quality choices | `apply_pic()` and `_sharp()` in `scripts/main.gd`. How many pixels the web version draws is `burstPic` in `tools/shell.html`; when Auto eases off is `gauge` in the same file |
+| The three joystick styles | `FIXED`, `HERE` and `FOLLOW` in `scripts/base/controls.gd`; the page for placing the stick is `place()` in `scripts/pages/pages.gd`. The dead zone and the push for full speed are the numbers at the top of `controls.gd` |
+| Rotating the picture | `_turn()` and `apply_turn()` in `scripts/main.gd`; on the web, `burstTurn` in `tools/shell.html` |
 
 ## House rules
 
@@ -61,8 +62,10 @@ Comments in the code are in Chinese.
 - **Shapes that change every frame go through `scripts/stage/ink.gd`.** It draws hundreds of small shapes in one batch. Using `draw_circle`, `draw_arc` or `StyleBoxFlat` in something redrawn every frame makes the web and phones stutter.
 - **Things that keep their look are pictures.** Place them with `Bits.put(node, name, position, scale)` from `scripts/base/bits.gd`; several in a row from the same sheet cost one draw. Pictures carry no words, since words change with the language. The two big words of the title are the only exception and exist in both languages.
 - **At high frame rates small motions are drawn every other frame.** Above 80 FPS, faces, weight bars and the crowd take turns being redrawn; see `_split` in `stage.gd`. Keep anything that must follow the hand, such as movement and shots, out of it.
-- **FPS and quality are separate.** The FPS choice only limits how often a frame is drawn and must never touch sharpness; sharpness follows the Quality setting alone. If a fight drops below 45 FPS the game suggests a lower quality once (`_watch` in `main.gd`) and leaves the setting alone. The one thing it does by itself: when menus stay slow, the street behind them is redrawn less often.
-- **It must run without a graphics chip.** On such computers the processor works out every pixel, so don't stack layers for nothing: even a full-screen rectangle at zero opacity costs time. The street behind the menus is first drawn into a half-size picture that changes a few times a second, see `_shoot` in `street.gd`; the web page notices a missing graphics chip and draws fewer pixels on Low and Mid, see `burstSoft` in `tools/shell.html`.
+- **FPS and quality are separate.** The FPS choice only limits how often a frame is drawn and must never touch sharpness; sharpness follows the Quality setting alone. Low and High are fixed. Auto draws fewer pixels when the graphics chip can't reach the FPS asked for, and goes back if that doesn't help; see `gauge` in `tools/shell.html`. If a fight drops below 45 FPS the game suggests a lower quality once (`_watch` in `main.gd`) and leaves the setting alone. The one thing it does by itself: when menus stay slow, the street behind them is redrawn less often.
+- **It must run without a graphics chip.** On such computers the processor works out every pixel, so don't stack layers for nothing: even a full-screen rectangle at zero opacity costs time. The street behind the menus is first drawn into a half-size picture that changes a few times a second, see `_shoot` in `street.gd`; the web page notices a missing graphics chip and draws fewer pixels on Low and Auto, see `burstSoft` in `tools/shell.html`.
+- **Touch distances are in real finger size.** The numbers in `scripts/base/controls.gd` are finger units of about a sixth of a millimetre; multiplied by `unit` they become lengths in the picture. Write picture lengths directly and the feel changes with every screen.
+- **The picture may be drawn sideways.** Safari on iPhone doesn't let a page lock the orientation, so rotating turns the canvas by 90 degrees and maps the fingers back. When web code needs the screen size, ask `burstBox()` instead of `innerWidth`.
 - **Don't redraw what stands still.** Dough at rest, the plates behind the weight bars and the names are drawn once, when they change; see `_settle` in `stage.gd` and `_redo` in `hud.gd`.
 - **Call `stage._back()` before moving things from outside the stage.** On fast screens the picture is placed in between two rule steps.
 - **Don't use classes the slim engine lacks.** `engine/profile.json` lists what is switched off. Such a class works in the editor but not in the web version.

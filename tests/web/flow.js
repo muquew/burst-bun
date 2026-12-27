@@ -63,7 +63,7 @@ const check = (ok, name, more = '') => {
   const cx = await browser.newContext({
     viewport: { width: W, height: H },
     hasTouch: !pc,
-    ...(flow === 'pic' ? { deviceScaleFactor: 3 } : {}),
+    ...(['pic', 'auto'].includes(flow) ? { deviceScaleFactor: 3 } : {}),
     isMobile: !pc,
     locale: { zh: 'zh-CN', en: 'en-US' }[lang] || lang,
     permissions: ['clipboard-read', 'clipboard-write'],
@@ -79,6 +79,21 @@ const check = (ok, name, more = '') => {
     await p.addInitScript(() => {
       const P = WebGL2RenderingContext.prototype;
       P.drawElementsInstanced = P.drawArraysInstanced = P.drawElements = P.drawArrays = () => {};
+    });
+  // 装成一块真显卡：画布的点数超过 __cut，每帧就要多等一次屏幕刷新
+  if (flow === 'auto')
+    await p.addInitScript(() => {
+      const P = WebGL2RenderingContext.prototype,
+        get = P.getParameter,
+        raf = window.requestAnimationFrame.bind(window);
+      P.getParameter = function (k) {
+        return k === 37446 || k === 7937 ? 'Adreno (TM) 730' : get.call(this, k);
+      };
+      window.__cut = +(localStorage.__cut || 1.9e6);
+      window.requestAnimationFrame = (cb) => {
+        const c = document.getElementById('canvas');
+        return raf(c && c.width * c.height > __cut ? () => raf(cb) : cb);
+      };
     });
   // 加载时页面说过的话都记下来
   await p.addInitScript(() => {
@@ -116,6 +131,9 @@ const check = (ok, name, more = '') => {
       },
       [type, id, x, y],
     );
+  // 按了“转屏”以后画面是斜着画的，按钮实际在哪得跟着换算
+  let spun = false;
+  const spot = (x, y) => (spun ? [(1 - y) * W, x * H] : [x * W, y * H]);
   const tap = (x, y) => (pc ? p.mouse.click(x, y) : p.touchscreen.tap(x, y));
   const has = async (t) => (await st()).buttons.some((b) => same(b[0], t));
   const press = async (t) => {
@@ -126,7 +144,7 @@ const check = (ok, name, more = '') => {
       throw new Error(
         `找不到按钮“${t}”，${s.screen} 页上有 ${s.buttons.map((b) => b[0]).join(' / ')}`,
       );
-    await tap(b[1] * W, b[2] * H);
+    await tap(...spot(b[1], b[2]));
     await wait(450);
   };
   const until = async (f, name, ms = 15000) => {
@@ -261,6 +279,7 @@ const check = (ok, name, more = '') => {
         const A = port ? [W / 2, H * 0.82] : [W * 0.25, H * 0.7],
           B = port ? [W / 2, H * 0.18] : [W * 0.75, H * 0.7];
         await drag(k + ' 一号', 0, A, port ? [0, -1] : [1, 0]);
+        await wait(900); // 一号松手那一炮会顶二号一下，等它过去
         await drag(k + ' 二号', 1, B, port ? [0, 1] : [-1, 0]);
         if (k === 'duel') {
           // 我正按着，对方的手指按过界，不能抢走我的摇杆，也不能替我开炮
@@ -411,12 +430,16 @@ const check = (ok, name, more = '') => {
       await drag('往右', 0, L, [1, 0]);
       await shoot('开炮', 0, R, [0, -1]);
       const a = await st();
-      await wait(1500);
-      const b = await st();
-      check(
-        Math.hypot(a.blobs[1][0] - b.blobs[1][0], a.blobs[1][1] - b.blobs[1][1]) > 20,
-        '电脑自己会动',
-      );
+      let far = 0; // 他也许绕一圈又回来，所以看最远走到哪
+      for (let i = 0; i < 8; i++) {
+        await wait(250);
+        const b = await st();
+        far = Math.max(
+          far,
+          Math.hypot(a.blobs[1][0] - b.blobs[1][0], a.blobs[1][1] - b.blobs[1][1]),
+        );
+      }
+      check(far > 20, '电脑自己会动');
       await leave();
       await on('versus', '回切磋');
     },
@@ -515,9 +538,7 @@ const check = (ok, name, more = '') => {
       await press('full');
       await wait(700);
       check(
-        await p.evaluate(
-          () => document.fullscreenElement && document.fullscreenElement.id === 'canvas',
-        ),
+        await p.evaluate(() => document.fullscreenElement === document.documentElement),
         '进全屏',
       );
       await press(T('set.move'));
@@ -550,6 +571,156 @@ const check = (ok, name, more = '') => {
         }),
         '复制不上就把码亮出来',
       );
+    },
+    async auto() {
+      // 画质选“自动”：显卡画不完就少画些点；少画也不管用，就换回最清楚的
+      const size = () =>
+        p.evaluate(() => {
+          const c = document.getElementById('canvas');
+          return +((c.width * c.height) / 1e6).toFixed(2);
+        });
+      const full = +((W * H * 9) / 1e6).toFixed(2);
+      check((await size()) === full, '一上来就照屏幕最清楚的画', `${await size()} / ${full}`);
+      await wait(11000);
+      const less = await size();
+      check(less > 1.2 && less < 1.9, '显卡跟不上，少画一些', less + ' 百万个点');
+      await wait(5000);
+      check((await size()) === less, '跟得上了就不再降', (await size()) + '');
+      await open(true);
+      check((await size()) === less, '刷新后不用重新试', (await size()) + '');
+      await p.evaluate(() => {
+        localStorage.__cut = 1;
+        localStorage.removeItem('burstFine');
+      });
+      await open(true);
+      let low = 99;
+      for (let i = 0; i < 36; i++) {
+        low = Math.min(low, await size());
+        await wait(500);
+      }
+      check(low < full, '省电时只有 30 帧，先少画些试试', low + '');
+      check((await size()) === full, '不管用，换回最清楚的', (await size()) + '');
+    },
+    async turn() {
+      // 手机锁着方向，也能在游戏里把画面转过来；转过去以后，手指按哪还是哪
+      const other = port ? 'land' : 'port';
+      const whole = async (name) => {
+        const r = await p.evaluate(() => {
+          const c = document.getElementById('canvas'),
+            r = c.getBoundingClientRect();
+          return [r.x, r.y, r.width, r.height, c.width, c.height].map(Math.round);
+        });
+        const s = await st();
+        check(
+          r[0] === 0 && r[1] === 0 && r[2] === W && r[3] === H && r[4] > r[5] === !s.port,
+          name + '，铺满整块屏',
+          r + '',
+        );
+        return s;
+      };
+      // 画面里的横竖换成屏幕上的横竖
+      const d = ([x, y]) => (spun ? [-y, x] : [x, y]);
+      const walk = async (name) => {
+        const now = await st(),
+          l = now.port ? [0.25, 0.75] : [0.2, 0.7];
+        for (const [n, v] of [
+          ['右', [1, 0]],
+          ['上', [0, -1]],
+          ['左', [-1, 0]],
+        ]) {
+          const a = await st();
+          const q = spot(...l),
+            w = d(v);
+          await touch('touchStart', [[...q, 1]]);
+          for (let k = 1; k < 6; k++)
+            await touch('touchMove', [[q[0] + w[0] * k * 9, q[1] + w[1] * k * 9, 1]]);
+          await wait(420);
+          const b = await st();
+          await touch('touchEnd', []);
+          await wait(250);
+          went(a, b, 0, v, name + '往' + n);
+        }
+      };
+      await whole('一开始');
+      await press('turn');
+      await wait(500);
+      spun = true;
+      let s = await whole('转过来');
+      check(s.port !== port, '画面换了方向');
+      await press(T('title.market'));
+      await on('market', '转过来以后按钮点得中');
+      await go();
+      await fighting();
+      await walk('转着打，');
+      await press('pause');
+      await until((s) => s.paused, '暂停');
+      await press('turn');
+      await wait(500);
+      spun = false;
+      s = await whole('暂停时转回去');
+      check(s.port === port && s.paused, '还停着', s.port + '');
+      await press(T('word.go_on'));
+      await until((s) => !s.paused && s.on, '接着打');
+      await walk('转回来，');
+      await press('pause');
+      await until((s) => s.paused, '暂停');
+      await press('turn');
+      await wait(300);
+      spun = true;
+      await press(T('pause.quit'));
+      await wait(500);
+      await open(true);
+      s = await whole('刷新后还是转着的');
+      check(s.port !== port, '记得转过');
+      // 真把手机转过去了，画面跟着手机，不会再歪着
+      await p.setViewportSize({ width: H, height: W });
+      await wait(900);
+      const r = await p.evaluate(() => {
+        const r = document.getElementById('canvas').getBoundingClientRect();
+        return [r.x, r.y, r.width, r.height].map(Math.round) + ' ' + burstSpun();
+      });
+      check(r === `0,0,${H},${W} false`, '手机真转过来，画面就是正的', r + ' ' + other);
+    },
+    async thumb() {
+      // 真手指的毛病：拇指滚动、系统吞掉抬手
+      await press(T('title.market'));
+      await go();
+      await fighting();
+      const off = async () => {
+        const s = await st(),
+          f = [s.blobs[1][0] - s.blobs[0][0], s.blobs[1][1] - s.blobs[0][1]],
+          n = Math.hypot(...f);
+        return { cos: (f[0] * s.aim[0] + f[1] * s.aim[1]) / n, f: f.map((x) => x / n), s };
+      };
+      await touch('touchStart', [[...R, 1]]);
+      await wait(250);
+      let q = await off();
+      check(q.cos > 0.75, '按住就自动瞄', q.cos.toFixed(2));
+      const back = (k) => [[R[0] - q.f[0] * k, R[1] - q.f[1] * k, 1]];
+      await touch('touchMove', back(8));
+      await touch('touchMove', back(16));
+      await wait(250);
+      q = await off();
+      check(q.cos > 0.75, '拇指滚了一点，还是自动瞄', q.cos.toFixed(2));
+      await touch('touchMove', back(30));
+      await touch('touchMove', back(48));
+      await wait(200);
+      q = await off();
+      check(q.cos < -0.5, '拖出去才是自己瞄', q.cos.toFixed(2));
+      await touch('touchEnd', []);
+      await wait(400);
+      // 手指被系统手势拿走，页面收不到抬手。再碰一下屏幕，就不该接着走
+      await finger('touchstart', 1, ...L);
+      await finger('touchmove', 1, L[0] + 40, L[1]);
+      await wait(200);
+      check((await st()).base.length, '正走着');
+      await p.evaluate(() => (window.__f = []));
+      await finger('touchstart', 2, ...R);
+      await wait(200);
+      check(!(await st()).base.length, '抬手没收到，再碰屏幕就不走了');
+      await finger('touchend', 2, ...R);
+      await wait(200);
+      await leave();
     },
     async pcpause() {
       // 没在标题页点全屏，打到一半暂停也能点
@@ -800,7 +971,7 @@ const check = (ok, name, more = '') => {
       check((await size()) === pics[2], '换帧率不动清晰度', (await size()) + '');
       await cell(T('set.cap'), 0, 6, 146);
       await cell(T('set.pic'), 1, 3, 158);
-      check((await size()) === pics[1], '调回标准', (await size()) + '');
+      check((await size()) === pics[1], '调回自动', (await size()) + '');
       await open(true);
       check((await size()) === pics[1], '刷新后还是这一档', (await size()) + '');
     },
@@ -880,7 +1051,7 @@ const check = (ok, name, more = '') => {
       await press('back');
       await play();
       const A = [C[0] - 20, C[1] - 30],
-        B = [A[0] + 70, A[1]],
+        B = [A[0] + 100, A[1]],
         at = [A[0] / W, A[1] / H];
       r = await rest(A, B);
       check(near(r.first, at) && near(r.last, at), '随手：按哪在哪，不跟着走', r.last + '');
@@ -891,7 +1062,7 @@ const check = (ok, name, more = '') => {
       await press('back');
       await play();
       r = await rest(A, B);
-      check(near(r.first, at) && r.last[0] > at[0] + 0.02, '跟随：拖远了底座跟上', r.last + '');
+      check(near(r.first, at) && r.last[0] > at[0] + 0.03, '跟随：拖远了底座跟上', r.last + '');
       went(r.a, r.b, 0, [1, 0], '跟随：往右');
       await home();
 
@@ -968,7 +1139,7 @@ const check = (ok, name, more = '') => {
     if (!b) throw new Error('找不到选项“' + name + '”');
     const [, x, y, w, all] = b,
       g = (w - x0 - 16) / n;
-    await tap((x + (x0 + (i + 0.5) * g - w / 2) / all) * W, y * H);
+    await tap(...spot(x + (x0 + (i + 0.5) * g - w / 2) / all, y));
     await wait(450);
   };
   const tapLang = (l) => cell('语言 Language', table[0].indexOf(l) - 1, table[0].length - 1, 330);

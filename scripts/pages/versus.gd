@@ -25,15 +25,14 @@ func show() -> void:
 	var view: Vector2 = m.view
 	var p: bool = m.port()
 	m.put(UI.icon("back", 92, func(): m.title(true)), Vector2(80, 80))
-	m.full_key(Vector2(view.x - 80, 80))
+	var right: float = m.corner()
 	if p:
 		m.put(UI.label(Lang.t("title.versus"), 76, UI.YOLK), Vector2(view.x / 2, 86))
-	var w := 206.0 if p else 290.0
+	var w := 206.0 if p else minf(290, (right - 176) / 4)
+	var mid := view.x / 2 if p else minf(view.x / 2, right - w * 2 - 18)
 	for i in 4:
 		_tab(
-			i,
-			Vector2(view.x / 2 + (i - 1.5) * (w + (8 if p else 12)), 216 if p else 80),
-			Vector2(w, 116)
+			i, Vector2(mid + (i - 1.5) * (w + (8 if p else 12)), 216 if p else 80), Vector2(w, 116)
 		)
 	var at := Vector2(40, 298) if p else Vector2(60, 166)
 	var room := Rect2(at, Vector2(view.x - at.x * 2, view.y - at.y - (340 if p else 186)))
@@ -156,6 +155,10 @@ func _line(b: Button, sz: Vector2, art: String, name: String, note: String) -> v
 	Bits.put(b, "things_node_" + art, Vector2(r + 34, sz.y / 2 - 4), r / 62)
 	var x := r * 2 + 62
 	var room := sz.x - x - 24
+	if sz.y < 150:  # 矮的一行，名字在左、玩法在右
+		UI.text(b, Vector2(x, sz.y * 0.5 + 14), name, 50, UI.INK, -1, 0, 236)
+		UI.para(b, Vector2(x + 254, sz.y * 0.5 + 7), note, 30, SOFT, -1, 0, room - 254)
+		return
 	UI.text(b, Vector2(x, sz.y * 0.5 - 22), name, 50, UI.INK, -1, 0, room)
 	UI.para(b, Vector2(x, sz.y * 0.5 + 32), note, 30, SOFT, -1, 0, room)
 
