@@ -29,6 +29,22 @@ static func wide(s: String, sz: int) -> float:
 	return font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
 
 
+# 一行要缩太小才放得下，就在中间的空格处折成两行
+static func lines(s: String, sz: int, most: float) -> PackedStringArray:
+	var best := PackedStringArray([s])
+	if wide(s, sz) <= most * 1.15:
+		return best
+	var low := INF
+	var at := s.find(" ")
+	while at > 0:
+		var w := maxf(wide(s.left(at), sz), wide(s.substr(at + 1), sz))
+		if w < low:
+			low = w
+			best = [s.left(at), s.substr(at + 1)]
+		at = s.find(" ", at + 1)
+	return best
+
+
 # 太长就缩到刚好放下
 static func fit(s: String, sz: int, most: float) -> int:
 	var w := wide(s, sz)
@@ -143,8 +159,16 @@ static func label(text: String, sz: int, c := PAPER, outline := true) -> Label:
 	return l
 
 
+# 图标按钮。看着多大不变，小屏上周围一圈也按得到
+class Tap:
+	extends Button
+
+	func _has_point(p: Vector2) -> bool:
+		return Rect2(Vector2.ZERO, size).grow(maxf(0, (124 - size.x) * 0.5)).has_point(p)
+
+
 static func icon(kind: String, d: float, f: Callable) -> Button:
-	var b := Button.new()
+	var b := Tap.new()
 	b.custom_minimum_size = Vector2(d, d)
 	b.size = Vector2(d, d)
 	for k in ["normal", "hover", "pressed"]:
@@ -248,6 +272,9 @@ static func pick(
 	b.set_meta("k", text)
 	b.custom_minimum_size = Vector2(w, 84)
 	var g := (w - x0 - 16) / names.size()
+	var q := sz - 6  # 几格一样大，按最长的那个来
+	for n in names:
+		q = mini(q, fit(n, sz - 6, g - 14))
 	for k in ["normal", "hover", "pressed"]:
 		b.add_theme_stylebox_override(k, box(PAPER, 26, 5, Vector2(20, 8)))
 	b.draw.connect(
@@ -256,7 +283,6 @@ static func pick(
 			UI.text(b, Vector2(30, y + sz * 0.36), text, sz, INK, -1, 0, x0 - 40)
 			for i in names.size():
 				var on: bool = i == b.get_meta("v")
-				var q := sz - 6
 				if on:
 					b.draw_style_box(_pill(YOLK), Rect2(x0 + i * g, y - 28, g - 4, 56))
 				UI.text(
@@ -478,6 +504,18 @@ static func star(n: CanvasItem, p: Vector2, r: float, on: bool) -> void:
 
 
 # align -1 左 0 中 1 右；most 是最多能占多宽
+# 一段说明，最多两行，上下居中在 p
+static func para(
+	n: CanvasItem, p: Vector2, s: String, sz: int, c: Color, align: int, ol: float, most: float
+) -> void:
+	var a := lines(s, sz, most)
+	var z := sz
+	for q in a:
+		z = mini(z, fit(q, sz, most))
+	for i in a.size():
+		text(n, p + Vector2(0, (i - (a.size() - 1) * 0.5) * z * 1.15), a[i], z, c, align, ol)
+
+
 static func text(
 	n: CanvasItem, p: Vector2, s: String, sz: int, c: Color, align := 0, ol := 0.28, most := 0.0
 ) -> void:

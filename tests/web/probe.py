@@ -54,6 +54,7 @@ func _physics_process(d: float) -> void:
 		base = [ctl.stick(0).start.x / k.x, ctl.stick(0).start.y / k.y] if ctl.stick(0) else [],
 		view = k.x,
 		coin = Save.d.coin,
+		loose = Save.loose,
 	}
 	JavaScriptBridge.eval("window.__st=%s" % JSON.stringify(now))
 	# window.__earn = 100 就是挣一百个铜板并存下，查存档用

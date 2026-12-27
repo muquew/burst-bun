@@ -106,7 +106,7 @@ tools/format.sh
 tests/run.sh
 ```
 
-在真浏览器里把手机、电脑、两种语言的流程走一遍，四核电脑大约两分钟，要先装好 [Playwright](https://playwright.dev)：
+在真浏览器里把手机、电脑、两种语言的流程走一遍，四核电脑大约四分钟，要先装好 [Playwright](https://playwright.dev)：
 
 ```bash
 tests/web/run.sh

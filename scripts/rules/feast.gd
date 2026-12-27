@@ -28,6 +28,7 @@ static func sound(r: Dictionary) -> bool:
 		and r.who >= 0
 		and r.who < 8
 		and r.n >= 0
+		and r.n < 1000
 		and r.adds.all(func(a): return a in ids)
 		and r.taken.keys().all(func(a): return a in ids and r.taken[a] is int)
 	)

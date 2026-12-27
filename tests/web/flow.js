@@ -32,14 +32,23 @@ const check = (ok, name, more = '') => {
 
 (async () => {
   const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
+  let cut = null; // 哪个文件下到三成就断线，试加载失败用
   const srv = http
     .createServer((q, r) => {
       const u = q.url === '/' ? '/index.html' : q.url.split('?')[0];
       fs.readFile(path.join(root, u), (e, d) => {
         r.writeHead(e ? 404 : 200, {
           'content-type': types[path.extname(u)] || 'application/octet-stream',
+          ...(cut && !e ? { 'content-length': d.length } : {}),
         });
-        r.end(d);
+        if (!cut || !/pack|wasm/.test(u)) return r.end(d);
+        let i = 0;
+        const n = (d.length / 15) | 0;
+        const t = setInterval(() => {
+          if (u.includes(cut) && i > d.length * 0.3) return (clearInterval(t), r.destroy());
+          r.write(d.subarray(i, (i += n)));
+          if (i >= d.length) (clearInterval(t), r.end());
+        }, 100);
       });
     })
     .listen(0);
@@ -94,6 +103,19 @@ const check = (ok, name, more = '') => {
       type,
       touchPoints: pts.map(([x, y, id]) => ({ x, y, id })),
     });
+  // 一根一根地按和抬。上面那个办法少报一根并不会抬起来，要到 touchEnd 才一起抬
+  const finger = (type, id, x, y) =>
+    p.evaluate(
+      ([type, id, x, y]) => {
+        const c = document.getElementById('canvas');
+        const t = new Touch({ identifier: id, target: c, clientX: x, clientY: y });
+        window.__f = (window.__f || []).filter((o) => o.identifier !== id);
+        if (type !== 'touchend') __f.push(t);
+        const touches = { touches: __f, targetTouches: __f, changedTouches: [t] };
+        c.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, ...touches }));
+      },
+      [type, id, x, y],
+    );
   const tap = (x, y) => (pc ? p.mouse.click(x, y) : p.touchscreen.tap(x, y));
   const has = async (t) => (await st()).buttons.some((b) => same(b[0], t));
   const press = async (t) => {
@@ -188,6 +210,24 @@ const check = (ok, name, more = '') => {
       check(true, '接着进教学');
       await drag('教学里往上走', 0, L, [0, -1]);
       await drag('教学里往右走', 0, L, [1, 0]);
+      // 拇指最顺手的那一片都是开炮的地方，不能按着按着就退出教学了
+      for (const at of [
+        [W - 30, H - 40],
+        [W - 60, H - 90],
+        [W * 0.8, H * 0.6],
+      ]) {
+        await touch('touchStart', [[...at, 1]]);
+        await wait(450);
+        const s = await st();
+        check(
+          s.screen === 'fight' && s.blobs[0][3] > 0,
+          '右下角按住是蓄力',
+          at.map(Math.round) + '',
+        );
+        await touch('touchEnd', []);
+        await wait(300);
+      }
+      check((await st()).mode === 'learn', '还在教学里');
       await press('skip');
       await on('market', '跳过后到夜市');
       await flows.solo();
@@ -220,19 +260,16 @@ const check = (ok, name, more = '') => {
         if (k === 'duel') {
           // 我正按着，对方的手指按过界，不能抢走我的摇杆，也不能替我开炮
           const over = port ? [W / 2 + 40, H * 0.56] : [W * 0.44, H * 0.6];
-          await touch('touchStart', [[...A, 1]]);
+          await finger('touchstart', 1, ...A);
           await wait(250);
           const mine = (await st()).base;
-          await touch('touchStart', [
-            [...A, 1],
-            [...over, 2],
-          ]);
+          await finger('touchstart', 2, ...over);
           await wait(200);
           const held = (await st()).base;
-          await touch('touchMove', [[...A, 1]]); // 少报一根，就是那根抬起来了
+          await finger('touchend', 2, ...over);
           await wait(200);
           const left = await st();
-          await touch('touchEnd', []);
+          await finger('touchend', 1, ...A);
           await wait(300);
           const same2 = (a, b) => a.length && b.length && a[0] === b[0] && a[1] === b[1];
           check(same2(mine, held), '过界的手指抢不走摇杆', held + '');
@@ -564,6 +601,102 @@ const check = (ok, name, more = '') => {
       await wait(700);
       await press(T('move.yes'));
       check((await coin(p)) === 170, '从文件读回来', await coin(p));
+    },
+    async rough() {
+      // 不顺的时候：断网、存不进去、切到别的应用、触屏外接键盘、两个页面一起开
+      const coin = () => p.evaluate(() => window.__st.coin);
+      const earn = async (n) => {
+        await p.evaluate((n) => (window.__earn = n), n);
+        await p.waitForFunction(() => window.__earn === 0, null, { timeout: 5000 });
+      };
+      const url = p.url();
+      // 切走：浏览器不再给画面，也不再走计时器，得当场就停
+      await press(T('title.market'));
+      await go();
+      await fighting();
+      await p.keyboard.down('KeyA');
+      await wait(300);
+      await p.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+        delete document.hidden;
+      });
+      await wait(200);
+      check((await st()).paused, '一切走就暂停');
+      await press(T('word.go_on'));
+      await wait(200);
+      const x = (await st()).blobs[0];
+      await wait(600);
+      const y = (await st()).blobs[0];
+      check(x[0] - y[0] < 30, '回来后没松开的键不算按着', x + ' → ' + y);
+      await p.keyboard.up('KeyA');
+      // 触屏上点过一下，外接键盘的空格还得能用
+      await tap(...R);
+      await wait(200);
+      await p.keyboard.down('Space');
+      await wait(400);
+      check((await st()).blobs[0][3] > 0, '点过屏幕，空格照样蓄力', (await st()).blobs[0][3]);
+      await p.keyboard.up('Space');
+      await leave();
+      await on('market', '回夜市');
+      // 同一个网址下别的东西把浏览器这一格占满了
+      await earn(100);
+      await p.evaluate(() => {
+        for (let s = 'x'.repeat(1 << 20), k = 0; s.length;)
+          try {
+            localStorage['fill' + k] = s;
+            k++;
+          } catch (e) {
+            s = s.slice(0, s.length >> 1);
+          }
+      });
+      for (const n of [100000, 1000000, 10000000]) await earn(n);
+      await wait(200);
+      check(!(await p.$('#ask')) && (await coin()) === 11100100, '占满了照样能存', await coin());
+      await wait(1500);
+      await open(true);
+      check((await coin()) === 11100100, '刷新后还在', await coin());
+      await p.evaluate(() => localStorage.clear());
+      // 断线要说一声，不能停在半路
+      for (const f of ['pack', 'wasm']) {
+        cut = f;
+        const q = await browser.newPage({ locale: lang === 'zh' ? 'zh-CN' : 'en-US' });
+        await q.goto(url);
+        await q.waitForTimeout(5000);
+        const s = await q.evaluate(() => document.getElementById('say')?.textContent);
+        check(/刷新|[Rr]efresh|[Rr]eload/.test(s), f + ' 下到一半断线', s);
+        await q.close();
+      }
+      cut = null;
+      // 两个页面一起开，只留一个
+      await p.goto('about:blank');
+      const two = await Promise.all([0, 1].map(() => cx.newPage()));
+      await Promise.all(two.map((q) => q.goto(url)));
+      await two[0].waitForTimeout(9000);
+      const on2 = await Promise.all(
+        two.map((q) => q.evaluate(() => !!window.__st && !document.querySelector('#ask'))),
+      );
+      check(on2.filter(Boolean).length === 1, '两个一起开，只停一个', on2 + '');
+      for (const q of two) await q.close();
+      // 哪儿都不让存：进来就说
+      const shut = await browser.newContext({ locale: lang === 'zh' ? 'zh-CN' : 'en-US' });
+      await shut.addInitScript(() => {
+        const no = {
+          get: () => {
+            throw new Error('不让用');
+          },
+        };
+        Object.defineProperty(window, 'localStorage', no);
+        Object.defineProperty(window, 'indexedDB', { get: () => undefined });
+      });
+      const q = await shut.newPage();
+      await q.goto(url);
+      await q.waitForSelector('#load', { state: 'detached', timeout: 60000 });
+      await q.waitForFunction(() => window.__st);
+      await q.waitForTimeout(500);
+      check(await q.evaluate(() => window.__st.loose), '不让存的浏览器认得出来');
+      await shut.close();
+      errors.length = 0; // 断线和不让存的报错是故意弄出来的
     },
     async pic() {
       // 画质三档；帧率怎么选都不动清晰度

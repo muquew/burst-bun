@@ -441,11 +441,8 @@ func _bars() -> void:
 				)
 			)
 	n.draw_set_transform(Vector2.ZERO)
-	if (
-		ctl.stick_mode == Controls.FIXED
-		and stage.state in ["intro", "fight"]
-		and DisplayServer.is_touchscreen_available()
-	):  # 钉住的摇杆一直在那，手指按上去才变亮
+	# 钉住的摇杆一直在那，手指按上去才变亮
+	if ctl.stick_mode == Controls.FIXED and stage.state in ["intro", "fight"] and ctl.by_hand:
 		for i in 2:
 			if ctl.pinned(i) and ctl.stick(i) == null:
 				var at := ctl.home(i) - position
@@ -530,7 +527,11 @@ func _tip() -> void:
 		v.y - 190.0
 		if both
 		else (
-			(226.0 if (adds[0].size() + adds[1].size() == 0) else 330.0)
+			(
+				v.y * 0.43  # 别挡着碗
+				if stage.mode == "ball"
+				else 226.0 if adds[0].size() + adds[1].size() == 0 else 330.0
+			)
 			if v.y > v.x
 			else (v.y - 60 if not up else 226.0) if stage.mode != "serve" else v.y * 0.56
 		)

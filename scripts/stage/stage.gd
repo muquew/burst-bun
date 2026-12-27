@@ -286,7 +286,11 @@ func fit(vp: Vector2) -> Transform2D:
 	if sim == null:
 		return Transform2D()
 	var a := Vector2(vp.x - margins.x - margins.z, vp.y - margins.y - margins.w)
-	var s := minf(a.x / (sim.size.x + 84), a.y / (sim.size.y + 84))
+	# 抢丸子时两头多留一截，碗不能被体重条和屏幕边切掉
+	var rim := Vector2(84, 84)
+	if sim.ball:
+		rim[1 if sim.portrait else 0] = 264
+	var s := minf(a.x / (sim.size.x + rim.x), a.y / (sim.size.y + rim.y))
 	var c := Vector2(margins.x, margins.y) + a * 0.5
 	return Transform2D(0, Vector2(s, s), 0, c - sim.size * 0.5 * s)
 

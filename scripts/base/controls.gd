@@ -24,11 +24,20 @@ var mouse_down := false
 var enabled := false
 var down := {}  # 正按着的键 -> 第几个按下的
 var pad_used := false  # 最近在用手柄，教学里说手柄的话
+var by_hand := false  # 说“用手指按”还是“按哪个键”。带触屏的笔记本两样都行，看最近用的是哪样
 var auto_aim := false  # 只用键盘或手柄时自动瞄准
 
 var _nth := 0
 var _touch_ms := -9999  # 上一次碰屏幕的时间
 var _last_aim := [Vector2.ZERO, Vector2.ZERO]
+
+
+func _ready() -> void:
+	by_hand = (
+		bool(JavaScriptBridge.eval("matchMedia('(pointer: coarse)').matches"))
+		if OS.has_feature("web")
+		else DisplayServer.is_touchscreen_available()
+	)
 
 
 # 键盘不清：换局、转屏时手还按着，接着走
@@ -59,6 +68,10 @@ func side_of(p: Vector2) -> int:
 func _input(e: InputEvent) -> void:
 	if e is InputEventKey or e is InputEventMouseButton or e is InputEventScreenTouch:
 		pad_used = false
+	if e is InputEventScreenTouch:
+		by_hand = true
+	elif e is InputEventKey or e is InputEventMouseButton and not _echo(e):
+		by_hand = false
 	if e is InputEventKey:  # 自己记，不问引擎：焦点闪一下引擎就全忘了；按住时的连发也算按着，丢了能自己接回来
 		var k: int = e.physical_keycode if e.physical_keycode else e.keycode
 		if not e.pressed:
@@ -69,6 +82,15 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch and not e.pressed:
 		touches.erase(e.index)
 		_touch_ms = Time.get_ticks_msec()
+
+
+# 浏览器会给手指的每一次点按、拖动再补发一份鼠标的，不能因此当成换了鼠标
+func _echo(e: InputEvent) -> bool:
+	return (
+		e.device == InputEvent.DEVICE_ID_EMULATION
+		or not touches.is_empty()
+		or Time.get_ticks_msec() - _touch_ms < 800
+	)
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -90,10 +112,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		# 瞄准那只手的底座一直跟着，免得拖出界
 		if (stick_mode == FOLLOW or not _walks(t.side)) and v.length() > STICK * 1.35:
 			t.start = t.pos - v.normalized() * STICK * 1.35
-	elif e is InputEventMouse and e.device != InputEvent.DEVICE_ID_EMULATION:
-		# 浏览器会给手指的每一次拖动再补发一份鼠标移动，不能因此切回键鼠
-		if not touches.is_empty() or Time.get_ticks_msec() - _touch_ms < 800:
-			return
+	elif e is InputEventMouse and not _echo(e):
 		mouse = e.position
 		auto_aim = false
 		touch_used = false
@@ -225,6 +244,7 @@ func read(i: int, s: Sim, world: Transform2D) -> Dictionary:
 				out.move = (v / STICK).limit_length(1)
 		out.aim = auto(s, i)
 		_shot(out, i, r, b)
+		out.hold = out.hold or down.has(KEY_SPACE)  # 触屏外接键盘的，点过屏幕以后空格照样能用
 	else:
 		var space := down.has(KEY_SPACE)
 		if space:

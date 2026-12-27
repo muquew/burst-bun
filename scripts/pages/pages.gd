@@ -273,11 +273,11 @@ func pick() -> void:
 				if p:
 					Art.add(b, a.id, Vector2(124, 112), 78)
 					UI.text(b, Vector2(236, 106), a.name, 58, UI.INK, -1, 0, 430)
-					UI.text(b, Vector2(236, 166), a.tip, 38, Color("7a4a38"), -1, 0, 500)
+					UI.para(b, Vector2(236, 166), a.tip, 38, Color("7a4a38"), -1, 0, 500)
 				else:
 					Art.add(b, a.id, Vector2(200, 142), 96)
 					UI.text(b, Vector2(200, 308), a.name, 58, UI.INK, 0, 0, 350)
-					UI.text(b, Vector2(200, 362), a.tip, 34, Color("7a4a38"), 0, 0, 364)
+					UI.para(b, Vector2(200, 362), a.tip, 34, Color("7a4a38"), 0, 0, 364)
 				if a.max > 1:
 					for k in a.max:
 						var q := Vector2(sz.x - 42 - k * 34, 40)
@@ -310,7 +310,10 @@ func pick() -> void:
 	if table.mode == "wave":
 		m.art_icon(m.root, "wave", Vector2(x - 250, y), 74)
 	else:
-		_face(table.who, Vector2(x - 250, y), 74, table.hat, 0.0, Data.chars[table.who])
+		var foe: Dictionary = Data.chars[table.who]
+		if table.who == r.who:
+			foe = Data.twin(foe)
+		_face(table.who, Vector2(x - 250, y), 74, table.hat, 0.0, foe)
 	m.put(
 		UI.label(
 			Lang.t(
@@ -319,9 +322,9 @@ func pick() -> void:
 					Lang.t("pick.wave")
 					if table.mode == "wave"
 					else (
-						Lang.t("pick.boss", Data.chars[table.who].name)
+						Lang.t("pick.boss", Data.rival(table.who, r.who))
 						if table.boss
-						else Data.chars[table.who].name
+						else Data.rival(table.who, r.who)
 					)
 				)
 			),
@@ -762,11 +765,12 @@ func book() -> void:
 				0.28,
 				view.x - x - nw - 60 if beside else view.x - x - 40
 			)
-			UI.text(
+			var tz := 36 if not p else 32
+			UI.para(
 				n,
-				Vector2(x, y + 116),
+				Vector2(x, y + (116 if UI.lines(ch.tip, tz, view.x - x - 30).size() == 1 else 123)),
 				ch.tip,
-				36 if not p else 32,
+				tz,
 				UI.PAPER,
 				-1,
 				0.28,
@@ -1178,10 +1182,12 @@ func place() -> void:
 			pad.queue_redraw()
 	)
 	var done := UI.btn(Lang.t("place.done"), 46, UI.YOLK, options)
-	var y := view.y * (0.34 if p else 0.36)
+	# 两个键躲开能摆的那半边，免得盖住摇杆
+	var y := view.y * (0.29 if p else 0.36)
+	var x := view.x * (0.5 if p else 0.25 if m.ctl.swap else 0.75)
 	for a in [[again, -150], [done, 150]]:
 		a[0].custom_minimum_size = Vector2(270, 104)
-		m.put(a[0], Vector2(view.x / 2 + a[1], y))
+		m.put(a[0], Vector2(x + a[1], y))
 
 
 func options() -> void:
@@ -1329,7 +1335,13 @@ func move() -> void:
 	if web:
 		var firm := int(JavaScriptBridge.eval("window.burstFirm||0"))
 		m.put(
-			UI.label(Lang.t(["move.loose", "move.firm", "move.ios"][firm]), 34, Color("c49a80")),
+			UI.label(
+				Lang.t(
+					["move.loose", "move.firm", "move.ios"][firm] if not Save.loose else "move.none"
+				),
+				34,
+				Color("c49a80") if not Save.loose else UI.YOLK
+			),
 			Vector2(view.x / 2, view.y - (70 if not p else 110))
 		)
 	a.pressed.connect(
@@ -1395,6 +1407,7 @@ func _paste() -> String:
 
 func _ask(s: String) -> String:
 	JavaScriptBridge.eval("burstAsk(%s)" % JSON.stringify(s))
+	m.ctl.let_go()  # 用键盘按开的话，松手那一下在弹框里，游戏听不见
 	while m.screen == "move" and int(JavaScriptBridge.eval("window.burstAsking?1:0")) == 1:
 		await m.get_tree().create_timer(0.15).timeout
 	if m.screen != "move":

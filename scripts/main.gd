@@ -47,6 +47,8 @@ var last_result := {}
 var mercy := 0  # 同一关连输几场，对手就悄悄放点水
 var mercy_at := Vector2i(-1, 0)
 var run := 0  # 每开一局或离开对局加一，作废还在等的倒计时
+var warned := false  # 这个浏览器存不住进度，说过一次了
+var hid: JavaScriptObject  # 网页切到后台时会喊的那一声，得留着，不然就没了
 var queue: Array = []  # 等着落下来的小条：[行头, 字, 图标]
 var slip: Control  # 正挂着的那条
 # 左下角的实时帧率，半秒换一次数
@@ -127,6 +129,9 @@ func _ready() -> void:
 				study.event(e)
 	)
 	get_window().size_changed.connect(_resize)
+	if OS.has_feature("web"):
+		hid = JavaScriptBridge.create_callback(func(_a): _away())
+		JavaScriptBridge.get_interface("window").burstLeft = hid
 	_measure()
 	at = Save.at()
 	title()
@@ -611,7 +616,10 @@ func title(keep := false) -> void:
 		for i in side.size():
 			put(side[i], Vector2(80 + i * 112, 80))
 	root.set_meta("main", a)
-	if OS.has_feature("web") and Save.nag():
+	if Save.loose and not warned:
+		warned = true
+		toast("", Lang.t("move.none"))
+	elif OS.has_feature("web") and Save.nag():
 		toast("", Lang.t("move.nag"))
 	if not keep:
 		pop_in(a, 0.15)
@@ -739,7 +747,7 @@ func chip(right: Vector2, s: String, kind: String) -> float:
 	c.draw.connect(
 		func():
 			var b := StyleBoxFlat.new()
-			b.bg_color = Color(0.16, 0.05, 0.04, 0.72)
+			b.bg_color = Color(0.16, 0.05, 0.04, 0.94)
 			b.set_corner_radius_all(35)
 			c.draw_style_box(b, Rect2(Vector2.ZERO, c.size))
 			if kind == "star":
@@ -871,6 +879,13 @@ func market() -> void:
 	chip(Vector2(x, 60), "%d/96" % Save.stars(hot), "star" if not hot else "chili")
 	put(UI.icon("book", 92, pages.book), Vector2(190, 80))
 	var bl := UI.label(Lang.t("market.book"), 28)
+	var dark := StyleBoxFlat.new()  # 底下可能正好是别家摊子的招牌
+	dark.bg_color = Color(0.16, 0.05, 0.04, 0.94)
+	dark.set_corner_radius_all(18)
+	dark.set_content_margin_all(4)
+	dark.content_margin_left = 14
+	dark.content_margin_right = 14
+	bl.add_theme_stylebox_override("normal", dark)
 	put(bl, Vector2(190, 146 + 14 * bl.text.count("\n")), root, 130)
 	var hotb: Button
 	if Save.reached() == 8:
@@ -929,8 +944,17 @@ func market() -> void:
 	info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(info)
 	info.position = Vector2(16 + tx, y0)
+	# 三个目标排一行：按字的宽窄分，排不下就一起缩
+	var gz := 32
+	var span := func(z: int) -> float:
+		return goals.reduce(func(q, g): return q + UI.wide(g, z), 0.0)
+	var room := view.x - tx - 16 - 345 - 3 * 54
+	while not port() and gz > 20 and span.call(gz) > room - 56:
+		gz -= 1
+	var gap := clampf((room - span.call(gz)) / 2, 28, 80)
 	info.draw.connect(
 		func():
+			var gx := 20.0
 			UI.text(
 				info, Vector2(0, 66), "%d-%d  %s" % [s + 1, at.y + 1, name], 52, UI.INK, -1, 0, wide
 			)
@@ -945,17 +969,18 @@ func market() -> void:
 				wide if not port() else view.x - 110 - (190 if hotb else 0)
 			)
 			for j in 3:
-				var p := Vector2(20 + j * 284, 164) if not port() else Vector2(20, 164 + j * 52)
+				var p := Vector2(gx, 164) if not port() else Vector2(20, 164 + j * 52)
+				gx += 34 + UI.wide(goals[j], gz) + gap
 				UI.star(info, p, 18, (got >> j) & 1 == 1)
 				UI.text(
 					info,
 					p + Vector2(34, 12),
 					goals[j],
-					32,
+					gz,
 					UI.INK,
 					-1,
 					0,
-					236 if not port() else 460
+					0.0 if not port() else 460.0
 				)
 	)
 	var mc := Vector2(196, y0 + 88) if not port() else Vector2(214, y0 + 384)
@@ -1071,7 +1096,7 @@ func versus() -> void:
 	page("versus")
 	var coop: bool = Save.d.duo == 2
 	put(UI.icon("back", 92, func(): title(true)), Vector2(80, 80))
-	var touch := DisplayServer.is_touchscreen_available()
+	var touch := ctl.by_hand
 	var bw := 224.0
 	for i in 3:
 		var b := UI.btn(
@@ -1178,7 +1203,7 @@ func versus() -> void:
 			Save.put()
 			versus()
 	)
-	vb.custom_minimum_size = Vector2(350, 84)
+	vb.custom_minimum_size = Vector2(350, 84 if port() else 76)
 	var vy := 0.0
 	if touch and Save.d.versus == 0:  # 和朋友挤一块屏幕：一根手指连走带打，还是一手走一手打
 		var hb := UI.btn(
@@ -1190,10 +1215,10 @@ func versus() -> void:
 				Save.put()
 				versus()
 		)
-		hb.custom_minimum_size = Vector2(350, 84)
+		hb.custom_minimum_size = Vector2(350, 84 if port() else 76)
 		vy = 48.0
-		put(hb, Vector2(view.x * 0.25, view.y - 72) if port() else Vector2(view.x / 2, 360))
-	put(vb, Vector2(view.x * 0.25, view.y - 120 - vy) if port() else Vector2(view.x / 2, 262))
+		put(hb, Vector2(view.x * 0.25, view.y - 72) if port() else Vector2(view.x / 2, 326))
+	put(vb, Vector2(view.x * 0.25, view.y - 120 - vy) if port() else Vector2(view.x / 2, 242))
 	var go := UI.btn(Lang.t("market.fight"), 72, UI.YOLK, _go_duo)
 	go.custom_minimum_size = Vector2(380, 136)
 	root.set_meta("main", go)
@@ -1382,7 +1407,7 @@ func _round() -> void:
 	_fight_ui()
 	run += 1
 	var f := run
-	var touch := DisplayServer.is_touchscreen_available()
+	var touch := ctl.by_hand
 	if round_no == 1:
 		skip = false
 		var host := Control.new()
@@ -1472,10 +1497,8 @@ func _fight_ui() -> void:
 	if not (port() and mode == "duo"):
 		p.position.y = 20
 	if mode == "learn":
-		put(
-			UI.icon("skip", 88, _leave_lesson),
-			Vector2(view.x - 70, view.y - 80 if not port() else view.y - 90.0)
-		)
+		# 别放下面：那是拇指开炮的地方
+		put(UI.icon("skip", 88, _leave_lesson), Vector2(view.x - 64, 330.0 if port() else 204.0))
 
 
 func _say(s: String, t := 4.0) -> void:
@@ -1762,7 +1785,10 @@ func _result_ui(anim := false) -> void:
 			var l1 := UI.label(
 				Lang.t(
 					"end.eaten",
-					[Data.chars[chars[1]].name if chars.size() > 1 else Lang.t("end.they"), a.name]
+					[
+						Data.rival(chars[1], chars[0]) if chars.size() > 1 else Lang.t("end.they"),
+						a.name
+					]
 				),
 				48,
 				UI.YOLK

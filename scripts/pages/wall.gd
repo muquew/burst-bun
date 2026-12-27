@@ -48,6 +48,9 @@ func _feats() -> void:
 	var due := Save.due()
 	var c := Vector2(view.x / 2, 218 if not p else 226)
 	_track(c, minf(view.x - 120, 1240), have)
+	var gz := 38  # 八个组名一样大
+	for g in 8:
+		gz = mini(gz, UI.fit(Lang.t("group.%d" % g), 38, 82 if not p else 94))
 	for g in 8:
 		var of := Feats.list.filter(func(f): return f.g == g)
 		var got := of.filter(func(f): return Save.d.feats.has(f.id)).size()
@@ -64,7 +67,7 @@ func _feats() -> void:
 		b.draw.connect(
 			func():
 				var y := b.size.y * 0.5 + 8
-				UI.text(b, Vector2(20, y), Lang.t("group.%d" % g), 38, UI.INK, -1, 0, b.size.x - 94)
+				UI.text(b, Vector2(20, y), Lang.t("group.%d" % g), gz, UI.INK, -1, 0)
 				UI.text(
 					b,
 					Vector2(b.size.x - 22, y - 1),

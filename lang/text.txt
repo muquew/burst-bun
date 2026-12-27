@@ -787,6 +787,7 @@ move.last|上一份：%d 颗星，%d 个成就，%d 个铜板|Previous save: %d 
 move.firm|浏览器答应不会随便清掉它|This browser has agreed to keep it
 move.loose|清理浏览器数据时，它会一起被清掉|Clearing browser data will erase it too
 move.ios|太久不玩，Safari 可能会清掉它。\n添加到主屏幕更稳，记得把存档贴过去|Safari may erase it if you stay away too long.\nA Home Screen icon is safer: load your backup there
+move.none|这个浏览器存不住进度，走之前复制一份存档码|This browser can't keep saves. Copy your code before you leave
 move.nag|进度只存在这台设备上，去设置里备份一份吧|Your progress lives only on this device. Back it up in Settings
 move.theirs|贴进来的：%d 颗星，%d 个成就，%d 个铜板|Pasted save: %d star{s}, %d feat{s}, %d coin{s}
 move.mine|这台设备：%d 颗星，%d 个成就，%d 个铜板|This device: %d star{s}, %d feat{s}, %d coin{s}

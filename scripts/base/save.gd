@@ -25,6 +25,7 @@ const CODE := "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=
 var path := "user://save.cfg"
 var disk := true  # 测试时关掉，不碰玩家的存档
 var no := 0  # 第几次存。同一份存档有好几处，读的时候认最新的
+var loose := false  # 这个浏览器哪儿都不让存，关掉就没了
 var d := fresh()
 
 
@@ -80,6 +81,8 @@ static func fresh() -> Dictionary:
 
 func _ready() -> void:
 	load_all()
+	if OS.has_feature("web"):
+		loose = not OS.is_userfs_persistent() and not JavaScriptBridge.eval("burstRoom()")
 
 
 # 存档有四处：正本、写到一半的新本、上一本，网页里浏览器另存的一份。挑最新的那份完整的
@@ -177,6 +180,8 @@ func _sane() -> void:
 	for k in d.n:
 		if k is String and (d.n[k] is int or d.n[k] is float):
 			n[k] = int(d.n[k])
+	if d.n.get("last_day") is String:  # 只有它是日期：今日席哪天来过
+		n["last_day"] = d.n["last_day"]
 	d.skins = sk
 	d.by = by
 	d.n = n
@@ -473,11 +478,8 @@ func _open(s: String) -> Dictionary:
 		if ch in CODE:
 			t += ch
 	var a := t.substr(maxi(0, t.find("BUN1."))).split(".")
-	if a.size() > 3:
-		a[3] = str(int(a[3].substr(0, 8))) if a[3].left(1).is_valid_int() else ""
-		a.resize(4)
 	if (
-		a.size() != 4
+		a.size() < 4
 		or a[0] != "BUN1"
 		or not a[1].is_valid_int()
 		or int(a[1]) < 8
@@ -485,7 +487,8 @@ func _open(s: String) -> Dictionary:
 	):
 		return {}
 	var z := Marshalls.base64_to_raw(a[2])
-	if z.is_empty() or str(hash(z) & 0xffffff) != a[3]:
+	# 后面可能紧跟着聊天时间之类的数字，开头对上就行
+	if z.is_empty() or not a[3].begins_with(str(hash(z) & 0xffffff)):
 		return {}
 	var o: Variant = bytes_to_var(z.decompress(int(a[1]), FileAccess.COMPRESSION_DEFLATE))
 	return o if o is Dictionary and o.get("map") is Dictionary and o.get("n") is Dictionary else {}

@@ -27,6 +27,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - With the game open in two tabs, the older one wrote over newer progress. Now the older tab steps aside.
 - A damaged save file meant starting over. The previous copy is now kept and used instead.
 - With two players on one screen, a finger straying over the line took the other player's stick, and fired their shot when it lifted.
+- In the tutorial, Skip sat right where the right thumb fires, so firing quit the lesson. It moved to the top.
+- Switching to another app and back did not pause the fight, and keys held when leaving stayed held. Leaving now pauses at once.
+- Losing the connection while loading left the page stuck on the progress line. It now says that loading failed.
+- With browser storage full, the game kept saying it was open in another tab. It now plays and saves as usual. If the browser allows no saving at all, the game tells you first.
+- The Daily Feast count of days could be raised by refreshing on the same day.
+- A save code pasted together with a chat time was rejected.
+- On touch screens with a keyboard, Space stopped firing after one tap on the screen. Opening Load a Backup by keyboard left the next fight charging by itself.
+- Touch-screen laptops showed finger instructions to people using a keyboard and mouse. The text now follows what you use.
+- Meatball bowls were cut off by the weight bars or the screen edge, buttons on the Versus page overlapped on small screens, and a few English descriptions were too small to read.
 
 ## [1.2.1] - 2026-12-27
 

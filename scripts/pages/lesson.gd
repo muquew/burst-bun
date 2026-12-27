@@ -53,7 +53,7 @@ func start() -> void:
 
 
 func _touch() -> bool:
-	return m.ctl.touch_used or DisplayServer.is_touchscreen_available()
+	return m.ctl.by_hand
 
 
 func _text() -> Array:

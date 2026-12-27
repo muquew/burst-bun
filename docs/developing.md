@@ -108,7 +108,7 @@ The style check, the text check, the docs check and all scenes in one go, about 
 tests/run.sh
 ```
 
-A walk through the phone and computer flows in a real browser, in both languages, about two minutes on four cores. Install [Playwright](https://playwright.dev) first:
+A walk through the phone and computer flows in a real browser, in both languages, about four minutes on four cores. Install [Playwright](https://playwright.dev) first:
 
 ```bash
 tests/web/run.sh

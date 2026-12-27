@@ -94,6 +94,14 @@
         font-size: 18px;
         color: #fff1d6;
       }
+      #ask,
+      #ask label {
+        justify-self: center;
+        justify-items: center;
+      }
+      #ask label {
+        width: min(80vw, 520px);
+      }
       #ask textarea {
         width: min(80vw, 520px);
         height: min(34vh, 200px);
@@ -588,9 +596,20 @@
           pic = Math.max(0, Math.min(2, n));
           moved = true;
         };
+        // 说了没加载成功，就别再让进度把这句话盖掉
+        let broke = false;
         const fail = (m) => {
+          broke = true;
           say.textContent = m;
         };
+        // 引擎下载自己那个大文件时断了网，不会报给我们，只能从这里听到
+        window.addEventListener('unhandledrejection', () => {
+          if (load.isConnected && !load.classList.contains('done')) fail(w('fail'));
+        });
+        // 切走的那一刻就告诉游戏：松开所有的键，正打着就暂停。等切回来再说就晚了，对手已经在打
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden && window.burstLeft) window.burstLeft();
+        });
         document.addEventListener('contextmenu', (e) => e.preventDefault());
         // 引擎只听画布上的键盘。页面还在前台、焦点却不在画布上时，把按键转给画布，再把焦点要回来，不然走着走着键就断了
         const cv = document.getElementById('canvas'),
@@ -645,10 +664,12 @@
             leave();
             return 0;
           }
-          mine = String(no + 1);
           try {
-            localStorage.burstSave = mine + '|' + s;
-          } catch (e) {}
+            localStorage.burstSave = `${no + 1}|${s}`;
+            mine = String(no + 1);
+          } catch (e) {
+            mine = now; // 满了或者不让写，就只靠引擎的文件
+          }
           return 1;
         };
         // 新开一个页面，旧的那个就停下让位，点一下再接回来
@@ -670,11 +691,31 @@
           document.body.append(box);
           box.showModal();
         };
+        // 两个一起开的，留后打开的那个
+        const born = performance.timeOrigin + Math.random();
         let tabs = null;
         try {
           tabs = new BroadcastChannel('burst-bun');
-          tabs.onmessage = leave;
+          tabs.onmessage = (e) => {
+            if (gone) return;
+            if (e.data > born) leave();
+            else tabs.postMessage(born);
+          };
         } catch (e) {}
+        // 按后退键回来的页面，没听见别人打过招呼，自己对一下号
+        window.addEventListener('pageshow', (e) => {
+          if (e.persisted && slot().split('|')[0] !== mine) leave();
+        });
+        // 浏览器这一格能不能写
+        window.burstRoom = () => {
+          try {
+            localStorage.burstTry = '1';
+            localStorage.removeItem('burstTry');
+            return 1;
+          } catch (e) {
+            return 0;
+          }
+        };
         // 存成文件。苹果手机上走分享面板，能存进“文件”；别处直接下载。burstSaved：1 存了，2 自己点了取消
         const ios =
           /iP(hone|ad|od)/.test(navigator.userAgent) ||
@@ -716,6 +757,7 @@
         let a = 0,
           b = 0;
         const show = () => {
+          if (broke) return;
           const p = Math.min(1, (a + b) / (wasm + pck));
           bun.style.setProperty('--p', p.toFixed(3));
           say.textContent = p < 0.995 ? w('load', Math.floor(p * 100)) : w('ready');
@@ -773,7 +815,10 @@
         };
         Promise.all([engine.init(conf.executable), pack()])
           .then(([, buf]) => engine.preloadFile(buf, 'index.pck'))
-          .then(() => tabs && tabs.postMessage('open'))
+          .then(() => {
+            if (gone) return new Promise(() => {}); // 已经让位了，不用再开
+            if (tabs) tabs.postMessage(born);
+          })
           .then(() => engine.start({ args: ['--main-pack', 'index.pck'].concat(conf.args || []) }))
           .then(() => {
             keep();

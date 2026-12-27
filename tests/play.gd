@@ -819,7 +819,13 @@ func go() -> void:
 			]:
 				bad += int(save.peek(s).is_empty() and not save.unpack(s))
 			ok.append(["坏码一律不认，存档没动", bad == 9 and save.d.map == full.map])
-			ok.append(["码后面多粘了东西也认", not save.peek(code + ".1").is_empty()])
+			var tail := 0
+			for z in [".1", "\n12:30", "\n2026-12-27", "\n3条新消息", " 你收到了吗", "👍"]:
+				tail += int(not save.peek(code + z).is_empty())
+			ok.append(["码后面多粘了东西也认", tail == 6])
+			save.d.n["last_day"] = "2026-12-27"
+			save._sane()
+			ok.append(["读档查一遍，今日席哪天来过还记得", save.d.n.get("last_day") == "2026-12-27"])
 			save.d.run = {n = 1}
 			save.d.skins = {0: 5, 1: [1, 9]}
 			save.d.by = {3: "x"}
