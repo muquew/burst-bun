@@ -6,6 +6,8 @@
 
 ## [未发布]
 
+## [1.2.1] - 2026-12-27
+
 ### 新增
 
 - 设置里写明引擎许可的网址；网站和 Windows 包里附上引擎和字体的许可全文。
@@ -63,7 +65,8 @@
 
 - 第一版：和电脑打、和朋友打，八个角色，八个场地，网页、Windows 和安卓都能玩。
 
-[未发布]: https://github.com/muquew/burst-bun/compare/becaedf...main
+[未发布]: https://github.com/muquew/burst-bun/compare/79237bb...main
+[1.2.1]: https://github.com/muquew/burst-bun/compare/becaedf...79237bb
 [1.2.0]: https://github.com/muquew/burst-bun/compare/70f6337...becaedf
 [1.1.0]: https://github.com/muquew/burst-bun/compare/af65b25...70f6337
 [1.0.0]: https://github.com/muquew/burst-bun/commits/af65b25

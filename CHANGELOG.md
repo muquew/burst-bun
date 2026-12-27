@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-27
+
 ### Added
 
 - Settings now link to the license of the engine. The website and the Windows package carry the full license texts of the engine and the fonts.
@@ -63,7 +65,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - First version: duels against the CPU or a friend, eight snacks, eight arenas, on the web, Windows and Android.
 
-[Unreleased]: https://github.com/muquew/burst-bun/compare/becaedf...main
+[Unreleased]: https://github.com/muquew/burst-bun/compare/79237bb...main
+[1.2.1]: https://github.com/muquew/burst-bun/compare/becaedf...79237bb
 [1.2.0]: https://github.com/muquew/burst-bun/compare/70f6337...becaedf
 [1.1.0]: https://github.com/muquew/burst-bun/compare/af65b25...70f6337
 [1.0.0]: https://github.com/muquew/burst-bun/commits/af65b25
