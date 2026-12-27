@@ -206,6 +206,7 @@ func go() -> void:
 			var at := [null]
 			var hop := []
 			var show := []
+			var glow := []
 			var again := [0]
 			var fat := [0.0, 0.0]
 			m.ctl.by_hand = true
@@ -226,6 +227,14 @@ func go() -> void:
 							hop.append("换到第 %d 步体重跳了" % study.step)
 				fat[0] = b.m
 				fat[1] = f.m
+				if study.step == 5 and study.n == 0 and b.heat >= 1 and f.heat < 1:  # 哪根手指该变橙
+					glow.clear()
+					for w in [[false, false], [true, false], [true, true]]:
+						m.hud.duo = w[0]
+						m.ctl.both = w[1]
+						glow.append(range(4).filter(m.hud._hot_hand))
+					m.hud.duo = false
+					m.ctl.both = false
 				if m.hud.demo >= 0 and not m.hud.demo in show:
 					show.append(m.hud.demo)
 				# 陪练不许瞬移：一帧最多挪他自己走得出来的那点路
@@ -284,7 +293,9 @@ func go() -> void:
 			await create_timer(0.3).timeout
 			print("过   陪练没有瞬移" if hop.is_empty() else "没过 陪练瞬移了 ", hop)
 			print("过   没吐出来就从这一步重来" if again[0] == 2 else "没过 没从这一步重来")
-			var hands: bool = show == [0, 1] and again[0] == 2
+			var lit := glow == [[1], [0], [2]]
+			print("过   绝活满了，开炮那根手指变橙" if lit else "没过 手指没变橙 ", glow)
+			var hands: bool = show == [0, 1] and again[0] == 2 and lit
 			print("过   走和打都比划过" if hands else "没过 没比划手势 ", show)
 			var fine: bool = calm[0] >= 600 and not burst[0]
 			print("过   没人打他就不会爆" if fine else "没过 没人打他就爆了 %d" % calm[0])

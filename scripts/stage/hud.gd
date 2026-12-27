@@ -455,9 +455,15 @@ func _bars() -> void:
 		var t: Dictionary = ctl.touches[k]
 		var at: Vector2 = t.start - position
 		var to: Vector2 = t.pos - position
-		Ink.dot(n, at, Controls.STICK, Color(1, 1, 1, 0.26))
-		Ink.ring(n, at, Controls.STICK, 5, Color(1, 1, 1, 0.7))
-		Ink.dot(n, at + (to - at).limit_length(Controls.STICK), 34, Color(1, 1, 1, 0.85))
+		var hot := _hot_hand(t.side)
+		var c := Color("ff9a1f") if hot else Color.WHITE
+		Ink.dot(n, at, Controls.STICK, Color(c, 0.4 if hot else 0.26))
+		if hot:
+			Ink.ring(n, at, Controls.STICK + 5 + 5 * sin(time * 9), 16, Color(UI.INK, 0.6))
+			Ink.ring(n, at, Controls.STICK + 5 + 5 * sin(time * 9), 9, c)
+		else:
+			Ink.ring(n, at, Controls.STICK, 5, Color(c, 0.7))
+		Ink.dot(n, at + (to - at).limit_length(Controls.STICK), 34, Color(c, 0.85))
 	if touch_help > 0 and ctl.touches.is_empty():
 		var a := minf(1, touch_help) * (0.75 + 0.25 * sin(time * 5))
 		for s in _spots():
@@ -465,6 +471,14 @@ func _bars() -> void:
 			Ink.ring(n, s[0], 82, 6, Color(1, 1, 1, 0.8 * a))
 	if demo >= 0:
 		_gesture(n, _spots()[demo][0])
+
+
+# 这根手指管开炮，而且绝活已经满了：这一炮蓄到底就是绝活
+func _hot_hand(side: int) -> bool:
+	var who := side
+	if not duo or ctl.both:
+		who = side - (2 if duo else 1)
+	return who >= 0 and who < count and stage.sim.blobs[who].heat >= 1
 
 
 # 一只手自己比划：走是按住了拖出去，打是按住蓄满再松开

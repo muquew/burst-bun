@@ -1361,11 +1361,22 @@ func _low() -> void:
 			Ink.ring(
 				n, b.land, Ult.SLAM * (1 - fposmod(time * 1.8, 1.0)), 6, Color(1, 0.6, 0.3, 0.6)
 			)
-		if b.heat >= 1 and state != "ko" and b.air <= 0:  # 火候到了：一圈小火苗
+		if b.heat >= 1 and state != "ko" and b.air <= 0:  # 火候到了：脚下一圈光转着，身上一圈火苗，放出来才灭
 			var hot_r := views[b.id].rd * 1.02
+			var ring := hot_r * 1.25 + 48
+			Ink.put(
+				n,
+				Rect2(b.pos - Vector2.ONE * ring * 1.3, Vector2.ONE * ring * 2.6),
+				Ink.SOFT,
+				Color(1, 0.45, 0.05, 0.5 + 0.15 * sin(time * 7))
+			)
+			for k in 3:
+				var a := TAU * k / 3 + time * 2.6
+				Ink.arc(n, b.pos, ring, a - 0.04, a + 1.54, 17, Color(0.24, 0.09, 0.07, 0.75))
+				Ink.arc(n, b.pos, ring, a, a + 1.5, 10, Color(1, 0.62, 0.1))
 			for k in 11:
 				var a := TAU * k / 11 + time * 0.6
-				var l := hot_r * (0.34 + 0.16 * sin(time * 13 + k * 2.1))
+				var l := hot_r * (0.44 + 0.18 * sin(time * 13 + k * 2.1))
 				n.draw_set_transform(b.pos + Vector2.from_angle(a) * (hot_r + l), a + PI)
 				Ink.put(
 					n,

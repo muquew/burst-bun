@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- A ready special is easier to see: an orange ring spins under the bun, the flames are bigger, and on touch screens the circle under your firing thumb turns orange.
 - The tutorial is easier to follow: a hand shows how to move and fire, your sparring partner walks back after being pushed, and you swell up gradually before "about to burst" instead of all at once.
 - FPS and sharpness are separate: the picture is equally sharp at every FPS choice. If a fight drops below 45 FPS, the game suggests a lower quality once instead of lowering the sharpness by itself.
 - Fights take less work: at high frame rates small motions are redrawn every other frame, things that stand still are drawn once, scripts reach their variables faster, and the web version sends the graphics chip about three quarters fewer commands and skips one full-screen copy.
