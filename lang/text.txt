@@ -284,6 +284,7 @@ hud.left|还有 %d 个|%d left
 hud.coming|来了！|Incoming!
 hud.move|走|Move
 hud.fire|打|Fire
+hud.tuck|收|Gulp
 
 # 对局里冒出来的提示
 tip.hit|打中他，他就胖。胖到撑不住就爆|Every hit fills them up. Too full, and they burst
@@ -291,6 +292,9 @@ tip.fat|你快撑爆了！多开几炮，把肉打出去|You're nearly full! Fir
 tip.over|一秒内把肉吐出去，还能憋回去！|Too full! Fire within a second or you'll burst
 tip.empty|没肉了，去地上捡点吃|Out of dough. Eat some off the floor
 tip.catch|嘴里含着他的炮，松手还给他！|You've got their shot. Let go to send it back!
+tip.tuck.hand|蓄着力也能接：拇指滑到“收”|You can catch while charging: slide to Gulp
+tip.tuck.key|蓄着力也能接：点右键，或者按 E|You can catch while charging: right-click or press E
+tip.tuck.pad|蓄着力也能接：按 B 或 LB|You can catch while charging: press B or LB
 tip.heat|火候满了！蓄到底再松手，放绝活|Heat's full! Charge all the way for your special
 tip.wave|喂胖它们。挤在一起时能一串全爆|Stuff them. Packed together, they burst in a chain
 tip.serve|把面团吐进盘子里，装满就上菜|Spit dough onto a plate till it's full
@@ -315,8 +319,8 @@ tip.fury_noodle|面条扫过来了，从缺口钻过去|Here come the noodles. S
 tip.revive|他还有一条命，更凶了|They've got one more life, and now they're angry
 tip.touch|手指按住拖着走，松手就打|Hold and drag to move, let go to fire
 tip.touch2|左手拖着走，右手按住再松开就打|Left hand drags to move. Right hand holds, then lets go to fire
-tip.keys_l|WASD 走，按住空格再松开就打|WASD to move. Hold Space, let go to fire
-tip.keys_r|方向键走，按住回车再松开就打|Arrows to move. Hold Enter, let go to fire
+tip.keys_l|WASD 走，按住空格松开就打，不想打了按 E|WASD to move. Hold Space, let go to fire. E takes it back
+tip.keys_r|方向键走，按住回车松开就打，不想打了按句号|Arrows to move. Hold Enter, let go to fire. Period takes it back
 
 # 对局里蹦出来的字
 say.empty|没肉了|Empty!
@@ -404,6 +408,9 @@ learn.fire.r|右手按住蓄力，松手开炮|Right thumb: hold to charge, let 
 learn.fire.key|鼠标指着他，按住蓄力，松开就打|Aim with the mouse. Hold to charge, let go to fire
 learn.eat|打出去的是你身上的肉，捡回来|That was your own dough. Go eat it back
 learn.catch|光圈缩到身上那一下按住，接住他的炮|Press as the ring closes in to catch the shot
+learn.tuck.hand|按住别松，光圈贴到身上时滑到“收”|Hold, then slide to Gulp as the ring closes in
+learn.tuck.key|按住别松，光圈贴到身上时点右键或按 E|Hold. As the ring closes in, right-click or E
+learn.tuck.pad|按住别松，光圈贴到身上时按 B 或 LB|Hold, then press B or LB as the ring closes in
 learn.over|你要爆了！快开炮，把肉吐出去|You're about to burst! Fire to spit it out
 learn.ult|火候满了！蓄到底再松手，放绝活|Heat's full! Charge all the way for your special
 learn.burst|他快撑爆了，送他一炮|They're about to burst. Finish them!
@@ -411,6 +418,11 @@ learn.longer|多蓄一会儿！|Charge longer!
 learn.early|再等等，别按太早|Too early! Wait for the ring
 learn.late|光圈贴到身上，马上按住|Press the moment the ring touches you
 learn.close|早一点点就接住了|So close! A touch earlier
+learn.tuck.first|先按住别松，等他开炮|Keep holding till they fire
+learn.tuck.early|收早了，再等等|Too early! Wait for the ring
+learn.tuck.late|光圈贴到身上，马上收|Gulp the moment the ring touches you
+learn.tuck.again|松开手，再按住|Let go, then hold again
+learn.tuck.later|没事，以后慢慢练|No worries. You'll get the hang of it
 learn.full|蓄到底再松！|Charge all the way!
 
 # 结算

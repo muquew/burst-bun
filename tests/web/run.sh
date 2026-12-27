@@ -39,6 +39,7 @@ wave "390 844 rough zh old" "844 390 rough en old" "390 844 games zh old" "1280 
 wave "390 844 turn zh old" "844 390 turn en old" "390 844 thumb en old" "844 390 thumb zh old"
 wave "390 664 auto zh old" "360 640 duo zh old" "390 844 late zh old" "844 390 late en old"
 wave "390 844 trip zh old" "844 390 trip en old"
+wave "390 844 tuck zh old" "844 390 tuck en old" "390 844 tuck en old,swap" "1280 720 pctuck zh old"
 wave "390 844 stick zh old" "844 390 stick en old,swap" "390 844 stick en old,swap" "844 390 stick zh old"
 [ $code = 0 ] && echo "网页全过" || echo "网页有没过的"
 exit $code

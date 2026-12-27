@@ -305,6 +305,7 @@ func start(c: Dictionary) -> void:
 		ult_t = -9.0,
 		own = 0,
 		taken = 0,
+		tucks = 0,
 	}
 
 
@@ -725,6 +726,14 @@ func _events() -> void:
 		match e.k:
 			"charge":
 				pass
+			"tuck":
+				var v := views[e.b]
+				v.kick(Vector2.UP, 1.4)
+				fx.ring(e.pos, 40 + 60 * e.c, 12, Color("8fe3ff"), 0.2, 9)
+				_snd("tuck")
+				if not brains[e.b]:
+					stats.tucks += 1
+					_buzz(15, 0.3)
 			"shoot":
 				var v := views[e.b]
 				v.spit = 1
@@ -824,6 +833,8 @@ func _events() -> void:
 					_buzz(18 + int(big * 40), 0.3 + big * 0.6)
 					if b.m / b.limit > 0.8:
 						hint.emit("fat")
+					elif e.m > 6 and sim.can_tuck(b) and stats.tucks == 0:
+						hint.emit("tuck")
 				if e.by >= 0 and not brains[e.by] and sim.blobs[e.by].heat >= 1:
 					hint.emit("heat")
 			"catch":
@@ -1838,7 +1849,9 @@ func _high() -> void:
 		var v := views[i]
 		var r := v.rd + 17
 		var f := clampf(b.m / b.limit, 0, 1)
-		if not brains[i] and b.charge < 0 and b.idle >= Sim.REST:  # 炮快到眼前了：圈一收拢就是该接的时候
+		# 炮快到眼前了：圈一收拢就是该接的时候。蓄着力的话，是该收炮的时候
+		var tuck := sim.can_tuck(b) and not (ctl.duo and ctl.touch_used)  # 两人一个手机时没有“收”
+		if not brains[i] and (b.charge < 0 and b.idle >= Sim.REST or tuck):
 			var d := Brain._incoming(sim, b, 0.42)
 			if d and d.m > 3:
 				var e := Brain._eta(b, d)

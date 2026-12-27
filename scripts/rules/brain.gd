@@ -26,6 +26,7 @@ var guard := 0.0  # 先闭着嘴等他打过来
 var foe_c := -1.0
 var ripe := 0.0  # 蓄够了还没松手，在等好时机
 var habit := ""  # 只给测试用：强迫电脑用某种死板打法
+var trick := [-1, 0.0]  # 测试用的打法记的事：盯着哪一炮、多近才动手
 
 
 func _init(id: int, s: float, seed_v := 0) -> void:
@@ -72,6 +73,22 @@ func act(s: Sim, dt: float) -> Dictionary:
 	# 只有存心去接才算接，不让电脑瞎猫碰上死耗子
 	var urgent := b.over > 0
 	var bite := false
+	var tuck := false
+	if hold and not urgent and s.can_tuck(b):  # 正蓄着，大炮来了：收回来接
+		if press > 0:
+			press -= dt
+			tuck = press <= 0
+		else:
+			var d := _incoming(s, b)
+			if d and d.m > 9 and d.uid != seen:
+				seen = d.uid
+				if habit != "notuck" and rng.randf() < skill * 0.45:
+					take = d.uid
+					press = maxf(
+						0.001, _eta(b, d) - b.window * 0.5 + rng.randfn(0, lerpf(0.13, 0.04, skill))
+					)
+	elif hold:
+		press = 0.0
 	if not hold and b.cool <= 0 and b.idle >= Sim.REST:
 		if press > 0:
 			press -= dt
@@ -93,7 +110,7 @@ func act(s: Sim, dt: float) -> Dictionary:
 		if b.m > Sim.MINM + 6 and (urgent or _worth(s, b, f, dist)):
 			hold = true
 			want_c = _load(s, b, f, dist, camp)
-	elif hold:
+	elif hold and press <= 0 and not tuck:
 		if urgent:
 			want_c = minf(want_c, 0.75 if b.over < 0.7 else 0.0)
 		elif f.over > 0 and rng.randf() < skill:  # 他撑过头了，随便挨一下就爆，别憋了
@@ -119,7 +136,20 @@ func act(s: Sim, dt: float) -> Dictionary:
 			move = (Vector2(90, 90) - b.pos).limit_length(1.0)
 		"noeat":
 			pass
-	return {move = move, aim = aim, hold = hold, mum = not bite}
+		"parry", "lure":  # 从来不先开炮，专等着接他的。lure 是憋着等，再收炮接。手不会那么准，也有看漏的
+			var d := _incoming(s, b)
+			if d and d.uid != trick[0]:
+				trick = [d.uid, b.window * 0.5 + rng.randfn(0, 0.05) if rng.randf() < 0.8 else -1.0]
+			var now: bool = d != null and _eta(b, d) < trick[1]
+			hold = b.charge >= 0 and not b.caught or now
+			bite = now
+			if habit == "lure":
+				hold = not b.caught and not b.tucked
+				tuck = hold and now
+		"mash":  # 一蓄就收，嘴一张一合碰运气
+			hold = not b.caught and not b.tucked
+			tuck = hold
+	return {move = move, aim = aim, hold = hold, mum = not bite, tuck = tuck}
 
 
 # ---- 打谁、什么时候打 ----
@@ -233,7 +263,16 @@ func _ready(s: Sim, b: Sim.Blob, f: Sim.Blob, lead: Vector2, dist: float) -> boo
 		return out.dot((f.pos - b.pos).normalized()) > 0.15 or ripe > 0.35
 	# 近、正蓄力、被麻住、贴着墙：都躲不开
 	var wall := minf(minf(f.pos.x, s.size.x - f.pos.x), minf(f.pos.y, s.size.y - f.pos.y))
-	return dist < 460 or f.charge > 0.2 or f.numb > 0 or wall < f.r() + 60 or f.vel.length() < 140
+	# 刚收了个空的，接不了也打不了
+	var sit := f.tucked and f.gape <= 0
+	return (
+		sit
+		or dist < 460
+		or f.charge > 0.2
+		or f.numb > 0
+		or wall < f.r() + 60
+		or f.vel.length() < 140
+	)
 
 
 static func _eta(b: Sim.Blob, d: Sim.Dough) -> float:

@@ -378,7 +378,7 @@ func go() -> void:
 			await wait(1.0)
 			await snap(tag + "_0")
 			var study = m.study
-			for k in range(1, 7):
+			for k in range(1, 8):
 				study._go(k)
 				await wait(1.9 if k == 3 else 0.8)
 				await snap(tag + "_%d" % k)

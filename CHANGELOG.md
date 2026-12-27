@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-27
+
+### Added
+
+- Gulp: take a shot back while you're charging it. Nothing is fired, and you keep your dough and your special. Your mouth opens for a moment, so a shot that arrives right then is caught, and letting go sends it back. Miss, and you wait half a second before you can charge again.
+  - Phone: slide your firing thumb to Gulp, right beside it.
+  - Computer: right mouse button, E or Shift. With two players, the left one presses E and the right one presses Period.
+  - Gamepad: B, LB or LT.
+- Computer opponents gulp too, and they strike when you miss one.
+- The tutorial has a new step for it.
+
 ## [1.3.0] - 2026-12-27
 
 ### Added
@@ -138,7 +149,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - First version: duels against the CPU or a friend, eight snacks, eight arenas, on the web, Windows and Android.
 
-[Unreleased]: https://github.com/muquew/burst-bun/compare/11d3232...main
+[Unreleased]: https://github.com/muquew/burst-bun/compare/@@@...main
+[1.4.0]: https://github.com/muquew/burst-bun/compare/11d3232...@@@
 [1.3.0]: https://github.com/muquew/burst-bun/compare/79237bb...11d3232
 [1.2.1]: https://github.com/muquew/burst-bun/compare/becaedf...79237bb
 [1.2.0]: https://github.com/muquew/burst-bun/compare/70f6337...becaedf

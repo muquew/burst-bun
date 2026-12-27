@@ -8,6 +8,8 @@ func play(a: int, c: Array, sk: Array, sd: int, port := false, adds := [{}, {}])
 	s.setup(a, c, port, sd, adds)
 	var br := [Brain.new(0, sk[0], sd * 7 + 1), Brain.new(1, sk[1], sd * 13 + 5)]
 	br[0].habit = hab
+	var tucks := [0, 0]
+	var tucked := 0
 	var ults := [0, 0]
 	var was := [0.0, 0.0]
 	var lead := 0
@@ -28,6 +30,9 @@ func play(a: int, c: Array, sk: Array, sd: int, port := false, adds := [{}, {}])
 				shots += 1
 			elif e.k == "catch":
 				catches += 1
+				tucked += int(e.tuck)
+			elif e.k == "tuck":
+				tucks[e.b] += 1
 		s.events.clear()
 		var d := s.blobs[0].fat - s.blobs[1].fat
 		if absf(d) > 0.25 and signi(int(signf(d))) != lead:
@@ -50,6 +55,8 @@ func play(a: int, c: Array, sk: Array, sd: int, port := false, adds := [{}, {}])
 		shots = shots,
 		nan = nan,
 		catches = catches,
+		tucks = tucks[0] + tucks[1],
+		tucked = tucked,
 		n = s.doughs.size(),
 	}
 
@@ -82,6 +89,7 @@ func street(st: int, k: int, sk: float, count: int, hot: bool) -> void:
 			o
 		)
 		var br := [Brain.new(0, sk, i * 7 + 1), Brain.new(1, level.get("skill", 0.0), i * 13 + 5)]
+		br[0].habit = hab
 		var g := {
 			ult = 0,
 			catch = 0,
@@ -157,7 +165,8 @@ func _init() -> void:
 	var mode: String = a[0] if a.size() else "len"
 	var count := int(a[1]) if a.size() > 1 else 60
 	match mode:
-		"street":  # 某一关、某个水平的玩家过关率：street 局数 摊 关 水平 [hot]
+		"street":  # 某一关、某个水平的玩家过关率：street 局数 摊 关 水平 [hot]。HABIT=notuck 是不会收炮的玩家
+			hab = OS.get_environment("HABIT")
 			for k in [int(a[3])] if int(a[3]) >= 0 else [0, 1, 2, 3]:
 				street(int(a[2]), k, float(a[4]), count, a.size() > 5)
 		"horde":  # 一起扛能撑到第几波
@@ -189,6 +198,7 @@ func _init() -> void:
 				var bad := 0
 				var w := 0
 				var ca := 0
+				var tu := [0.0, 0.0]
 				var uu := 0.0
 				for i in count:
 					var r := play(0, [0, 0], [sk, sk], i + 1)
@@ -201,13 +211,15 @@ func _init() -> void:
 					bad += int(r.nan)
 					w += int(r.w == 0)
 					ca += r.catches
+					tu[0] += float(r.tucks) / count
+					tu[1] += float(r.tucked) / count
 					uu += float(r.ults[0] + r.ults[1]) / count / 2
 				ts.sort()
 				print(
 					(
 						(
 							"绝活/局 %.1f  skill %.1f  时长 p10/50/90 %.0f/%.0f/%.0f  翻盘/局 %.1f  "
-							+ "憋回/局 %.1f  命中率 %.0f%%  接住/局 %.1f  超时 %d  先手胜 %.0f%%  异常 %d"
+							+ "憋回/局 %.1f  命中率 %.0f%%  接住/局 %.1f  收炮/局 %.1f 接住 %.1f  超时 %d  先手胜 %.0f%%  异常 %d"
 						)
 						% [
 							uu,
@@ -219,6 +231,8 @@ func _init() -> void:
 							float(sv) / count,
 							100.0 * h / sh,
 							float(ca) / count,
+							tu[0],
+							tu[1],
 							to,
 							100.0 * w / count,
 							bad,
@@ -258,12 +272,13 @@ func _init() -> void:
 		"cheese":  # 死板打法对上正常电脑
 			var w := 0
 			var ts := 0.0
+			var sk := float(a[3]) if a.size() > 3 else 0.6
 			for i in count:
 				hab = a[2]
-				var r := play(i % 8, [0, 0], [0.6, 0.6], i + 1)
+				var r := play(i % 8, [0, 0], [sk, sk], i + 1)
 				w += int(r.w == 0)
 				ts += r.t
-			print("%s  胜率 %.0f%%  平均 %.0f 秒" % [a[2], 100.0 * w / count, ts / count])
+			print("%s  水平 %.1f  胜率 %.0f%%  平均 %.0f 秒" % [a[2], sk, 100.0 * w / count, ts / count])
 		"adds":  # 只有一边带这样配料时的胜率，第三个参数是第几样
 			for q in a.slice(2):
 				var id: String = Data.adds[int(q)].id

@@ -40,6 +40,95 @@ func ui_kit() -> Variant:
 	return load("res://scripts/pages/ui.gd")
 
 
+# 收炮的规则：什么留着、什么没了、接得住接不住
+func tuck() -> Array:
+	var ok := []
+	var s := Sim.new()
+	var b: Sim.Blob
+	var inp := func(hold: bool, t := false) -> void:
+		s._blob(
+			s.blobs[0], {move = Vector2.ZERO, aim = Vector2.RIGHT, hold = hold, tuck = t}, 1 / 120.0
+		)
+	var ready := func(sec: float) -> void:
+		s.blobs.clear()
+		s.setup(0, [0, 1], false, 1, [{}, {}], {mode = "duel"})
+		s.doughs.clear()
+		s.blobs[0].heat = 1.0
+		for i in int(sec * 120):
+			inp.call(true)
+	var shot := func() -> void:
+		var d := Sim.Dough.new()
+		d.own = 1
+		d.m = 14.0
+		d.g = 2.0
+		d.hot = true
+		d.pos = s.blobs[0].pos
+		s._hit(s.blobs[0], d, Vector2.LEFT * 900)
+
+	ready.call(1.2)
+	b = s.blobs[0]
+	var m0: float = b.m
+	inp.call(true, true)
+	ok.append(["收炮不掉肉、不开炮", b.m == m0 and s.doughs.is_empty() and b.charge < 0])
+	ok.append(["收炮留得住绝活", b.heat >= 1 and b.ult_t <= 0])
+	shot.call()
+	ok.append(["收的那一下接得住", b.m == m0 and b.charge >= 0.8 and b.ammo == 14])
+	inp.call(true, true)
+	ok.append(["键还按着，不会又收一回", b.charge >= 0.8])
+	inp.call(false)
+	ok.append(["接住后松手就还回去", s.doughs.size() == 1 and s.doughs[0].back and s.doughs[0].m > 14])
+	ready.call(0.6)
+	b = s.blobs[0]
+	inp.call(true, true)
+	for i in 60:
+		inp.call(true)
+	ok.append(["收了不松手，不会自己又蓄", b.charge < 0 and b.gape <= 0])
+	shot.call()
+	ok.append(["收晚了照样挨打", b.m > m0])
+	inp.call(false)
+	inp.call(true)
+	ok.append(["松开再按，重新蓄", b.charge >= 0])
+	ready.call(0.6)
+	b = s.blobs[0]
+	inp.call(true, true)
+	inp.call(false)
+	for i in 30:
+		inp.call(true)
+	ok.append(["收空了，半秒里蓄不了", b.charge < 0])
+	ready.call(0.05)
+	b = s.blobs[0]
+	inp.call(true, true)
+	ok.append(["刚按下，还收不了", b.charge >= 0])
+	ready.call(0.6)
+	b = s.blobs[0]
+	b.over = 0.2
+	inp.call(true, true)
+	ok.append(["快撑爆时不让收", b.charge >= 0])
+	ready.call(0)
+	b = s.blobs[0]
+	for i in 60:
+		inp.call(true, true)
+	inp.call(false, true)
+	ok.append(["先按着“收”再开炮，炮照样打得出去", s.doughs.size() == 1])
+	ready.call(0)
+	b = s.blobs[0]
+	inp.call(true, true)
+	shot.call()
+	for i in 20:
+		inp.call(true, true)
+	ok.append(["按着“收”接住的，不会马上又收掉", b.charge >= 0.8])
+	ready.call(0.6)
+	b = s.blobs[0]
+	inp.call(true, true)
+	for i in 60:
+		inp.call(true)
+	b.m = b.limit + 5
+	for i in 40:
+		s.step(1 / 120.0, [{move = Vector2.ZERO, aim = Vector2.RIGHT, hold = true}, Sim.STILL])
+	ok.append(["收空了又撑过头，按着就能蓄力保命", b.over > 0 and b.charge > 0.2])
+	return ok
+
+
 # 每一条都从一双干净的手开始。远近按手指的真实大小说，n 根手指各按各的编号
 func hands(port: bool) -> Array:
 	var ok := []
@@ -158,6 +247,101 @@ func hands(port: bool) -> Array:
 	put.call(1, l)
 	ok.append(["固定的摇杆，各归各位以后还在原地", c.stick(0).start == c.home(0)])
 	c.stick_mode = Controls.FOLLOW
+
+	# 收炮：拇指往上推到“收”
+	clean.call()
+	put.call(2, r)
+	s.blobs[0].charge = 0.5
+	var way := (c.tuck_spot() - r).normalized()
+	pull.call(2, r + way * 60 * u)
+	ok.append(["朝“收”那边瞄准，拖满了也碰不着", not look.call().tuck and look.call().hold])
+	ok.append(["竖屏时“收”不在正上方", not port or absf(way.x) > 0.9])
+	pull.call(2, c.tuck_spot())
+	o = look.call()
+	ok.append(["推到“收”上就收，不算瞄准", o.tuck and o.hold and o.aim.normalized().dot(foe) > 0.9])
+	s.blobs[0].charge = 0.8
+	put.call(2, r, false)
+	o = look.call()
+	ok.append(["接住再抬手，朝对手还回去", not o.tuck and o.aim.normalized().dot(foe) > 0.9])
+	clean.call()
+	put.call(2, Vector2(v.x * 0.98, 60))
+	var at := c.tuck_spot()
+	var in_view := Rect2(Vector2.ZERO, v).grow(-20).has_point(at)
+	ok.append(["按在角上，“收”还在屏幕里", in_view and at.distance_to(r) > 60 * u])
+	clean.call()
+	ok.append(["没按着就没有“收”", c.tuck_spot() == Vector2.INF])
+	for q in [KEY_E, KEY_SHIFT]:
+		c.down = {q: 1}
+		ok.append(["键盘收炮 %s" % OS.get_keycode_string(q), look.call().tuck])
+	c.down = {}
+	# 点得比一帧还快，也算收
+	for q in [KEY_E, KEY_SHIFT]:
+		for on in [true, false]:
+			var e := InputEventKey.new()
+			e.physical_keycode = q
+			e.pressed = on
+			c._input(e)
+		ok.append(
+			["快点一下 %s 也收" % OS.get_keycode_string(q), look.call().tuck and not look.call().tuck]
+		)
+	for on in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_RIGHT
+		e.pressed = on
+		c._touch_ms = -9999
+		c._unhandled_input(e)
+	ok.append(["快点一下右键也收", look.call().tuck and not look.call().tuck])
+	s.blobs[0].charge = 0.5
+	put.call(2, r)
+	put.call(2, c.tuck_spot(), false)
+	o = look.call()
+	ok.append(["推到“收”上马上抬手，也收", o.tuck and not o.hold])
+	clean.call()
+	s.blobs[0].charge = 0.5
+	put.call(2, r)
+	pull.call(2, r + (c.tuck_spot() - r) * 1.45)
+	ok.append(["甩得快、冲过了头，也收，只收一回", look.call().tuck and not look.call().tuck])
+	clean.call()
+	s.blobs[0].charge = 0.5
+	put.call(2, r)
+	look.call()
+	put.call(3, c.tuck_spot())
+	o = look.call()
+	ok.append(["拿另一根手指点“收”，也收", o.tuck and o.hold and not look.call().tuck])
+	clean.call()
+	s.blobs[0].charge = 0.5
+	# 接住以后拇指还搁在“收”边上：抖一抖不能又收一回
+	put.call(2, r)
+	pull.call(2, c.tuck_spot() + Vector2(24, 0) * u)
+	var held := true
+	for x in [24, 29, 34, 28, 22, 30]:
+		pull.call(2, c.tuck_spot() + Vector2(x, 0) * u)
+		held = held and look.call().tuck
+	ok.append(["拇指在“收”边上抖，不算又推一回", held])
+	pull.call(2, c.tuck_spot() + Vector2(60, 0) * u)
+	ok.append(["真退出来了才算离开", not look.call().tuck])
+	pull.call(2, c.tuck_spot())
+	ok.append(["离开过再推上去，又能收", look.call().tuck])
+	clean.call()
+	s.blobs[0].charge = 0.5
+	# “收”还没亮，手指已经拖到那儿了：那是在瞄准
+	s.blobs[0].charge = 0.05
+	put.call(2, r)
+	pull.call(2, c.tuck_spot())
+	var no: bool = not look.call().tuck
+	s.blobs[0].charge = 0.6
+	no = no and not look.call().tuck
+	put.call(2, c.tuck_spot(), false)
+	ok.append(["一上来就拖到那儿瞄准的，不收", no and not look.call().tuck])
+	clean.call()
+	s.blobs[0].charge = 0.5
+	put.call(2, r)
+	pull.call(2, c.tuck_spot())
+	look.call()
+	put.call(2, c.tuck_spot(), false)
+	ok.append(["收过了再抬手，不会又收一回", not look.call().tuck])
+	clean.call()
+	ok.append_array(tuck())
 
 	# 松手停得住，挨了炮照样飞出去
 	var b := s.blobs[0]
@@ -385,7 +569,7 @@ func go() -> void:
 							hop.append("换到第 %d 步体重跳了" % study.step)
 				fat[0] = b.m
 				fat[1] = f.m
-				if study.step == 5 and study.n == 0 and b.heat >= 1 and f.heat < 1:  # 哪根手指该变橙
+				if study.step == 6 and study.n == 0 and b.heat >= 1 and f.heat < 1:  # 哪根手指该变橙
 					glow.clear()
 					for w in [[false, false], [true, false], [true, true]]:
 						m.hud.duo = w[0]
@@ -400,7 +584,7 @@ func go() -> void:
 					hop.append("第 %d 步 %.0f" % [study.step, at[0].distance_to(f.pos)])
 				at[0] = f.pos
 				# 最后一步先一炮不打，还往他脚下扔面团：没人打他就不许爆
-				if study.step == 6 and m.stage.state == "fight" and calm[0] < 600:
+				if study.step == 7 and m.stage.state == "fight" and calm[0] < 600:
 					calm[0] += 1
 					if calm[0] % 60 == 30:
 						s.add_dough(f.pos, 9.0, 0.0)
@@ -412,13 +596,13 @@ func go() -> void:
 						{move = Vector2.ZERO, aim = Vector2.UP, hold = false}
 					)
 					return false
-				if study.step == 4 and b.dead:
+				if study.step == 5 and b.dead:
 					again[0] = 1
-				elif study.step == 4 and again[0] == 1 and m.stage.state == "fight":
+				elif study.step == 5 and again[0] == 1 and m.stage.state == "fight":
 					again[0] = 2
 				if m.stage.state != "fight":
 					return false
-				if study.step == 4 and again[0] == 0:  # 头一回故意不吐，爆给他看
+				if study.step == 5 and again[0] == 0:  # 头一回故意不吐，爆给他看
 					m.stage.brains[0] = Puppet.new(
 						{move = Vector2.ZERO, aim = Vector2.UP, hold = false}
 					)
@@ -428,9 +612,9 @@ func go() -> void:
 					0:
 						if m.stage.marks.size():
 							o.move = (m.stage.marks[0] - b.pos).normalized()
-					1, 6:
+					1, 7:
 						o.hold = b.charge < 0.8
-					5:
+					6:
 						o.hold = b.charge < 1.0
 					2:
 						for d in s.doughs:
@@ -443,6 +627,10 @@ func go() -> void:
 							or d != null and Brain._eta(b, d) < 0.1
 						)
 					4:
+						var d := Brain._incoming(s, b)
+						o.hold = not b.caught
+						o.tuck = d != null and Brain._eta(b, d) < 0.12
+					5:
 						o.hold = b.charge < 0.3
 				m.ctl.enabled = false
 				m.stage.brains[0] = Puppet.new(o)
@@ -453,8 +641,8 @@ func go() -> void:
 			print("过   没吐出来就从这一步重来" if again[0] == 2 else "没过 没从这一步重来")
 			var lit := glow == [[1], [0], [2]]
 			print("过   绝活满了，开炮那根手指变橙" if lit else "没过 手指没变橙 ", glow)
-			var hands: bool = show == [0, 1] and again[0] == 2 and lit
-			print("过   走和打都比划过" if hands else "没过 没比划手势 ", show)
+			var hands: bool = show == [0, 1, 2] and again[0] == 2 and lit
+			print("过   走、打、收都比划过" if hands else "没过 没比划手势 ", show)
 			var fine: bool = calm[0] >= 600 and not burst[0]
 			print("过   没人打他就不会爆" if fine else "没过 没人打他就爆了 %d" % calm[0])
 			code = 0 if ok and hop.is_empty() and fine and hands else 1
@@ -1578,10 +1766,10 @@ func go() -> void:
 			for k in 6:  # 接完炮就撒手：保命那一步不能被上一步的炮打死
 				m.lesson()
 				await until(func(): return m.stage.state == "fight", 300)
-				m.study._go(3)
+				m.study._go(4)
 				await create_timer(1.2 + k * 0.35).timeout
 				m.study.rest = 0.9
-				await until(func(): return m.study.step == 4, 200)
+				await until(func(): return m.study.step == 5, 200)
 				var was: Sim = m.stage.sim
 				await create_timer(2.2).timeout
 				died += int(was.blobs[0].dead or m.stage.sim != was)

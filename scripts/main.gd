@@ -1506,11 +1506,13 @@ func _hint(k: String) -> void:
 			return
 		log.told = true
 		Save.d.seen.erase(k)
-	if Save.d.seen.has(k):
+	if Save.d.seen.has(k) or k == "tuck" and mode == "duo":
 		return
 	Save.d.seen[k] = true
 	Save.put()
-	if Hud.TIPS.has(k):
+	if k == "tuck":
+		_say(Lang.t("tip.tuck." + ctl.way()), Hud.TIPS[k])
+	elif Hud.TIPS.has(k):
 		_say(Lang.t("tip." + k), Hud.TIPS[k])
 
 

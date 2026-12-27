@@ -13,6 +13,9 @@ const SKIN_LOSS := 12.0  # 每憋回去一次，皮松一点
 const SHOT_V := 1080.0
 const GAPE := 0.14  # 张嘴头这么一会儿，飞来的面团能接住
 const REST := 0.42  # 嘴得先闭上这么久，连点不算
+const TUCK := 0.15  # 蓄到这么多才能收炮
+const TUCK_GAPE := 0.06  # 收炮时嘴多张这么一会儿
+const TUCK_COOL := 0.5  # 收了没接着，这么久不能再蓄
 const MOUTH := 160.0  # 碗口的一半宽
 const STILL := {move = Vector2.ZERO, aim = Vector2.ZERO, hold = false}
 const DISH := ["chili", "fire", "shell", "haw", "pepper"]
@@ -112,6 +115,9 @@ class Blob:
 	var fat := 0.0  # 0~1，离撑爆多近
 	var gape := 0.0  # >0 时正张着嘴，能接
 	var idle := 1.0  # 闭着嘴多久了
+	var tucked := false  # 收了炮，手还没松：等松开再按才重新蓄
+	var tuck_on := false  # 收炮的键还按着，按一下只算一回
+	var tuck_t := 0.0  # >0 时这一口是收炮张的
 	var caught := false  # 嘴里是刚接住的，下一炮几乎不费自己的肉
 	var numb := 0.0
 	var stunk := -9.0  # 上一回被臭气熏着是什么时候
@@ -514,7 +520,7 @@ func shoot(b: Blob, c: float) -> void:
 	)
 
 
-# inputs: 每人一份 {move:Vector2, aim:Vector2, hold:bool}
+# inputs: 每人一份 {move:Vector2, aim:Vector2, hold:bool, tuck:bool}，tuck 是收炮，可以不给
 func step(dt: float, inputs: Array) -> void:
 	if over:
 		return
@@ -558,6 +564,8 @@ func step(dt: float, inputs: Array) -> void:
 		if b.m >= b.limit:
 			if b.over <= 0.0:
 				b.overs += 1
+				b.tucked = false  # 这会儿只有吐肉能救命，收空了的罚也免了
+				b.cool = minf(b.cool, 0.0)
 				events.append({k = "over", b = b.id})
 			b.over += dt
 			if b.over >= b.hold_t:
@@ -672,6 +680,19 @@ func _blob(b: Blob, inp: Dictionary, dt: float) -> void:
 	if b.ult_t > 0:
 		Ult.tick(self, b, dt)
 	var hold: bool = inp.hold and b.ult_t <= 0
+	var tuck: bool = inp.get("tuck", false)
+	b.tuck_t = maxf(0, b.tuck_t - dt)
+	if not inp.hold and b.charge < 0:
+		b.tucked = false
+	if tuck and not b.tuck_on and can_tuck(b):
+		b.tuck_on = true
+		_tuck(b)
+	elif not tuck:
+		b.tuck_on = false
+	elif b.charge < 0:  # 还没蓄就按着“收”的不算，不然一蓄就被收走
+		b.tuck_on = true
+	if b.tucked and b.charge < 0:
+		hold = false
 	if hold and b.charge < 0 and b.cool <= 0:
 		b.charge = 0.0
 		b.gape = b.window if b.idle >= REST and not inp.get("mum", false) else 0.0
@@ -724,6 +745,22 @@ func _blob(b: Blob, inp: Dictionary, dt: float) -> void:
 					d.bounced = 0
 					d.maxb = 0
 					d.age = 0.0
+
+
+# 蓄着力时能不能收回来。已经撑过头的不行：那会儿只有开炮能保命，误碰一下就完了
+func can_tuck(b: Blob) -> bool:
+	return b.charge >= TUCK and b.over <= 0 and b.ult_t <= 0
+
+
+# 收炮：不打出去，肉、嘴里含着的、火候都留着，顺势张嘴。这一口接住了，马上又是快蓄满的一炮
+func _tuck(b: Blob) -> void:
+	events.append({k = "tuck", b = b.id, c = b.charge, pos = b.pos})
+	b.charge = -1.0
+	b.tucked = true
+	b.gape = b.window + TUCK_GAPE
+	b.tuck_t = b.gape
+	b.cool = TUCK_COOL
+	b.idle = b.gape - REST  # 收完马上又按，嘴是闭着的
 
 
 # 眼下最快能跑多快。电脑算自己躲不躲得开也用它
@@ -1024,12 +1061,17 @@ func _bounce(d: Dough, k: float) -> void:
 
 func _hit(b: Blob, d: Dough, v: Vector2) -> void:
 	if b.gape > 0 and d.own != b.id:  # 接住了：不长肉，含在嘴里，下一炮连本带利顶回去
+		var tuck := b.tuck_t > 0
 		b.gape = 0
+		b.tuck_t = 0.0
+		b.tucked = false
+		b.tuck_on = true  # “收”还按着呢，别把刚接住的又收了
+		b.cool = 0.0
 		b.caught = true
 		b.ammo = minf(b.ammo + d.m, 60.0)
 		b.charge = maxf(b.charge, 0.8)
 		b.heat = minf(1, b.heat + 0.2 * heat_k)
-		events.append({k = "catch", b = b.id, m = d.m, pos = d.pos})
+		events.append({k = "catch", b = b.id, m = d.m, pos = d.pos, tuck = tuck})
 		return
 	if b.shell and d.m > 3:
 		b.shell = false

@@ -55,6 +55,7 @@ func _physics_process(d: float) -> void:
 		spot = [ctl.home(0).x / k.x, ctl.home(0).y / k.y],
 		base = [ctl.stick(0).start.x / k.x, ctl.stick(0).start.y / k.y] if ctl.stick(0) else [],
 		view = k.x,
+		tuck = [ctl.tuck_spot().x / k.x, ctl.tuck_spot().y / k.y] if ctl.stick(1) and not ctl.duo else [],
 		coin = Save.d.coin,
 		loose = Save.loose,
 		trace = Save.d.get("daily", {}).get("run", {}).get("trace", ""),

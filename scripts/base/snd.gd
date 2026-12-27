@@ -22,6 +22,7 @@ const N := [
 	"win",
 	"lose",
 	"catch",
+	"tuck",
 	"back",
 	"fire",
 	"gift",

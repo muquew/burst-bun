@@ -539,6 +539,70 @@ const check = (ok, name, more = '') => {
       await wait(400);
       check(!(await st()).paused, '再按继续');
     },
+    async tuck() {
+      // 手机收炮：开炮的拇指滑到“收”，炮不打、肉还在，抬手也不会打出去
+      await press(T('title.market'));
+      await go();
+      await fighting();
+      check(!(await st()).tuck.length, '没按着的时候没有“收”');
+      let n = 0;
+      for (let k = 0; k < 8 && n < 2; k++) {
+        const a = [R[0], R[1] + 40];
+        await finger('touchstart', 2, ...a);
+        const s = await until((s) => s.blobs[0][3] > 0.35, '蓄力', 4000);
+        const b = spot(...s.tuck);
+        for (const f of [0.35, 0.7, 1]) {
+          await finger('touchmove', 2, a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f);
+          await wait(16);
+        }
+        await wait(180);
+        const m = await st();
+        if (m.state !== 'fight') break;
+        const got = m.blobs[0][3] >= 0.8; // 赶巧接住了一炮，这回不算
+        if (!got && m.blobs[0][3] < 0 && m.blobs[0][2] >= s.blobs[0][2] - 0.01) n++;
+        else if (!got) check(false, '滑到“收”就收炮', JSON.stringify([s.blobs[0], m.blobs[0]]));
+        await finger('touchend', 2, ...b);
+        await wait(160);
+        const e = await st();
+        if (!got) check(e.blobs[0][2] >= s.blobs[0][2] - 0.01, '收了再抬手，不开炮');
+        await wait(600);
+      }
+      check(n >= 2, '滑到“收”就收炮，肉一点没少', n);
+    },
+    async pctuck() {
+      // 电脑收炮：左键蓄着点右键，空格蓄着按 E
+      await press(T('title.market'));
+      await go();
+      await fighting();
+      const menu = await p.evaluate(() => {
+        const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+        document.getElementById('canvas').dispatchEvent(e);
+        return e.defaultPrevented;
+      });
+      check(menu, '点右键不弹浏览器的菜单');
+      await p.mouse.move(W * 0.8, H * 0.5);
+      const ways = [
+        ['右键', () => p.mouse.down(), () => p.mouse.up(), { button: 'right' }],
+        ['E', () => p.keyboard.down('Space'), () => p.keyboard.up('Space'), 'KeyE'],
+      ];
+      for (const [name, down, up, key] of ways) {
+        let ok = false;
+        for (let k = 0; k < 4 && !ok; k++) {
+          await down();
+          const s = await until((s) => s.blobs[0][3] > 0.35, '蓄力', 4000);
+          if (key.button) await p.mouse.click(W * 0.8, H * 0.5, key);
+          else await p.keyboard.press(key, { delay: 40 });
+          await wait(180);
+          const m = await st();
+          await up();
+          await wait(160);
+          const e = await st();
+          ok = m.blobs[0][3] < 0 && e.blobs[0][2] >= s.blobs[0][2] - 0.01;
+          await wait(600);
+        }
+        check(ok, name + '收炮，炮没打出去');
+      }
+    },
     async pcduo() {
       // 一副键盘两个人
       await press(T('title.versus'));

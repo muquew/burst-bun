@@ -1,7 +1,7 @@
 class_name Controls
 extends Node
 
-# 键鼠、手柄、触屏，全部翻译成 {move, aim, hold}。
+# 键鼠、手柄、触屏，全部翻译成 {move, aim, hold, tuck}。tuck 是蓄着力时收炮
 
 # 走位的摇杆：钉在一处、手指按哪就在哪、手指拖远了底座跟着走
 enum { FIXED, HERE, FOLLOW }
@@ -13,6 +13,8 @@ const FULL := 36.0  # 推出去这么远就是全速
 const DEAD := 9.0  # 推不到这么远不算动：手指放着不动也会抖
 const LEASH := 56.0  # 手指拖出了圈，底座就跟上来
 const AIM := 22.0  # 打的那只手拖出这么远才算自己瞄准。按着蓄力时拇指总会滚一点，近了还是自动瞄
+const TUCK_FAR := 92.0  # “收”离开炮那根手指按下的地方多远。比 LEASH 远得多，自己瞄准时碰不着
+const TUCK_R := 27.0  # “收”多大
 const ASSIST := 0.15  # 自己瞄的方向和对手差不到这么多，就替他瞄准
 const SPOT := [0.16, 0.74, 0.25, 0.86]  # 钉住时在哪：横屏的横竖、竖屏的横竖，各占屏幕几分之几
 
@@ -28,6 +30,7 @@ var touches := {}
 var touch_used := false
 var mouse := Vector2.ZERO
 var mouse_down := false
+var mouse_tuck := false  # 鼠标右键
 var enabled := false
 var down := {}  # 正按着的键 -> 第几个按下的
 var pad_used := false  # 最近在用手柄，教学里说手柄的话
@@ -43,6 +46,9 @@ var _nth := 0
 var _touch_ms := -9999  # 上一次碰屏幕的时间
 var _spare := {}  # 按着但没在管事的手指：编号 → 位置
 var _trail := [[], []]  # 打的那只手最近十分之一秒拖到过哪：[[时刻, 离底座多远], …]
+# 刚按过的收炮键。点一下比一帧还快，松开了也要算数，读过一回就清。-1 是右键，-2 是拇指
+var _quick := {}
+var _can_tuck := false  # “收”亮着没有
 
 
 func _ready() -> void:
@@ -58,6 +64,8 @@ func reset() -> void:
 	touches.clear()
 	_spare.clear()
 	mouse_down = false
+	mouse_tuck = false
+	_quick.clear()
 
 
 # 窗口真的切走了，才当作全松开
@@ -93,12 +101,16 @@ func _input(e: InputEvent) -> void:
 		elif not down.has(k):
 			_nth += 1
 			down[k] = _nth
+			_quick[k] = true
 	if e is InputEventScreenTouch:
 		if e.pressed:  # 编号会重复用。上回没收到抬手的话，旧的那根还占着位子
 			touches.erase(e.index)
 			_spare.erase(e.index)
 		_ghosts(e.index)
 		if not e.pressed:
+			var t: Dictionary = touches.get(e.index, {})
+			if t and _over(t, e.position):  # 推到“收”上就抬手，还没来得及读
+				_quick[-2] = true
 			touches.erase(e.index)
 			_spare.erase(e.index)
 			_pass_on()
@@ -151,6 +163,8 @@ func _unhandled_input(e: InputEvent) -> void:
 				_press(e.index, e.position)
 			return
 		var t: Dictionary = touches[e.index]
+		if _over(t, e.position):
+			t.cross = true
 		t.pos = e.position
 		var v: Vector2 = t.pos - t.start
 		# 瞄准那只手的底座一直跟着，免得拖出界
@@ -162,12 +176,20 @@ func _unhandled_input(e: InputEvent) -> void:
 		touch_used = false
 		if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 			mouse_down = e.pressed and enabled
+		elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_RIGHT:
+			mouse_tuck = e.pressed and enabled
+			if e.pressed:
+				_quick[-1] = true
 
 
 func _press(id: int, at: Vector2) -> void:
 	var s := side_of(at)
 	touch_used = true
 	_touch_ms = Time.get_ticks_msec()
+	if _can_tuck and tuck_spot().distance_to(at) < TUCK_R * unit * 1.2:  # 拿另一根手指去点“收”
+		_quick[-2] = true
+		_spare[id] = at
+		return
 	var t: Variant = stick(s)
 	if t != null:
 		if duo:
@@ -215,6 +237,25 @@ func _pass_on() -> void:
 		var busy := touches.values().any(func(t): return t.side % 2 != s % 2)
 		if busy or _deep(at) > (v.y if portrait else v.x) * 0.15:
 			_press(id, at)
+
+
+# “收”在哪。没按着就是 INF
+func tuck_spot() -> Vector2:
+	var t: Variant = null if duo else stick(1)
+	return tuck_from(t.at) if t != null else Vector2.INF
+
+
+# 开炮的手指按在 at，“收”就在旁边一截，拇指一推就到。对手多半在哪边就避开哪边，免得瞄准时碰着：
+# 横屏在上面（太靠上放不下就放下面），竖屏在靠中间那一侧
+func tuck_from(at: Vector2) -> Vector2:
+	var v := get_viewport().get_visible_rect().size
+	var far := TUCK_FAR * unit
+	var side := TUCK_R * unit + 12
+	var to := Vector2(0, -far if at.y > far + side + 90 else far)
+	if portrait:
+		var left := at.x < v.x * 0.5
+		to = Vector2(far if left else -far, 0).rotated(-0.4 if left else 0.4)
+	return (at + to).clamp(Vector2(side, side), v - Vector2(side, side))
 
 
 # 离中线多远。单人是左右手之间那条，双人是两个人之间那条
@@ -279,6 +320,12 @@ func _pad(d: int) -> Dictionary:
 			or Input.is_joy_button_pressed(d, JOY_BUTTON_A)
 			or Input.is_joy_button_pressed(d, JOY_BUTTON_RIGHT_SHOULDER)
 		),
+		tuck =
+		(
+			Input.get_joy_axis(d, JOY_AXIS_TRIGGER_LEFT) > 0.4
+			or Input.is_joy_button_pressed(d, JOY_BUTTON_B)
+			or Input.is_joy_button_pressed(d, JOY_BUTTON_LEFT_SHOULDER)
+		),
 	}
 
 
@@ -292,10 +339,13 @@ func auto(s: Sim, i: int) -> Vector2:
 
 
 func read(i: int, s: Sim, world: Transform2D) -> Dictionary:
-	var out := {move = Vector2.ZERO, aim = Vector2.ZERO, hold = false}
+	var out := {move = Vector2.ZERO, aim = Vector2.ZERO, hold = false, tuck = false}
 	if not enabled:
+		_quick.clear()
+		_can_tuck = false
 		return out
 	var b := s.blobs[i]
+	_can_tuck = not duo and s.can_tuck(b)
 	if duo:
 		out.move = _keys(i)
 		out.aim = auto(s, i)
@@ -304,6 +354,7 @@ func read(i: int, s: Sim, world: Transform2D) -> Dictionary:
 			if i == 0
 			else down.has(KEY_ENTER) or down.has(KEY_KP_0) or down.has(KEY_SLASH)
 		)
+		out.tuck = _hit(KEY_E) if i == 0 else _hit(KEY_PERIOD) or _hit(KEY_KP_PERIOD)
 		var pads := Input.get_connected_joypads()
 		var d := i if pads.size() > 1 else (0 if i == 1 and pads.size() == 1 else -1)
 		if d >= 0:
@@ -316,12 +367,18 @@ func read(i: int, s: Sim, world: Transform2D) -> Dictionary:
 			_shot(out, i, stick(i + 2), b)
 		return out
 	out.move = (_keys(0) + _keys(1)).limit_length(1)
+	out.tuck = _hit(KEY_E) or _hit(KEY_SHIFT) or _hit(-1) or _hit(-2)
 	if touch_used:
 		var l: Variant = stick(0)
 		var r: Variant = stick(1)
 		if l != null:
 			out.move = _walk(l)
 		out.aim = auto(s, i)
+		# 手指推到“收”上：不算瞄准，底座挪过来，接住以后从这儿重新拖
+		if r != null and _on_tuck(r, b):
+			out.tuck = true
+			r.start = r.pos
+			_trail[i].clear()
 		_shot(out, i, r, b)
 		out.hold = out.hold or down.has(KEY_SPACE)  # 触屏外接键盘的，点过屏幕以后空格照样能用
 	else:
@@ -338,6 +395,49 @@ func read(i: int, s: Sim, world: Transform2D) -> Dictionary:
 			pad_used = true
 		_mix(out, p)
 	return out
+
+
+# 开炮那根手指从原来的地方挪到 to，有没有碰着“收”。甩得快的，两下之间能跨过整个圈，所以看的是这一段
+func _over(t: Dictionary, to: Vector2) -> bool:
+	if duo or t.side != 1 or t.has("tuck") or t.has("skip"):
+		return false
+	var at := tuck_from(t.at)
+	return Geometry2D.get_closest_point_to_segment(at, t.pos, to).distance_to(at) < TUCK_R * unit
+
+
+# 开炮那根手指推到“收”上没有。推上去了，出来得多退一截才算离开，不然拇指一抖又收一回；
+# “收”还没亮出来就已经在那儿的，是在瞄准，等它离开过再说
+func _on_tuck(r: Dictionary, b: Sim.Blob) -> bool:
+	var wide := 1.6 if r.has("tuck") else 1.0
+	var on: bool = r.pos.distance_to(tuck_spot()) < TUCK_R * unit * wide
+	var by: bool = r.get("cross", false)
+	r.erase("cross")
+	if not on:
+		r.erase("tuck")
+		r.erase("skip")
+	if not on and not by:
+		return false
+	if b.charge < Sim.TUCK and not r.has("tuck"):
+		if on:
+			r.skip = true
+		return false
+	if r.has("skip"):
+		return false
+	if on:
+		r.tuck = true
+	return true
+
+
+# 这个键按着没有，或者刚点过一下
+func _hit(k: int) -> bool:
+	var tap: bool = _quick.get(k, false)
+	_quick.erase(k)
+	return tap or (mouse_tuck if k == -1 else down.has(k))
+
+
+# 提示里该说哪一种的话
+func way() -> String:
+	return "pad" if pad_used else "hand" if by_hand else "key"
 
 
 # 走的那只手推了多少。推过死区才起步，起步以后缩回来一些也不停，免得在边上一走一停
@@ -387,3 +487,4 @@ func _mix(o: Dictionary, p: Dictionary) -> void:
 	if p.aim != Vector2.ZERO:
 		o.aim = p.aim
 	o.hold = o.hold or p.hold
+	o.tuck = o.tuck or p.tuck

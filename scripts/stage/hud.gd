@@ -9,6 +9,7 @@ const TIPS := {
 	over = 3,
 	empty = 4,
 	catch = 4,
+	tuck = 6,
 	heat = 6,
 	wave = 5,
 	serve = 5,
@@ -59,6 +60,7 @@ var paint := Control.new()
 var used: Array[Rect2] = []  # 图上哪几块有东西，只贴这几块
 var bars := Control.new()
 var nums := Control.new()
+var word := Control.new()  # “收”上面的字。只描一回，跟着圈挪
 var tip := Control.new()  # 冒出来的提示，靠整体透明度淡掉
 var kb := 0
 var kn := 0
@@ -85,7 +87,8 @@ func _ready() -> void:
 	bars.draw.connect(_bars)
 	nums.draw.connect(_nums)
 	tip.draw.connect(_tip)
-	for n in [base, bars, nums, tip]:
+	word.draw.connect(_word)
+	for n in [base, bars, nums, word, tip]:
 		n.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(n)
 
@@ -143,6 +146,8 @@ func _process(dt: float) -> void:
 	var a := hash(
 		[
 			size,
+			ctl.unit,
+			Lang.code(),
 			global_position,
 			_dense(),
 			up and not task.is_empty(),
@@ -160,12 +165,14 @@ func _process(dt: float) -> void:
 	if a != kb:
 		kb = a
 		kn = 0
+		word.queue_redraw()
 		_redo()
 	key.append(touch_help > 0 and ctl.touches.is_empty())
 	var b := hash(key)
 	if b != kn:
 		kn = b
 		nums.queue_redraw()
+	word.hide()
 	bars.queue_redraw()
 	tip.modulate.a = minf(1, hint_t * 3) if task.is_empty() else 0.0
 	tip.visible = tip.modulate.a > 0
@@ -462,8 +469,39 @@ func _bars() -> void:
 		for s in _spots():
 			Ink.dot(n, s[0], ctl.ring, Color(1, 1, 1, 0.22 * a))
 			Ink.ring(n, s[0], ctl.ring, 6, Color(1, 1, 1, 0.8 * a))
+	_tuck_spot(n)
 	if demo >= 0:
-		_gesture(n, _spots()[demo][0])
+		_gesture(n, _spots()[mini(demo, 1)][0])
+
+
+# 蓄着力时，开炮那根手指上方冒出来的“收”。有炮飞来就亮成蓝的
+func _tuck_spot(n: Control) -> void:
+	var at := ctl.tuck_spot()
+	if at == Vector2.INF or stage.state != "fight":
+		return
+	var b := stage.sim.blobs[0]
+	if not stage.sim.can_tuck(b):
+		return
+	var a := clampf((b.charge - Sim.TUCK) * 8, 0, 1)
+	var d := Brain._incoming(stage.sim, b, 0.42)
+	var near := d != null and d.m > 3
+	_tuck_dot(n, at - position, near, a)
+
+
+func _tuck_dot(n: Control, at: Vector2, near: bool, a: float) -> void:
+	var r := Controls.TUCK_R * ctl.unit * (1.0 + (0.07 * sin(time * 22) if near else 0.0))
+	Ink.dot(n, at, r + 7, Color(UI.INK, (0.9 if near else 0.4) * a))
+	Ink.dot(n, at, r, Color(Color("8fe3ff") if near else UI.PAPER, (1.0 if near else 0.6) * a))
+	word.position = at
+	word.modulate.a = a
+	word.show()
+
+
+func _word() -> void:
+	var s := Lang.t("hud.tuck")
+	var w := Controls.TUCK_R * ctl.unit
+	var z := UI.fit(s, roundi(w * 1.05), w * 1.6)
+	UI.text(word, Vector2(0, z * 0.36), s, z, UI.INK, 0, 0.0)
 
 
 # 这根手指管开炮，而且绝活已经满了：这一炮蓄到底就是绝活
@@ -474,7 +512,7 @@ func _hot_hand(side: int) -> bool:
 	return who >= 0 and who < count and stage.sim.blobs[who].heat >= 1
 
 
-# 一只手自己比划：走是按住了拖出去，打是按住蓄满再松开
+# 一只手自己比划：走是按住了拖出去，打是按住蓄满再松开，收是按住了推到“收”上
 func _gesture(n: Control, at: Vector2) -> void:
 	var t := fmod(time, 2.4) / 2.4
 	var on := smoothstep(0.0, 0.14, t) * (1 - smoothstep(0.74, 0.82, t))  # 按下去了没有
@@ -486,6 +524,19 @@ func _gesture(n: Control, at: Vector2) -> void:
 	if demo == 0:
 		tip += demo_to * ctl.ring * go
 		Ink.dot(n, tip, ctl.ring * 0.44, Color(1, 1, 1, 0.85 * on * a))
+	elif demo == 2:
+		var up := ctl.tuck_from(at + position) - position - at
+		tip += up * smoothstep(0.48, 0.58, t)
+		Ink.arc(
+			n,
+			at,
+			ctl.ring + 18,
+			12,
+			-PI / 2,
+			TAU * smoothstep(0.16, 0.5, t) - PI / 2,
+			Color(UI.YOLK, a * float(t < 0.56))
+		)
+		_tuck_dot(n, at + up, t > 0.56, a)
 	else:
 		var up := smoothstep(0.16, 0.7, t)
 		if t < 0.76:

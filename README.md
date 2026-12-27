@@ -38,17 +38,18 @@ Then press F5. Building the web, Windows and Android versions is covered in the 
 - Get too fat and you have one second to hold it in. Spit dough out and you live. Take one more hit and you burst.
 - Dough that misses stays on the floor. Anyone can eat it.
 - Press right as a shot reaches you to catch it. What you send back flies faster and fills more.
+- You can take a shot back while charging. Press Gulp: nothing is fired, and you keep your dough and your special. Your mouth opens for a moment, so if a shot arrives right then, you catch it. Let go to send it back.
 - When your heat is full, charge all the way and let go for your special. Eight snacks, eight specials.
 
 ### Controls
 
-| | Move | Fire (hold to charge, let go to shoot) |
-|---|---|---|
-| Computer, one player | WASD | Aim with the mouse and hold the left button, or hold Space to auto-aim |
-| Computer, two players | WASD / arrow keys | Space / Enter, auto-aim |
-| Phone, one player | Left thumb | Right thumb: drag to aim, or don't drag to auto-aim |
-| Phone, two players | One thumb each: hold to move | Let go to fire |
-| Gamepad | Left stick | Right stick to aim, RT or A |
+| | Move | Fire (hold to charge, let go to shoot) | Gulp (while charging) |
+|---|---|---|---|
+| Computer, one player | WASD | Aim with the mouse and hold the left button, or hold Space to auto-aim | Right mouse button or E |
+| Computer, two players | WASD / arrow keys | Space / Enter, auto-aim | E / Period |
+| Phone, one player | Left thumb | Right thumb: drag to aim, or don't drag to auto-aim | Slide the right thumb to Gulp |
+| Phone, two players | One thumb each: hold to move | Let go to fire | Not available |
+| Gamepad | Left stick | Right stick to aim, RT or A | B or LB |
 
 Menus work with a keyboard or a gamepad too.
 

@@ -6,6 +6,17 @@
 
 ## [未发布]
 
+## [1.4.0] - 2026-12-27
+
+### 新增
+
+- 收炮：蓄着力可以反悔，这一炮不打，肉和绝活都留着。收的那一下嘴是张开的，赶上炮飞来就接住，松手连本带利还回去。收空了，要等半秒才能再蓄。
+  - 手机：开炮的拇指滑到旁边的“收”。
+  - 电脑：右键、E 或 Shift；两个人玩时，左边的人按 E，右边的人按句号。
+  - 手柄：B、LB 或 LT。
+- 电脑对手也会收炮，也会趁你收空了打过来。
+- 教学多了一步，专门练收炮。
+
 ## [1.3.0] - 2026-12-27
 
 ### 新增
@@ -138,7 +149,8 @@
 
 - 第一版：和电脑打、和朋友打，八个角色，八个场地，网页、Windows 和安卓都能玩。
 
-[未发布]: https://github.com/muquew/burst-bun/compare/11d3232...main
+[未发布]: https://github.com/muquew/burst-bun/compare/@@@...main
+[1.4.0]: https://github.com/muquew/burst-bun/compare/11d3232...@@@
 [1.3.0]: https://github.com/muquew/burst-bun/compare/79237bb...11d3232
 [1.2.1]: https://github.com/muquew/burst-bun/compare/becaedf...79237bb
 [1.2.0]: https://github.com/muquew/burst-bun/compare/70f6337...becaedf
