@@ -1,0 +1,7 @@
+# Python 脚本的写法：ruff format 排版，ruff check 查错
+line-length = 100
+
+[lint]
+select = ["E", "F", "W", "I"]
+# 中文字按两格算宽，注释容易误报；代码太长 ruff format 自己会折
+ignore = ["E501"]

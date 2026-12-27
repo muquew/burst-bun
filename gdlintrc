@@ -1,0 +1,8 @@
+# gdlint 的规矩：默认的全用，只关掉两条。Godot 官方写法没有限制文件多长、公开的函数有几个
+disable:
+  - max-file-lines
+  - max-public-methods
+excluded_directories: !!set
+  .git: null
+  .godot: null
+  build: null

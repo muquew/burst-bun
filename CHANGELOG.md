@@ -9,10 +9,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - Settings now link to the license of the engine. The website and the Windows package carry the full license texts of the engine and the fonts.
+- A [LICENSE](LICENSE): all rights reserved.
 - English versions of all documents, a contributing guide, and templates for issues and pull requests.
 
 ### Changed
 
+- All code now follows the official style of its language, and the tests check it.
 - `README.md` is now the English one; the Chinese one is `README.zh.md`.
 
 ### Fixed

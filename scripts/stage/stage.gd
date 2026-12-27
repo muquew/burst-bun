@@ -1,49 +1,62 @@
 class_name Stage
 extends Node2D
+
 # 一局的舞台：推进规则、摆镜头、放特效。规则都在 Sim。
 
 signal round_over(winner: int)
 signal hint(k: String)
 signal ko
 signal event(e: Dictionary)
-signal ult(b: int)            # 有人放绝活，请外面插一段特写
+signal ult(b: int)  # 有人放绝活，请外面插一段特写
+
 const FLOOR := preload("res://shaders/floor.gdshader")
 const SPOT := preload("res://shaders/spot.gdshader")
+const GUT := {
+	xiao = Color("d8691c"),
+	dou = Color("8a5a24"),
+	pao = Color("ff5a2e"),
+	gao = Color("e8486a"),
+	gai = Color("6f9f45"),
+	tang = Color("2b2430"),
+}  # 小怪爆出来的馅
+const SHADOW := Color(0.12, 0.03, 0.02, 0.55)
+const BUFF := {chili = Color("e8291c"), fire = Color("ff9a1f"), pepper = Color("9c3527")}
+
 var sim: Sim
 var cfg := {}
 var views: Array[BlobView] = []
 var brains: Array = [null, null]
-var vol := [0, 0]               # 上一次算过命中的是哪一炮
+var vol := [0, 0]  # 上一次算过命中的是哪一炮
 var ctl: Controls
 var world := Node2D.new()
 var floor_n := TextureRect.new()
 var floor_c := ColorRect.new()
 var floor_v := SubViewport.new()
 var floor_key := ""
-var piece := SubViewport.new() # 转盘或履带的一块图
+var piece := SubViewport.new()  # 转盘或履带的一块图
 var piece_c := ColorRect.new()
 var pmat := ShaderMaterial.new()
 var disc := Sprite2D.new()
-var spots: Array = []          # 会动的地面：水纹或两条履带
-var decal := TextureRect.new() # 溅上去的馅，画一次就留在图上
+var spots: Array = []  # 会动的地面：水纹或两条履带
+var decal := TextureRect.new()  # 溅上去的馅，画一次就留在图上
 var decal_v := SubViewport.new()
 var decal_n := Node2D.new()
-var low := Node2D.new()        # 影子、尾巴、地上的面团
-var gang := Node2D.new()       # 小怪、盘子、丸子、小碟
+var low := Node2D.new()  # 影子、尾巴、地上的面团
+var gang := Node2D.new()  # 小怪、盘子、丸子、小碟
 var art := MobArt.new()
 var actors := Node2D.new()
-var cam := 0.0                 # 两人贴近时镜头跟上去
+var cam := 0.0  # 两人贴近时镜头跟上去
 var mid := Vector2.ZERO
-var pegs := Node2D.new()       # 木桩不动，只画一次
-var high := Node2D.new()       # 体重圈、天上掉的面团、粒子
+var pegs := Node2D.new()  # 木桩不动，只画一次
+var high := Node2D.new()  # 体重圈、天上掉的面团、粒子
 var fx := Fx.new()
 var crowd := Crowd.new()
-var marks: Array = []         # 教学里要走过去的圈
-var lite := false             # 流畅优先
+var marks: Array = []  # 教学里要走过去的圈
+var lite := false  # 流畅优先
 var over_fx := Control.new()
 var alarm := TextureRect.new()
-var nap := false              # 菜单盖住时不用动
-var wake := 3                 # 打盹时还得再画这么几帧，好把画面摆正
+var nap := false  # 菜单盖住时不用动
+var wake := 3  # 打盹时还得再画这么几帧，好把画面摆正
 var fmat := ShaderMaterial.new()
 var state := "off"
 var st := 0.0
@@ -58,398 +71,1493 @@ var inp: Array = [{}, {}]
 var time := 0.0
 var red: GradientTexture2D
 var lens: Array = []
-var margins := Vector4(40, 120, 40, 40) # 左上右下
+var margins := Vector4(40, 120, 40, 40)  # 左上右下
 var stats := {}
 var quiet := false
 var font: Font
-
-func _ready() -> void:
-	for n in [low, high, over_fx, decal_n, pegs, crowd.under]: Ink.use(n)
-	fmat.shader = FLOOR; pmat.shader = FLOOR; for q in [fmat, pmat]: q.set_shader_parameter("noise", Ink.noise)
-	add_child(art); gang.material = Ink.lay; gang.draw.connect(_gang)
-	add_child(world); floor_c.material = fmat; floor_n.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(floor_v); floor_v.add_child(floor_c); floor_v.set("disable_3d", true); floor_n.texture = floor_v.get_texture(); floor_n.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	add_child(piece); piece.add_child(piece_c); piece_c.material = pmat; piece.set("disable_3d", true); piece.transparent_bg = true; piece.render_target_update_mode = SubViewport.UPDATE_DISABLED; disc.texture = piece.get_texture(); disc.material = Ink.lay
-	for i in 2: var c := ColorRect.new(); c.mouse_filter = Control.MOUSE_FILTER_IGNORE; c.material = ShaderMaterial.new(); c.material.shader = SPOT; c.material.set_shader_parameter("noise", Ink.noise); c.material.set_shader_parameter("tile", piece.get_texture()); spots.append(c)
-	add_child(decal_v); decal_v.add_child(decal_n); decal_v.set("disable_3d", true); decal_v.transparent_bg = true; decal_v.render_target_update_mode = SubViewport.UPDATE_DISABLED; decal.texture = decal_v.get_texture(); decal.material = Ink.lay; decal.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; decal.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	over_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE; over_fx.draw.connect(_lens)
-	red = GradientTexture2D.new(); red.fill = GradientTexture2D.FILL_RADIAL; red.fill_from = Vector2(.5, .5); red.fill_to = Vector2(1.05, .5); red.width = 256; red.height = 256
-	var rg := Gradient.new(); rg.colors = PackedColorArray([Color(1, .1, .05, 0), Color(1, .1, .05, 0), Color(1, .1, .05, .8)]); rg.offsets = PackedFloat32Array([0, .55, 1]); red.gradient = rg
-	alarm.texture = red; alarm.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; alarm.mouse_filter = Control.MOUSE_FILTER_IGNORE; alarm.visible = false; over_fx.add_child(alarm)
-	fx.font = font; fx.canvas = high
-	for n in [floor_n, disc, spots[0], spots[1], decal, crowd, low, gang, actors, pegs, high, fx]: world.add_child(n)
-	decal_n.draw.connect(func(): fx.draw_splats(decal_n, decal_v.size.x / sim.size.x if sim else 1.0)); low.draw.connect(_low); pegs.draw.connect(_pegs); high.draw.connect(_high)
-
-func start(c: Dictionary) -> void:
-	real_at.clear(); cfg = c; sim = Sim.new(); sim.calm = c.get("calm", false); sim.setup(c.arena, c.chars, c.portrait, 0, c.get("adds", [{}, {}]), c.get("o", {})); marks.clear(); mode = c.get("o", {}).get("mode", "duel"); cam = 0; mid = sim.size * .5
-	if not c.get("keep", false) or crowd.size != sim.size: crowd.seat(sim.size, sim.arena.kind, randi(), facing())
-	brains = [null, null]; vol = [0, 0]; inp = [{}, {}]
-	for i in sim.blobs.size(): brains[i] = Brain.new(i, c.ai[i]) if c.ai[i] >= 0 else null
-	for v in views: v.queue_free()
-	views.clear()
-	var looks: Array = c.get("looks", []); for i in mini(looks.size(), sim.blobs.size()): if looks[i]: sim.blobs[i].ch = looks[i]
-	if sim.blobs.size() > 1 and c.chars[0] == c.chars[1]: sim.blobs[1].ch = Data.twin(sim.blobs[1].ch) if not c.get("shadow", false) else Data.twin(sim.blobs[1].ch, Color("2a1a3a"), .72)
-	for b in sim.blobs: var v := BlobView.new().init(b.ch); v.rd = 4; v.hat = c.get("hats", ["", ""])[b.id]; actors.add_child(v); views.append(v); v.position = b.pos
-	fx.size = sim.size
-	if not c.get("keep", false): fx.clear_all()
-	else: fx.parts.clear(); fx.eyes.clear(); fx.rings.clear()
-	lens.clear()
-	floor_key = ""; pegs.queue_redraw(); _scene()
-	gang.queue_redraw(); nap = false; wake = 3; fx.warm = 2; fx.names = "".join(c.chars.map(func(w): return Data.CHARS[w].ult)); state = "intro"; st = 0; ts = 1; stop = 0; acc = 0; tick = 0; stats = { ult = [0, 0], miss = 0, against = 0, combo = 0, wave = 0, hits = [0, 0], shots = [0, 0], saves = [0, 0], catch = [0, 0], eat = [0, 0], max = [100.0, 100.0], t = 0.0, last = "", hurt = -9.0, ate_t = -9.0, ult_t = -9.0, own = 0, taken = 0 }
-
-func go() -> void: state = "fight"; st = 0
-
 var mode := "duel"
-func far() -> float: return maxf(sim.blobs[0].fat, sim.blobs[1].fat if sim.blobs.size() > 1 else 0.0) # 离撑爆多近，给音乐用
-
-func fit(vp: Vector2) -> Transform2D:
-	if sim == null: return Transform2D()
-	var a := Vector2(vp.x - margins.x - margins.z, vp.y - margins.y - margins.w); var s := minf(a.x / (sim.size.x + 84), a.y / (sim.size.y + 84))
-	var c := Vector2(margins.x, margins.y) + a * .5; return Transform2D(0, Vector2(s, s), 0, c - sim.size * .5 * s)
-
-func _process(dt: float) -> void:
-	if sim == null or state == "off" or nap and wake <= 0: return
-	wake -= 1; _back()
-	var real := minf(dt, .05); time += real; st += real
-	if stop > 0: stop -= real; dt = 0
-	else: dt = real * ts
-	if state == "ko": ts = lerpf(.12, 1.0, smoothstep(.45, 1.1, st))
-	elif ts < 1: ts = minf(1, ts + real * 1.7)
-	if state == "fight":
-		acc += dt
-		while acc >= 1.0 / 120 and state == "fight":
-			acc -= 1.0 / 120; tick += 1
-			for i in sim.blobs.size():
-				if not brains[i]: inp[i] = ctl.read(i, sim, world.transform)
-				elif tick % 2: inp[i] = brains[i].act(sim, 1.0 / 60) # 电脑隔步想一次，省一半力气
-			sim.step(1.0 / 120, inp); _events()
-		stats.t = sim.t; stats.combo = sim.top; stats.wave = sim.wave
-		if not quiet: Snd.heat = clampf(maxf(far() * 1.5 - .55, sim.mobs.size() * .07 - .2 if mode == "wave" else 0.0), 0, .75) + (.35 if sim.lit or sim.raged else 0.0)
-	_ahead()
-	for i in sim.blobs.size():
-		var b := sim.blobs[i]; stats.max[i] = maxf(stats.max[i], b.m)
-		var v := views[i]
-		if b.dead: continue
-		v.hop = b.air * 250; v.sync(b, dt, b.r() * (1 + b.air * .35))
-		if b.heat >= 1 and not v.hot and state == "fight" and not brains[i]: _snd("ready"); fx.ring(b.pos, 40, 220, Color("ffb52e"), .5, 16); hint.emit("heat")
-		v.hot = b.heat >= 1
-		if Ult.rolling(b): v.rotation += dt * 17
-		elif v.rotation != 0: v.rotation = 0
-		if Ult.mouth(b): v.gape = 1.7; v.charge = -1
-	if state == "ko":
-		var w: BlobView = views[sim.winner] if sim.winner < views.size() else null
-		if w: w.joy = 1; w.hop = absf(sin(st * 7)) * 34 * clampf(st - .5, 0, 1); w.ouch = 0
-		if st > 2.5: state = "done"; round_over.emit(sim.winner)
-	var at := views[0].position if views.size() < 2 else (views[0].position + views[1].position) * .5
-	fx.tick(dt, real); crowd.tick(real, at)
-	for l in lens: l[4] -= real; l[1].y += l[5] * real * (1.4 - l[4] / l[6]); 
-	lens = lens.filter(func(l): return l[4] > 0)
-	if not Save.d.shake: shake = 0; zoom = minf(zoom, .05)
-	shake = maxf(0, shake - real * shake * 6 - real * 2); zoom = lerpf(zoom, 0, 1 - exp(-3.2 * real))
-	var vp := get_viewport_rect().size; var tr := fit(vp); var z := 1 + zoom; var sc := tr.get_scale().x
-	var f := tr * focus; var o := (vp * .5 - f) * zoom * .8
-	world.transform = Transform2D(0, Vector2.ONE * sc * z, 0, f + (tr.origin - f) * z + o + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake)
-	if sim.blobs.size() > 1 and mode == "duel" and state in ["fight", "intro"] and not cfg.get("demo", false): # 贴身肉搏时推近一点
-		var gap := sim.blobs[0].pos.distance_to(sim.blobs[1].pos); cam = lerpf(cam, clampf((820 - gap) / 520, 0, 1) * .13, 1 - exp(-2.2 * real))
-	else: cam = lerpf(cam, 0, 1 - exp(-2.2 * real))
-	mid = mid.lerp(at, 1 - exp(-4 * real))
-	if cam > .001: var q := tr * mid; world.transform = Transform2D(0, Vector2.ONE * (1 + cam), 0, q - q * (1 + cam) + (vp * .5 - q) * cam * .7) * world.transform
-	_floor(vp, tr)
-	if disc.visible: disc.rotation = sim.spin
-	for c in spots: if c.visible: c.material.set_shader_parameter("time", time)
-	if fx.fresh: _splats()
-	low.queue_redraw(); high.queue_redraw()
-	if busy or sim.mobs.size() or sim.ball or sim.dishes.size(): busy = sim.mobs.size() > 0 or sim.ball != null or sim.dishes.size() > 0; gang.queue_redraw()
-	if lens.size() or wet: wet = lens.size() > 0; over_fx.queue_redraw()
-	alarm.visible = false
-	for i in sim.blobs.size(): if not brains[i] and not sim.blobs[i].dead and sim.blobs[i].over > 0 and state == "fight": alarm.visible = true; alarm.size = vp; alarm.modulate.a = .6 + .4 * sin(time * 24) # 自己快炸了，屏幕边上发红
-
 # 规则一秒走 120 步，和屏幕刷新对不齐：有的帧走两步，有的走一步甚至不走，高刷屏上看着一顿一顿的。
 # 所以画之前把每样东西按速度往前挪一点点（不到一步），画完下一帧再挪回来，规则一点不受影响。
 var real_at: Array = []
-func _ahead() -> void:
-	if state != "fight" or acc <= 0: return
-	for b in sim.blobs: if not b.dead and b.air <= 0: real_at.append([b, b.pos]); b.pos += b.vel * acc
-	for d in sim.doughs:
-		if d.z > 0: real_at.append([d, d.pos, d.z]); d.z = maxf(.01, d.z - 620.0 * acc)
-		else: real_at.append([d, d.pos]); d.pos += d.vel * acc
-	for q in sim.mobs: if not q.dead and q.kind != "ke": real_at.append([q, q.pos]); q.pos += q.vel * acc
-	if sim.ball: real_at.append([sim.ball, sim.ball.pos]); sim.ball.pos += sim.ball.vel * acc
-func _back() -> void:
-	for a in real_at:
-		a[0].pos = a[1]
-		if a.size() > 2: a[0].z = a[2]
-	real_at.clear()
-
 var wet := false
 var busy := false
 
+
+func _ready() -> void:
+	for n in [low, high, over_fx, decal_n, pegs, crowd.under]:
+		Ink.use(n)
+	fmat.shader = FLOOR
+	pmat.shader = FLOOR
+	for q in [fmat, pmat]:
+		q.set_shader_parameter("noise", Ink.noise)
+	add_child(art)
+	gang.material = Ink.lay
+	gang.draw.connect(_gang)
+	add_child(world)
+	floor_c.material = fmat
+	floor_n.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(floor_v)
+	floor_v.add_child(floor_c)
+	floor_v.set("disable_3d", true)
+	floor_n.texture = floor_v.get_texture()
+	floor_n.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	add_child(piece)
+	piece.add_child(piece_c)
+	piece_c.material = pmat
+	piece.set("disable_3d", true)
+	piece.transparent_bg = true
+	piece.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	disc.texture = piece.get_texture()
+	disc.material = Ink.lay
+	for i in 2:
+		var c := ColorRect.new()
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.material = ShaderMaterial.new()
+		c.material.shader = SPOT
+		c.material.set_shader_parameter("noise", Ink.noise)
+		c.material.set_shader_parameter("tile", piece.get_texture())
+		spots.append(c)
+	add_child(decal_v)
+	decal_v.add_child(decal_n)
+	decal_v.set("disable_3d", true)
+	decal_v.transparent_bg = true
+	decal_v.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	decal.texture = decal_v.get_texture()
+	decal.material = Ink.lay
+	decal.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	decal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	over_fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	over_fx.draw.connect(_lens)
+	red = GradientTexture2D.new()
+	red.fill = GradientTexture2D.FILL_RADIAL
+	red.fill_from = Vector2(0.5, 0.5)
+	red.fill_to = Vector2(1.05, 0.5)
+	red.width = 256
+	red.height = 256
+	var rg := Gradient.new()
+	rg.colors = PackedColorArray(
+		[Color(1, 0.1, 0.05, 0), Color(1, 0.1, 0.05, 0), Color(1, 0.1, 0.05, 0.8)]
+	)
+	rg.offsets = PackedFloat32Array([0, 0.55, 1])
+	red.gradient = rg
+	alarm.texture = red
+	alarm.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	alarm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	alarm.visible = false
+	over_fx.add_child(alarm)
+	fx.font = font
+	fx.canvas = high
+	for n in [floor_n, disc, spots[0], spots[1], decal, crowd, low, gang, actors, pegs, high, fx]:
+		world.add_child(n)
+	decal_n.draw.connect(
+		func(): fx.draw_splats(decal_n, decal_v.size.x / sim.size.x if sim else 1.0)
+	)
+	low.draw.connect(_low)
+	pegs.draw.connect(_pegs)
+	high.draw.connect(_high)
+
+
+func start(c: Dictionary) -> void:
+	real_at.clear()
+	cfg = c
+	sim = Sim.new()
+	sim.calm = c.get("calm", false)
+	sim.setup(c.arena, c.chars, c.portrait, 0, c.get("adds", [{}, {}]), c.get("o", {}))
+	marks.clear()
+	mode = c.get("o", {}).get("mode", "duel")
+	cam = 0
+	mid = sim.size * 0.5
+	if not c.get("keep", false) or crowd.size != sim.size:
+		crowd.seat(sim.size, sim.arena.kind, randi(), facing())
+	brains = [null, null]
+	vol = [0, 0]
+	inp = [{}, {}]
+	for i in sim.blobs.size():
+		brains[i] = Brain.new(i, c.ai[i]) if c.ai[i] >= 0 else null
+	for v in views:
+		v.queue_free()
+	views.clear()
+	var looks: Array = c.get("looks", [])
+	for i in mini(looks.size(), sim.blobs.size()):
+		if looks[i]:
+			sim.blobs[i].ch = looks[i]
+	if sim.blobs.size() > 1 and c.chars[0] == c.chars[1]:
+		sim.blobs[1].ch = (
+			Data.twin(sim.blobs[1].ch)
+			if not c.get("shadow", false)
+			else Data.twin(sim.blobs[1].ch, Color("2a1a3a"), 0.72)
+		)
+	for b in sim.blobs:
+		var v := BlobView.new().init(b.ch)
+		v.rd = 4
+		v.hat = c.get("hats", ["", ""])[b.id]
+		actors.add_child(v)
+		views.append(v)
+		v.position = b.pos
+	fx.size = sim.size
+	if not c.get("keep", false):
+		fx.clear_all()
+	else:
+		fx.parts.clear()
+		fx.eyes.clear()
+		fx.rings.clear()
+	lens.clear()
+	floor_key = ""
+	pegs.queue_redraw()
+	_scene()
+	gang.queue_redraw()
+	nap = false
+	wake = 3
+	fx.warm = 2
+	fx.names = "".join(c.chars.map(func(w): return Data.chars[w].ult))
+	state = "intro"
+	st = 0
+	ts = 1
+	stop = 0
+	acc = 0
+	tick = 0
+	stats = {
+		ult = [0, 0],
+		miss = 0,
+		against = 0,
+		combo = 0,
+		wave = 0,
+		hits = [0, 0],
+		shots = [0, 0],
+		saves = [0, 0],
+		catch = [0, 0],
+		eat = [0, 0],
+		max = [100.0, 100.0],
+		t = 0.0,
+		last = "",
+		hurt = -9.0,
+		ate_t = -9.0,
+		ult_t = -9.0,
+		own = 0,
+		taken = 0,
+	}
+
+
+func go() -> void:
+	state = "fight"
+	st = 0
+
+
+# 离撑爆多近，给音乐用
+func far() -> float:
+	return maxf(sim.blobs[0].fat, sim.blobs[1].fat if sim.blobs.size() > 1 else 0.0)
+
+
+func fit(vp: Vector2) -> Transform2D:
+	if sim == null:
+		return Transform2D()
+	var a := Vector2(vp.x - margins.x - margins.z, vp.y - margins.y - margins.w)
+	var s := minf(a.x / (sim.size.x + 84), a.y / (sim.size.y + 84))
+	var c := Vector2(margins.x, margins.y) + a * 0.5
+	return Transform2D(0, Vector2(s, s), 0, c - sim.size * 0.5 * s)
+
+
+func _process(dt: float) -> void:
+	if sim == null or state == "off" or nap and wake <= 0:
+		return
+	wake -= 1
+	_back()
+	var real := minf(dt, 0.05)
+	time += real
+	st += real
+	if stop > 0:
+		stop -= real
+		dt = 0
+	else:
+		dt = real * ts
+	if state == "ko":
+		ts = lerpf(0.12, 1.0, smoothstep(0.45, 1.1, st))
+	elif ts < 1:
+		ts = minf(1, ts + real * 1.7)
+	if state == "fight":
+		acc += dt
+		while acc >= 1.0 / 120 and state == "fight":
+			acc -= 1.0 / 120
+			tick += 1
+			for i in sim.blobs.size():
+				if not brains[i]:
+					inp[i] = ctl.read(i, sim, world.transform)
+				elif tick % 2:  # 电脑隔步想一次，省一半力气
+					inp[i] = brains[i].act(sim, 1.0 / 60)
+			sim.step(1.0 / 120, inp)
+			_events()
+		stats.t = sim.t
+		stats.combo = sim.top
+		stats.wave = sim.wave
+		if not quiet:
+			Snd.heat = (
+				clampf(
+					maxf(
+						far() * 1.5 - 0.55, sim.mobs.size() * 0.07 - 0.2 if mode == "wave" else 0.0
+					),
+					0,
+					0.75
+				)
+				+ (0.35 if sim.lit or sim.raged else 0.0)
+			)
+	_ahead()
+	for i in sim.blobs.size():
+		var b := sim.blobs[i]
+		stats.max[i] = maxf(stats.max[i], b.m)
+		var v := views[i]
+		if b.dead:
+			continue
+		v.hop = b.air * 250
+		v.sync(b, dt, b.r() * (1 + b.air * 0.35))
+		if b.heat >= 1 and not v.hot and state == "fight" and not brains[i]:
+			_snd("ready")
+			fx.ring(b.pos, 40, 220, Color("ffb52e"), 0.5, 16)
+			hint.emit("heat")
+		v.hot = b.heat >= 1
+		if Ult.rolling(b):
+			v.rotation += dt * 17
+		elif v.rotation != 0:
+			v.rotation = 0
+		if Ult.mouth(b):
+			v.gape = 1.7
+			v.charge = -1
+	if state == "ko":
+		var w: BlobView = views[sim.winner] if sim.winner < views.size() else null
+		if w:
+			w.joy = 1
+			w.hop = absf(sin(st * 7)) * 34 * clampf(st - 0.5, 0, 1)
+			w.ouch = 0
+		if st > 2.5:
+			state = "done"
+			round_over.emit(sim.winner)
+	var at := (
+		views[0].position if views.size() < 2 else (views[0].position + views[1].position) * 0.5
+	)
+	fx.tick(dt, real)
+	crowd.tick(real, at)
+	for l in lens:
+		l[4] -= real
+		l[1].y += l[5] * real * (1.4 - l[4] / l[6])
+	lens = lens.filter(func(l): return l[4] > 0)
+	if not Save.d.shake:
+		shake = 0
+		zoom = minf(zoom, 0.05)
+	shake = maxf(0, shake - real * shake * 6 - real * 2)
+	zoom = lerpf(zoom, 0, 1 - exp(-3.2 * real))
+	var vp := get_viewport_rect().size
+	var tr := fit(vp)
+	var z := 1 + zoom
+	var sc := tr.get_scale().x
+	var f := tr * focus
+	var o := (vp * 0.5 - f) * zoom * 0.8
+	world.transform = Transform2D(
+		0,
+		Vector2.ONE * sc * z,
+		0,
+		f + (tr.origin - f) * z + o + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake
+	)
+	if (
+		sim.blobs.size() > 1
+		and mode == "duel"
+		and state in ["fight", "intro"]
+		and not cfg.get("demo", false)
+	):  # 贴身肉搏时推近一点
+		var gap := sim.blobs[0].pos.distance_to(sim.blobs[1].pos)
+		cam = lerpf(cam, clampf((820 - gap) / 520, 0, 1) * 0.13, 1 - exp(-2.2 * real))
+	else:
+		cam = lerpf(cam, 0, 1 - exp(-2.2 * real))
+	mid = mid.lerp(at, 1 - exp(-4 * real))
+	if cam > 0.001:
+		var q := tr * mid
+		world.transform = (
+			Transform2D(
+				0, Vector2.ONE * (1 + cam), 0, q - q * (1 + cam) + (vp * 0.5 - q) * cam * 0.7
+			)
+			* world.transform
+		)
+	_floor(vp, tr)
+	if disc.visible:
+		disc.rotation = sim.spin
+	for c in spots:
+		if c.visible:
+			c.material.set_shader_parameter("time", time)
+	if fx.fresh:
+		_splats()
+	low.queue_redraw()
+	high.queue_redraw()
+	if busy or sim.mobs.size() or sim.ball or sim.dishes.size():
+		busy = sim.mobs.size() > 0 or sim.ball != null or sim.dishes.size() > 0
+		gang.queue_redraw()
+	if lens.size() or wet:
+		wet = lens.size() > 0
+		over_fx.queue_redraw()
+	alarm.visible = false
+	# 自己快炸了，屏幕边上发红
+	for i in sim.blobs.size():
+		if not brains[i] and not sim.blobs[i].dead and sim.blobs[i].over > 0 and state == "fight":
+			alarm.visible = true
+			alarm.size = vp
+			alarm.modulate.a = 0.6 + 0.4 * sin(time * 24)
+
+
+func _ahead() -> void:
+	if state != "fight" or acc <= 0:
+		return
+	for b in sim.blobs:
+		if not b.dead and b.air <= 0:
+			real_at.append([b, b.pos])
+			b.pos += b.vel * acc
+	for d in sim.doughs:
+		if d.z > 0:
+			real_at.append([d, d.pos, d.z])
+			d.z = maxf(0.01, d.z - 620.0 * acc)
+		else:
+			real_at.append([d, d.pos])
+			d.pos += d.vel * acc
+	for q in sim.mobs:
+		if not q.dead and q.kind != "ke":
+			real_at.append([q, q.pos])
+			q.pos += q.vel * acc
+	if sim.ball:
+		real_at.append([sim.ball, sim.ball.pos])
+		sim.ball.pos += sim.ball.vel * acc
+
+
+func _back() -> void:
+	for a in real_at:
+		a[0].pos = a[1]
+		if a.size() > 2:
+			a[0].z = a[2]
+	real_at.clear()
+
+
 # 换场地或转屏时摆一次：转盘、履带、水纹、溅馅的那层
 func _scene() -> void:
-	var k: int = sim.arena.kind; var p := sim.portrait; disc.visible = k == 2; disc.position = sim.size * .5
+	var k: int = sim.arena.kind
+	var p := sim.portrait
+	disc.visible = k == 2
+	disc.position = sim.size * 0.5
 	for i in 2:
-		var c: ColorRect = spots[i]; c.visible = k == 4 or k == 3 and i == 0 and not lite; c.material.set_shader_parameter("kind", k); c.material.set_shader_parameter("dir", 1.0 if i == 0 else -1.0)
-		c.size = sim.size if k == 3 else Vector2(1600, 216); c.material.set_shader_parameter("size", c.size); c.rotation = PI / 2 if k == 4 and p else 0.0; c.position = Vector2.ZERO if k != 4 else Vector2(0, 108 + 468 * i) if not p else Vector2(324 + 468 * i, 0)
-	if k == 2 or k == 4: piece.size = Vector2i(560, 560) if k == 2 else Vector2i(480, 216); piece_c.size = piece.size; pmat.set_shader_parameter("part", 1 if k == 2 else 2); piece.render_target_update_mode = SubViewport.UPDATE_ONCE
-	var s := .6 if lite else .75 if DisplayServer.is_touchscreen_available() else 1.0; decal_v.size = Vector2i(sim.size * s); decal.size = sim.size; _splats(true)
+		var c: ColorRect = spots[i]
+		c.visible = k == 4 or k == 3 and i == 0 and not lite
+		c.material.set_shader_parameter("kind", k)
+		c.material.set_shader_parameter("dir", 1.0 if i == 0 else -1.0)
+		c.size = sim.size if k == 3 else Vector2(1600, 216)
+		c.material.set_shader_parameter("size", c.size)
+		c.rotation = PI / 2 if k == 4 and p else 0.0
+		c.position = (
+			Vector2.ZERO
+			if k != 4
+			else Vector2(0, 108 + 468 * i) if not p else Vector2(324 + 468 * i, 0)
+		)
+	if k == 2 or k == 4:
+		piece.size = Vector2i(560, 560) if k == 2 else Vector2i(480, 216)
+		piece_c.size = piece.size
+		pmat.set_shader_parameter("part", 1 if k == 2 else 2)
+		piece.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var s := 0.6 if lite else 0.75 if DisplayServer.is_touchscreen_available() else 1.0
+	decal_v.size = Vector2i(sim.size * s)
+	decal.size = sim.size
+	_splats(true)
 
-func _splats(all := false) -> void: # 只把新溅上去的补画到图上，旧的已经在图里
-	fx.drawn = 0 if all else fx.shown; fx.shown = fx.splats.size(); fx.fresh = false; decal.visible = fx.shown > 0; decal_v.render_target_clear_mode = SubViewport.CLEAR_MODE_ONCE if all else SubViewport.CLEAR_MODE_NEVER
-	decal_n.queue_redraw(); decal_v.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+# 只把新溅上去的补画到图上，旧的已经在图里
+func _splats(all := false) -> void:
+	fx.drawn = 0 if all else fx.shown
+	fx.shown = fx.splats.size()
+	fx.fresh = false
+	decal.visible = fx.shown > 0
+	decal_v.render_target_clear_mode = (
+		SubViewport.CLEAR_MODE_ONCE if all else SubViewport.CLEAR_MODE_NEVER
+	)
+	decal_n.queue_redraw()
+	decal_v.render_target_update_mode = SubViewport.UPDATE_ONCE
+
 
 # 贴图只盖住镜头看得到的那块，外加一圈给晃动和拉近用的余量
 func _floor(vp: Vector2, tr: Transform2D) -> void:
-	var sc := tr.get_scale().x; var key := "%s %s %d %s" % [vp, tr, sim.arena.kind, sim.portrait]
-	if key == floor_key: return
+	var sc := tr.get_scale().x
+	var key := "%s %s %d %s" % [vp, tr, sim.arena.kind, sim.portrait]
+	if key == floor_key:
+		return
 	floor_key = key
-	var ext := vp / sc * 1.1; var org := tr.affine_inverse() * (vp * .5) - ext * .5
-	var win := Vector2(get_window().size); var px := ext * sc * (win.x / vp.x); var top := 1024.0 if lite else 1536.0 if DisplayServer.is_touchscreen_available() else 2048.0
+	var ext := vp / sc * 1.1
+	var org := tr.affine_inverse() * (vp * 0.5) - ext * 0.5
+	var win := Vector2(get_window().size)
+	var px := ext * sc * (win.x / vp.x)
+	var top := 1024.0 if lite else 1536.0 if DisplayServer.is_touchscreen_available() else 2048.0
 	px *= minf(1, top / maxf(px.x, px.y))
-	floor_v.size = Vector2i(px.ceil()); floor_c.size = px.ceil(); floor_n.position = org; floor_n.size = ext
-	fmat.set_shader_parameter("size", sim.size); fmat.set_shader_parameter("kind", sim.arena.kind); fmat.set_shader_parameter("portrait", sim.portrait); fmat.set_shader_parameter("view", Vector4(org.x, org.y, ext.x, ext.y))
+	floor_v.size = Vector2i(px.ceil())
+	floor_c.size = px.ceil()
+	floor_n.position = org
+	floor_n.size = ext
+	fmat.set_shader_parameter("size", sim.size)
+	fmat.set_shader_parameter("kind", sim.arena.kind)
+	fmat.set_shader_parameter("portrait", sim.portrait)
+	fmat.set_shader_parameter("view", Vector4(org.x, org.y, ext.x, ext.y))
 	floor_v.render_target_update_mode = SubViewport.UPDATE_ONCE
+
 
 func turn() -> void:
 	_back()
-	var p := sim.portrait; var w := sim.size.x; var h := sim.size.y; sim.turn(); fx.size = sim.size; crowd.seat(sim.size, sim.arena.kind, randi(), facing())
-	for i in marks.size(): marks[i] = Vector2(h - marks[i].y, marks[i].x) if p else Vector2(marks[i].y, w - marks[i].x)
-	for s in fx.splats: s[0] = Vector2(h - s[0].y, s[0].x) if p else Vector2(s[0].y, w - s[0].x)
-	fx.parts.clear(); fx.eyes.clear(); pegs.queue_redraw(); _scene()
+	var p := sim.portrait
+	var w := sim.size.x
+	var h := sim.size.y
+	sim.turn()
+	fx.size = sim.size
+	crowd.seat(sim.size, sim.arena.kind, randi(), facing())
+	for i in marks.size():
+		marks[i] = Vector2(h - marks[i].y, marks[i].x) if p else Vector2(marks[i].y, w - marks[i].x)
+	for s in fx.splats:
+		s[0] = Vector2(h - s[0].y, s[0].x) if p else Vector2(s[0].y, w - s[0].x)
+	fx.parts.clear()
+	fx.eyes.clear()
+	pegs.queue_redraw()
+	_scene()
+
 
 func _lens() -> void:
-	for l in lens: # 馅糊到镜头上，慢慢往下淌
-		var a := clampf(l[4] / l[6] * 2.2, 0, 1); var age: float = l[6] - l[4]; var r: float = l[0] * minf(1, age * 14) * 1.47; var drip: float = age * l[5] * 1.4; var c := Color(l[2], a * .95); var p: Vector2 = l[1]
+	for l in lens:  # 馅糊到镜头上，慢慢往下淌
+		var a := clampf(l[4] / l[6] * 2.2, 0, 1)
+		var age: float = l[6] - l[4]
+		var r: float = l[0] * minf(1, age * 14) * 1.47
+		var drip: float = age * l[5] * 1.4
+		var c := Color(l[2], a * 0.95)
+		var p: Vector2 = l[1]
 		Ink.put(over_fx, Rect2(p.x - r, p.y - r, r * 2, r * 2 + drip * 1.6), Ink.GOO, c, l[7], 1)
 
-func _buzz(ms: int, amp: float) -> void: # 只有真人在玩才震
-	if quiet or not Save.d.buzz: return
+
+# 只有真人在玩才震
+func _buzz(ms: int, amp: float) -> void:
+	if quiet or not Save.d.buzz:
+		return
 	Input.vibrate_handheld(ms, amp)
-	for d in Input.get_connected_joypads(): Input.start_joy_vibration(d, amp * .5, amp, ms / 1000.0)
+	for d in Input.get_connected_joypads():
+		Input.start_joy_vibration(d, amp * 0.5, amp, ms / 1000.0)
 
-func facing() -> bool: return sim.portrait and brains[1] == null and brains[0] == null and sim.blobs.size() > 1
 
-func _call_out(a: String, b: String, sz: int, life: float) -> void: # 正中间的大字。面对面坐时对面那句倒过来写
-	var col := func(k: String) -> Color: return Color("ffd84d") if k != "say.conceded" else Color("ff8a6a")
-	if not facing(): fx.say(sim.size * .5 - Vector2(0, 40), Lang.t(a), col.call(a), sz, life); return
-	fx.say(sim.size * .5 + Vector2(0, 170), Lang.t(a), col.call(a), sz, life); fx.say(sim.size * .5 - Vector2(0, 170), Lang.t(b), col.call(b), sz, life, true)
+func facing() -> bool:
+	return sim.portrait and brains[1] == null and brains[0] == null and sim.blobs.size() > 1
+
+
+# 正中间的大字。面对面坐时对面那句倒过来写
+func _call_out(a: String, b: String, sz: int, life: float) -> void:
+	var col := func(k: String) -> Color:
+		return Color("ffd84d") if k != "say.conceded" else Color("ff8a6a")
+	if not facing():
+		fx.say(sim.size * 0.5 - Vector2(0, 40), Lang.t(a), col.call(a), sz, life)
+		return
+	fx.say(sim.size * 0.5 + Vector2(0, 170), Lang.t(a), col.call(a), sz, life)
+	fx.say(sim.size * 0.5 - Vector2(0, 170), Lang.t(b), col.call(b), sz, life, true)
+
 
 func _snd(n: String, pitch := 1.0, vol := 0.0) -> void:
-	if not quiet: Snd.play(n, pitch, vol)
+	if not quiet:
+		Snd.play(n, pitch, vol)
+
 
 func _events() -> void:
 	for e in sim.events:
 		event.emit(e)
 		match e.k:
-			"charge": pass
+			"charge":
+				pass
 			"shoot":
-				var v := views[e.b]; v.spit = 1; v.kick(-e.dir, .5 + e.c); stats.shots[e.b] += int(not e.has("ult"))
-				fx.burst_dots(e.pos, e.dir, 4 + int(e.c * 9), 420, sim.blobs[e.b].ch.skin, .5, 5 + e.c * 5, .3); fx.ring(e.pos, 8, 34 + 46 * e.c, Color(1, 1, 1, .7), .22, 7)
-				_snd("back" if e.back else "spit_big" if e.c > .55 else "spit", 1.12 - e.c * .25 + randf_range(-.05, .05)); shake = maxf(shake, e.c * 7)
-				if e.c > .8: stop = maxf(stop, .02)
-				if not brains[e.b]: hint.emit("shot")
-			"empty": _snd("empty"); fx.say(sim.blobs[e.b].pos + Vector2(0, -70), Lang.t("say.empty"), Color("fff3dc"), 34); if not brains[e.b]: hint.emit("empty")
-			"hit":
-				var b := sim.blobs[e.b]; var v := views[e.b]; var big := clampf(e.m / 40.0, 0, 1); v.ouch = 1; v.kick(e.dir, 1.2 + big * 3); v.rv += 300 * big
-				if e.by >= 0 and e.by != e.b and e.vol != 0 and e.vol != vol[e.by]: stats.hits[e.by] += 1; vol[e.by] = e.vol
-				if e.b == 0 and e.by != 0 and e.m > 1: stats.hurt = sim.t; stats.taken += int(e.by == 1)
-				if e.b == 1: stats.last = ("ult" if e.vol == 0 and sim.t - stats.ult_t < 5.0 else "back" if e.back else "bank" if e.bounced > 0 else "shot") if e.by == 0 else ""
-				if Ult.rolling(b): v.ouch = 0
-				if e.back and e.by != e.b: fx.say(b.pos - Vector2(0, b.r() + 60), Lang.t("say.back"), Color("8fe3ff"), 58, 1.0); crowd.cheer(.7)
-				crowd.cheer(big * .7)
-				fx.burst_dots(e.pos, -e.dir, 7 + int(big * 14), 500, b.ch.skin.lerp(b.ch.fillc, b.fat), .8, 6 + big * 7, .5); fx.ring(e.pos, 10, 60 + 90 * big, Color(1, .95, .8, .95), .28, 12)
-				if e.m >= 3: fx.say(b.pos + Vector2(randf_range(-.7, .7) * b.r(), -b.r() * randf_range(1.0, 1.35)), "+%d" % roundi(e.m), Color("ffd84d") if big < .6 else Color("ff6a3d"), int(34 + 42 * big))
-				_snd("hit_big" if big > .45 else "hit", 1.15 - big * .3 + randf_range(-.06, .06)); shake = maxf(shake, 4 + big * 18); stop = maxf(stop, .025 + big * .06)
-				if e.by >= 0 and not brains[e.by] and mode == "duel": hint.emit("hit")
+				var v := views[e.b]
+				v.spit = 1
+				v.kick(-e.dir, 0.5 + e.c)
+				stats.shots[e.b] += int(not e.has("ult"))
+				fx.burst_dots(
+					e.pos,
+					e.dir,
+					4 + int(e.c * 9),
+					420,
+					sim.blobs[e.b].ch.skin,
+					0.5,
+					5 + e.c * 5,
+					0.3
+				)
+				fx.ring(e.pos, 8, 34 + 46 * e.c, Color(1, 1, 1, 0.7), 0.22, 7)
+				_snd(
+					"back" if e.back else "spit_big" if e.c > 0.55 else "spit",
+					1.12 - e.c * 0.25 + randf_range(-0.05, 0.05)
+				)
+				shake = maxf(shake, e.c * 7)
+				if e.c > 0.8:
+					stop = maxf(stop, 0.02)
 				if not brains[e.b]:
-					_buzz(18 + int(big * 40), .3 + big * .6)
-					if b.m / b.limit > .8: hint.emit("fat")
-				if e.by >= 0 and not brains[e.by] and sim.blobs[e.by].heat >= 1: hint.emit("heat")
+					hint.emit("shot")
+			"empty":
+				_snd("empty")
+				fx.say(
+					sim.blobs[e.b].pos + Vector2(0, -70), Lang.t("say.empty"), Color("fff3dc"), 34
+				)
+				if not brains[e.b]:
+					hint.emit("empty")
+			"hit":
+				var b := sim.blobs[e.b]
+				var v := views[e.b]
+				var big := clampf(e.m / 40.0, 0, 1)
+				v.ouch = 1
+				v.kick(e.dir, 1.2 + big * 3)
+				v.rv += 300 * big
+				if e.by >= 0 and e.by != e.b and e.vol != 0 and e.vol != vol[e.by]:
+					stats.hits[e.by] += 1
+					vol[e.by] = e.vol
+				if e.b == 0 and e.by != 0 and e.m > 1:
+					stats.hurt = sim.t
+					stats.taken += int(e.by == 1)
+				if e.b == 1:
+					stats.last = (
+						(
+							"ult"
+							if e.vol == 0 and sim.t - stats.ult_t < 5.0
+							else "back" if e.back else "bank" if e.bounced > 0 else "shot"
+						)
+						if e.by == 0
+						else ""
+					)
+				if Ult.rolling(b):
+					v.ouch = 0
+				if e.back and e.by != e.b:
+					fx.say(
+						b.pos - Vector2(0, b.r() + 60), Lang.t("say.back"), Color("8fe3ff"), 58, 1.0
+					)
+					crowd.cheer(0.7)
+				crowd.cheer(big * 0.7)
+				fx.burst_dots(
+					e.pos,
+					-e.dir,
+					7 + int(big * 14),
+					500,
+					b.ch.skin.lerp(b.ch.fillc, b.fat),
+					0.8,
+					6 + big * 7,
+					0.5
+				)
+				fx.ring(e.pos, 10, 60 + 90 * big, Color(1, 0.95, 0.8, 0.95), 0.28, 12)
+				if e.m >= 3:
+					fx.say(
+						(
+							b.pos
+							+ Vector2(
+								randf_range(-0.7, 0.7) * b.r(), -b.r() * randf_range(1.0, 1.35)
+							)
+						),
+						"+%d" % roundi(e.m),
+						Color("ffd84d") if big < 0.6 else Color("ff6a3d"),
+						int(34 + 42 * big)
+					)
+				_snd(
+					"hit_big" if big > 0.45 else "hit", 1.15 - big * 0.3 + randf_range(-0.06, 0.06)
+				)
+				shake = maxf(shake, 4 + big * 18)
+				stop = maxf(stop, 0.025 + big * 0.06)
+				if e.by >= 0 and not brains[e.by] and mode == "duel":
+					hint.emit("hit")
+				if not brains[e.b]:
+					_buzz(18 + int(big * 40), 0.3 + big * 0.6)
+					if b.m / b.limit > 0.8:
+						hint.emit("fat")
+				if e.by >= 0 and not brains[e.by] and sim.blobs[e.by].heat >= 1:
+					hint.emit("heat")
 			"catch":
-				var v := views[e.b]; v.gulp = 1; v.kick(Vector2.DOWN, 2.2); v.rv += 160; stats.catch[e.b] += 1; ts = minf(ts, .35); zoom = maxf(zoom, .05); focus = e.pos; stop = maxf(stop, .05); _snd("catch"); crowd.cheer(.8)
-				fx.say(sim.blobs[e.b].pos - Vector2(0, sim.blobs[e.b].r() + 40), Lang.t("say.catch"), Color("8fe3ff"), 62, .9); fx.ring(e.pos, 20, 150, Color("8fe3ff"), .4, 18); fx.burst_dots(e.pos, Vector2.UP, 12, 460, Color("d8f6ff"), 3, 6, .4)
-				if not brains[e.b]: _buzz(30, .5); hint.emit("catch")
-			"shell": fx.say(e.pos, Lang.t("say.shell"), Color("ffc6e0"), 40); _snd("shell"); fx.burst_dots(e.pos, Vector2.UP, 16, 420, Color("ffc6e0"), 3, 7, .6)
-			"fire": if not cfg.get("demo", false): fx.say(sim.size * Vector2(.5, .42), Lang.t("say.fire"), Color("ff8a3d"), 92, 1.6); _snd("fire"); crowd.cheer(1)
-			"primed": if not brains[e.b]: fx.say(sim.blobs[e.b].pos - Vector2(0, sim.blobs[e.b].r() + 70), Lang.t("say.primed"), Color("ffd84d"), 54, .7); _snd("ready", 1.3); _buzz(25, .4)
+				var v := views[e.b]
+				v.gulp = 1
+				v.kick(Vector2.DOWN, 2.2)
+				v.rv += 160
+				stats.catch[e.b] += 1
+				ts = minf(ts, 0.35)
+				zoom = maxf(zoom, 0.05)
+				focus = e.pos
+				stop = maxf(stop, 0.05)
+				_snd("catch")
+				crowd.cheer(0.8)
+				fx.say(
+					sim.blobs[e.b].pos - Vector2(0, sim.blobs[e.b].r() + 40),
+					Lang.t("say.catch"),
+					Color("8fe3ff"),
+					62,
+					0.9
+				)
+				fx.ring(e.pos, 20, 150, Color("8fe3ff"), 0.4, 18)
+				fx.burst_dots(e.pos, Vector2.UP, 12, 460, Color("d8f6ff"), 3, 6, 0.4)
+				if not brains[e.b]:
+					_buzz(30, 0.5)
+					hint.emit("catch")
+			"shell":
+				fx.say(e.pos, Lang.t("say.shell"), Color("ffc6e0"), 40)
+				_snd("shell")
+				fx.burst_dots(e.pos, Vector2.UP, 16, 420, Color("ffc6e0"), 3, 7, 0.6)
+			"fire":
+				if not cfg.get("demo", false):
+					fx.say(
+						sim.size * Vector2(0.5, 0.42), Lang.t("say.fire"), Color("ff8a3d"), 92, 1.6
+					)
+					_snd("fire")
+					crowd.cheer(1)
+			"primed":
+				if not brains[e.b]:
+					fx.say(
+						sim.blobs[e.b].pos - Vector2(0, sim.blobs[e.b].r() + 70),
+						Lang.t("say.primed"),
+						Color("ffd84d"),
+						54,
+						0.7
+					)
+					_snd("ready", 1.3)
+					_buzz(25, 0.4)
 			"ult":
-				stats.ult[e.b] += 1; if e.b == 0: stats.ult_t = sim.t
-				var v := views[e.b]; v.kick(Vector2.DOWN, 5); shake = 14; crowd.cheer(1); _snd("ult"); fx.ring(e.pos, 30, 420, Color("ffd84d"), .6, 26); fx.burst_dots(e.pos, Vector2.UP, 22, 620, Color("ffb52e"), 3, 9, .7)
-				if not cfg.get("demo", false) and not quiet: stop = .52; ult.emit(e.b)
+				stats.ult[e.b] += 1
+				if e.b == 0:
+					stats.ult_t = sim.t
+				var v := views[e.b]
+				v.kick(Vector2.DOWN, 5)
+				shake = 14
+				crowd.cheer(1)
+				_snd("ult")
+				fx.ring(e.pos, 30, 420, Color("ffd84d"), 0.6, 26)
+				fx.burst_dots(e.pos, Vector2.UP, 22, 620, Color("ffb52e"), 3, 9, 0.7)
+				if not cfg.get("demo", false) and not quiet:
+					stop = 0.52
+					ult.emit(e.b)
 			"slam":
-				shake = 34; zoom = maxf(zoom, .07); focus = e.pos; stop = maxf(stop, .06); _snd("stomp", .85); _snd("hit_big", .7); fx.ring(e.pos, 40, Ult.SLAM + 60, Color("ffe0a8"), .45, 40); fx.ring(e.pos, 20, 430, Color(1, 1, 1, .5), .6, 14); views[e.b].kick(Vector2.DOWN, 7); _buzz(90, .8)
-				for i in 16: fx.p(e.pos + Vector2.from_angle(TAU * i / 16) * 60, Vector2.from_angle(TAU * i / 16) * randf_range(260, 520), randf_range(16, 30), Color(1, .96, .86, .7), .6, 2)
-			"spray": _snd("spit", randf_range(1.1, 1.4), -5); fx.burst_dots(e.pos, Vector2.from_angle(randf() * TAU), 4, 300, sim.blobs[e.b].ch.skin, 3, 5, .3)
-			"crack": _snd("shell", .8); _snd("spit_big", 1.3); shake = maxf(shake, 9); views[e.b].kick(Vector2.UP, 3); fx.ring(e.pos, 30, 260, Color("ffe9bd"), .35, 16)
+				shake = 34
+				zoom = maxf(zoom, 0.07)
+				focus = e.pos
+				stop = maxf(stop, 0.06)
+				_snd("stomp", 0.85)
+				_snd("hit_big", 0.7)
+				fx.ring(e.pos, 40, Ult.SLAM + 60, Color("ffe0a8"), 0.45, 40)
+				fx.ring(e.pos, 20, 430, Color(1, 1, 1, 0.5), 0.6, 14)
+				views[e.b].kick(Vector2.DOWN, 7)
+				_buzz(90, 0.8)
+				for i in 16:
+					fx.p(
+						e.pos + Vector2.from_angle(TAU * i / 16) * 60,
+						Vector2.from_angle(TAU * i / 16) * randf_range(260, 520),
+						randf_range(16, 30),
+						Color(1, 0.96, 0.86, 0.7),
+						0.6,
+						2
+					)
+			"spray":
+				_snd("spit", randf_range(1.1, 1.4), -5)
+				fx.burst_dots(
+					e.pos,
+					Vector2.from_angle(randf() * TAU),
+					4,
+					300,
+					sim.blobs[e.b].ch.skin,
+					3,
+					5,
+					0.3
+				)
+			"crack":
+				_snd("shell", 0.8)
+				_snd("spit_big", 1.3)
+				shake = maxf(shake, 9)
+				views[e.b].kick(Vector2.UP, 3)
+				fx.ring(e.pos, 30, 260, Color("ffe9bd"), 0.35, 16)
 			"pop":
-				var c: Color = GUT.get(e.kind, Color("d8691c")); var big: float = e.r / 34.0; _snd("pop", minf(2.0, .85 + e.n * .085)); shake = maxf(shake, 5 + big * 5); stop = maxf(stop, .012 if e.n < 4 else .025); crowd.cheer(.18 + e.n * .06)
-				for i in 4: fx.splat((e.pos + Vector2.from_angle(randf() * TAU) * e.r * randf_range(.3, 1.9)).clamp(Vector2.ONE * 8, sim.size - Vector2.ONE * 8), e.r * randf_range(.25, .7), c)
-				fx.ring(e.pos, e.r * .5, 250.0 if e.kind == "pao" else 150.0, Color(1, .95, .8, .9), .3, 14); fx.burst_dots(e.pos, Vector2.UP, 12, 560 * big, c, 3, 9, .55); for i in 6: fx.p(e.pos, Vector2.from_angle(randf() * TAU) * randf_range(260, 620), randf_range(9, 18), Color("fbeedb"), .8, 1, 500, 1.7)
-				if e.n >= 2: fx.say(e.pos - Vector2(0, e.r + 24), Lang.t("say.combo", e.n), Color("ffd84d") if e.n < 5 else Color("ff8a3d") if e.n < 9 else Color("ff5a8a"), mini(110, 38 + e.n * 7), .9)
-				if e.kind == "pao": _snd("vent", 1.3); shake = maxf(shake, 16)
-				_buzz(16, .4)
-			"feed": _snd("hit", randf_range(1.2, 1.4), -5); fx.burst_dots(e.pos, Vector2.UP, 4, 260, Color("fff3dc"), 3, 5, .3)
-			"bite": fx.say(e.pos, Lang.t("say.bite"), Color("ff8a6a"), 44); _snd("bite"); shake = maxf(shake, 8)
-			"pea": _snd("spit", 1.5, -6)
-			"fuse": _snd("fuse"); fx.say(e.pos - Vector2(0, 50), Lang.t("say.fuse"), Color("ffb52e"), 34, .8)
-			"boom": shake = 24; _snd("burst", 1.5, -4); fx.ring(e.pos, 30, e.r + 40, Color("ff8a3d"), .4, 34); fx.burst_dots(e.pos, Vector2.UP, 24, 760, Color("ff6a3d"), 3, 11, .6)
-			"clang": fx.say(e.pos, Lang.t("say.clang"), Color("dfe8f0"), 40, .5); _snd("clang", randf_range(.92, 1.1)); fx.burst_dots(e.pos, Vector2.UP, 6, 420, Color("ffe9a0"), 3, 4, .25)
-			"wave": fx.say(sim.size * .5 - Vector2(0, 170), Lang.t("say.wave", e.n) if e.n != e.all else Lang.t("say.last"), Color("ffd84d"), 110, 1.3); _snd("go", .9); if mode == "wave": hint.emit("wave")
-			"help": if mode == "duel": fx.say(e.pos - Vector2(0, 110), Lang.t("say.help"), Color("ff8a6a"), 60, .9); _snd("tick", .7)
-			"sit": hint.emit("serve"); _snd("tick", 1.5, -8); fx.ring(e.pos, 20, 100, Color("ffd84d"), .4, 8)
-			"plate": _snd("land", 1.3); fx.burst_dots(e.pos, Vector2.UP, 5, 260, Color("fff3dc"), 2, 6, .35)
-			"served": _snd("serve", minf(1.6, 1 + e.n * .035)); fx.say(e.pos, Lang.t("say.yum"), Color("9be37a"), 58, .9); crowd.cheer(.35); for i in 10: fx.p(e.pos, Vector2.from_angle(randf() * TAU) * randf_range(200, 480), randf_range(8, 15), [Color("ffd84d"), Color("ff6a8a"), Color("9be37a")][i % 3], .8, 1, 400)
-			"angry": _snd("angry"); shake = 14; fx.say(e.pos, Lang.t("say.leave"), Color("ff5a3d"), 56, 1.0); stats.miss += 1
-			"knock": if e.m > .4: _snd("knock", randf_range(.9, 1.1) - minf(.25, e.m * .01), -4); fx.ring(e.pos, 10, 50 + e.m * 3, Color(1, .95, .85, .8), .22, 8)
+				var c: Color = GUT.get(e.kind, Color("d8691c"))
+				var big: float = e.r / 34.0
+				_snd("pop", minf(2.0, 0.85 + e.n * 0.085))
+				shake = maxf(shake, 5 + big * 5)
+				stop = maxf(stop, 0.012 if e.n < 4 else 0.025)
+				crowd.cheer(0.18 + e.n * 0.06)
+				for i in 4:
+					var way := Vector2.from_angle(randf() * TAU)
+					var at: Vector2 = e.pos + way * e.r * randf_range(0.3, 1.9)
+					at = at.clamp(Vector2.ONE * 8, sim.size - Vector2.ONE * 8)
+					fx.splat(at, e.r * randf_range(0.25, 0.7), c)
+				fx.ring(
+					e.pos,
+					e.r * 0.5,
+					250.0 if e.kind == "pao" else 150.0,
+					Color(1, 0.95, 0.8, 0.9),
+					0.3,
+					14
+				)
+				fx.burst_dots(e.pos, Vector2.UP, 12, 560 * big, c, 3, 9, 0.55)
+				for i in 6:
+					fx.p(
+						e.pos,
+						Vector2.from_angle(randf() * TAU) * randf_range(260, 620),
+						randf_range(9, 18),
+						Color("fbeedb"),
+						0.8,
+						1,
+						500,
+						1.7
+					)
+				if e.n >= 2:
+					fx.say(
+						e.pos - Vector2(0, e.r + 24),
+						Lang.t("say.combo", e.n),
+						(
+							Color("ffd84d")
+							if e.n < 5
+							else Color("ff8a3d") if e.n < 9 else Color("ff5a8a")
+						),
+						mini(110, 38 + e.n * 7),
+						0.9
+					)
+				if e.kind == "pao":
+					_snd("vent", 1.3)
+					shake = maxf(shake, 16)
+				_buzz(16, 0.4)
+			"feed":
+				_snd("hit", randf_range(1.2, 1.4), -5)
+				fx.burst_dots(e.pos, Vector2.UP, 4, 260, Color("fff3dc"), 3, 5, 0.3)
+			"bite":
+				fx.say(e.pos, Lang.t("say.bite"), Color("ff8a6a"), 44)
+				_snd("bite")
+				shake = maxf(shake, 8)
+			"pea":
+				_snd("spit", 1.5, -6)
+			"fuse":
+				_snd("fuse")
+				fx.say(e.pos - Vector2(0, 50), Lang.t("say.fuse"), Color("ffb52e"), 34, 0.8)
+			"boom":
+				shake = 24
+				_snd("burst", 1.5, -4)
+				fx.ring(e.pos, 30, e.r + 40, Color("ff8a3d"), 0.4, 34)
+				fx.burst_dots(e.pos, Vector2.UP, 24, 760, Color("ff6a3d"), 3, 11, 0.6)
+			"clang":
+				fx.say(e.pos, Lang.t("say.clang"), Color("dfe8f0"), 40, 0.5)
+				_snd("clang", randf_range(0.92, 1.1))
+				fx.burst_dots(e.pos, Vector2.UP, 6, 420, Color("ffe9a0"), 3, 4, 0.25)
+			"wave":
+				fx.say(
+					sim.size * 0.5 - Vector2(0, 170),
+					Lang.t("say.wave", e.n) if e.n != e.all else Lang.t("say.last"),
+					Color("ffd84d"),
+					110,
+					1.3
+				)
+				_snd("go", 0.9)
+				if mode == "wave":
+					hint.emit("wave")
+			"help":
+				if mode == "duel":
+					fx.say(e.pos - Vector2(0, 110), Lang.t("say.help"), Color("ff8a6a"), 60, 0.9)
+					_snd("tick", 0.7)
+			"sit":
+				hint.emit("serve")
+				_snd("tick", 1.5, -8)
+				fx.ring(e.pos, 20, 100, Color("ffd84d"), 0.4, 8)
+			"plate":
+				_snd("land", 1.3)
+				fx.burst_dots(e.pos, Vector2.UP, 5, 260, Color("fff3dc"), 2, 6, 0.35)
+			"served":
+				_snd("serve", minf(1.6, 1 + e.n * 0.035))
+				fx.say(e.pos, Lang.t("say.yum"), Color("9be37a"), 58, 0.9)
+				crowd.cheer(0.35)
+				for i in 10:
+					fx.p(
+						e.pos,
+						Vector2.from_angle(randf() * TAU) * randf_range(200, 480),
+						randf_range(8, 15),
+						[Color("ffd84d"), Color("ff6a8a"), Color("9be37a")][i % 3],
+						0.8,
+						1,
+						400
+					)
+			"angry":
+				_snd("angry")
+				shake = 14
+				fx.say(e.pos, Lang.t("say.leave"), Color("ff5a3d"), 56, 1.0)
+				stats.miss += 1
+			"knock":
+				if e.m > 0.4:
+					_snd("knock", randf_range(0.9, 1.1) - minf(0.25, e.m * 0.01), -4)
+					fx.ring(e.pos, 10, 50 + e.m * 3, Color(1, 0.95, 0.85, 0.8), 0.22, 8)
 			"goal":
-				_snd("cheer"); _snd("goal"); shake = 26; zoom = .1; focus = e.pos; stop = .08; crowd.cheer(1.5); _call_out("say.goal" if e.by == 0 or not facing() and brains[1] == null else "say.conceded", "say.goal" if e.by == 1 else "say.conceded", 150, 1.3); fx.ring(e.pos, 40, 400, Color("ffd84d"), .6, 30)
-				for i in 40: fx.p(e.pos, Vector2.from_angle(randf() * TAU) * randf_range(200, 1100), randf_range(9, 18), [Color("ffd84d"), Color("ff6a3d"), Color("8fe3ff"), Color("9be37a")][i % 4], 1.2, 1, 300)
-				if e.by == 1: stats.against += 1; if sim.ball.by == 0: stats.own += 1
-			"dish": hint.emit("dish"); _snd("land", 1.5); fx.ring(e.pos, 20, 110, Color("fff3dc"), .35, 10)
-			"got": _snd("gift", 1.2); fx.say(e.pos - Vector2(0, 40), Lang.t("say." + { chili = "chili", fire = "quick", shell = "guard", haw = "haw", pepper = "pepper" }[e.id]), Color("ffd84d"), 48, 1.1); fx.ring(e.pos, 20, 170, Color("ffd84d"), .4, 14)
+				_snd("cheer")
+				_snd("goal")
+				shake = 26
+				zoom = 0.1
+				focus = e.pos
+				stop = 0.08
+				crowd.cheer(1.5)
+				_call_out(
+					(
+						"say.goal"
+						if e.by == 0 or not facing() and brains[1] == null
+						else "say.conceded"
+					),
+					"say.goal" if e.by == 1 else "say.conceded",
+					150,
+					1.3
+				)
+				fx.ring(e.pos, 40, 400, Color("ffd84d"), 0.6, 30)
+				for i in 40:
+					fx.p(
+						e.pos,
+						Vector2.from_angle(randf() * TAU) * randf_range(200, 1100),
+						randf_range(9, 18),
+						[Color("ffd84d"), Color("ff6a3d"), Color("8fe3ff"), Color("9be37a")][i % 4],
+						1.2,
+						1,
+						300
+					)
+				if e.by == 1:
+					stats.against += 1
+					if sim.ball.by == 0:
+						stats.own += 1
+			"dish":
+				hint.emit("dish")
+				_snd("land", 1.5)
+				fx.ring(e.pos, 20, 110, Color("fff3dc"), 0.35, 10)
+			"got":
+				_snd("gift", 1.2)
+				fx.say(
+					e.pos - Vector2(0, 40),
+					Lang.t(
+						(
+							"say."
+							+ {
+								chili = "chili",
+								fire = "quick",
+								shell = "guard",
+								haw = "haw",
+								pepper = "pepper"
+							}[e.id]
+						)
+					),
+					Color("ffd84d"),
+					48,
+					1.1
+				)
+				fx.ring(e.pos, 20, 170, Color("ffd84d"), 0.4, 14)
 			"bust", "split":
-				if e.k == "split": hint.emit("split")
-				var b := sim.blobs[e.b]; fx.pop(b); views[e.b].visible = false; shake = 34; stop = .08; _snd("burst"); crowd.cheer(1); fx.say(b.pos - Vector2(0, 60), Lang.t("say.burst" if e.k == "bust" else "say.split"), Color("ffd84d"), 110, 1.2)
-				if e.k == "bust" and not brains[e.b]: _buzz(200, 1)
-			"back": views[e.b].visible = true; views[e.b].rd = 8; views[e.b].position = e.pos; fx.ring(e.pos, 20, 200, Color("9be37a"), .5, 16); _snd("saved"); fx.say(e.pos - Vector2(0, 80), Lang.t("say.anew"), Color("9be37a"), 48)
-			"revive": hint.emit("revive"); views[e.b].rd = 20; shake = 40; ts = .25; zoom = .14; focus = e.pos; stop = .1; _snd("burst", .8); _snd("over", .6); fx.ring(e.pos, 60, 800, Color("ff9db0"), .8, 40); fx.say(e.pos - Vector2(0, 140), Lang.t("say.revive"), Color("ff5a3d"), 120, 1.5); crowd.cheer(1.6); var b := sim.blobs[e.b]; for i in 14: fx.splat((b.pos + Vector2.from_angle(randf() * TAU) * randf_range(40, 260)).clamp(Vector2.ONE * 8, sim.size - Vector2.ONE * 8), randf_range(14, 44), b.ch.fillc)
+				if e.k == "split":
+					hint.emit("split")
+				var b := sim.blobs[e.b]
+				fx.pop(b)
+				views[e.b].visible = false
+				shake = 34
+				stop = 0.08
+				_snd("burst")
+				crowd.cheer(1)
+				fx.say(
+					b.pos - Vector2(0, 60),
+					Lang.t("say.burst" if e.k == "bust" else "say.split"),
+					Color("ffd84d"),
+					110,
+					1.2
+				)
+				if e.k == "bust" and not brains[e.b]:
+					_buzz(200, 1)
+			"back":
+				views[e.b].visible = true
+				views[e.b].rd = 8
+				views[e.b].position = e.pos
+				fx.ring(e.pos, 20, 200, Color("9be37a"), 0.5, 16)
+				_snd("saved")
+				fx.say(e.pos - Vector2(0, 80), Lang.t("say.anew"), Color("9be37a"), 48)
+			"revive":
+				hint.emit("revive")
+				views[e.b].rd = 20
+				shake = 40
+				ts = 0.25
+				zoom = 0.14
+				focus = e.pos
+				stop = 0.1
+				_snd("burst", 0.8)
+				_snd("over", 0.6)
+				fx.ring(e.pos, 60, 800, Color("ff9db0"), 0.8, 40)
+				fx.say(e.pos - Vector2(0, 140), Lang.t("say.revive"), Color("ff5a3d"), 120, 1.5)
+				crowd.cheer(1.6)
+				var b := sim.blobs[e.b]
+				for i in 14:
+					fx.splat(
+						(b.pos + Vector2.from_angle(randf() * TAU) * randf_range(40, 260)).clamp(
+							Vector2.ONE * 8, sim.size - Vector2.ONE * 8
+						),
+						randf_range(14, 44),
+						b.ch.fillc
+					)
 			"clear", "fail":
-				if e.k == "clear" and sim.winner == 0: _snd("cheer"); _snd("go"); crowd.cheer(1.6)
-				ko.emit(); state = "ko"; st = .5; acc = 0; stats.combo = sim.top; var good := sim.winner == 0 or brains[1] == null and sim.blobs.size() > 1 and not sim.coop
-				fx.say(sim.size * Vector2(.5, .42), Lang.t("say." + ({ wave = "clear", serve = "served", ball = "win", duel = "burst" }[mode] if good else "gone" if mode == "serve" else "lose")), Color("ffd84d") if good else Color("ff8a6a"), 150, 1.7)
-				if good: for i in 60: fx.p(Vector2(randf() * sim.size.x, -20), Vector2(randf_range(-80, 80), randf_range(100, 420)), randf_range(9, 18), [Color("ffd84d"), Color("ff6a3d"), Color("8fe3ff"), Color("9be37a")][i % 4], 2.4, 1, 160, .6)
-			"rage": shake = 26; zoom = .1; focus = e.pos; ts = .4; fx.say(e.pos - Vector2(0, 130), Lang.t("say.rage"), Color("ff5a3d"), 96, 1.4); fx.ring(e.pos, 60, 700, Color("ff9db0"), .7, 36); _snd("stomp"); _snd("over", .7); views[1].kick(Vector2.DOWN, 6); crowd.cheer(1)
+				if e.k == "clear" and sim.winner == 0:
+					_snd("cheer")
+					_snd("go")
+					crowd.cheer(1.6)
+				ko.emit()
+				state = "ko"
+				st = 0.5
+				acc = 0
+				stats.combo = sim.top
+				var good := (
+					sim.winner == 0 or brains[1] == null and sim.blobs.size() > 1 and not sim.coop
+				)
+				var won := {wave = "clear", serve = "served", ball = "win", duel = "burst"}
+				var word: String = "gone" if mode == "serve" else "lose"
+				if good:
+					word = won[mode]
+				var tone := Color("ffd84d") if good else Color("ff8a6a")
+				fx.say(sim.size * Vector2(0.5, 0.42), Lang.t("say." + word), tone, 150, 1.7)
+				if good:
+					for i in 60:
+						fx.p(
+							Vector2(randf() * sim.size.x, -20),
+							Vector2(randf_range(-80, 80), randf_range(100, 420)),
+							randf_range(9, 18),
+							[Color("ffd84d"), Color("ff6a3d"), Color("8fe3ff"), Color("9be37a")][
+								i % 4
+							],
+							2.4,
+							1,
+							160,
+							0.6
+						)
+			"rage":
+				shake = 26
+				zoom = 0.1
+				focus = e.pos
+				ts = 0.4
+				fx.say(e.pos - Vector2(0, 130), Lang.t("say.rage"), Color("ff5a3d"), 96, 1.4)
+				fx.ring(e.pos, 60, 700, Color("ff9db0"), 0.7, 36)
+				_snd("stomp")
+				_snd("over", 0.7)
+				views[1].kick(Vector2.DOWN, 6)
+				crowd.cheer(1)
 			"eat":
-				stats.eat[e.b] += 1; if e.b == 0 and e.m > 1: stats.ate_t = sim.t
-				views[e.b].gulp = 1; views[e.b].kick(Vector2.UP, .5); _snd("eat", randf_range(.92, 1.1)); fx.say(e.pos + Vector2(0, -40), "+%d" % maxi(1, roundi(e.m)), Color("fff3dc"), 28, .6)
+				stats.eat[e.b] += 1
+				if e.b == 0 and e.m > 1:
+					stats.ate_t = sim.t
+				views[e.b].gulp = 1
+				views[e.b].kick(Vector2.UP, 0.5)
+				_snd("eat", randf_range(0.92, 1.1))
+				fx.say(
+					e.pos + Vector2(0, -40), "+%d" % maxi(1, roundi(e.m)), Color("fff3dc"), 28, 0.6
+				)
 			"over":
-				var b := sim.blobs[e.b]; fx.say(b.pos + Vector2(0, -b.r() - 20), Lang.t("say.hold" if not brains[e.b] else "say.bulge"), Color("ff5a3d"), 60, 1.0); ts = .3; zoom = .06; focus = b.pos; _snd("over"); hint.emit("over")
-			"saved": crowd.cheer(.6); stats.saves[e.b] += 1; fx.say(e.pos + Vector2(0, -90), Lang.t("say.saved"), Color("9be37a"), 50, 1.1); _snd("saved"); fx.ring(e.pos, 40, 180, Color("9be37a"), .5, 14)
-			"wall": fx.burst_dots(e.pos, Vector2.from_angle(randf() * TAU), 3, 200, Color("fff3dc"), 2, 4, .25); if e.m > 1.5: _snd("wall", randf_range(.9, 1.2), -7)
-			"boing": fx.ring(e.pos, 14, 90, Color(1, .75, .8), .3, 10); _snd("boing", randf_range(.9, 1.15))
-			"bump": shake = maxf(shake, 5); _snd("wall", .6); for v in views: v.kick(Vector2.RIGHT, 1)
-			"land": fx.splat(e.pos, 9, Color("f3e2c0")); fx.burst_dots(e.pos, Vector2.UP, 6, 240, Color("fff3dc"), 1.4, 5, .3); _snd("land", randf_range(.9, 1.1), -4)
-			"stomp": shake = 20; fx.ring(e.pos, 60, 620 if sim.boss else 300, Color("ffd0c4"), .6, 30); _snd("stomp"); views[e.b].kick(Vector2.DOWN, 5)
-			"vent": fx.ring(e.pos, 20, 170, Color(1, .8, .5), .45, 26); _snd("vent"); for i in 14: fx.p(e.pos + Vector2.from_angle(randf() * TAU) * 30, Vector2.from_angle(randf() * TAU) * randf_range(120, 420), randf_range(18, 34), Color(1, 1, 1, .5), .6, 2, -200)
+				var b := sim.blobs[e.b]
+				fx.say(
+					b.pos + Vector2(0, -b.r() - 20),
+					Lang.t("say.hold" if not brains[e.b] else "say.bulge"),
+					Color("ff5a3d"),
+					60,
+					1.0
+				)
+				ts = 0.3
+				zoom = 0.06
+				focus = b.pos
+				_snd("over")
+				hint.emit("over")
+			"saved":
+				crowd.cheer(0.6)
+				stats.saves[e.b] += 1
+				fx.say(e.pos + Vector2(0, -90), Lang.t("say.saved"), Color("9be37a"), 50, 1.1)
+				_snd("saved")
+				fx.ring(e.pos, 40, 180, Color("9be37a"), 0.5, 14)
+			"wall":
+				fx.burst_dots(
+					e.pos, Vector2.from_angle(randf() * TAU), 3, 200, Color("fff3dc"), 2, 4, 0.25
+				)
+				if e.m > 1.5:
+					_snd("wall", randf_range(0.9, 1.2), -7)
+			"boing":
+				fx.ring(e.pos, 14, 90, Color(1, 0.75, 0.8), 0.3, 10)
+				_snd("boing", randf_range(0.9, 1.15))
+			"bump":
+				shake = maxf(shake, 5)
+				_snd("wall", 0.6)
+				for v in views:
+					v.kick(Vector2.RIGHT, 1)
+			"land":
+				fx.splat(e.pos, 9, Color("f3e2c0"))
+				fx.burst_dots(e.pos, Vector2.UP, 6, 240, Color("fff3dc"), 1.4, 5, 0.3)
+				_snd("land", randf_range(0.9, 1.1), -4)
+			"stomp":
+				shake = 20
+				fx.ring(e.pos, 60, 620 if sim.boss else 300, Color("ffd0c4"), 0.6, 30)
+				_snd("stomp")
+				views[e.b].kick(Vector2.DOWN, 5)
+			"vent":
+				fx.ring(e.pos, 20, 170, Color(1, 0.8, 0.5), 0.45, 26)
+				_snd("vent")
+				for i in 14:
+					fx.p(
+						e.pos + Vector2.from_angle(randf() * TAU) * 30,
+						Vector2.from_angle(randf() * TAU) * randf_range(120, 420),
+						randf_range(18, 34),
+						Color(1, 1, 1, 0.5),
+						0.6,
+						2,
+						-200
+					)
 			"burst":
-				var sad: bool = sim.coop or e.b == 0 and (sim.blobs.size() < 2 or brains[1] != null) # 爆的是自己，就别拿庆祝的样子对着他
-				Snd.duck = 1.0 if not quiet else Snd.duck; crowd.cheer(1.6 if not sad else .5); var b := sim.blobs[e.b]; fx.pop(b, Save.d.boom if not sad else 0); views[e.b].visible = false; ko.emit(); if e.b == 1 and (sim.t - stats.ult_t < 2.5 or sim.t - b.stunk < 1.4): stats.last = "ult"
-				shake = 46; zoom = .32; focus = b.pos; stop = .11; state = "ko"; st = 0; acc = 0; _snd("burst"); _buzz(260, 1.0)
-				if not sad: _snd("cheer", 1, -3)
-				fx.say(b.pos + Vector2(0, -60), Lang.t("say.burst" if not sad else "say.burst_you"), Color("ffd84d") if not sad else Color("ff7a5a"), 150, 1.7)
+				# 爆的是自己，就别拿庆祝的样子对着他
+				var sad: bool = sim.coop or e.b == 0 and (sim.blobs.size() < 2 or brains[1] != null)
+				Snd.duck = 1.0 if not quiet else Snd.duck
+				crowd.cheer(1.6 if not sad else 0.5)
+				var b := sim.blobs[e.b]
+				fx.pop(b, Save.d.boom if not sad else 0)
+				views[e.b].visible = false
+				ko.emit()
+				if e.b == 1 and (sim.t - stats.ult_t < 2.5 or sim.t - b.stunk < 1.4):
+					stats.last = "ult"
+				shake = 46
+				zoom = 0.32
+				focus = b.pos
+				stop = 0.11
+				state = "ko"
+				st = 0
+				acc = 0
+				_snd("burst")
+				_buzz(260, 1.0)
+				if not sad:
+					_snd("cheer", 1, -3)
+				fx.say(
+					b.pos + Vector2(0, -60),
+					Lang.t("say.burst" if not sad else "say.burst_you"),
+					Color("ffd84d") if not sad else Color("ff7a5a"),
+					150,
+					1.7
+				)
 				var vp := get_viewport_rect().size
 				var hub := world.transform * (b.pos + Vector2(0, -110))
 				for i in 7 if sad or Save.d.boom == 0 else 3:
-					var at := Vector2(randf_range(.04, .96) * vp.x, randf_range(.05, .8) * vp.y); var off := at - hub; if off.length() < 330: at = hub + off.normalized() * 330 # 别糊住“撑爆”两个大字
-					lens.append([randf_range(46, 120), at, fx.gut(b, Save.d.boom if not sad else 0), randf() * TAU, 2.6, randf_range(10, 34), 2.6, randi() % 250])
+					# 别糊住“撑爆”两个大字
+					var at := Vector2(randf_range(0.04, 0.96) * vp.x, randf_range(0.05, 0.8) * vp.y)
+					var off := at - hub
+					if off.length() < 330:
+						at = hub + off.normalized() * 330
+					lens.append(
+						[
+							randf_range(46, 120),
+							at,
+							fx.gut(b, Save.d.boom if not sad else 0),
+							randf() * TAU,
+							2.6,
+							randf_range(10, 34),
+							2.6,
+							randi() % 250
+						]
+					)
 	sim.events.clear()
 
-const GUT := { xiao = Color("d8691c"), dou = Color("8a5a24"), pao = Color("ff5a2e"), gao = Color("e8486a"), gai = Color("6f9f45"), tang = Color("2b2430") } # 小怪爆出来的馅
 
 # 小怪这一层：全是贴图，一次画完
 func _gang() -> void:
-	if sim == null: return
-	var n := gang; var ct := crowd.sheet.get_texture()
+	if sim == null:
+		return
+	var n := gang
+	var ct := crowd.sheet.get_texture()
 	for q in sim.mobs:
-		if q.kind != "ke": continue
-		art.cell(n, 3, 0, q.pos, q.r() * (1 + q.flash * .12)); var c := sim.size * .5; var out := Vector2(signf(q.pos.x - c.x), 0) if absf(q.pos.x - c.x) / sim.size.x > absf(q.pos.y - c.y) / sim.size.y else Vector2(0, signf(q.pos.y - c.y)) # 人坐在桌边外面
-		var u := 78.0; var hurry := q.wait < 4.0; var p := q.pos + out * 118 + (Vector2(sin(time * 34), 0) * 4 if hurry else Vector2.ZERO) - Vector2(0, absf(sin(time * 3 + q.uid)) * 6); n.draw_texture_rect_region(ct, Rect2(p - Vector2(u, u) * .5 - Vector2(u, u) * .25, Vector2(u, u) * 1.5), Rect2(q.look * Crowd.CELL, (Crowd.MID if not hurry else Crowd.CHEER) * Crowd.CELL, Crowd.CELL, Crowd.CELL), Color(1, .55, .5) if hurry and fmod(time, .3) < .15 else Color.WHITE)
-	for d in sim.dishes: if d.t > 3 or fmod(time, .24) < .14: art.cell(n, Sim.DISH.find(d.id), 6, d.pos - Vector2(0, d.z - absf(sin(time * 4)) * 8), 38 + 3 * sin(time * 6))
-	for q in sim.mobs: if q.kind != "ke": art.mob(n, q, time)
-	if sim.ball: var b := sim.ball; n.draw_set_transform(b.pos, b.spin); art.cell(n, 3, 2, Vector2.ZERO, b.r * .44, Color.WHITE, 2); n.draw_set_transform(Vector2.ZERO)
+		if q.kind != "ke":
+			continue
+		# 人坐在桌边外面
+		art.cell(n, 3, 0, q.pos, q.r() * (1 + q.flash * 0.12))
+		var c := sim.size * 0.5
+		var out := (
+			Vector2(signf(q.pos.x - c.x), 0)
+			if absf(q.pos.x - c.x) / sim.size.x > absf(q.pos.y - c.y) / sim.size.y
+			else Vector2(0, signf(q.pos.y - c.y))
+		)
+		var u := 78.0
+		var hurry := q.wait < 4.0
+		var p := (
+			q.pos
+			+ out * 118
+			+ (Vector2(sin(time * 34), 0) * 4 if hurry else Vector2.ZERO)
+			- Vector2(0, absf(sin(time * 3 + q.uid)) * 6)
+		)
+		n.draw_texture_rect_region(
+			ct,
+			Rect2(p - Vector2(u, u) * 0.5 - Vector2(u, u) * 0.25, Vector2(u, u) * 1.5),
+			Rect2(
+				q.look * Crowd.CELL,
+				(Crowd.MID if not hurry else Crowd.CHEER) * Crowd.CELL,
+				Crowd.CELL,
+				Crowd.CELL
+			),
+			Color(1, 0.55, 0.5) if hurry and fmod(time, 0.3) < 0.15 else Color.WHITE
+		)
+	for d in sim.dishes:
+		if d.t > 3 or fmod(time, 0.24) < 0.14:
+			art.cell(
+				n,
+				Sim.DISH.find(d.id),
+				6,
+				d.pos - Vector2(0, d.z - absf(sin(time * 4)) * 8),
+				38 + 3 * sin(time * 6)
+			)
+	for q in sim.mobs:
+		if q.kind != "ke":
+			art.mob(n, q, time)
+	if sim.ball:
+		var b := sim.ball
+		n.draw_set_transform(b.pos, b.spin)
+		art.cell(n, 3, 2, Vector2.ZERO, b.r * 0.44, Color.WHITE, 2)
+		n.draw_set_transform(Vector2.ZERO)
 
-const SHADOW := Color(.12, .03, .02, .55)
 
 func _low() -> void:
 	var n := low
-	if sim.arena.kind == 6: for p in sim.vents: Ink.put(n, Rect2(p.pos - Vector2.ONE * 34, Vector2.ONE * 68), Ink.SOFT, Color(1, .52, .14, .55 + .45 * sin(time * 7))) # 火眼一明一暗
-	for z in sim.zones: # 臭气
-		var a := clampf(z.t * 1.5, 0, 1) * clampf((5.0 - z.t) * 3, 0, 1); Ink.dot(n, z.pos, z.r, Color(.62, .72, .15, .22 * a)); Ink.ring(n, z.pos, z.r, 7, Color(.45, .55, .08, .55 * a))
-		for k in 11: var w := time * (.3 + .05 * k) + k * 2.4; var q: Vector2 = z.pos + Vector2.from_angle(w) * z.r * (.25 + .6 * fposmod(k * .37, 1.0)); var rr := 46.0 + 16 * sin(time * 2 + k); Ink.put(n, Rect2(q - Vector2(rr, rr), Vector2(rr, rr) * 2), Ink.SOFT, Color(.74, .8, .2, .4 * a))
-	for q in sim.mobs: if q.kind != "ke": var r := q.r(); Ink.put(n, Rect2(q.pos + Vector2(4 - r * 1.25, r * .2), Vector2(r * 2.5, r * 1.2)), Ink.SOFT, SHADOW)
-	if sim.ball: var b := sim.ball; Ink.put(n, Rect2(b.pos + Vector2(8 - b.r * 1.3, b.r * -.3), Vector2(b.r, b.r) * Vector2(2.6, 2.0)), Ink.SOFT, SHADOW)
-	for d in sim.dishes: Ink.put(n, Rect2(d.pos + Vector2(-46, -10), Vector2(92, 60)), Ink.SOFT, SHADOW); if d.z > 0: Ink.ring(n, d.pos, 46, 5, Color(1, .85, .3))
+	# 火眼一明一暗
+	if sim.arena.kind == 6:
+		for p in sim.vents:
+			Ink.put(
+				n,
+				Rect2(p.pos - Vector2.ONE * 34, Vector2.ONE * 68),
+				Ink.SOFT,
+				Color(1, 0.52, 0.14, 0.55 + 0.45 * sin(time * 7))
+			)
+	for z in sim.zones:  # 臭气
+		var a := clampf(z.t * 1.5, 0, 1) * clampf((5.0 - z.t) * 3, 0, 1)
+		Ink.dot(n, z.pos, z.r, Color(0.62, 0.72, 0.15, 0.22 * a))
+		Ink.ring(n, z.pos, z.r, 7, Color(0.45, 0.55, 0.08, 0.55 * a))
+		for k in 11:
+			var w := time * (0.3 + 0.05 * k) + k * 2.4
+			var q: Vector2 = (
+				z.pos + Vector2.from_angle(w) * z.r * (0.25 + 0.6 * fposmod(k * 0.37, 1.0))
+			)
+			var rr := 46.0 + 16 * sin(time * 2 + k)
+			Ink.put(
+				n,
+				Rect2(q - Vector2(rr, rr), Vector2(rr, rr) * 2),
+				Ink.SOFT,
+				Color(0.74, 0.8, 0.2, 0.4 * a)
+			)
+	for q in sim.mobs:
+		if q.kind != "ke":
+			var r := q.r()
+			Ink.put(
+				n,
+				Rect2(q.pos + Vector2(4 - r * 1.25, r * 0.2), Vector2(r * 2.5, r * 1.2)),
+				Ink.SOFT,
+				SHADOW
+			)
+	if sim.ball:
+		var b := sim.ball
+		Ink.put(
+			n,
+			Rect2(
+				b.pos + Vector2(8 - b.r * 1.3, b.r * -0.3), Vector2(b.r, b.r) * Vector2(2.6, 2.0)
+			),
+			Ink.SOFT,
+			SHADOW
+		)
+	for d in sim.dishes:
+		Ink.put(n, Rect2(d.pos + Vector2(-46, -10), Vector2(92, 60)), Ink.SOFT, SHADOW)
+		if d.z > 0:
+			Ink.ring(n, d.pos, 46, 5, Color(1, 0.85, 0.3))
 	for b in sim.blobs:
-		if b.dead: continue
-		if b.air > 0: Ink.dot(n, b.land, Ult.SLAM, Color(1, .3, .15, .16)); Ink.ring(n, b.land, Ult.SLAM, 9, Color(1, .35, .2, .8)); Ink.ring(n, b.land, Ult.SLAM * (1 - fposmod(time * 1.8, 1.0)), 6, Color(1, .6, .3, .6)) # 要砸这儿
-		if b.heat >= 1 and state != "ko" and b.air <= 0: # 火候到了：一圈小火苗
+		if b.dead:
+			continue
+		# 要砸这儿
+		if b.air > 0:
+			Ink.dot(n, b.land, Ult.SLAM, Color(1, 0.3, 0.15, 0.16))
+			Ink.ring(n, b.land, Ult.SLAM, 9, Color(1, 0.35, 0.2, 0.8))
+			Ink.ring(
+				n, b.land, Ult.SLAM * (1 - fposmod(time * 1.8, 1.0)), 6, Color(1, 0.6, 0.3, 0.6)
+			)
+		if b.heat >= 1 and state != "ko" and b.air <= 0:  # 火候到了：一圈小火苗
 			var hot_r := views[b.id].rd * 1.02
-			for k in 11: var a := TAU * k / 11 + time * .6; var l := hot_r * (.34 + .16 * sin(time * 13 + k * 2.1)); n.draw_set_transform(b.pos + Vector2.from_angle(a) * (hot_r + l), a + PI); Ink.put(n, Rect2(0, -l * .42, l * 1.2, l * .84), Ink.TRI, Color(1, .5 + .25 * sin(time * 9 + k), .12, .9))
+			for k in 11:
+				var a := TAU * k / 11 + time * 0.6
+				var l := hot_r * (0.34 + 0.16 * sin(time * 13 + k * 2.1))
+				n.draw_set_transform(b.pos + Vector2.from_angle(a) * (hot_r + l), a + PI)
+				Ink.put(
+					n,
+					Rect2(0, -l * 0.42, l * 1.2, l * 0.84),
+					Ink.TRI,
+					Color(1, 0.5 + 0.25 * sin(time * 9 + k), 0.12, 0.9)
+				)
 			n.draw_set_transform(Vector2.ZERO)
-		if Ult.mouth(b): for k in 7: var t := fposmod(time * 2.2 + k / 7.0, 1.0); Ink.arc(n, b.pos, lerpf(b.r(), 600, t), k * .9 + time * 2, k * .9 + time * 2 + 1.9, 9, Color(.75, .95, 1, .6 * (1 - t)))
-	for i in sim.blobs.size(): if not sim.blobs[i].dead: var v := views[i]; var r := v.rd; var s := 1 - minf(.8, v.hop / 460); Ink.put(n, Rect2(v.position + Vector2(r * .12, r * .52) - Vector2(1.32, .92) * r * s, Vector2(2.64, 1.84) * r * s), Ink.SOFT, SHADOW)
+		if Ult.mouth(b):
+			for k in 7:
+				var t := fposmod(time * 2.2 + k / 7.0, 1.0)
+				Ink.arc(
+					n,
+					b.pos,
+					lerpf(b.r(), 600, t),
+					k * 0.9 + time * 2,
+					k * 0.9 + time * 2 + 1.9,
+					9,
+					Color(0.75, 0.95, 1, 0.6 * (1 - t))
+				)
+	for i in sim.blobs.size():
+		if not sim.blobs[i].dead:
+			var v := views[i]
+			var r := v.rd
+			var s := 1 - minf(0.8, v.hop / 460)
+			Ink.put(
+				n,
+				Rect2(
+					v.position + Vector2(r * 0.12, r * 0.52) - Vector2(1.32, 0.92) * r * s,
+					Vector2(2.64, 1.84) * r * s
+				),
+				Ink.SOFT,
+				SHADOW
+			)
 	for d in sim.doughs:
-		var q := d.r(); var r := q * (1.35 if d.z <= 0 else lerpf(2.6, 1.3, 1 - d.z / 720)); var a := 1.0 if d.z <= 0 else .5 + .5 * (1 - d.z / 720); Ink.put(n, Rect2(d.pos + Vector2(3, r * .35) - Vector2(r, r * .8), Vector2(r * 2, r * 1.6)), Ink.SOFT, Color(SHADOW, SHADOW.a * a))
-		if d.z > 0: Ink.ring(n, d.pos, q + 8, 4, Color(1, .3, .2, a))
-	for p in sim.posts: Ink.put(n, Rect2(p.pos + Vector2(8, 22) - Vector2.ONE * p.r * 1.3, Vector2.ONE * p.r * 2.6), Ink.SOFT, SHADOW)
+		var q := d.r()
+		var r := q * (1.35 if d.z <= 0 else lerpf(2.6, 1.3, 1 - d.z / 720))
+		var a := 1.0 if d.z <= 0 else 0.5 + 0.5 * (1 - d.z / 720)
+		Ink.put(
+			n,
+			Rect2(d.pos + Vector2(3, r * 0.35) - Vector2(r, r * 0.8), Vector2(r * 2, r * 1.6)),
+			Ink.SOFT,
+			Color(SHADOW, SHADOW.a * a)
+		)
+		if d.z > 0:
+			Ink.ring(n, d.pos, q + 8, 4, Color(1, 0.3, 0.2, a))
+	for p in sim.posts:
+		Ink.put(
+			n,
+			Rect2(p.pos + Vector2(8, 22) - Vector2.ONE * p.r * 1.3, Vector2.ONE * p.r * 2.6),
+			Ink.SOFT,
+			SHADOW
+		)
 	for p in marks:
-		var u := fposmod(time * .9, 1.0); Ink.dot(n, p, 66, Color(1, .84, .3, .35)); Ink.ring(n, p, 66, 13, Color("3a1712")); Ink.ring(n, p, 66, 7, Color("ffd84d")); Ink.ring(n, p, 66 + u * 46, 5, Color(1, .9, .5, 1 - u))
+		var u := fposmod(time * 0.9, 1.0)
+		Ink.dot(n, p, 66, Color(1, 0.84, 0.3, 0.35))
+		Ink.ring(n, p, 66, 13, Color("3a1712"))
+		Ink.ring(n, p, 66, 7, Color("ffd84d"))
+		Ink.ring(n, p, 66 + u * 46, 5, Color(1, 0.9, 0.5, 1 - u))
 	for d in sim.doughs:
 		if d.hot:
-			var sp := d.vel.length(); if sp < 60: continue
-			var w := d.r() * 1.44; var l := minf(sp * .13, 170) * (1.5 if d.back else 1.0) # 尾巴看阵营：红的是冲我来的
-			n.draw_set_transform(d.pos, d.vel.angle()); Ink.put(n, Rect2(-l, -w * .5, l, w), Ink.TAIL, Color(_dc(d).lerp(_team(d), .7), .75) if not d.magic else Color(1, .75, .2, .95)); n.draw_set_transform(Vector2.ZERO)
+			var sp := d.vel.length()
+			if sp < 60:
+				continue
+			# 尾巴看阵营：红的是冲我来的
+			var w := d.r() * 1.44
+			var l := minf(sp * 0.13, 170) * (1.5 if d.back else 1.0)
+			n.draw_set_transform(d.pos, d.vel.angle())
+			Ink.put(
+				n,
+				Rect2(-l, -w * 0.5, l, w),
+				Ink.TAIL,
+				(
+					Color(_dc(d).lerp(_team(d), 0.7), 0.75)
+					if not d.magic
+					else Color(1, 0.75, 0.2, 0.95)
+				)
+			)
+			n.draw_set_transform(Vector2.ZERO)
 	for i in sim.blobs.size():
 		var b := sim.blobs[i]
-		if b.dead or state == "ko" or b.ult_t > 0: continue
-		if b.vacuum and b.charge > .15:
-			for k in 5: var t := fposmod(time * 1.6 + k * .2, 1.0); Ink.arc(n, b.pos, lerpf(400, b.r(), t), k, k + 4.6, 7, Color(1, .9, .45, t * .5))
-		if not brains[i] and state == "fight": # 瞄准线
-			var c := maxf(b.charge, 0); var g := b.aim; var l := 150 + c * 430
-			for k in 14: var t := (k + fposmod(time * 3, 1)) / 14.0; Ink.dot(n, b.pos + g * (b.r() + 18 + l * t), lerpf(8, 3, t) * (1 + c * .5), Color(1, 1, 1, (1 - t) * (.45 + c * .5)))
+		if b.dead or state == "ko" or b.ult_t > 0:
+			continue
+		if b.vacuum and b.charge > 0.15:
+			for k in 5:
+				var t := fposmod(time * 1.6 + k * 0.2, 1.0)
+				Ink.arc(n, b.pos, lerpf(400, b.r(), t), k, k + 4.6, 7, Color(1, 0.9, 0.45, t * 0.5))
+		if not brains[i] and state == "fight":  # 瞄准线
+			var c := maxf(b.charge, 0)
+			var g := b.aim
+			var l := 150 + c * 430
+			for k in 14:
+				var t := (k + fposmod(time * 3, 1)) / 14.0
+				Ink.dot(
+					n,
+					b.pos + g * (b.r() + 18 + l * t),
+					lerpf(8, 3, t) * (1 + c * 0.5),
+					Color(1, 1, 1, (1 - t) * (0.45 + c * 0.5))
+				)
 	for p in sim.posts:
-		if p.k > 1: var r: float = p.r * (1.12 + .22 * p.hit * absf(sin(p.hit * 12))); Ink.put(n, Rect2(p.pos - Vector2.ONE * r, Vector2.ONE * r * 2), Ink.DOUGH, Color("ff5f86") if int(p.pos.x + p.pos.y) % 200 < 100 else Color("ffa62b"))
-	for d in sim.doughs: if d.z <= 0: _dough(n, d, d.pos)
+		if p.k > 1:
+			var r: float = p.r * (1.12 + 0.22 * p.hit * absf(sin(p.hit * 12)))
+			Ink.put(
+				n,
+				Rect2(p.pos - Vector2.ONE * r, Vector2.ONE * r * 2),
+				Ink.DOUGH,
+				Color("ff5f86") if int(p.pos.x + p.pos.y) % 200 < 100 else Color("ffa62b")
+			)
+	for d in sim.doughs:
+		if d.z <= 0:
+			_dough(n, d, d.pos)
 
-const BUFF := { chili = Color("e8291c"), fire = Color("ff9a1f"), pepper = Color("9c3527") }
 
 func _team(d: Sim.Dough) -> Color:
-	if d.back: return Color("8fe3ff")
-	if d.own == -2: return Color("ff3f22")
-	if d.own < 0: return Color("fff3dc")
-	return Color("ff3f22") if d.own == 1 and not sim.coop else Color("ffd84d") if brains[1] == null else Color.WHITE
+	if d.back:
+		return Color("8fe3ff")
+	if d.own == -2:
+		return Color("ff3f22")
+	if d.own < 0:
+		return Color("fff3dc")
+	return (
+		Color("ff3f22")
+		if d.own == 1 and not sim.coop
+		else Color("ffd84d") if brains[1] == null else Color.WHITE
+	)
 
-func _dc(d: Sim.Dough) -> Color: return Color("ff9fb0") if d.peach else sim.blobs[d.own].ch.skin if d.own >= 0 else Color("e0a860") if d.own == -2 else Color("fbeccb")
+
+func _dc(d: Sim.Dough) -> Color:
+	return (
+		Color("ff9fb0")
+		if d.peach
+		else (
+			sim.blobs[d.own].ch.skin
+			if d.own >= 0
+			else Color("e0a860") if d.own == -2 else Color("fbeccb")
+		)
+	)
+
 
 func _dough(n: Node2D, d: Sim.Dough, p: Vector2) -> void:
-	var r := d.r() * (1.13 if not d.magic else 1.5 + .12 * sin(time * 20)); var c := _dc(d); var sp := d.vel.length() if d.hot else 0.0
-	if sp > 60: var s := clampf(sp / 3200, 0, .35); n.draw_set_transform(p, d.vel.angle(), Vector2(1 + s, 1 - s * .5)); Ink.put(n, Rect2(-r, -r, r * 2, r * 2), Ink.DOUGH, c); n.draw_set_transform(Vector2.ZERO)
-	else: Ink.put(n, Rect2(p.x - r, p.y - r, r * 2, r * 2), Ink.DOUGH, c)
+	var r := d.r() * (1.13 if not d.magic else 1.5 + 0.12 * sin(time * 20))
+	var c := _dc(d)
+	var sp := d.vel.length() if d.hot else 0.0
+	if sp > 60:
+		var s := clampf(sp / 3200, 0, 0.35)
+		n.draw_set_transform(p, d.vel.angle(), Vector2(1 + s, 1 - s * 0.5))
+		Ink.put(n, Rect2(-r, -r, r * 2, r * 2), Ink.DOUGH, c)
+		n.draw_set_transform(Vector2.ZERO)
+	else:
+		Ink.put(n, Rect2(p.x - r, p.y - r, r * 2, r * 2), Ink.DOUGH, c)
+
 
 func _pegs() -> void:
-	if sim == null: return
-	if sim.ball: # 两边的碗，黄的是我的
-		for i in 2: var o := sim.G(-34 if i == 0 else 1634, 450); var c := Color("ffb52e") if i == 0 else Color("e2452e"); Ink.dot(pegs, o, 182, Color("3a1712")); Ink.dot(pegs, o, 174, c); Ink.dot(pegs, o, 150, Color("fffaf0")); Ink.dot(pegs, o, 134, Color("5a3324")); Ink.ring(pegs, o, 160, 5, Color(1, 1, 1, .6))
+	if sim == null:
+		return
+	if sim.ball:  # 两边的碗，黄的是我的
+		for i in 2:
+			var o := sim.gate(-34 if i == 0 else 1634, 450)
+			var c := Color("ffb52e") if i == 0 else Color("e2452e")
+			Ink.dot(pegs, o, 182, Color("3a1712"))
+			Ink.dot(pegs, o, 174, c)
+			Ink.dot(pegs, o, 150, Color("fffaf0"))
+			Ink.dot(pegs, o, 134, Color("5a3324"))
+			Ink.ring(pegs, o, 160, 5, Color(1, 1, 1, 0.6))
 	for p in sim.posts:
-		if p.k <= 1: # 木桩
-			var c := Color("a5673a"); var o: Vector2 = p.pos - Vector2(0, 6); Ink.dot(pegs, p.pos + Vector2(0, 8), p.r + 3, Color("4d2814")); Ink.dot(pegs, p.pos + Vector2(0, 6), p.r, c.darkened(.25)); Ink.dot(pegs, o, p.r, Color("e2b07a"))
-			for k in 4: Ink.ring(pegs, o, p.r * (.2 + .2 * k), 3, Color("b97a45"))
+		if p.k <= 1:  # 木桩
+			var c := Color("a5673a")
+			var o: Vector2 = p.pos - Vector2(0, 6)
+			Ink.dot(pegs, p.pos + Vector2(0, 8), p.r + 3, Color("4d2814"))
+			Ink.dot(pegs, p.pos + Vector2(0, 6), p.r, c.darkened(0.25))
+			Ink.dot(pegs, o, p.r, Color("e2b07a"))
+			for k in 4:
+				Ink.ring(pegs, o, p.r * (0.2 + 0.2 * k), 3, Color("b97a45"))
 			Ink.ring(pegs, o, p.r, 4, Color("4d2814"))
+
 
 func _high() -> void:
 	var n := high
 	for q in sim.mobs:
-		if q.kind == "ke": # 盘子：里头盛了多少、还肯等多久
-			var f := clampf(q.m / q.limit, 0, 1); var w: float = q.wait / q.wait0; if f > 0: var k := 12 + 32 * f; Ink.put(n, Rect2(q.pos - Vector2(k, k), Vector2(k, k) * 2), Ink.DOUGH, Color("fff1d6"))
-			Ink.ring(n, q.pos, 47, 4, Color(1, .7, .2, .55 + .3 * sin(time * 6))); Ink.arc(n, q.pos, 66, -PI / 2, -PI / 2 + TAU * w, 10, Color("6fc04a").lerp(Color("ff3a22"), smoothstep(.6, .15, w)) if w > .3 or fmod(time, .3) < .2 else Color.WHITE)
-		elif q.fat > 0: Ink.arc(n, q.pos, q.r() + 9, -PI / 2, -PI / 2 + TAU * q.fat, 6, Color("ffd84d").lerp(Color("ff3a22"), q.fat))
-	for i in sim.blobs.size(): # 开头指一下哪个是你
+		if q.kind == "ke":  # 盘子：里头盛了多少、还肯等多久
+			var f := clampf(q.m / q.limit, 0, 1)
+			var w: float = q.wait / q.wait0
+			if f > 0:
+				var k := 12 + 32 * f
+				Ink.put(
+					n, Rect2(q.pos - Vector2(k, k), Vector2(k, k) * 2), Ink.DOUGH, Color("fff1d6")
+				)
+			Ink.ring(n, q.pos, 47, 4, Color(1, 0.7, 0.2, 0.55 + 0.3 * sin(time * 6)))
+			Ink.arc(
+				n,
+				q.pos,
+				66,
+				-PI / 2,
+				-PI / 2 + TAU * w,
+				10,
+				(
+					Color("6fc04a").lerp(Color("ff3a22"), smoothstep(0.6, 0.15, w))
+					if w > 0.3 or fmod(time, 0.3) < 0.2
+					else Color.WHITE
+				)
+			)
+		elif q.fat > 0:
+			Ink.arc(
+				n,
+				q.pos,
+				q.r() + 9,
+				-PI / 2,
+				-PI / 2 + TAU * q.fat,
+				6,
+				Color("ffd84d").lerp(Color("ff3a22"), q.fat)
+			)
+	for i in sim.blobs.size():  # 开头指一下哪个是你
 		var b := sim.blobs[i]
-		if not brains[i] and (state == "intro" or state == "fight" and sim.t < 2.5) and not cfg.get("demo", false):
+		if (
+			not brains[i]
+			and (state == "intro" or state == "fight" and sim.t < 2.5)
+			and not cfg.get("demo", false)
+		):
 			var q := b.pos - Vector2(0, b.r() + 62 + absf(sin(time * 5)) * 16)
-			n.draw_set_transform(q, -PI / 2); Ink.put(n, Rect2(-32, -38, 60, 76), Ink.TRI, Color("3a1712")); Ink.put(n, Rect2(-20, -26, 40, 52), Ink.TRI, Color("ffb52e") if i == 0 else Color("ff6a3d")); n.draw_set_transform(Vector2.ZERO)
+			n.draw_set_transform(q, -PI / 2)
+			Ink.put(n, Rect2(-32, -38, 60, 76), Ink.TRI, Color("3a1712"))
+			Ink.put(
+				n, Rect2(-20, -26, 40, 52), Ink.TRI, Color("ffb52e") if i == 0 else Color("ff6a3d")
+			)
+			n.draw_set_transform(Vector2.ZERO)
 	for i in sim.blobs.size():
-		var b := sim.blobs[i]; if b.dead or state != "fight" or b.air > 0: continue
+		var b := sim.blobs[i]
+		if b.dead or state != "fight" or b.air > 0:
+			continue
 		var bk := 0
-		for id in b.buff: var o := b.pos + Vector2.from_angle(-PI * .5 + (bk - (b.buff.size() - 1) * .5) * .55) * (views[i].rd + 58); bk += 1; Ink.dot(n, o, 21, Color("3a1712")); Ink.dot(n, o, 17, BUFF[id]); Ink.arc(n, o, 24, -PI / 2, -PI / 2 + TAU * b.buff[id] / 7.0, 5, Color.WHITE)
-		var v := views[i]; var r := v.rd + 17; var f := clampf(b.m / b.limit, 0, 1)
-		if not brains[i] and b.charge < 0 and b.idle >= Sim.REST: # 炮快到眼前了：圈一收拢就是该接的时候
-			var d := Brain._incoming(sim, b, .42)
-			if d and d.m > 3: var e := Brain._eta(b, d); Ink.ring(n, b.pos, v.rd + 24 + e * 330, 9 if e > b.window else 14, Color(Color("8fe3ff") if e > b.window else Color.WHITE, 1 - e * 1.7))
-		if b.shell: Ink.ring(n, b.pos, v.rd + 5, 7, Color(1, .78, .9, .75)); Ink.arc(n, b.pos, v.rd + 5, -2.6, -1.9, 6, Color.WHITE)
-		if b.numb > 0: for k in 3: var z := b.pos + Vector2.from_angle(time * 5 + k * TAU / 3) * Vector2(1, .4) * v.rd - Vector2(0, v.rd * .7); Ink.dot(n, z, 9, Color("9c3527")); Ink.dot(n, z, 5, Color("ffd9a0"))
-		if b.over > 0: var q := 1 - b.over / b.hold_t; Ink.arc(n, b.pos, r + 6, -PI / 2, -PI / 2 + TAU * q, 15, Color(1, .2, .12))
+		for id in b.buff:
+			var o := (
+				b.pos
+				+ (
+					Vector2.from_angle(-PI * 0.5 + (bk - (b.buff.size() - 1) * 0.5) * 0.55)
+					* (views[i].rd + 58)
+				)
+			)
+			bk += 1
+			Ink.dot(n, o, 21, Color("3a1712"))
+			Ink.dot(n, o, 17, BUFF[id])
+			Ink.arc(n, o, 24, -PI / 2, -PI / 2 + TAU * b.buff[id] / 7.0, 5, Color.WHITE)
+		var v := views[i]
+		var r := v.rd + 17
+		var f := clampf(b.m / b.limit, 0, 1)
+		if not brains[i] and b.charge < 0 and b.idle >= Sim.REST:  # 炮快到眼前了：圈一收拢就是该接的时候
+			var d := Brain._incoming(sim, b, 0.42)
+			if d and d.m > 3:
+				var e := Brain._eta(b, d)
+				Ink.ring(
+					n,
+					b.pos,
+					v.rd + 24 + e * 330,
+					9 if e > b.window else 14,
+					Color(Color("8fe3ff") if e > b.window else Color.WHITE, 1 - e * 1.7)
+				)
+		if b.shell:
+			Ink.ring(n, b.pos, v.rd + 5, 7, Color(1, 0.78, 0.9, 0.75))
+			Ink.arc(n, b.pos, v.rd + 5, -2.6, -1.9, 6, Color.WHITE)
+		if b.numb > 0:
+			for k in 3:
+				var z := (
+					b.pos
+					+ Vector2.from_angle(time * 5 + k * TAU / 3) * Vector2(1, 0.4) * v.rd
+					- Vector2(0, v.rd * 0.7)
+				)
+				Ink.dot(n, z, 9, Color("9c3527"))
+				Ink.dot(n, z, 5, Color("ffd9a0"))
+		if b.over > 0:
+			var q := 1 - b.over / b.hold_t
+			Ink.arc(n, b.pos, r + 6, -PI / 2, -PI / 2 + TAU * q, 15, Color(1, 0.2, 0.12))
 		else:
-			Ink.arc(n, b.pos, r, PI * .8, PI * 2.2, 9, Color(0, 0, 0, .28)); Ink.arc(n, b.pos, r, PI * .8, PI * .8 + PI * 1.4 * f, 9, Color("ffe9b8").lerp(Color("ff3a22"), smoothstep(.5, .95, f)))
-		if b.charge > 0: Ink.arc(n, b.pos, r + 15, b.aim.angle() - PI * b.charge * .5, b.aim.angle() + PI * b.charge * .5, 7, Color.WHITE if b.charge < 1 else (Color("ffd84d") if fmod(time, .16) < .08 else Color.WHITE))
-	for d in sim.doughs: if d.z > 0: _dough(n, d, d.pos - Vector2(0, d.z))
+			Ink.arc(n, b.pos, r, PI * 0.8, PI * 2.2, 9, Color(0, 0, 0, 0.28))
+			Ink.arc(
+				n,
+				b.pos,
+				r,
+				PI * 0.8,
+				PI * 0.8 + PI * 1.4 * f,
+				9,
+				Color("ffe9b8").lerp(Color("ff3a22"), smoothstep(0.5, 0.95, f))
+			)
+		if b.charge > 0:
+			Ink.arc(
+				n,
+				b.pos,
+				r + 15,
+				b.aim.angle() - PI * b.charge * 0.5,
+				b.aim.angle() + PI * b.charge * 0.5,
+				7,
+				(
+					Color.WHITE
+					if b.charge < 1
+					else (Color("ffd84d") if fmod(time, 0.16) < 0.08 else Color.WHITE)
+				)
+			)
+	for d in sim.doughs:
+		if d.z > 0:
+			_dough(n, d, d.pos - Vector2(0, d.z))
 	fx.draw_bits(n)

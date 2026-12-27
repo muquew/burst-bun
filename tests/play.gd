@@ -5,286 +5,1162 @@ extends SceneTree
 #       street 水平 从 到 [hot] 夜市  run 水平 次数 [种子 最多几桌] 流水席  combo 角色 双人组合  spar 次数 切磋打电脑
 # 每条结果“过”或“没过”开头；有一条没过，退出码就是 1
 var m: Node
-var S: Node
+var save: Node
 var code := 0
-func _initialize() -> void: go.call_deferred()
+
+
+func _initialize() -> void:
+	go.call_deferred()
+
+
 func until(f: Callable, cap := 60 * 400) -> bool:
 	for i in cap:
-		if f.call(): return true
+		if f.call():
+			return true
 		await process_frame
 	return false
-func tell() -> void: # 一路打下来攒了哪些成就、哪些数
-	S.feats(); print("成就 %d 个：%s" % [S.d.feats.size(), " ".join(S.d.feats.map(func(f): return Feats.of(f).name))]); print("计数 ", S.d.n)
+
+
+# 一路打下来攒了哪些成就、哪些数
+func tell() -> void:
+	save.feats()
+	print(
+		(
+			"成就 %d 个：%s"
+			% [save.d.feats.size(), " ".join(save.d.feats.map(func(f): return Feats.of(f).name))]
+		)
+	)
+	print("计数 ", save.d.n)
+
+
 func show(ok: Array) -> void:
-	for x in ok: print("过  " if x[1] else "没过 ", x[0])
-	if ok.any(func(x): return not x[1]): code = 1
+	for x in ok:
+		print("过  " if x[1] else "没过 ", x[0])
+	if ok.any(func(x): return not x[1]):
+		code = 1
+
+
 func go() -> void:
-	var a := OS.get_cmdline_user_args(); S = root.get_node("/root/Save"); S.disk = false; S.d = S.fresh(); S.d.seen["learn"] = true; S.d.seen["open"] = true; S.d.lang = OS.get_environment("BUN_LANG") if OS.get_environment("BUN_LANG") else "zh"
-	if a[0] in ["nav", "abuse"]: for k in 7: S.d.seen["join%d" % k] = true; S.d.seen["end"] = true
-	m = load("res://main.tscn").instantiate(); root.add_child(m); await process_frame
+	var a := OS.get_cmdline_user_args()
+	save = root.get_node("/root/Save")
+	save.disk = false
+	save.d = save.fresh()
+	save.d.seen["learn"] = true
+	save.d.seen["open"] = true
+	save.d.lang = OS.get_environment("BUN_LANG") if OS.get_environment("BUN_LANG") else "zh"
+	if a[0] in ["nav", "abuse"]:
+		for k in 7:
+			save.d.seen["join%d" % k] = true
+			save.d.seen["end"] = true
+	m = load("res://main.tscn").instantiate()
+	root.add_child(m)
+	await process_frame
 	match a[0]:
-		"street": # 从第几摊打到第几摊，看每关要几次。street 水平 从 到 [hot]。剧情也照常点过去
-			var sk := float(a[1]); var hot := a.size() > 4; var from := int(a[2]); var to := int(a[3]); var line := ""; var t0 := 0.0; var all := 0; var died := ""
-			for i in (32 if hot else from * 4): S.d.map["%d-%d" % [i / 4, i % 4]] = 1
+		"street":  # 从第几摊打到第几摊，看每关要几次。street 水平 从 到 [hot]。剧情也照常点过去
+			var sk := float(a[1])
+			var hot := a.size() > 4
+			var from := int(a[2])
+			var to := int(a[3])
+			var line := ""
+			var t0 := 0.0
+			var all := 0
+			var died := ""
+			for i in 32 if hot else from * 4:
+				save.d.map["%d-%d" % [i / 4, i % 4]] = 1
 			if hot:
-				S.d.spicy = true
-				for i in from * 4: S.d.hot["%d-%d" % [i / 4, i % 4]] = 1
-			m.at = Vector2i(from, 0); m.market(); var tries := 0
+				save.d.spicy = true
+				for i in from * 4:
+					save.d.hot["%d-%d" % [i / 4, i % 4]] = 1
+			m.at = Vector2i(from, 0)
+			m.market()
+			var tries := 0
 			while m.at.x < to:
-				S.d.who = (m.at.x * 4 + m.at.y + tries) % 8 if S.has_char((m.at.x * 4 + m.at.y + tries) % 8) else 0; m._go_solo(); m.skip = true
-				if not await until(func(): return m.stage.state == "fight"): died = "开不了局"; break
+				save.d.who = (
+					(m.at.x * 4 + m.at.y + tries) % 8
+					if save.has_char((m.at.x * 4 + m.at.y + tries) % 8)
+					else 0
+				)
+				m._go_solo()
+				m.skip = true
+				if not await until(func(): return m.stage.state == "fight"):
+					died = "开不了局"
+					break
 				m.stage.brains[0] = Brain.new(0, sk)
-				if not await until(func(): return m.screen == "result", 60 * 300): died = "打不完"; break
-				tries += 1; t0 += m.log.t; all += 1
+				if not await until(func(): return m.screen == "result", 60 * 300):
+					died = "打不完"
+					break
+				tries += 1
+				t0 += m.log.t
+				all += 1
 				if m.last_result.w == 1:
-					if tries >= 12: died = "12 次没过"; break
-					m._home(); continue
-				line += "%d-%d:%d次%d星 " % [m.at.x + 1, m.at.y + 1, tries, S.count(m.last_result.got)]; tries = 0; var was: Vector2i = m.at
+					if tries >= 12:
+						died = "12 次没过"
+						break
+					m._home()
+					continue
+				line += (
+					"%d-%d:%d次%d星 " % [m.at.x + 1, m.at.y + 1, tries, save.count(m.last_result.got)]
+				)
+				tries = 0
+				var was: Vector2i = m.at
 				if m.last_result.scene != "":
 					m._scene_next()
 					for k in 60:
-						if m.screen == "story" and m.story.card: m.story._done()
-						elif m.screen == "story": m.story.tap()
+						if m.screen == "story" and m.story.card:
+							m.story._done()
+						elif m.screen == "story":
+							m.story.tap()
 						await process_frame
-				if was == Vector2i(7, 3): break
-				if m.at == was: m._step_on(); m.market()
+				if was == Vector2i(7, 3):
+					break
+				if m.at == was:
+					m._step_on()
+					m.market()
 				await process_frame
 			tell()
-			print("水平 %.2f%s：%s%s  共 %d 场，净打 %.0f 秒，铜板 %d，停在 %s" % [sk, "辣" if hot else "", line, "【%s %s】" % [m.at, died] if died else "", all, t0, S.d.coin, m.screen])
-		"run": # 流水席一直吃到散席
-			var sk := float(a[1]); var out := []; var secs := 0.0; var tables := 0
+			print(
+				(
+					"水平 %.2f%s：%s%s  共 %d 场，净打 %.0f 秒，铜板 %d，停在 %s"
+					% [
+						sk,
+						"辣" if hot else "",
+						line,
+						"【%s %s】" % [m.at, died] if died else "",
+						all,
+						t0,
+						save.d.coin,
+						m.screen,
+					]
+				)
+			)
+		"run":  # 流水席一直吃到散席
+			var sk := float(a[1])
+			var out := []
+			var secs := 0.0
+			var tables := 0
 			for k in int(a[2]):
-				m.pages.day = ""; S.d.run = Feast.open(k % 8, 100 + k + (int(a[3]) if a.size() > 3 else 0) * 50); m.pages.pick(); var r: Dictionary = S.d.run
+				m.pages.day = ""
+				save.d.run = Feast.open(k % 8, 100 + k + (int(a[3]) if a.size() > 3 else 0) * 50)
+				m.pages.pick()
+				var r: Dictionary = save.d.run
 				while true:
-					var of := Feast.offers(r); if of.size(): Feast.take(r, of[k % of.size()].id)
+					var of := Feast.offers(r)
+					if of.size():
+						Feast.take(r, of[k % of.size()].id)
 					var over := false
 					while true:
-						m.pages.fight(); m.skip = true
-						if not await until(func(): return m.stage.state == "fight"): print("卡住"); quit(1); return
+						m.pages.fight()
+						m.skip = true
+						if not await until(func(): return m.stage.state == "fight"):
+							print("卡住")
+							quit(1)
+							return
 						m.stage.brains[0] = Brain.new(0, sk)
-						if not await until(func(): return m.screen == "result"): print("打不完"); quit(1); return
-						secs += m.log.t; tables += 1
-						if m.last_result.w == 0: break
-						if m.last_result.eaten == "": over = true; break
-					if over or r.n >= (int(a[4]) if a.size() > 4 else 40): break
+						if not await until(func(): return m.screen == "result"):
+							print("打不完")
+							quit(1)
+							return
+						secs += m.log.t
+						tables += 1
+						if m.last_result.w == 0:
+							break
+						if m.last_result.eaten == "":
+							over = true
+							break
+					if over or r.n >= (int(a[4]) if a.size() > 4 else 40):
+						break
 				out.append(r.n)
 			tell()
 			print("水平 %.2f 吃到第几桌散席：%s  每桌 %.0f 秒" % [sk, out, secs / tables])
-		"combo": # 每个角色对每个角色，三种双人玩法轮着来，顺便带上各种配料
-			var n := 0; var i := int(a[1]); var bad := 0
+		"combo":  # 每个角色对每个角色，三种双人玩法轮着来，顺便带上各种配料
+			var n := 0
+			var i := int(a[1])
+			var bad := 0
 			for j in 8:
-				S.d.duo = j % 3; S.d.p1 = i; S.d.p2 = j; S.d.arena = (i * 3 + j) % 8; m._go_duo(); m.opt.adds = [{ Data.ADDS[i * 2].id: 1, Data.ADDS[j].id: 1 }, { Data.ADDS[8 + j].id: 1 }]; m.skip = true; var n0 := n
+				save.d.duo = j % 3
+				save.d.p1 = i
+				save.d.p2 = j
+				save.d.arena = (i * 3 + j) % 8
+				m._go_duo()
+				m.opt.adds = [
+					{Data.adds[i * 2].id: 1, Data.adds[j].id: 1}, {Data.adds[8 + j].id: 1}
+				]
+				m.skip = true
+				var n0 := n
 				while m.screen != "result":
-					if m.stage.state == "fight" and m.stage.brains[0] == null: m.stage.brains = [Brain.new(0, .6), Brain.new(1, .6)]
-					n += 1; await process_frame
-					if n - n0 > 60 * 60 * 8: print("超时 %d 对 %d 玩法 %d 比分 %s" % [i, j, S.d.duo, m.stage.sim.score]); bad += 1; break
-				m.stage.state = "off"; m.versus()
+					if m.stage.state == "fight" and m.stage.brains[0] == null:
+						m.stage.brains = [Brain.new(0, 0.6), Brain.new(1, 0.6)]
+					n += 1
+					await process_frame
+					if n - n0 > 60 * 60 * 8:
+						print("超时 %d 对 %d 玩法 %d 比分 %s" % [i, j, save.d.duo, m.stage.sim.score])
+						bad += 1
+						break
+				m.stage.state = "off"
+				m.versus()
 			print("组合 %s 跑完，%.0f 分钟游戏时间，超时 %d" % [a[1], n / 3600.0, bad])
-		"learn": # 机器人照着提示把教学走完
-			S.d.seen.clear(); m._first(m.pages.feast); var seen := []; var put := [false]; var bot := Brain.new(0, .9); var ok := await until(func():
-				if m.study == null: return true
-				var L = m.study; var s: Sim = m.stage.sim; var b := s.blobs[0]; var f := s.blobs[1]
-				if not L.step in seen: seen.append(L.step); if L.step == 6: put[0] = f.pos.distance_to(s.P(1180, 450) if not s.portrait else Vector2(450, 420)) < 60
-				if m.stage.state != "fight": return false
-				var o := { move = Vector2.ZERO, aim = f.pos - b.pos, hold = false }
-				match L.step:
-					0: if m.stage.marks.size(): o.move = (m.stage.marks[0] - b.pos).normalized()
-					1, 6: o.hold = b.charge < .8
-					5: o.hold = b.charge < 1.0
-					2: for d in s.doughs: if not d.hot: o.move = (d.pos - b.pos).normalized()
+		"learn":  # 机器人照着提示把教学走完
+			save.d.seen.clear()
+			m._first(m.pages.feast)
+			var seen := []
+			var put := [false]
+			var coach := func():
+				if m.study == null:
+					return true
+				var study = m.study
+				var s: Sim = m.stage.sim
+				var b := s.blobs[0]
+				var f := s.blobs[1]
+				if not study.step in seen:
+					seen.append(study.step)
+					if study.step == 6:
+						put[0] = (
+							f.pos.distance_to(
+								s.spot(1180, 450) if not s.portrait else Vector2(450, 420)
+							)
+							< 60
+						)
+				if m.stage.state != "fight":
+					return false
+				var o := {move = Vector2.ZERO, aim = f.pos - b.pos, hold = false}
+				match study.step:
+					0:
+						if m.stage.marks.size():
+							o.move = (m.stage.marks[0] - b.pos).normalized()
+					1, 6:
+						o.hold = b.charge < 0.8
+					5:
+						o.hold = b.charge < 1.0
+					2:
+						for d in s.doughs:
+							if not d.hot:
+								o.move = (d.pos - b.pos).normalized()
 					3:
-						var d := Brain._incoming(s, b); o.hold = b.charge >= 0 and b.charge < .95 or d != null and Brain._eta(b, d) < .1
-					4: o.hold = b.charge < .3
-				m.ctl.enabled = false; m.stage.brains[0] = Puppet.new(o); return false, 60 * 120)
-			await create_timer(.3).timeout; print("过   最后一步陪练站到了位置上" if put[0] else "没过 陪练没挪过去"); code = 0 if ok and put[0] else 1; print("过   教学走完 " if ok else "没过 教学卡住 ", seen, " 到了 ", m.screen, " 行头 ", S.d.hats)
-		"nav": # 只用方向键和回车走遍菜单
-			var key := func(k: int) -> void: var e := InputEventKey.new(); e.physical_keycode = k; e.pressed = true; root.push_input(e); await process_frame; await process_frame
-			for i in 9: S.d.map["%d-%d" % [i / 4, i % 4]] = 1
-			m.at = Vector2i(2, 1); m.title(); var ok := []; var go := func(l: Array) -> void: for k in l: await key.call(k)
-			await go.call([KEY_RIGHT, KEY_ENTER]); ok.append(["回车进夜市", m.screen == "market"]); await go.call([KEY_RIGHT]); await go.call([KEY_UP]); await go.call([KEY_LEFT, KEY_LEFT, KEY_LEFT, KEY_LEFT, KEY_ENTER]); ok.append(["方向键能换关", m.at != Vector2i(2, 1)])
-			var p0: int = S.d.who
+						var d := Brain._incoming(s, b)
+						o.hold = (
+							b.charge >= 0 and b.charge < 0.95
+							or d != null and Brain._eta(b, d) < 0.1
+						)
+					4:
+						o.hold = b.charge < 0.3
+				m.ctl.enabled = false
+				m.stage.brains[0] = Puppet.new(o)
+				return false
+			var ok := await until(coach, 60 * 120)
+			await create_timer(0.3).timeout
+			print("过   最后一步陪练站到了位置上" if put[0] else "没过 陪练没挪过去")
+			code = 0 if ok and put[0] else 1
+			print("过   教学走完 " if ok else "没过 教学卡住 ", seen, " 到了 ", m.screen, " 行头 ", save.d.hats)
+		"nav":  # 只用方向键和回车走遍菜单
+			var key := func(k: int) -> void:
+				var e := InputEventKey.new()
+				e.physical_keycode = k
+				e.pressed = true
+				root.push_input(e)
+				await process_frame
+				await process_frame
+			for i in 9:
+				save.d.map["%d-%d" % [i / 4, i % 4]] = 1
+			m.at = Vector2i(2, 1)
+			m.title()
+			var ok := []
+			var go := func(l: Array) -> void:
+				for k in l:
+					await key.call(k)
+			await go.call([KEY_RIGHT, KEY_ENTER])
+			ok.append(["回车进夜市", m.screen == "market"])
+			await go.call([KEY_RIGHT])
+			await go.call([KEY_UP])
+			await go.call([KEY_LEFT, KEY_LEFT, KEY_LEFT, KEY_LEFT, KEY_ENTER])
+			ok.append(["方向键能换关", m.at != Vector2i(2, 1)])
+			var p0: int = save.d.who
 			for q in m._buttons():
-				if q.global_position.y > m.V.y * .7 and q.size.x < 100: m.hand = q; m.hand_at = m._mid_of(q); break
-			await go.call([KEY_ENTER]); ok.append(["选到换角色的箭头", S.d.who != p0]); await go.call([KEY_ESCAPE]); ok.append(["返回标题", m.screen == "title"])
+				if q.global_position.y > m.view.y * 0.7 and q.size.x < 100:
+					m.hand = q
+					m.hand_at = m._mid_of(q)
+					break
+			await go.call([KEY_ENTER])
+			ok.append(["选到换角色的箭头", save.d.who != p0])
+			await go.call([KEY_ESCAPE])
+			ok.append(["返回标题", m.screen == "title"])
 			for t in [["流水席", "feast"], ["切磋", "versus"], ["点心谱", "book"]]:
-				m.title(); m.hand = null
-				for k in ["feast", "versus", "book"].find(t[1]) + 1: await key.call(KEY_RIGHT)
-				await go.call([KEY_ENTER]); ok.append([t[0], m.screen == t[1]]); await go.call([KEY_ESCAPE]); ok.append([t[0] + "返回", m.screen == "title"])
-			m.pages.from = "title"; m.pages.book(); m.pages.closet(); await go.call([KEY_ESCAPE]); ok.append(["行头退回点心谱", m.screen == "book"])
+				m.title()
+				m.hand = null
+				for k in ["feast", "versus", "book"].find(t[1]) + 1:
+					await key.call(KEY_RIGHT)
+				await go.call([KEY_ENTER])
+				ok.append([t[0], m.screen == t[1]])
+				await go.call([KEY_ESCAPE])
+				ok.append([t[0] + "返回", m.screen == "title"])
+			m.pages.from = "title"
+			m.pages.book()
+			m.pages.closet()
+			await go.call([KEY_ESCAPE])
+			ok.append(["行头退回点心谱", m.screen == "book"])
 			m.story.play("join1", m.market)
-			for k in 12: if m.screen == "story": await key.call(KEY_ENTER)
+			for k in 12:
+				if m.screen == "story":
+					await key.call(KEY_ENTER)
 			ok.append(["剧情完了回到地图", m.screen == "market"])
-			m.title(); m._cup(); ok.append(["奖牌进成就", m.screen == "wall"]); await go.call([KEY_ESCAPE]); ok.append(["成就返回", m.screen == "title"]); m.pages.move(); await go.call([KEY_ESCAPE]); ok.append(["搬家退回设置", m.screen == "options"])
-			for pg in ["title", "wall", "nums", "options", "move", "versus", "feast", "book", "closet", "market"]: # 每一页从头一个按钮出发，方向键要够得着所有按钮
-				m.title(); await process_frame
+			m.title()
+			m._cup()
+			ok.append(["奖牌进成就", m.screen == "wall"])
+			await go.call([KEY_ESCAPE])
+			ok.append(["成就返回", m.screen == "title"])
+			m.pages.move()
+			await go.call([KEY_ESCAPE])
+			ok.append(["搬家退回设置", m.screen == "options"])
+			for pg in [
+				"title",
+				"wall",
+				"nums",
+				"options",
+				"move",
+				"versus",
+				"feast",
+				"book",
+				"closet",
+				"market",
+			]:  # 每一页从头一个按钮出发，方向键要够得着所有按钮
+				m.title()
+				await process_frame
 				match pg:
-					"wall": m._cup()
-					"nums": m._cup(); m.wall.nums = true; m.wall.show()
-					"options": m.pages.options()
-					"move": m.pages.move()
-					"versus": m.versus()
-					"feast": m.pages.feast()
-					"book": m.pages.book()
-					"closet": m.pages.book(); m.pages.closet()
-					"market": m.market()
-				await process_frame; await process_frame; var seen := [m._hand()]; var qi := 0
+					"wall":
+						m._cup()
+					"nums":
+						m._cup()
+						m.wall.nums = true
+						m.wall.show()
+					"options":
+						m.pages.options()
+					"move":
+						m.pages.move()
+					"versus":
+						m.versus()
+					"feast":
+						m.pages.feast()
+					"book":
+						m.pages.book()
+					"closet":
+						m.pages.book()
+						m.pages.closet()
+					"market":
+						m.market()
+				await process_frame
+				await process_frame
+				var seen := [m._hand()]
+				var qi := 0
 				while qi < seen.size():
 					for d in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
-						m.hand = seen[qi]; m.hand_at = m._mid_of(m.hand); m._move_hand(d); if not m.hand in seen: seen.append(m.hand)
+						m.hand = seen[qi]
+						m.hand_at = m._mid_of(m.hand)
+						m._move_hand(d)
+						if not m.hand in seen:
+							seen.append(m.hand)
 					qi += 1
-				var lost: Array = m._buttons().filter(func(b): return not b in seen); ok.append(["%s 页 %d 个按钮都够得着 %s" % [pg, m._buttons().size(), " ".join(lost.map(func(b): return "%s@%s" % [b.text if b is Button else b.get_meta("k", "?"), b.global_position]))], lost.is_empty()])
+				var lost: Array = m._buttons().filter(func(b): return not b in seen)
+				var where := func(b):
+					return (
+						"%s@%s"
+						% [b.text if b is Button else b.get_meta("k", "?"), b.global_position]
+					)
+				ok.append(
+					[
+						"%s 页 %d 个按钮都够得着 %s" % [pg, m._buttons().size(), " ".join(lost.map(where))],
+						lost.is_empty()
+					]
+				)
 			show(ok)
-		"text": # 每种语言、每种屏幕、每一页：字没有画出屏幕、没有撑出按钮、也没有缩到看不清
-			var ok := []; var ui: Variant = load("res://scripts/pages/ui.gd") # 直接写类名会赶在自动加载之前编译，编不过
-			for wh in [Vector2i(1600, 900), Vector2i(1200, 900), Vector2i(900, 1600), Vector2i(900, 1200)]:
-				root.size = wh; await process_frame; await process_frame
+		"text":  # 每种语言、每种屏幕、每一页：字没有画出屏幕、没有撑出按钮、也没有缩到看不清
+			# 直接写类名会赶在自动加载之前编译，编不过
+			var ok := []
+			var ui: Variant = load("res://scripts/pages/ui.gd")
+			for wh in [
+				Vector2i(1600, 900), Vector2i(1200, 900), Vector2i(900, 1600), Vector2i(900, 1200)
+			]:
+				root.size = wh
+				await process_frame
+				await process_frame
 				for lang in Lang.codes:
-					var over := {}; var pages := [0]; ui.tiny = {}; var look := func(at: String) -> void:
-						await process_frame; await process_frame; pages[0] += 1; var q: Array = [m.root]
+					var over := {}
+					var pages := [0]
+					ui.tiny = {}
+					var look := func(at: String) -> void:
+						await process_frame
+						await process_frame
+						pages[0] += 1
+						var q: Array = [m.root]
 						while q.size():
-							var c: Node = q.pop_back(); q.append_array(c.get_children())
-							if not c is Control or not c.is_visible_in_tree(): continue
-							var r: Rect2 = c.get_global_rect(); var word: String = c.text if c is Label or c is Button else ""
-							if word == "": continue
-							var room: float = c.size.x - 20 if c is Button else 1e9; var z: int = c.get_theme_font_size("font_size"); var wide: float = ui.font.get_multiline_string_size(word, HORIZONTAL_ALIGNMENT_CENTER, -1, z).x
-							if r.position.x < -1 or r.end.x > m.V.x + 1 or wide > room: over["%s “%s”" % [at, word.replace("\n", " ")]] = 1
-					m.speak(lang); m.title(true); await look.call("标题"); m.pages.options(); await look.call("设置"); m.pages.move(); await look.call("搬家")
-					for i in 32: S.d.map["%d-%d" % [i / 4, i % 4]] = 7
+							var c: Node = q.pop_back()
+							q.append_array(c.get_children())
+							if not c is Control or not c.is_visible_in_tree():
+								continue
+							var r: Rect2 = c.get_global_rect()
+							var word: String = c.text if c is Label or c is Button else ""
+							if word == "":
+								continue
+							var room: float = c.size.x - 20 if c is Button else 1e9
+							var z: int = c.get_theme_font_size("font_size")
+							var mid := HORIZONTAL_ALIGNMENT_CENTER
+							var need: Vector2 = ui.font.get_multiline_string_size(word, mid, -1, z)
+							if r.position.x < -1 or r.end.x > m.view.x + 1 or need.x > room:
+								over["%s “%s”" % [at, word.replace("\n", " ")]] = 1
+					m.speak(lang)
+					m.title(true)
+					await look.call("标题")
+					m.pages.options()
+					await look.call("设置")
+					m.pages.move()
+					await look.call("搬家")
+					for i in 32:
+						save.d.map["%d-%d" % [i / 4, i % 4]] = 7
 					for hot in [false, true]:
-						S.d.spicy = hot
-						for i in 32: m.at = Vector2i(i / 4, i % 4); m.market(); await look.call("夜市 %d-%d" % [i / 4 + 1, i % 4 + 1])
-					S.d.spicy = false; m.at = Vector2i.ZERO
+						save.d.spicy = hot
+						for i in 32:
+							m.at = Vector2i(i / 4, i % 4)
+							m.market()
+							await look.call("夜市 %d-%d" % [i / 4 + 1, i % 4 + 1])
+					save.d.spicy = false
+					m.at = Vector2i.ZERO
 					for k in 3:
-						S.d.duo = k
-						for j in 8: S.d.p1 = j; S.d.p2 = 7 - j; S.d.arena = j; S.d.versus = j % 4; m.versus(); await look.call("切磋")
-					for j in 8: m.pages.see = j; m.pages.book(); await look.call("点心谱"); m.pages.closet(); await look.call("行头")
-					S.d.run = { seed = 5, who = 0, n = 4, picks = 5, adds = ["chili", "fire", "yeast"], taken = {}, day = "", pick = true, lost = 1 }; m.pages.feast(); await look.call("流水席"); m.pages.pick(); await look.call("挑配料"); S.d.run = {}
-					for g in 8: m.wall.nums = false; m.wall.group = g; m.wall.show(); await look.call("成就")
-					m.wall.nums = true; m.wall.show(); await look.call("战绩"); m.wall.nums = false
+						save.d.duo = k
+						for j in 8:
+							save.d.p1 = j
+							save.d.p2 = 7 - j
+							save.d.arena = j
+							save.d.versus = j % 4
+							m.versus()
+							await look.call("切磋")
+					for j in 8:
+						m.pages.see = j
+						m.pages.book()
+						await look.call("点心谱")
+						m.pages.closet()
+						await look.call("行头")
+					save.d.run = {
+						seed = 5,
+						who = 0,
+						n = 4,
+						picks = 5,
+						adds = ["chili", "fire", "yeast"],
+						taken = {},
+						day = "",
+						pick = true,
+						lost = 1,
+					}
+					m.pages.feast()
+					await look.call("流水席")
+					m.pages.pick()
+					await look.call("挑配料")
+					save.d.run = {}
+					for g in 8:
+						m.wall.nums = false
+						m.wall.group = g
+						m.wall.show()
+						await look.call("成就")
+					m.wall.nums = true
+					m.wall.show()
+					await look.call("战绩")
+					m.wall.nums = false
 					for id in load("res://scripts/pages/story.gd").S:
 						m.story.play(id, m.market, true)
 						for k in 14:
-							if m.screen != "story": break
-							await look.call("故事 " + id); if m.story.card: m.story._done(); break
-							m.story.tap(); m.story.tap()
-					for q in Lang.rows: # 打的时候冒出来的提示不好一条条等，直接按宽度量
-						if q.begins_with("tip.") or q.begins_with("learn."): ui.fit(Lang.t(q), 46, m.V.x - 110 - (180 if q.begins_with("learn.") else 0))
-					for q in ui.tiny: over["%s 缩太小 %s" % [q, ui.tiny[q]]] = 1
-					S.d.map.clear(); ok.append(["%s %dx%d 看了 %d 页，字%s" % [lang, wh.x, wh.y, pages[0], "都摆得下" if over.is_empty() else "没摆好：" + "、".join(over.keys().slice(0, 12))], over.is_empty()])
+							if m.screen != "story":
+								break
+							await look.call("故事 " + id)
+							if m.story.card:
+								m.story._done()
+								break
+							m.story.tap()
+							m.story.tap()
+					for q in Lang.rows:  # 打的时候冒出来的提示不好一条条等，直接按宽度量
+						if q.begins_with("tip.") or q.begins_with("learn."):
+							ui.fit(
+								Lang.t(q),
+								46,
+								m.view.x - 110 - (180 if q.begins_with("learn.") else 0)
+							)
+					for q in ui.tiny:
+						over["%s 缩太小 %s" % [q, ui.tiny[q]]] = 1
+					save.d.map.clear()
+					ok.append(
+						[
+							(
+								"%s %dx%d 看了 %d 页，字%s"
+								% [
+									lang,
+									wh.x,
+									wh.y,
+									pages[0],
+									(
+										"都摆得下"
+										if over.is_empty()
+										else "没摆好：" + "、".join(over.keys().slice(0, 12))
+									)
+								]
+							),
+							over.is_empty()
+						]
+					)
 			show(ok)
-		"save": # 旧存档搬过来、坏存档、花色
-			var ok := []; var c := ConfigFile.new(); c.set_value("s", "stars", [3, 2, 1, 0, 0, 0, 0, 0]); S.d = S.fresh(); S._old(c); S.mend(); ok.append(["旧版打过三笼，三个摊都算过", S.reached() == 3 and S.has_char(3) and not S.has_char(4) and S.at() == Vector2i(3, 0)])
-			c.set_value("s", "stars", [1, 1, 1, 1, 1, 1, 1, 1]); S.d = S.fresh(); S._old(c); S.mend(); ok.append(["旧版通关的还是通关", S.reached() == 8 and S.has_char(7)]); m.at = S.at(); m.market(); ok.append(["能开加辣", m.screen == "market"])
-			c.set_value("s", "stars", "坏的"); S.d = S.fresh(); S._old(c); S.d.wear = [9, 0]; S.d.at = "a-b"; S.d.coin = -5; S.mend(); ok.append(["坏存档不会崩", S.at() == Vector2i.ZERO and S.d.wear.size() == 8 and S.d.coin == 0])
-			S.d.coin = 70; m.pages.from = "title"; m.pages.see = 0; m.pages.book(); m.pages._skin(0, 1); ok.append(["买花色扣铜板", S.d.coin == 10 and S.d.wear[0] == 1 and S.own_skin(0, 1)]); m.pages._skin(0, 2); ok.append(["钱不够买不了", S.d.coin == 10 and S.d.wear[0] == 1]); m.pages._skin(0, 0); m.pages._skin(0, 1); ok.append(["买过的随便换", S.d.coin == 10])
-			ok.append(["影子花色要先和好", not S.own_skin(0, 4)]); S.d.map["6-3"] = 1; ok.append(["和好了就有", S.own_skin(0, 4)])
+		"save":  # 旧存档搬过来、坏存档、花色
+			var ok := []
+			var c := ConfigFile.new()
+			c.set_value("s", "stars", [3, 2, 1, 0, 0, 0, 0, 0])
+			save.d = save.fresh()
+			save._old(c)
+			save.mend()
+			ok.append(
+				[
+					"旧版打过三笼，三个摊都算过",
+					(
+						save.reached() == 3
+						and save.has_char(3)
+						and not save.has_char(4)
+						and save.at() == Vector2i(3, 0)
+					)
+				]
+			)
+			c.set_value("s", "stars", [1, 1, 1, 1, 1, 1, 1, 1])
+			save.d = save.fresh()
+			save._old(c)
+			save.mend()
+			ok.append(["旧版通关的还是通关", save.reached() == 8 and save.has_char(7)])
+			m.at = save.at()
+			m.market()
+			ok.append(["能开加辣", m.screen == "market"])
+			c.set_value("s", "stars", "坏的")
+			save.d = save.fresh()
+			save._old(c)
+			save.d.wear = [9, 0]
+			save.d.at = "a-b"
+			save.d.coin = -5
+			save.mend()
+			ok.append(
+				[
+					"坏存档不会崩",
+					save.at() == Vector2i.ZERO and save.d.wear.size() == 8 and save.d.coin == 0
+				]
+			)
+			save.d.coin = 70
+			m.pages.from = "title"
+			m.pages.see = 0
+			m.pages.book()
+			m.pages._skin(0, 1)
+			ok.append(["买花色扣铜板", save.d.coin == 10 and save.d.wear[0] == 1 and save.own_skin(0, 1)])
+			m.pages._skin(0, 2)
+			ok.append(["钱不够买不了", save.d.coin == 10 and save.d.wear[0] == 1])
+			m.pages._skin(0, 0)
+			m.pages._skin(0, 1)
+			ok.append(["买过的随便换", save.d.coin == 10])
+			ok.append(["影子花色要先和好", not save.own_skin(0, 4)])
+			save.d.map["6-3"] = 1
+			ok.append(["和好了就有", save.own_skin(0, 4)])
 			show(ok)
-		"feats": # 成就：每个都能达成、能领，存档搬得走；再造几局特别的，看认不认得
-			var ok := []; ok.append(["六十四个，八组各八个，名字不重", Feats.LIST.size() == 64 and range(8).all(func(g): return Feats.LIST.filter(func(f): return f.g == g).size() == 8) and Feats.LIST.all(func(f): return Feats.LIST.filter(func(h): return h.id == f.id or h.name == f.name).size() == 1)])
-			ok.append(["十九件行头都有成就", Data.FEATS.all(func(h): return Feats.LIST.any(func(f): return f.hat == h.hat))]); ok.append(["新存档一个都没有", S.feats().is_empty()])
+		"feats":  # 成就：每个都能达成、能领，存档搬得走；再造几局特别的，看认不认得
+			var ok := []
+			var alone := func(f):
+				return (
+					(Feats.list.filter(func(h): return h.id == f.id or h.name == f.name).size())
+					== 1
+				)
+			ok.append(
+				[
+					"六十四个，八组各八个，名字不重",
+					(
+						Feats.list.size() == 64
+						and range(8).all(
+							func(g): return Feats.list.filter(func(f): return f.g == g).size() == 8
+						)
+						and Feats.list.all(alone)
+					),
+				]
+			)
+			ok.append(
+				[
+					"十九件行头都有成就",
+					Data.feats.all(func(h): return Feats.list.any(func(f): return f.hat == h.hat)),
+				]
+			)
+			ok.append(["新存档一个都没有", save.feats().is_empty()])
 			m.at = Vector2i.ZERO
-			var play := func(f: Callable) -> void: # 开一局，摆好局面，等它收场
-				m.skip = true; await until(func(): return m.stage.state == "fight"); f.call(m.stage.sim, m.stage); await until(func(): return m.screen == "result", 60 * 60)
-			var has := func(id: String, s: String) -> void: ok.append([s, S.d.feats.has(id)])
-			m._go_solo(); await play.call(func(s: Sim, g: Node) -> void: g.brains[1] = null; s.blobs[1].m = 120.0; s.blobs[1].limit = 121.0; s._gain(s.blobs[1], 400.0, 0, s.blobs[1].pos, Vector2.RIGHT, true)); has.call("backko", "接住还回去撑爆"); has.call("clean", "一炮没挨"); has.call("first", "赢下第一局"); has.call("peace", "一炮没开")
-			m._go_solo(); await play.call(func(s: Sim, g: Node) -> void: g.brains[1] = null; s._gain(s.blobs[1], 900.0, 0, s.blobs[1].pos, Vector2.RIGHT, false, 1)); has.call("bankko", "弹墙撑爆"); has.call("fast", "二十秒内")
-			m._go_solo(); await play.call(func(s: Sim, g: Node) -> void: g.brains[1] = null; g.stats.ult[0] = 1; g.stats.ult_t = s.t; s.blobs[0].limit = 300.0; s.blobs[0].m = 205.0; s._gain(s.blobs[1], 900.0, 0, s.blobs[1].pos)); has.call("ultko", "绝活撑爆"); has.call("heavy", "胖到两百克还赢")
-			m._go_solo(); await play.call(func(s: Sim, g: Node) -> void: g.brains[1] = null; s.blobs[0].m = 400.0); ok.append(["自己撑死不算别的", not S.d.feats.has("greedy")])
-			m.mercy = 5; m.mercy_at = m.at; m._go_solo(); await play.call(func(s: Sim, g: Node) -> void: g.brains[1] = null; s.blobs[0].m = 44.0; s._gain(s.blobs[1], 900.0, 0, s.blobs[1].pos)); has.call("slim", "瘦成皮包骨"); has.call("grit", "连输五场后打过")
-			S.d.duo = 1; S.d.versus = 2; m._go_duo(); await play.call(func(s: Sim, _g: Node) -> void: s.score = [2, 0]; s.rest = 0.0; s.ball.pos = s.G(1580, 450); s.ball.vel = Vector2(900, 0) if not s.portrait else Vector2(0, -900)); has.call("shut", "三比零")
-			m.title(); await process_frame; var logo: Control = m.root.get_children().filter(func(c): return c.has_signal("poked"))[0]
-			for i in 5: for down in [true, false]: var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = down; e.position = root.get_final_transform() * (logo.get_global_position() + Vector2(logo.sz * .54, 0)); e.global_position = e.position; root.push_input(e); await process_frame
+			# 开一局，摆好局面，等它收场
+			var play := func(f: Callable) -> void:
+				m.skip = true
+				await until(func(): return m.stage.state == "fight")
+				f.call(m.stage.sim, m.stage)
+				await until(func(): return m.screen == "result", 60 * 60)
+			var has := func(id: String, s: String) -> void: ok.append([s, save.d.feats.has(id)])
+			m._go_solo()
+			await play.call(
+				func(s: Sim, g: Node) -> void:
+					g.brains[1] = null
+					s.blobs[1].m = 120.0
+					s.blobs[1].limit = 121.0
+					s._gain(s.blobs[1], 400.0, 0, s.blobs[1].pos, Vector2.RIGHT, true)
+			)
+			has.call("backko", "接住还回去撑爆")
+			has.call("clean", "一炮没挨")
+			has.call("first", "赢下第一局")
+			has.call("peace", "一炮没开")
+			m._go_solo()
+			await play.call(
+				func(s: Sim, g: Node) -> void:
+					g.brains[1] = null
+					s._gain(s.blobs[1], 900.0, 0, s.blobs[1].pos, Vector2.RIGHT, false, 1)
+			)
+			has.call("bankko", "弹墙撑爆")
+			has.call("fast", "二十秒内")
+			m._go_solo()
+			await play.call(
+				func(s: Sim, g: Node) -> void:
+					g.brains[1] = null
+					g.stats.ult[0] = 1
+					g.stats.ult_t = s.t
+					s.blobs[0].limit = 300.0
+					s.blobs[0].m = 205.0
+					s._gain(s.blobs[1], 900.0, 0, s.blobs[1].pos)
+			)
+			has.call("ultko", "绝活撑爆")
+			has.call("heavy", "胖到两百克还赢")
+			m._go_solo()
+			await play.call(
+				func(s: Sim, g: Node) -> void:
+					g.brains[1] = null
+					s.blobs[0].m = 400.0
+			)
+			ok.append(["自己撑死不算别的", not save.d.feats.has("greedy")])
+			m.mercy = 5
+			m.mercy_at = m.at
+			m._go_solo()
+			await play.call(
+				func(s: Sim, g: Node) -> void:
+					g.brains[1] = null
+					s.blobs[0].m = 44.0
+					s._gain(s.blobs[1], 900.0, 0, s.blobs[1].pos)
+			)
+			has.call("slim", "瘦成皮包骨")
+			has.call("grit", "连输五场后打过")
+			save.d.duo = 1
+			save.d.versus = 2
+			m._go_duo()
+			await play.call(
+				func(s: Sim, _g: Node) -> void:
+					s.score = [2, 0]
+					s.rest = 0.0
+					s.ball.pos = s.gate(1580, 450)
+					s.ball.vel = Vector2(900, 0) if not s.portrait else Vector2(0, -900)
+			)
+			has.call("shut", "三比零")
+			m.title()
+			await process_frame
+			var logo: Control = m.root.get_children().filter(func(c): return c.has_signal("poked"))[0]
+			for i in 5:
+				for down in [true, false]:
+					var e := InputEventMouseButton.new()
+					e.button_index = MOUSE_BUTTON_LEFT
+					e.pressed = down
+					e.position = (
+						root.get_final_transform()
+						* (logo.get_global_position() + Vector2(logo.sz * 0.54, 0))
+					)
+					e.global_position = e.position
+					root.push_input(e)
+					await process_frame
 			has.call("poke", "把标题戳爆")
-			S.d.versus = 3; S.d.duo = 2; S.d.coop = 0; S.d.n.pops = 0; var c1: int = S.d.coin; m._go_duo(); await play.call(func(s: Sim, g: Node) -> void: s.wave = 9; s.top = 30; s.pops = 50; for b in s.blobs: s._burst(b)); ok.append(["光看搭档打，不记功也不发钱", S.d.coop == 0 and S.num("pops") == 0 and S.d.coin == c1 and not S.d.feats.has("coop3")])
-			m._go_solo(); await play.call(func(s: Sim, g: Node) -> void: g.brains[1] = null; s.zones.append({ own = 1, pos = s.blobs[0].pos, r = 200.0, t = 3.0 }); s.blobs[0].m = s.blobs[0].limit + 1; g.stats.ate_t = s.t; g.stats.hurt = -9.0); ok.append(["被臭气熏爆不算撑死自己", not S.d.feats.has("greedy")])
-			S.d.coin = 999; m.pages.from = "title"; m.pages.see = 0; m.pages.book(); for i in 4: m.pages._skin(i, 1)
-			ok.append(["花色买够当场就给", S.d.feats.has("skins4") or Feats.LIST.filter(func(f): return f.key == "skins" and f.need <= 4).all(func(f): return S.d.feats.has(f.id))])
-			for i in 30: m.toast("", "同一句话"); 
-			ok.append(["同一句话不重复排", m.queue.filter(func(q): return q[1] == "同一句话").size() == 1]); m.queue.clear()
-			for f in Feats.LIST: # 挨个凑够数，看给不给
-				if S.d.feats.has(f.id): continue
+			save.d.versus = 3
+			save.d.duo = 2
+			save.d.coop = 0
+			save.d.n.pops = 0
+			var c1: int = save.d.coin
+			m._go_duo()
+			await play.call(
+				func(s: Sim, g: Node) -> void:
+					s.wave = 9
+					s.top = 30
+					s.pops = 50
+					for b in s.blobs:
+						s._burst(b)
+			)
+			ok.append(
+				[
+					"光看搭档打，不记功也不发钱",
+					(
+						save.d.coop == 0
+						and save.num("pops") == 0
+						and save.d.coin == c1
+						and not save.d.feats.has("coop3")
+					)
+				]
+			)
+			m._go_solo()
+			await play.call(
+				func(s: Sim, g: Node) -> void:
+					g.brains[1] = null
+					s.zones.append({own = 1, pos = s.blobs[0].pos, r = 200.0, t = 3.0})
+					s.blobs[0].m = s.blobs[0].limit + 1
+					g.stats.ate_t = s.t
+					g.stats.hurt = -9.0
+			)
+			ok.append(["被臭气熏爆不算撑死自己", not save.d.feats.has("greedy")])
+			save.d.coin = 999
+			m.pages.from = "title"
+			m.pages.see = 0
+			m.pages.book()
+			for i in 4:
+				m.pages._skin(i, 1)
+			var due := Feats.list.filter(func(f): return f.key == "skins" and f.need <= 4)
+			var paid := due.all(func(f): return save.d.feats.has(f.id))
+			ok.append(["花色买够当场就给", save.d.feats.has("skins4") or paid])
+			for i in 30:
+				m.toast("", "同一句话")
+			ok.append(["同一句话不重复排", m.queue.filter(func(q): return q[1] == "同一句话").size() == 1])
+			m.queue.clear()
+			for f in Feats.list:  # 挨个凑够数，看给不给
+				if save.d.feats.has(f.id):
+					continue
 				match f.key:
-					"stars", "full", "ladder": for i in 32: S.d.map["%d-%d" % [i / 4, i % 4]] = 7
-					"hot", "hotstars": for i in 32: S.d.hot["%d-%d" % [i / 4, i % 4]] = 7
-					"cast": S.d.cast = range(8)
-					"skins": S.d.skins = {}; for i in 8: S.d.skins[i] = [1, 2, 3]
-					"ults", "main": for i in 8: S.d.by[i] = [30, 26, 3]
-					"coop": S.d.coop = 20
-					"hats": pass
-					_: S.top(f.key, f.need)
-			S.feats(); S.feats(); ok.append(["六十四个都拿得到", S.d.feats.size() == 64]); ok.append(["七种爆法全开", Feats.booms(S.d.feats.size()) == Feats.BOOMS.size()]); ok.append(["行头十九件", S.d.hats.size() == 19])
-			var c0: int = S.d.coin; m._cup(); var sum := 0; for f in S.due(): sum += f.pay
-			for g in 8: m.wall.group = g; m.wall._take()
-			ok.append(["一共能领 %d，领完就空了" % sum, S.d.coin == c0 + sum and S.due().is_empty()]); m.wall._take(); ok.append(["不能领两回", S.d.coin == c0 + sum])
-			S.d.sfx = false; var code: String = S.pack(); var full: Dictionary = S.d.duplicate(true); print("存档码 %d 个字" % code.length()); S.d = S.fresh(); S.d.sfx = true
-			ok.append(["先看后换", S.peek(code) == { stars = S.count(7) * 64, feats = 64, coin = c0 + sum }]); ok.append(["搬过来一样", S.unpack(code.insert(20, "\n")) and S.d.map == full.map and S.d.feats == full.feats and S.d.by == full.by and S.d.coin == full.coin]); ok.append(["声音设置不跟着搬", S.d.sfx == true])
-			var bad := 0; for s in ["", "BUN1", "BUN1.99.zzzz.1", code.substr(0, code.length() - 9), code.replace("A", "B"), "你好", code + ".1", "BUN1.9999999.AAAA.1", "BUN1.40.%s.%d" % [Marshalls.raw_to_base64("abcdefgh".to_utf8_buffer()), hash("abcdefgh".to_utf8_buffer()) & 0xffffff]]: bad += int(S.peek(s).is_empty() and not S.unpack(s))
-			ok.append(["坏码一律不认，存档没动", bad == 9 and S.d.map == full.map])
-			S.d.run = { n = 1 }; S.d.skins = { 0: 5, 1: [1, 9] }; S.d.by = { 3: "x" }; S.d.map = { "0-0": "z", "9-9": 7, "0-1": 7 }; S.d.hats = ["没有这个", "chef"]; S.d.daily = { day = 3 }; S.d.cast = ["a", 2]; S.mend(); S.feats()
-			ok.append(["里层坏了的存档能救回来", S.d.run.is_empty() and S.d.skins.get(1) == [1] and not S.d.skins.has(0) and S.d.by.is_empty() and S.d.map == { "0-1": 7 } and S.d.hats.has("chef") and not S.d.hats.has("没有这个") and S.d.daily.is_empty() and S.d.cast == [2]])
-			var good := Feast.open(2, 77); Feast.take(good, Feast.offers(good)[0].id); Feast.won(good); S.d.run = good.duplicate(true); S.mend(); ok.append(["好的席面原样留着", S.d.run == good])
+					"stars", "full", "ladder":
+						for i in 32:
+							save.d.map["%d-%d" % [i / 4, i % 4]] = 7
+					"hot", "hotstars":
+						for i in 32:
+							save.d.hot["%d-%d" % [i / 4, i % 4]] = 7
+					"cast":
+						save.d.cast = range(8)
+					"skins":
+						save.d.skins = {}
+						for i in 8:
+							save.d.skins[i] = [1, 2, 3]
+					"ults", "main":
+						for i in 8:
+							save.d.by[i] = [30, 26, 3]
+					"coop":
+						save.d.coop = 20
+					"hats":
+						pass
+					_:
+						save.top(f.key, f.need)
+			save.feats()
+			save.feats()
+			ok.append(["六十四个都拿得到", save.d.feats.size() == 64])
+			ok.append(["七种爆法全开", Feats.booms(save.d.feats.size()) == Feats.BOOMS.size()])
+			ok.append(["行头十九件", save.d.hats.size() == 19])
+			var c0: int = save.d.coin
+			m._cup()
+			var sum := 0
+			for f in save.due():
+				sum += f.pay
+			for g in 8:
+				m.wall.group = g
+				m.wall._take()
+			ok.append(["一共能领 %d，领完就空了" % sum, save.d.coin == c0 + sum and save.due().is_empty()])
+			m.wall._take()
+			ok.append(["不能领两回", save.d.coin == c0 + sum])
+			save.d.sfx = false
+			var code: String = save.pack()
+			var full: Dictionary = save.d.duplicate(true)
+			print("存档码 %d 个字" % code.length())
+			save.d = save.fresh()
+			save.d.sfx = true
+			ok.append(
+				[
+					"先看后换",
+					save.peek(code) == {stars = save.count(7) * 64, feats = 64, coin = c0 + sum}
+				]
+			)
+			ok.append(
+				[
+					"搬过来一样",
+					(
+						save.unpack(code.insert(20, "\n"))
+						and save.d.map == full.map
+						and save.d.feats == full.feats
+						and save.d.by == full.by
+						and save.d.coin == full.coin
+					)
+				]
+			)
+			ok.append(["声音设置不跟着搬", save.d.sfx == true])
+			var bad := 0
+			for s in [
+				"",
+				"BUN1",
+				"BUN1.99.zzzz.1",
+				code.substr(0, code.length() - 9),
+				code.replace("A", "B"),
+				"你好",
+				code + ".1",
+				"BUN1.9999999.AAAA.1",
+				(
+					"BUN1.40.%s.%d"
+					% [
+						Marshalls.raw_to_base64("abcdefgh".to_utf8_buffer()),
+						hash("abcdefgh".to_utf8_buffer()) & 0xffffff,
+					]
+				),
+			]:
+				bad += int(save.peek(s).is_empty() and not save.unpack(s))
+			ok.append(["坏码一律不认，存档没动", bad == 9 and save.d.map == full.map])
+			save.d.run = {n = 1}
+			save.d.skins = {0: 5, 1: [1, 9]}
+			save.d.by = {3: "x"}
+			save.d.map = {"0-0": "z", "9-9": 7, "0-1": 7}
+			save.d.hats = ["没有这个", "chef"]
+			save.d.daily = {day = 3}
+			save.d.cast = ["a", 2]
+			save.mend()
+			save.feats()
+			ok.append(
+				[
+					"里层坏了的存档能救回来",
+					(
+						save.d.run.is_empty()
+						and save.d.skins.get(1) == [1]
+						and not save.d.skins.has(0)
+						and save.d.by.is_empty()
+						and save.d.map == {"0-1": 7}
+						and save.d.hats.has("chef")
+						and not save.d.hats.has("没有这个")
+						and save.d.daily.is_empty()
+						and save.d.cast == [2]
+					)
+				]
+			)
+			var good := Feast.open(2, 77)
+			Feast.take(good, Feast.offers(good)[0].id)
+			Feast.won(good)
+			save.d.run = good.duplicate(true)
+			save.mend()
+			ok.append(["好的席面原样留着", save.d.run == good])
 			show(ok)
-		"spar": # 和电脑切磋：三种玩法、三档强弱，都收得了场。让中等电脑替真人打，看胜率
+		"spar":  # 和电脑切磋：三种玩法、三档强弱，都收得了场。让中等电脑替真人打，看胜率
 			for k in 3:
 				for lv in [1, 2, 3]:
-					var won := 0; var n := 0; var got := 0; S.d.duo = k; S.d.versus = lv; m.tally = [0, 0]; m._go_duo()
+					var won := 0
+					var n := 0
+					var got := 0
+					save.d.duo = k
+					save.d.versus = lv
+					m.tally = [0, 0]
+					m._go_duo()
 					for i in int(a[1]):
 						m.skip = true
-						if not await until(func(): return m.stage.state == "fight"): print("开不了局"); break
-						var end := await until(func(): # 三局两胜，每一局开头都得把人换成电脑
-							if m.stage.state == "fight" and not m.stage.brains[0]: m.stage.brains[0] = Brain.new(0, .4)
-							m.skip = true; return m.screen == "result", 60 * 500); n += 1; won += int(end and m.last_result.w == 0); got += int(m.last_result.coin)
-						if not end: print("打不完"); break
-						if i < int(a[1]) - 1: m._go_duo()
-					print("%s 电脑%s：%d 局赢 %d，领 %d 铜板%s" % [["对打", "抢丸子", "一起扛"][k], ["易", "中", "难"][lv - 1], n, won, got, "" if k < 2 else "，扛到第 %d 波" % m.log.wave])
-			m._home(); print("回到切磋页：", m.screen == "versus")
-		"abuse": # 各种不按套路：亮相里转屏、退出、暂停、连点
-			var ok := []; m.at = Vector2i.ZERO
-			m._go_solo(); await create_timer(.3).timeout; m._resize(); ok.append(["亮相时转屏仍会开打", await until(func(): return m.stage.state == "fight", 400)])
-			m._pause(); await create_timer(.5).timeout; m._resize(); m._resume(); ok.append(["暂停中转屏再继续", not paused and m.stage.state == "fight"])
-			m._pause(); m._resume(); m.stage.state = "off"; m.market(); await create_timer(3.5).timeout; ok.append(["退出后回到地图，不会偷偷开打", m.screen == "market" and not m.ctl.enabled and not m.stage.visible])
-			m._go_solo(); await create_timer(.2).timeout; m.market(); await create_timer(3.5).timeout; ok.append(["亮相时退出", m.screen == "market" and not m.ctl.enabled])
-			m._go_solo(); await create_timer(.5).timeout; m._pause(); await create_timer(3.0).timeout; ok.append(["亮相时暂停会停住", m.stage.state == "intro" and paused]); m._resume(); ok.append(["继续后照样开打", await until(func(): return m.stage.state == "fight", 400)])
-			for i in 12: m._go_solo()
-			await create_timer(3.4).timeout; ok.append(["连点开打只开一局", m.stage.state == "fight" and m.round_no == 1])
-			m.stage.sim.blobs[0].m = 400.0; await until(func(): return m.stage.state == "ko", 300); m._resize(); ok.append(["爆的瞬间转屏", await until(func(): return m.screen == "result", 900)])
-			for k in 3: # 三种双人玩法，中途转屏、把人撑爆
-				S.d.duo = k; m._go_duo(); m.skip = true; await until(func(): return m.stage.state == "fight"); m._resize(); m.stage.sim.blobs[1].m = 400.0; await create_timer(1.6).timeout; m._resize(); m.stage.turn(); m.stage.turn(); m.stage.sim.blobs[0].m = 400.0; ok.append(["双人玩法 %d 撑爆两个都能收场或接着打" % k, await until(func(): return m.screen == "result" or m.stage.state == "fight", 60 * 20)]); m.stage.state = "off"; m.versus()
-			for i in 28: S.d.map["%d-%d" % [i / 4, i % 4]] = 1
-			for k in 32: # 每一关都能开，一上来就把自己撑爆，也能收场
-				S.d.map["%d-%d" % [k / 4, k % 4]] = 1; m.at = Vector2i(k / 4, k % 4); m._go_solo(); m.skip = true; var a1 := await until(func(): return m.stage.state == "fight", 600); m.stage.sim.blobs[0].lives = 1; m.stage.sim.blobs[0].m = 900.0; if m.stage.sim.ball: m.stage.sim.score = [0, 2]; m.stage.sim.ball.pos = m.stage.sim.G(20, 450); m.stage.sim.ball.vel = m.stage.sim.G(-600, 450) - m.stage.sim.G(0, 450)
-				var a2 := await until(func(): return m.screen == "result", 60 * 60); if not a1 or not a2: ok.append(["第 %d 关收不了场" % k, false])
+						if not await until(func(): return m.stage.state == "fight"):
+							print("开不了局")
+							break
+						var over := func():
+							# 三局两胜，每一局开头都得把人换成电脑
+							if m.stage.state == "fight" and not m.stage.brains[0]:
+								m.stage.brains[0] = Brain.new(0, 0.4)
+							m.skip = true
+							return m.screen == "result"
+						var end := await until(over, 60 * 500)
+						n += 1
+						won += int(end and m.last_result.w == 0)
+						got += int(m.last_result.coin)
+						if not end:
+							print("打不完")
+							break
+						if i < int(a[1]) - 1:
+							m._go_duo()
+					print(
+						(
+							"%s 电脑%s：%d 局赢 %d，领 %d 铜板%s"
+							% [
+								["对打", "抢丸子", "一起扛"][k],
+								["易", "中", "难"][lv - 1],
+								n,
+								won,
+								got,
+								"" if k < 2 else "，扛到第 %d 波" % m.log.wave,
+							]
+						)
+					)
+			m._home()
+			print("回到切磋页：", m.screen == "versus")
+		"abuse":  # 各种不按套路：亮相里转屏、退出、暂停、连点
+			var ok := []
+			m.at = Vector2i.ZERO
+			m._go_solo()
+			await create_timer(0.3).timeout
+			m._resize()
+			ok.append(["亮相时转屏仍会开打", await until(func(): return m.stage.state == "fight", 400)])
+			m._pause()
+			await create_timer(0.5).timeout
+			m._resize()
+			m._resume()
+			ok.append(["暂停中转屏再继续", not paused and m.stage.state == "fight"])
+			m._pause()
+			m._resume()
+			m.stage.state = "off"
+			m.market()
+			await create_timer(3.5).timeout
+			ok.append(
+				[
+					"退出后回到地图，不会偷偷开打",
+					m.screen == "market" and not m.ctl.enabled and not m.stage.visible
+				]
+			)
+			m._go_solo()
+			await create_timer(0.2).timeout
+			m.market()
+			await create_timer(3.5).timeout
+			ok.append(["亮相时退出", m.screen == "market" and not m.ctl.enabled])
+			m._go_solo()
+			await create_timer(0.5).timeout
+			m._pause()
+			await create_timer(3.0).timeout
+			ok.append(["亮相时暂停会停住", m.stage.state == "intro" and paused])
+			m._resume()
+			ok.append(["继续后照样开打", await until(func(): return m.stage.state == "fight", 400)])
+			for i in 12:
+				m._go_solo()
+			await create_timer(3.4).timeout
+			ok.append(["连点开打只开一局", m.stage.state == "fight" and m.round_no == 1])
+			m.stage.sim.blobs[0].m = 400.0
+			await until(func(): return m.stage.state == "ko", 300)
+			m._resize()
+			ok.append(["爆的瞬间转屏", await until(func(): return m.screen == "result", 900)])
+			for k in 3:  # 三种双人玩法，中途转屏、把人撑爆
+				save.d.duo = k
+				m._go_duo()
+				m.skip = true
+				await until(func(): return m.stage.state == "fight")
+				m._resize()
+				m.stage.sim.blobs[1].m = 400.0
+				await create_timer(1.6).timeout
+				m._resize()
+				m.stage.turn()
+				m.stage.turn()
+				m.stage.sim.blobs[0].m = 400.0
+				ok.append(
+					[
+						"双人玩法 %d 撑爆两个都能收场或接着打" % k,
+						await until(
+							func(): return m.screen == "result" or m.stage.state == "fight", 60 * 20
+						),
+					]
+				)
+				m.stage.state = "off"
+				m.versus()
+			for i in 28:
+				save.d.map["%d-%d" % [i / 4, i % 4]] = 1
+			for k in 32:  # 每一关都能开，一上来就把自己撑爆，也能收场
+				save.d.map["%d-%d" % [k / 4, k % 4]] = 1
+				m.at = Vector2i(k / 4, k % 4)
+				m._go_solo()
+				m.skip = true
+				var a1 := await until(func(): return m.stage.state == "fight", 600)
+				m.stage.sim.blobs[0].lives = 1
+				m.stage.sim.blobs[0].m = 900.0
+				if m.stage.sim.ball:
+					m.stage.sim.score = [0, 2]
+					m.stage.sim.ball.pos = m.stage.sim.gate(20, 450)
+					m.stage.sim.ball.vel = m.stage.sim.gate(-600, 450) - m.stage.sim.gate(0, 450)
+				var a2 := await until(func(): return m.screen == "result", 60 * 60)
+				if not a1 or not a2:
+					ok.append(["第 %d 关收不了场" % k, false])
 			ok.append(["32 关都开得了、输得掉", true])
-			m.lesson(); await create_timer(.5).timeout; m._resize(); m.stage.sim.blobs[0].m = 900.0; await until(func(): return m.stage.state == "ko", 400); ok.append(["教学里自己爆了会重来", await until(func(): return m.stage.state == "fight", 900)]); m._leave_lesson()
-			S.d.daily = { day = "2000-01-01", best = 9, run = { a = 1 } }; m.pages.feast(); ok.append(["过了一天，今日席换新的", S.d.daily.best == 0 and S.d.daily.run.is_empty()])
-			S.d.run = {}; m.pages._sit(false); var before: Array = Feast.offers(S.d.run).map(func(x): return x.id); m.pages.feast(); m.pages._sit(false); ok.append(["退出再进，三样配料不变", before == Feast.offers(S.d.run).map(func(x): return x.id)])
-			ok.append(["同一天的今日席人人一样", str(Feast.table(Feast.daily("2026-12-26"))) == str(Feast.table(Feast.daily("2026-12-26"))) and Feast.daily("2026-12-26").seed != Feast.daily("2026-12-27").seed])
+			m.lesson()
+			await create_timer(0.5).timeout
+			m._resize()
+			m.stage.sim.blobs[0].m = 900.0
+			await until(func(): return m.stage.state == "ko", 400)
+			ok.append(["教学里自己爆了会重来", await until(func(): return m.stage.state == "fight", 900)])
+			m._leave_lesson()
+			save.d.daily = {day = "2000-01-01", best = 9, run = {a = 1}}
+			m.pages.feast()
+			ok.append(["过了一天，今日席换新的", save.d.daily.best == 0 and save.d.daily.run.is_empty()])
+			save.d.run = {}
+			m.pages._sit(false)
+			var before: Array = Feast.offers(save.d.run).map(func(x): return x.id)
+			m.pages.feast()
+			m.pages._sit(false)
+			ok.append(["退出再进，三样配料不变", before == Feast.offers(save.d.run).map(func(x): return x.id)])
+			var once := Feast.daily("2026-12-26")
+			var again := Feast.daily("2026-12-26")
+			ok.append(
+				[
+					"同一天的今日席人人一样",
+					(
+						str(Feast.table(once)) == str(Feast.table(again))
+						and once.seed != Feast.daily("2026-12-27").seed
+					)
+				]
+			)
 			for id in m.story.S:
-				m.story.play(id, m.market); m._resize(); m.story.tap(); m._resize(); m.story.skip(); m._resize(); await create_timer(.2).timeout
-				if m.screen == "story": m.story._done()
+				m.story.play(id, m.market)
+				m._resize()
+				m.story.tap()
+				m._resize()
+				m.story.skip()
+				m._resize()
+				await create_timer(0.2).timeout
+				if m.screen == "story":
+					m.story._done()
 				ok.append(["剧情 %s 转屏、跳过" % id, m.screen == "market"])
-			S.d.seen.erase("join2"); m.market(); ok.append(["戏没看完就关掉，回来会补上", m.screen == "story" and m.story.id == "join2"]); m.story.skip(); m.story._done(); ok.append(["补完接着走", m.screen == "market"])
-			S.d.run = { seed = 5, who = 0, n = 4, picks = 5, adds = ["chili", "fire"], taken = {}, day = "", pick = false, lost = 1 }; m.pages.day = ""; m.pages.fight(); m.skip = true; await until(func(): return m.stage.state == "fight", 600); m._pause(); (m.pause_box.get_children().filter(func(q): return q is Button and q.text == Lang.t("pause.give"))[0]).pressed.emit(); await create_timer(2.5).timeout
-			ok.append(["流水席中途认输，照样被吃掉一样", m.screen == "result" and S.d.run.adds == ["chili"] and S.d.run.taken.has("fire")])
-			S.d.run = { seed = 5, who = 0, n = 0, picks = 1, adds = [], taken = { chili = 1 }, day = "", pick = false, lost = 1 }; m.pages.day = ""; m.pages.fight(); m.skip = true; await until(func(): return m.stage.state == "fight", 600); ok.append(["第一桌输了再战，对面还是电脑在打", m.stage.brains[1] != null])
-			var t0 := Save_today(); S.d.daily = { day = t0, best = 0, run = { seed = 5, who = 0, n = 0, picks = 1, adds = ["chili"], taken = {}, day = t0, pick = false, lost = 0, fight = true } }; m.pages._sit(true); ok.append(["今日席打一半关掉，回来算输一桌", S.d.daily.run.get("taken", {}).has("chili") and m.screen == "fight"])
-			m.stage.state = "off"; S.d.daily.run.fight = true; m.pages._sit(true); ok.append(["再关一次就散席", S.d.daily.run.is_empty() and m.screen == "feast"])
-			S.d.daily.best = 7; S.d.daily.trace = "ooxo"; S.d.daily.who = 3; ok.append(["战绩那段话写得出来", m.pages.brag().contains(Data.CHARS[3].name) and m.pages.brag().contains("7") and m.pages.brag().contains("🥟🥟💥🥟")])
-			m.at = Vector2i(4, 1); S.d.spicy = false; m._go_solo(); m.skip = true; await until(func(): return m.stage.state == "fight", 600); m.stage.sim.blobs[0].m = 400.0; await until(func(): return m.screen == "result", 60 * 30); ok.append(["上菜时自己爆了，不赖客人", m._popped() and texts().has(Lang.t("end.popped"))])
-			m.at = Vector2i(1, 1); m._go_solo(); m.skip = true; await until(func(): return m.stage.state == "fight", 600); var sm: Sim = m.stage.sim; sm.ball.pos = sm.size * Vector2(.5, .1); sm.ball.vel = Vector2.ZERO; ok.append(["抢丸子时自动瞄丸子", m.ctl.auto(sm, 0).dot((sm.ball.pos - sm.blobs[0].pos).normalized()) > .98]); m.stage.state = "off"
-			S.d.map = {}; S.d.seen = { learn = true }; m._first(m.market); ok.append(["先学过再进夜市，照样先看开场", m.screen == "story"]); m.story.skip(); m.story._done(); ok.append(["看完接着进夜市", m.screen == "market"])
+			save.d.seen.erase("join2")
+			m.market()
+			ok.append(["戏没看完就关掉，回来会补上", m.screen == "story" and m.story.id == "join2"])
+			m.story.skip()
+			m.story._done()
+			ok.append(["补完接着走", m.screen == "market"])
+			save.d.run = {
+				seed = 5,
+				who = 0,
+				n = 4,
+				picks = 5,
+				adds = ["chili", "fire"],
+				taken = {},
+				day = "",
+				pick = false,
+				lost = 1,
+			}
+			m.pages.day = ""
+			m.pages.fight()
+			m.skip = true
+			await until(func(): return m.stage.state == "fight", 600)
+			m._pause()
+			for b in m.pause_box.get_children():
+				if b is Button and b.text == Lang.t("pause.give"):
+					b.pressed.emit()
+			await create_timer(2.5).timeout
+			ok.append(
+				[
+					"流水席中途认输，照样被吃掉一样",
+					(
+						m.screen == "result"
+						and save.d.run.adds == ["chili"]
+						and save.d.run.taken.has("fire")
+					)
+				]
+			)
+			save.d.run = {
+				seed = 5,
+				who = 0,
+				n = 0,
+				picks = 1,
+				adds = [],
+				taken = {chili = 1},
+				day = "",
+				pick = false,
+				lost = 1,
+			}
+			m.pages.day = ""
+			m.pages.fight()
+			m.skip = true
+			await until(func(): return m.stage.state == "fight", 600)
+			ok.append(["第一桌输了再战，对面还是电脑在打", m.stage.brains[1] != null])
+			var t0 := today()
+			save.d.daily = {
+				day = t0,
+				best = 0,
+				run =
+				{
+					seed = 5,
+					who = 0,
+					n = 0,
+					picks = 1,
+					adds = ["chili"],
+					taken = {},
+					day = t0,
+					pick = false,
+					lost = 0,
+					fight = true,
+				},
+			}
+			m.pages._sit(true)
+			ok.append(
+				[
+					"今日席打一半关掉，回来算输一桌",
+					save.d.daily.run.get("taken", {}).has("chili") and m.screen == "fight"
+				]
+			)
+			m.stage.state = "off"
+			save.d.daily.run.fight = true
+			m.pages._sit(true)
+			ok.append(["再关一次就散席", save.d.daily.run.is_empty() and m.screen == "feast"])
+			save.d.daily.best = 7
+			save.d.daily.trace = "ooxo"
+			save.d.daily.who = 3
+			ok.append(
+				[
+					"战绩那段话写得出来",
+					(
+						m.pages.brag().contains(Data.chars[3].name)
+						and m.pages.brag().contains("7")
+						and m.pages.brag().contains("🥟🥟💥🥟")
+					)
+				]
+			)
+			m.at = Vector2i(4, 1)
+			save.d.spicy = false
+			m._go_solo()
+			m.skip = true
+			await until(func(): return m.stage.state == "fight", 600)
+			m.stage.sim.blobs[0].m = 400.0
+			await until(func(): return m.screen == "result", 60 * 30)
+			ok.append(["上菜时自己爆了，不赖客人", m._popped() and texts().has(Lang.t("end.popped"))])
+			m.at = Vector2i(1, 1)
+			m._go_solo()
+			m.skip = true
+			await until(func(): return m.stage.state == "fight", 600)
+			var sm: Sim = m.stage.sim
+			sm.ball.pos = sm.size * Vector2(0.5, 0.1)
+			sm.ball.vel = Vector2.ZERO
+			ok.append(
+				[
+					"抢丸子时自动瞄丸子",
+					m.ctl.auto(sm, 0).dot((sm.ball.pos - sm.blobs[0].pos).normalized()) > 0.98
+				]
+			)
+			m.stage.state = "off"
+			save.d.map = {}
+			save.d.seen = {learn = true}
+			m._first(m.market)
+			ok.append(["先学过再进夜市，照样先看开场", m.screen == "story"])
+			m.story.skip()
+			m.story._done()
+			ok.append(["看完接着进夜市", m.screen == "market"])
 			var died := 0
-			for k in 6: # 接完炮就撒手：保命那一步不能被上一步的炮打死
-				m.lesson(); await until(func(): return m.stage.state == "fight", 300); m.study._go(3); await create_timer(1.2 + k * .35).timeout; m.study.rest = .9; await until(func(): return m.study.step == 4, 200); var was: Sim = m.stage.sim; await create_timer(2.2).timeout; died += int(was.blobs[0].dead or m.stage.sim != was); m._leave_lesson()
+			for k in 6:  # 接完炮就撒手：保命那一步不能被上一步的炮打死
+				m.lesson()
+				await until(func(): return m.stage.state == "fight", 300)
+				m.study._go(3)
+				await create_timer(1.2 + k * 0.35).timeout
+				m.study.rest = 0.9
+				await until(func(): return m.study.step == 4, 200)
+				var was: Sim = m.stage.sim
+				await create_timer(2.2).timeout
+				died += int(was.blobs[0].dead or m.stage.sim != was)
+				m._leave_lesson()
 			ok.append(["保命那步不会一上来就爆（%d/6）" % died, died == 0])
-			S.d.n.duo = 0; S.d.duo = 0; m._go_duo(); m.skip = true; await until(func(): return m.stage.state == "fight", 600); ok.append(["双人头一回两边都有说明", m.hud.hint2.size() == 2 and m.hud.hint_t > 0])
+			save.d.n.duo = 0
+			save.d.duo = 0
+			m._go_duo()
+			m.skip = true
+			await until(func(): return m.stage.state == "fight", 600)
+			ok.append(["双人头一回两边都有说明", m.hud.hint2.size() == 2 and m.hud.hint_t > 0])
 			show(ok)
 	quit(code)
 
-func Save_today() -> String: return root.get_node("/root/Save").today()
-func texts() -> Array: return m.root.find_children("*", "Label", true, false).map(func(l): return l.text)
 
-class Puppet extends Brain:
+func today() -> String:
+	return root.get_node("/root/Save").today()
+
+
+func texts() -> Array:
+	return m.root.find_children("*", "Label", true, false).map(func(l): return l.text)
+
+
+class Puppet:
+	extends Brain
 	var o: Dictionary
-	func _init(x: Dictionary) -> void: super(0, 0.0); o = x
-	func act(_s: Sim, _dt: float) -> Dictionary: return o
+
+	func _init(x: Dictionary) -> void:
+		super(0, 0.0)
+		o = x
+
+	func act(_s: Sim, _dt: float) -> Dictionary:
+		return o

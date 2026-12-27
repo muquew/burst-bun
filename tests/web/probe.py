@@ -1,30 +1,74 @@
 # 给一份工程副本装上探头：网页里每 0.08 秒把“在哪一页、屏幕上有哪些按钮、双方在哪”写进 window.__st，flow.js 就照着点
 # 用法：python3 tests/web/probe.py <工程副本>。只改副本，别对着仓库跑
 import sys
-p = sys.argv[1] + '/scripts/main.gd'; s = open(p, encoding='utf8').read()
+
+p = sys.argv[1] + "/scripts/main.gd"
+s = open(p, encoding="utf8").read()
+
+
 def before(mark, code):
     global s
-    if s.count(mark) != 1: sys.exit('probe: main.gd 变了，找不到：' + mark)
+    if s.count(mark) != 1:
+        sys.exit("probe: main.gd 变了，找不到：" + mark)
     s = s.replace(mark, code + mark)
-before('func _notification(n: int) -> void:', '''var _zt := 0.0
+
+
+before(
+    "func _notification(n: int) -> void:",
+    """var _zt := 0.0
+
+
 func _physics_process(d: float) -> void:
 	_zt += d
-	if _zt < .08: return
-	_zt = 0; var btns := []; var k := Vector2(get_viewport().get_visible_rect().size); var q := [self]
+	if _zt < 0.08:
+		return
+	_zt = 0
+	var btns := []
+	var k := Vector2(get_viewport().get_visible_rect().size)
+	var q := [self]
 	while q.size():
-		var c: Node = q.pop_back(); q.append_array(c.get_children())
-		if not c is BaseButton or not c.is_visible_in_tree() or c.disabled: continue
-		var r: Rect2 = c.get_global_rect(); var t: String = c.text if c is Button else ""
-		btns.append([t if t != "" else str(c.get_meta("k", "")), r.get_center().x / k.x, r.get_center().y / k.y])
+		var c: Node = q.pop_back()
+		q.append_array(c.get_children())
+		if not c is BaseButton or not c.is_visible_in_tree() or c.disabled:
+			continue
+		var r: Rect2 = c.get_global_rect()
+		var t: String = c.text if c is Button else ""
+		if t == "":
+			t = str(c.get_meta("k", ""))
+		btns.append([t, r.get_center().x / k.x, r.get_center().y / k.y])
 	var blobs := []
-	if stage.sim: for b in stage.sim.blobs: blobs.append([b.pos.x, b.pos.y, b.m, b.charge])
-	JavaScriptBridge.eval("window.__st=%s" % JSON.stringify({ screen = screen, mode = mode, buttons = btns, blobs = blobs, on = ctl.enabled, paused = paused, state = stage.state, at = [at.x, at.y], lang = Lang.code() }))
+	if stage.sim:
+		for b in stage.sim.blobs:
+			blobs.append([b.pos.x, b.pos.y, b.m, b.charge])
+	var now := {
+		screen = screen,
+		mode = mode,
+		buttons = btns,
+		blobs = blobs,
+		on = ctl.enabled,
+		paused = paused,
+		state = stage.state,
+		at = [at.x, at.y],
+		lang = Lang.code(),
+	}
+	JavaScriptBridge.eval("window.__st=%s" % JSON.stringify(now))
 
-''')
+
+""",
+)
 # 网址 # 后面可以带几个开关：old 装作玩过、all 全通关、swap 左右手对调
-before('	get_window().size_changed.connect(_resize)', '''	var _h := str(JavaScriptBridge.eval("location.hash"))
-	if "old" in _h: Save.d.seen["learn"] = true; Save.d.seen["open"] = true
-	if "swap" in _h: Save.d.swap = true; ctl.swap = true
-	if "all" in _h: for i in 32: Save.d.map["%d-%d" % [i / 4, i % 4]] = 1
-''')
-open(p, 'w', encoding='utf8').write(s)
+before(
+    "	get_window().size_changed.connect(_resize)",
+    """	var _h := str(JavaScriptBridge.eval("location.hash"))
+	if "old" in _h:
+		Save.d.seen["learn"] = true
+		Save.d.seen["open"] = true
+	if "swap" in _h:
+		Save.d.swap = true
+		ctl.swap = true
+	if "all" in _h:
+		for i in 32:
+			Save.d.map["%d-%d" % [i / 4, i % 4]] = 1
+""",
+)
+open(p, "w", encoding="utf8").write(s)

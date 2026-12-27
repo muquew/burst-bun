@@ -1,130 +1,496 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh">
-<head>
-<meta charset="utf-8">
-<title>撑爆 Burst Bun</title>
-<meta name="claude:search" content="撑爆：点心大乱斗小游戏。子弹是自己身上的肉，打中对手他就变胖，胖到撑不住就爆开。八个点心角色、八样绝活，一条有故事的夜市共三十二关，还有越吃越难的流水席和每天一套的今日席，也可以两个人在同一块屏幕上对打、抢丸子、一起扛，手机、键盘、手柄都能玩。画面是圆滚滚的面团、蒸笼和飞溅的馅。An arena brawler with dumpling characters: 32-stage story, endless mode, daily run and same-screen two-player. Made in Godot.">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<meta name="theme-color" content="#c7331f">
-<link rel="icon" type="image/png" href="icon.png">
-<!--pages-->
-<style>
-html, body { margin: 0; height: 100%; background: #c7331f; overflow: hidden; overscroll-behavior: none; }
-body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif; }
-#canvas { display: block; position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; outline: none; }
-#load { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 28px; background: #c7331f; color: #fff1d6; transition: opacity .35s; }
-#load.done { opacity: 0; pointer-events: none; }
-#bun { width: 200px; height: 200px; display: grid; place-items: center; }
-#bun svg { width: 100%; transform: scale(calc(.32 + .68 * var(--p, 0))); transition: transform .3s cubic-bezier(.3, 1.8, .5, 1); overflow: visible; }
-#fill { opacity: calc(var(--p, 0) * var(--p, 0) * .85); }
-#say { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 0; text-align: center; max-width: 80vw; line-height: 1.6; }
-#ask { position: fixed; inset: 0; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; display: grid; place-content: center; gap: 16px; background: rgba(40, 12, 8, .78); font-size: 18px; color: #fff1d6; }
-#ask textarea { width: min(80vw, 520px); height: min(34vh, 200px); box-sizing: border-box; padding: 14px; border: 4px solid #3a1712; border-radius: 18px; background: #fff6ea; color: #3a1712; font: 16px/1.5 ui-monospace, monospace; resize: none; -webkit-user-select: text; user-select: text; }
-#ask div { display: flex; gap: 14px; justify-content: center; }
-#ask button { padding: 14px 30px; border: 4px solid #3a1712; border-radius: 18px; background: #fff6ea; color: #3a1712; font: inherit; font-weight: 700; line-height: 1; }
-#ask button:last-child { background: #ffb52e; }
-#ask button:focus-visible, #ask textarea:focus-visible { outline: 4px solid #ffd84d; outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { #bun svg { transition: none; } }
-</style>
-$GODOT_HEAD_INCLUDE
-</head>
-<body>
-<canvas id="canvas" tabindex="0"></canvas>
-<div id="load" role="status">
-  <div id="bun"><svg viewBox="0 0 200 200" aria-hidden="true">
-    <ellipse cx="74" cy="184" rx="20" ry="12" fill="#d8c4a4" stroke="#3a1712" stroke-width="5"/><ellipse cx="126" cy="184" rx="20" ry="12" fill="#d8c4a4" stroke="#3a1712" stroke-width="5"/>
-    <circle cx="100" cy="100" r="86" fill="#fff6ea" stroke="#3a1712" stroke-width="6"/><circle id="fill" cx="100" cy="102" r="70" fill="#a3242f"/>
-    <ellipse cx="60" cy="116" rx="13" ry="8" fill="#ff9d94"/><ellipse cx="140" cy="116" rx="13" ry="8" fill="#ff9d94"/>
-    <ellipse cx="78" cy="96" rx="8" ry="11" fill="#2b1412"/><ellipse cx="122" cy="96" rx="8" ry="11" fill="#2b1412"/><circle cx="75" cy="91" r="3" fill="#fff"/><circle cx="119" cy="91" r="3" fill="#fff"/>
-    <path d="M90 118q5 7 10 0q5 7 10 0" fill="none" stroke="#2b1412" stroke-width="4" stroke-linecap="round"/>
-  </svg></div>
-  <p id="say"></p>
-</div>
-<script src="$GODOT_URL"></script>
-<script>
-(() => {
-  // 引擎还没醒时要说的话，来自 lang/text.txt 里 web. 开头的那几条，打包时由 tools/tune_web.py 填进来。先用上回玩的语言，没有就看浏览器的
-  const WORDS = {/*words*/}, tongues = Object.keys(WORDS); let tongue = '';
-  const w = (k, n) => ((WORDS[tongue] || {})[k] || (n === undefined ? '' : '%d%%')).replace('%d', n).replace('%%', '%');
-  const talk = l => { tongue = tongues.includes(l) ? l : tongues.includes('en') ? 'en' : tongues[0]; document.documentElement.lang = tongue || 'en'; const m = document.getElementById('app'); if (m) m.href = `app.${tongue}.webmanifest`; };
-  let old = ''; try { old = localStorage.burstLang || ''; } catch (e) {} talk(old || (navigator.language || '').slice(0, 2).toLowerCase());
-  window.burstLang = (l, title) => { talk(l); document.title = title; try { localStorage.burstLang = l; } catch (e) {} };
-  const conf = $GODOT_CONFIG, load = document.getElementById('load'), say = document.getElementById('say'), bun = document.getElementById('bun');
-  // 画布画多少像素：屏幕再细也不必全画满，游戏吃力时会叫它再降一档（见 scripts/main.gd 的 _sharp）
-  const own = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio') || {}, real = () => own.get ? own.get.call(window) : own.value || 1; let tier = 0;
-  const most = matchMedia('(pointer: coarse)').matches ? [1.5e6, 1e6, 7e5, 5e5] : [2.4e6, 1.5e6, 9e5, 6e5];
-  try { Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => Math.min(real(), Math.max(.6, Math.sqrt(most[tier] / Math.max(1, innerWidth * innerHeight)))) }); } catch (e) {}
-  // 音效直接交给浏览器放：引擎放一声要忙小半毫秒，打得热闹时就会卡一下
-  const bank = {}; let ringing = 0;
-  window.burstSnd = {
-    add(n, rate, ch, b64) { const u = Uint8Array.from(atob(b64), c => c.charCodeAt(0)), v = new Int16Array(u.buffer), len = v.length / ch | 0, b = new AudioBuffer({ length: len, numberOfChannels: ch, sampleRate: rate }); for (let k = 0; k < ch; k++) { const d = b.getChannelData(k); for (let i = 0; i < len; i++) d[i] = v[i * ch + k] / 32768; } bank[n] = b; },
-    play(n, rate, vol) { const c = window.burstCtx; if (!c || c.state !== 'running' || !bank[n] || ringing > 20) return; const s = c.createBufferSource(), g = c.createGain(); s.buffer = bank[n]; s.playbackRate.value = rate; g.gain.value = vol; s.connect(g).connect(c.destination); ringing++; s.onended = () => { ringing--; g.disconnect(); }; s.start(); }
-  };
-  // 今日席的战绩：先走新接口，不让用就退回老办法
-  window.burstCopy = s => {
-    window.burstCopied = 0; const old = () => { const t = document.createElement('textarea'); t.value = s; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select(); try { window.burstCopied = +document.execCommand('copy'); } catch (e) {} t.remove(); back(); };
-    try { navigator.clipboard.writeText(s).then(() => { window.burstCopied = 1; }, old); } catch (e) { old(); }
-  };
-  // 存档搬家：弹个框，让人把另一台设备上复制的那串码贴进来
-  let asking = null;
-  window.burstAsk = text => { // 不给字是贴进来，给了字是把字亮出来让人自己复制。用 dialog 是因为全屏时只有它能盖在画布上面
-    if (asking) return; window.burstAnswer = ''; window.burstAsking = 1; asking = document.createElement('dialog'); asking.id = 'ask'; asking.setAttribute('aria-label', w('code'));
-    const say = (...a) => w(...a).replace(/[&<>]/g, c => '&#' + c.charCodeAt() + ';'); asking.innerHTML = '<label for="code">' + say(text ? 'mine' : 'paste') + '</label><textarea id="code" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea><div><button type="button">' + say(text ? 'close' : 'cancel') + '</button><button type="button">' + say(text ? 'copy' : 'done') + '</button></div>';
-    const t = asking.querySelector('textarea'), [no, yes] = asking.querySelectorAll('button'), shut = s => { window.burstAnswer = s; asking.remove(); asking = null; window.burstAsking = 0; back(); };
-    no.onclick = () => shut(''); asking.oncancel = e => { e.preventDefault(); shut(''); }; window.burstShut = () => asking && shut('');
-    yes.onclick = async () => { if (!text) return shut(t.value.trim()); t.select(); let ok = false; try { await navigator.clipboard.writeText(text); ok = true; } catch (e) { ok = document.execCommand('copy'); } yes.textContent = w(ok ? 'copied' : 'hold'); };
-    if (text) { t.value = text; t.readOnly = true; } document.body.append(asking); asking.showModal(); t.focus(); if (text) t.select();
-  };
-  // 限帧：屏幕每刷新一次来问一遍，还没到点就不画。引擎自己的限帧不看屏幕节拍，60 的屏选 60 也会时不时漏一帧
-  // burstHz 是这块屏一秒刷几次，从最近九十次间隔里取偏短的那种（卡的时候间隔会成倍变长，不能取平均）
-  let cap = 0, next = 0, last = 0, hz = 60, gaps = []; const known = [30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 200, 240, 360];
-  const beat = t => {
-    const g = t - last; last = t; if (g <= 1 || g > 100) return; gaps.push(g); if (gaps.length < 90) return;
-    const v = 1000 / gaps.sort((a, b) => a - b)[18]; hz = known.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a); gaps = [];
-  };
-  const go = (t, cb) => {
-    beat(t);
-    if (cap && cap < hz * .95) { if (t < next - 500 / hz) { requestAnimationFrame(u => go(u, cb)); return; } next += 1000 / cap; if (next < t) next = t + 1000 / cap; }
-    cb(t);
-  };
-  window.burstRaf = cb => requestAnimationFrame(t => go(t, cb));
-  window.burstCap = n => { cap = n; next = 0; };
-  window.burstHz = () => hz;
-  window.burstTier = n => { tier = Math.max(0, Math.min(3, n)); };
-  const fail = m => { say.textContent = m; };
-  document.addEventListener('contextmenu', e => e.preventDefault());
-  // 引擎只听画布上的键盘。页面还在前台、焦点却不在画布上时，把按键转给画布，再把焦点要回来，不然走着走着键就断了
-  const cv = document.getElementById('canvas'), back = () => { if (!asking && document.hasFocus() && document.activeElement !== cv) cv.focus({ preventScroll: true }); };
-  for (const t of ['keydown', 'keyup']) window.addEventListener(t, e => { if (e.target === cv || !e.isTrusted || asking) return; e.preventDefault(); cv.dispatchEvent(new KeyboardEvent(t, { code: e.code, key: e.key, repeat: e.repeat, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey, cancelable: true })); back(); }, true);
-  cv.addEventListener('blur', () => setTimeout(back)); window.addEventListener('focus', back); window.addEventListener('pointerdown', back, true);
-  const miss = Engine.getMissingFeatures({ threads: false });
-  if (miss.length) { fail(w('old')); return; }
-  // Q 是版本号，发布到 GitHub Pages 时由 tools/pages_site.py 填上，别处留空
-  // 游戏包以文本形式存放（有的网页托管不给二进制包放行），这里解回来
-  const Q = '', PACK = 'pack.txt' + Q, sizes = conf.fileSizes || {}, wasm = sizes['index.wasm'] || 32e6, pck = (sizes['index.pck'] || 1e6) * 4 / 3;
-  let a = 0, b = 0;
-  const show = () => { const p = Math.min(1, (a + b) / (wasm + pck)); bun.style.setProperty('--p', p.toFixed(3)); say.textContent = p < .995 ? w('load', Math.floor(p * 100)) : w('ready'); }; show();
-  if (Q) { const f = window.fetch; window.fetch = (u, o) => {
-    if (typeof u !== 'string' || !/index\.wasm$|pack\.txt/.test(u)) return f(u, o); if (!u.includes('?')) u += Q;
-    return f(u, o);
-  }; }
-  conf.canvas = document.getElementById('canvas');
-  conf.onProgress = n => { a = n; show(); };
-  const engine = new Engine(conf);
-  // 请浏览器别随便清掉存档（火狐会弹窗问人，就不问了）；在自己的网址上再装个后台脚本，下回秒开，断网也能玩
-  const keep = () => { try { if (!/Firefox/.test(navigator.userAgent)) navigator.storage.persist().catch(() => {}); if (Q && navigator.serviceWorker) setTimeout(() => navigator.serviceWorker.register('sw.js').catch(() => {}), 5000); } catch (e) {} };
-  const pack = async () => {
-    const r = await fetch(PACK); if (!r.ok) throw new Error('pack ' + r.status);
-    const rd = r.body.getReader(), dec = new TextDecoder(); let t = '';
-    for (;;) { const { done, value } = await rd.read(); if (done) break; b += value.length; t += dec.decode(value, { stream: true }); show(); }
-    const s = atob(t.trim()), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer;
-  };
-  Promise.all([engine.init(conf.executable), pack()])
-    .then(([, buf]) => engine.preloadFile(buf, 'index.pck'))
-    .then(() => engine.start({ args: ['--main-pack', 'index.pck'].concat(conf.args || []) }))
-    .then(() => { keep(); load.classList.add('done'); setTimeout(() => load.remove(), 500); conf.canvas.focus(); })
-    .catch(e => { console.error(e); fail(w('fail')); });
-})();
-</script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <title>撑爆 Burst Bun</title>
+    <meta
+      name="claude:search"
+      content="撑爆：点心大乱斗小游戏。子弹是自己身上的肉，打中对手他就变胖，胖到撑不住就爆开。八个点心角色、八样绝活，一条有故事的夜市共三十二关，还有越吃越难的流水席和每天一套的今日席，也可以两个人在同一块屏幕上对打、抢丸子、一起扛，手机、键盘、手柄都能玩。画面是圆滚滚的面团、蒸笼和飞溅的馅。An arena brawler with dumpling characters: 32-stage story, endless mode, daily run and same-screen two-player. Made in Godot."
+    />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
+    />
+    <meta name="theme-color" content="#c7331f" />
+    <link rel="icon" type="image/png" href="icon.png" />
+    <!--pages-->
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #c7331f;
+        overflow: hidden;
+        overscroll-behavior: none;
+      }
+      body {
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+        font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif;
+      }
+      #canvas {
+        display: block;
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        outline: none;
+      }
+      #load {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 28px;
+        background: #c7331f;
+        color: #fff1d6;
+        transition: opacity 0.35s;
+      }
+      #load.done {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #bun {
+        width: 200px;
+        height: 200px;
+        display: grid;
+        place-items: center;
+      }
+      #bun svg {
+        width: 100%;
+        transform: scale(calc(0.32 + 0.68 * var(--p, 0)));
+        transition: transform 0.3s cubic-bezier(0.3, 1.8, 0.5, 1);
+        overflow: visible;
+      }
+      #fill {
+        opacity: calc(var(--p, 0) * var(--p, 0) * 0.85);
+      }
+      #say {
+        font-size: 20px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        margin: 0;
+        text-align: center;
+        max-width: 80vw;
+        line-height: 1.6;
+      }
+      #ask {
+        position: fixed;
+        inset: 0;
+        width: auto;
+        height: auto;
+        max-width: none;
+        max-height: none;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        display: grid;
+        place-content: center;
+        gap: 16px;
+        background: rgba(40, 12, 8, 0.78);
+        font-size: 18px;
+        color: #fff1d6;
+      }
+      #ask textarea {
+        width: min(80vw, 520px);
+        height: min(34vh, 200px);
+        box-sizing: border-box;
+        padding: 14px;
+        border: 4px solid #3a1712;
+        border-radius: 18px;
+        background: #fff6ea;
+        color: #3a1712;
+        font:
+          16px/1.5 ui-monospace,
+          monospace;
+        resize: none;
+        -webkit-user-select: text;
+        user-select: text;
+      }
+      #ask div {
+        display: flex;
+        gap: 14px;
+        justify-content: center;
+      }
+      #ask button {
+        padding: 14px 30px;
+        border: 4px solid #3a1712;
+        border-radius: 18px;
+        background: #fff6ea;
+        color: #3a1712;
+        font: inherit;
+        font-weight: 700;
+        line-height: 1;
+      }
+      #ask button:last-child {
+        background: #ffb52e;
+      }
+      #ask button:focus-visible,
+      #ask textarea:focus-visible {
+        outline: 4px solid #ffd84d;
+        outline-offset: 2px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #bun svg {
+          transition: none;
+        }
+      }
+    </style>
+    $GODOT_HEAD_INCLUDE
+  </head>
+  <body>
+    <canvas id="canvas" tabindex="0"></canvas>
+    <div id="load" role="status">
+      <div id="bun">
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+          <ellipse
+            cx="74"
+            cy="184"
+            rx="20"
+            ry="12"
+            fill="#d8c4a4"
+            stroke="#3a1712"
+            stroke-width="5"
+          />
+          <ellipse
+            cx="126"
+            cy="184"
+            rx="20"
+            ry="12"
+            fill="#d8c4a4"
+            stroke="#3a1712"
+            stroke-width="5"
+          />
+          <circle cx="100" cy="100" r="86" fill="#fff6ea" stroke="#3a1712" stroke-width="6" />
+          <circle id="fill" cx="100" cy="102" r="70" fill="#a3242f" />
+          <ellipse cx="60" cy="116" rx="13" ry="8" fill="#ff9d94" />
+          <ellipse cx="140" cy="116" rx="13" ry="8" fill="#ff9d94" />
+          <ellipse cx="78" cy="96" rx="8" ry="11" fill="#2b1412" />
+          <ellipse cx="122" cy="96" rx="8" ry="11" fill="#2b1412" />
+          <circle cx="75" cy="91" r="3" fill="#fff" />
+          <circle cx="119" cy="91" r="3" fill="#fff" />
+          <path
+            d="M90 118q5 7 10 0q5 7 10 0"
+            fill="none"
+            stroke="#2b1412"
+            stroke-width="4"
+            stroke-linecap="round"
+          />
+        </svg>
+      </div>
+      <p id="say"></p>
+    </div>
+    <script src="$GODOT_URL"></script>
+    <script>
+      (() => {
+        // 引擎还没醒时要说的话，来自 lang/text.txt 里 web. 开头的那几条，打包时由 tools/tune_web.py 填进来。先用上回玩的语言，没有就看浏览器的
+        const WORDS = {/*words*/},
+          tongues = Object.keys(WORDS);
+        let tongue = '';
+        const w = (k, n) =>
+          ((WORDS[tongue] || {})[k] || (n === undefined ? '' : '%d%%'))
+            .replace('%d', n)
+            .replace('%%', '%');
+        const talk = (l) => {
+          tongue = tongues.includes(l) ? l : tongues.includes('en') ? 'en' : tongues[0];
+          document.documentElement.lang = tongue || 'en';
+          const m = document.getElementById('app');
+          if (m) m.href = `app.${tongue}.webmanifest`;
+        };
+        let old = '';
+        try {
+          old = localStorage.burstLang || '';
+        } catch (e) {}
+        talk(old || (navigator.language || '').slice(0, 2).toLowerCase());
+        window.burstLang = (l, title) => {
+          talk(l);
+          document.title = title;
+          try {
+            localStorage.burstLang = l;
+          } catch (e) {}
+        };
+        const conf = $GODOT_CONFIG,
+          load = document.getElementById('load'),
+          say = document.getElementById('say'),
+          bun = document.getElementById('bun');
+        // 画布画多少像素：屏幕再细也不必全画满，游戏吃力时会叫它再降一档（见 scripts/main.gd 的 _sharp）
+        const own = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio') || {},
+          real = () => (own.get ? own.get.call(window) : own.value || 1);
+        let tier = 0;
+        const most = matchMedia('(pointer: coarse)').matches
+          ? [1.5e6, 1e6, 7e5, 5e5]
+          : [2.4e6, 1.5e6, 9e5, 6e5];
+        try {
+          Object.defineProperty(window, 'devicePixelRatio', {
+            configurable: true,
+            get: () =>
+              Math.min(
+                real(),
+                Math.max(0.6, Math.sqrt(most[tier] / Math.max(1, innerWidth * innerHeight))),
+              ),
+          });
+        } catch (e) {}
+        // 音效直接交给浏览器放：引擎放一声要忙小半毫秒，打得热闹时就会卡一下
+        const bank = {};
+        let ringing = 0;
+        window.burstSnd = {
+          add(n, rate, ch, b64) {
+            const u = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)),
+              v = new Int16Array(u.buffer),
+              len = (v.length / ch) | 0,
+              b = new AudioBuffer({ length: len, numberOfChannels: ch, sampleRate: rate });
+            for (let k = 0; k < ch; k++) {
+              const d = b.getChannelData(k);
+              for (let i = 0; i < len; i++) d[i] = v[i * ch + k] / 32768;
+            }
+            bank[n] = b;
+          },
+          play(n, rate, vol) {
+            const c = window.burstCtx;
+            if (!c || c.state !== 'running' || !bank[n] || ringing > 20) return;
+            const s = c.createBufferSource(),
+              g = c.createGain();
+            s.buffer = bank[n];
+            s.playbackRate.value = rate;
+            g.gain.value = vol;
+            s.connect(g).connect(c.destination);
+            ringing++;
+            s.onended = () => {
+              ringing--;
+              g.disconnect();
+            };
+            s.start();
+          },
+        };
+        // 今日席的战绩：先走新接口，不让用就退回老办法
+        window.burstCopy = (s) => {
+          window.burstCopied = 0;
+          const old = () => {
+            const t = document.createElement('textarea');
+            t.value = s;
+            t.style.cssText = 'position:fixed;opacity:0';
+            document.body.append(t);
+            t.select();
+            try {
+              window.burstCopied = +document.execCommand('copy');
+            } catch (e) {}
+            t.remove();
+            back();
+          };
+          try {
+            navigator.clipboard.writeText(s).then(() => {
+              window.burstCopied = 1;
+            }, old);
+          } catch (e) {
+            old();
+          }
+        };
+        // 存档搬家：弹个框，让人把另一台设备上复制的那串码贴进来
+        let asking = null;
+        window.burstAsk = (text) => {
+          // 不给字是贴进来，给了字是把字亮出来让人自己复制。用 dialog 是因为全屏时只有它能盖在画布上面
+          if (asking) return;
+          window.burstAnswer = '';
+          window.burstAsking = 1;
+          asking = document.createElement('dialog');
+          asking.id = 'ask';
+          asking.setAttribute('aria-label', w('code'));
+          const say = (...a) => w(...a).replace(/[&<>]/g, (c) => '&#' + c.charCodeAt() + ';');
+          asking.innerHTML =
+            '<label for="code">' +
+            say(text ? 'mine' : 'paste') +
+            '</label><textarea id="code" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea><div><button type="button">' +
+            say(text ? 'close' : 'cancel') +
+            '</button><button type="button">' +
+            say(text ? 'copy' : 'done') +
+            '</button></div>';
+          const t = asking.querySelector('textarea'),
+            [no, yes] = asking.querySelectorAll('button'),
+            shut = (s) => {
+              window.burstAnswer = s;
+              asking.remove();
+              asking = null;
+              window.burstAsking = 0;
+              back();
+            };
+          no.onclick = () => shut('');
+          asking.oncancel = (e) => {
+            e.preventDefault();
+            shut('');
+          };
+          window.burstShut = () => asking && shut('');
+          yes.onclick = async () => {
+            if (!text) return shut(t.value.trim());
+            t.select();
+            let ok = false;
+            try {
+              await navigator.clipboard.writeText(text);
+              ok = true;
+            } catch (e) {
+              ok = document.execCommand('copy');
+            }
+            yes.textContent = w(ok ? 'copied' : 'hold');
+          };
+          if (text) {
+            t.value = text;
+            t.readOnly = true;
+          }
+          document.body.append(asking);
+          asking.showModal();
+          t.focus();
+          if (text) t.select();
+        };
+        // 限帧：屏幕每刷新一次来问一遍，还没到点就不画。引擎自己的限帧不看屏幕节拍，60 的屏选 60 也会时不时漏一帧
+        // burstHz 是这块屏一秒刷几次，从最近九十次间隔里取偏短的那种（卡的时候间隔会成倍变长，不能取平均）
+        let cap = 0,
+          next = 0,
+          last = 0,
+          hz = 60,
+          gaps = [];
+        const known = [30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 200, 240, 360];
+        const beat = (t) => {
+          const g = t - last;
+          last = t;
+          if (g <= 1 || g > 100) return;
+          gaps.push(g);
+          if (gaps.length < 90) return;
+          const v = 1000 / gaps.sort((a, b) => a - b)[18];
+          hz = known.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
+          gaps = [];
+        };
+        const go = (t, cb) => {
+          beat(t);
+          if (cap && cap < hz * 0.95) {
+            if (t < next - 500 / hz) {
+              requestAnimationFrame((u) => go(u, cb));
+              return;
+            }
+            next += 1000 / cap;
+            if (next < t) next = t + 1000 / cap;
+          }
+          cb(t);
+        };
+        window.burstRaf = (cb) => requestAnimationFrame((t) => go(t, cb));
+        window.burstCap = (n) => {
+          cap = n;
+          next = 0;
+        };
+        window.burstHz = () => hz;
+        window.burstTier = (n) => {
+          tier = Math.max(0, Math.min(3, n));
+        };
+        const fail = (m) => {
+          say.textContent = m;
+        };
+        document.addEventListener('contextmenu', (e) => e.preventDefault());
+        // 引擎只听画布上的键盘。页面还在前台、焦点却不在画布上时，把按键转给画布，再把焦点要回来，不然走着走着键就断了
+        const cv = document.getElementById('canvas'),
+          back = () => {
+            if (!asking && document.hasFocus() && document.activeElement !== cv)
+              cv.focus({ preventScroll: true });
+          };
+        for (const t of ['keydown', 'keyup'])
+          window.addEventListener(
+            t,
+            (e) => {
+              if (e.target === cv || !e.isTrusted || asking) return;
+              e.preventDefault();
+              cv.dispatchEvent(
+                new KeyboardEvent(t, {
+                  code: e.code,
+                  key: e.key,
+                  repeat: e.repeat,
+                  shiftKey: e.shiftKey,
+                  ctrlKey: e.ctrlKey,
+                  altKey: e.altKey,
+                  metaKey: e.metaKey,
+                  cancelable: true,
+                }),
+              );
+              back();
+            },
+            true,
+          );
+        cv.addEventListener('blur', () => setTimeout(back));
+        window.addEventListener('focus', back);
+        window.addEventListener('pointerdown', back, true);
+        const miss = Engine.getMissingFeatures({ threads: false });
+        if (miss.length) {
+          fail(w('old'));
+          return;
+        }
+        // Q 是版本号，发布到 GitHub Pages 时由 tools/pages_site.py 填上，别处留空
+        // 游戏包以文本形式存放（有的网页托管不给二进制包放行），这里解回来
+        const Q = '',
+          PACK = 'pack.txt' + Q,
+          sizes = conf.fileSizes || {},
+          wasm = sizes['index.wasm'] || 32e6,
+          pck = ((sizes['index.pck'] || 1e6) * 4) / 3;
+        let a = 0,
+          b = 0;
+        const show = () => {
+          const p = Math.min(1, (a + b) / (wasm + pck));
+          bun.style.setProperty('--p', p.toFixed(3));
+          say.textContent = p < 0.995 ? w('load', Math.floor(p * 100)) : w('ready');
+        };
+        show();
+        if (Q) {
+          const f = window.fetch;
+          window.fetch = (u, o) => {
+            if (typeof u !== 'string' || !/index\.wasm$|pack\.txt/.test(u)) return f(u, o);
+            if (!u.includes('?')) u += Q;
+            return f(u, o);
+          };
+        }
+        conf.canvas = document.getElementById('canvas');
+        conf.onProgress = (n) => {
+          a = n;
+          show();
+        };
+        const engine = new Engine(conf);
+        // 请浏览器别随便清掉存档（火狐会弹窗问人，就不问了）；在自己的网址上再装个后台脚本，下回秒开，断网也能玩
+        const keep = () => {
+          try {
+            if (!/Firefox/.test(navigator.userAgent)) navigator.storage.persist().catch(() => {});
+            if (Q && navigator.serviceWorker)
+              setTimeout(() => navigator.serviceWorker.register('sw.js').catch(() => {}), 5000);
+          } catch (e) {}
+        };
+        const pack = async () => {
+          const r = await fetch(PACK);
+          if (!r.ok) throw new Error('pack ' + r.status);
+          const rd = r.body.getReader(),
+            dec = new TextDecoder();
+          let t = '';
+          for (;;) {
+            const { done, value } = await rd.read();
+            if (done) break;
+            b += value.length;
+            t += dec.decode(value, { stream: true });
+            show();
+          }
+          const s = atob(t.trim()),
+            u = new Uint8Array(s.length);
+          for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+          return u.buffer;
+        };
+        Promise.all([engine.init(conf.executable), pack()])
+          .then(([, buf]) => engine.preloadFile(buf, 'index.pck'))
+          .then(() => engine.start({ args: ['--main-pack', 'index.pck'].concat(conf.args || []) }))
+          .then(() => {
+            keep();
+            load.classList.add('done');
+            setTimeout(() => load.remove(), 500);
+            conf.canvas.focus();
+          })
+          .catch((e) => {
+            console.error(e);
+            fail(w('fail'));
+          });
+      })();
+    </script>
+  </body>
 </html>

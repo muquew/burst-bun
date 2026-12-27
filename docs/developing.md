@@ -49,6 +49,7 @@ Comments in the code are in Chinese.
 
 ## House rules
 
+- **Code follows each language's usual style.** GDScript follows Godot's [style guide](https://docs.godotengine.org/en/stable/tutorials/scripting/gdscript/gdscript_styleguide.html). `gdformat` lays it out and `gdlint` checks names, order and line length; both come with `gdtoolkit`. Python uses `ruff`, shell scripts use `shfmt`, JavaScript and HTML use `prettier`.
 - **No player-facing words in code.** Put them in `lang/text.txt` and fetch them with `Lang.t("key")`. There are only three exceptions, listed in `tools/check_text.py`. One of them, `hash(day + "撑爆")`, is the seed of the Daily Feast: translate it and players no longer share the same feast.
 - **Shapes that change every frame go through `scripts/stage/ink.gd`.** It draws hundreds of small shapes in one batch. Using `draw_circle`, `draw_arc` or `StyleBoxFlat` in something redrawn every frame makes the web and phones stutter.
 - **Call `stage._back()` before moving things from outside the stage.** On fast screens the picture is placed in between two rule steps.
@@ -84,7 +85,19 @@ engine/build.sh
 
 ## Testing
 
-The text check, the docs check and all scenes in one go, about twenty seconds on four cores:
+Install the style tools once. Without them the tests skip the style check and say so:
+
+```bash
+pip install "gdtoolkit==4.*" ruff shfmt-py
+```
+
+Format everything:
+
+```bash
+tools/format.sh
+```
+
+The style check, the text check, the docs check and all scenes in one go, about twenty seconds on four cores:
 
 ```bash
 tests/run.sh

@@ -1,97 +1,109 @@
 class_name Feats
 # 成就。八组，一组八个。key 是 Save.num() 认得的数，need 是要到多少，pay 是领多少铜板。
-# 带 hat 的顺便给一件行头，条件和 Data.FEATS 里那件一样，不用再写一遍。art 是图标："add:" 配料，"kind:" 玩法，"who:" 角色。
-const SECRET := 7              # 这一组先不说是什么，只给一句提示
-const BOOMS := [0, 8, 16, 26, 38, 50, 64] # 攒够几个成就，多一种爆法
+# 带 hat 的顺便给一件行头，条件和 Data.feats 里那件一样，不用再写一遍。art 是图标："add:" 配料，"kind:" 玩法，"who:" 角色。
+const SECRET := 7  # 这一组先不说是什么，只给一句提示
+const BOOMS := [0, 8, 16, 26, 38, 50, 64]  # 攒够几个成就，多一种爆法
 
-static var LIST: Array = [
-	{ id = "learn", g = 0, hat = "chef", pay = 10 },
-	{ id = "first", g = 0, key = "won", need = 1, pay = 10, art = "who:0" },
-	{ id = "ult1", g = 0, key = "ult", need = 1, pay = 10, art = "add:fire" },
-	{ id = "catch1", g = 0, key = "catch", need = 1, pay = 10, art = "add:osmanthus" },
-	{ id = "save1", g = 0, key = "saves", need = 1, pay = 10, art = "add:vinegar" },
-	{ id = "stall1", g = 0, hat = "flower", pay = 15 },
-	{ id = "combo5", g = 0, key = "combo", need = 5, pay = 15, art = "kind:1" },
-	{ id = "round50", g = 0, key = "rounds", need = 50, pay = 25, art = "add:yeast" },
-
-	{ id = "catch15", g = 1, hat = "shades", pay = 15 },
-	{ id = "catch80", g = 1, key = "catch", need = 80, pay = 40, art = "add:shell" },
-	{ id = "hits200", g = 1, hat = "band", pay = 15 },
-	{ id = "hits1200", g = 1, key = "hits", need = 1200, pay = 50, art = "add:leaven" },
-	{ id = "save20", g = 1, hat = "scarf", pay = 15 },
-	{ id = "eat150", g = 1, hat = "duck", pay = 15 },
-	{ id = "ult40", g = 1, key = "ult", need = 40, pay = 40, art = "add:fire" },
-	{ id = "ult8", g = 1, key = "ults", need = 8, pay = 40, art = "add:pepper" },
-
-	{ id = "fast", g = 2, hat = "balloon", pay = 20 },
-	{ id = "clean", g = 2, key = "clean", need = 1, pay = 25, art = "add:lard" },
-	{ id = "sharp", g = 2, key = "sharp", need = 1, pay = 25, art = "add:sesame" },
-	{ id = "backko", g = 2, key = "backko", need = 1, pay = 30, art = "add:mint" },
-	{ id = "bankko", g = 2, key = "bankko", need = 1, pay = 25, art = "add:tapioca" },
-	{ id = "ultko", g = 2, key = "ultko", need = 1, pay = 20, art = "kind:4" },
-	{ id = "brink", g = 2, key = "brink", need = 1, pay = 40, art = "add:chili" },
-	{ id = "catch5", g = 2, key = "catchs", need = 5, pay = 30, art = "add:osmanthus" },
-
-	{ id = "star24", g = 3, hat = "tanghulu", pay = 20 },
-	{ id = "star48", g = 3, hat = "mill", pay = 30 },
-	{ id = "star72", g = 3, hat = "horns", pay = 40 },
-	{ id = "star96", g = 3, hat = "halo", pay = 60 },
-	{ id = "street", g = 3, hat = "tiger", pay = 40 },
-	{ id = "full", g = 3, key = "full", need = 1, pay = 25, art = "star" },
-	{ id = "hot", g = 3, hat = "crown", pay = 60 },
-	{ id = "hot60", g = 3, key = "hotstars", need = 60, pay = 60, art = "add:chili" },
-
-	{ id = "run5", g = 4, hat = "lid", pay = 15 },
-	{ id = "run12", g = 4, hat = "ingot", pay = 40 },
-	{ id = "run20", g = 4, key = "run", need = 20, pay = 80, art = "add:malt" },
-	{ id = "day3", g = 4, hat = "lantern", pay = 20 },
-	{ id = "day10", g = 4, key = "days", need = 10, pay = 60, art = "add:haw" },
-	{ id = "day8", g = 4, key = "dayrun", need = 8, pay = 40, art = "add:sugar" },
-	{ id = "serve100", g = 4, key = "served", need = 100, pay = 40, art = "kind:2" },
-	{ id = "nomiss", g = 4, key = "nomiss", need = 1, pay = 20, art = "kind:2" },
-
-	{ id = "duo5", g = 5, hat = "cracker", pay = 15 },
-	{ id = "duo30", g = 5, key = "duo", need = 30, pay = 40, art = "kind:0" },
-	{ id = "coop8", g = 5, hat = "wok", pay = 20 },
-	{ id = "coop15", g = 5, key = "coop", need = 15, pay = 60, art = "kind:1" },
-	{ id = "goal20", g = 5, key = "goals", need = 20, pay = 30, art = "kind:3" },
-	{ id = "shut", g = 5, key = "shut", need = 1, pay = 25, art = "kind:3" },
-	{ id = "pops300", g = 5, key = "pops", need = 300, pay = 40, art = "kind:1" },
-	{ id = "combo12", g = 5, key = "combo", need = 12, pay = 40, art = "add:fire" },
-
-	{ id = "cast8", g = 6, hat = "scallion", pay = 30 },
-	{ id = "main25", g = 6, key = "main", need = 25, pay = 40, art = "who:7" },
-	{ id = "skin4", g = 6, key = "skins", need = 4, pay = 30, art = "who:4" },
-	{ id = "skin24", g = 6, key = "skins", need = 24, pay = 100, art = "who:3" },
-	{ id = "hat10", g = 6, key = "hats", need = 10, pay = 40, art = "hat:crown" },
-	{ id = "hat19", g = 6, key = "hats", need = 19, pay = 80, art = "hat:tiger" },
-	{ id = "rich", g = 6, key = "earned", need = 1000, pay = 40, art = "coin" },
-	{ id = "heavy", g = 6, key = "heavy", need = 200, pay = 30, art = "add:yeast" },
-
-	{ id = "poke", g = 7, key = "poke", need = 1, pay = 10, art = "add:pepper" },
-	{ id = "night", g = 7, key = "night", need = 1, pay = 15, art = "add:malt" },
-	{ id = "greedy", g = 7, key = "greedy", need = 1, pay = 10, art = "add:yeast" },
-	{ id = "shade", g = 7, key = "shade", need = 1, pay = 10, art = "who:-1" },
-	{ id = "grit", g = 7, key = "grit", need = 1, pay = 40, art = "add:vinegar" },
-	{ id = "peace", g = 7, key = "peace", need = 1, pay = 40, art = "add:osmanthus" },
-	{ id = "slim", g = 7, key = "slim", need = 1, pay = 25, art = "who:1" },
-	{ id = "own", g = 7, key = "own", need = 1, pay = 10, art = "kind:3" },
+static var list: Array = [
+	{id = "learn", g = 0, hat = "chef", pay = 10},
+	{id = "first", g = 0, key = "won", need = 1, pay = 10, art = "who:0"},
+	{id = "ult1", g = 0, key = "ult", need = 1, pay = 10, art = "add:fire"},
+	{id = "catch1", g = 0, key = "catch", need = 1, pay = 10, art = "add:osmanthus"},
+	{id = "save1", g = 0, key = "saves", need = 1, pay = 10, art = "add:vinegar"},
+	{id = "stall1", g = 0, hat = "flower", pay = 15},
+	{id = "combo5", g = 0, key = "combo", need = 5, pay = 15, art = "kind:1"},
+	{id = "round50", g = 0, key = "rounds", need = 50, pay = 25, art = "add:yeast"},
+	{id = "catch15", g = 1, hat = "shades", pay = 15},
+	{id = "catch80", g = 1, key = "catch", need = 80, pay = 40, art = "add:shell"},
+	{id = "hits200", g = 1, hat = "band", pay = 15},
+	{id = "hits1200", g = 1, key = "hits", need = 1200, pay = 50, art = "add:leaven"},
+	{id = "save20", g = 1, hat = "scarf", pay = 15},
+	{id = "eat150", g = 1, hat = "duck", pay = 15},
+	{id = "ult40", g = 1, key = "ult", need = 40, pay = 40, art = "add:fire"},
+	{id = "ult8", g = 1, key = "ults", need = 8, pay = 40, art = "add:pepper"},
+	{id = "fast", g = 2, hat = "balloon", pay = 20},
+	{id = "clean", g = 2, key = "clean", need = 1, pay = 25, art = "add:lard"},
+	{id = "sharp", g = 2, key = "sharp", need = 1, pay = 25, art = "add:sesame"},
+	{id = "backko", g = 2, key = "backko", need = 1, pay = 30, art = "add:mint"},
+	{id = "bankko", g = 2, key = "bankko", need = 1, pay = 25, art = "add:tapioca"},
+	{id = "ultko", g = 2, key = "ultko", need = 1, pay = 20, art = "kind:4"},
+	{id = "brink", g = 2, key = "brink", need = 1, pay = 40, art = "add:chili"},
+	{id = "catch5", g = 2, key = "catchs", need = 5, pay = 30, art = "add:osmanthus"},
+	{id = "star24", g = 3, hat = "tanghulu", pay = 20},
+	{id = "star48", g = 3, hat = "mill", pay = 30},
+	{id = "star72", g = 3, hat = "horns", pay = 40},
+	{id = "star96", g = 3, hat = "halo", pay = 60},
+	{id = "street", g = 3, hat = "tiger", pay = 40},
+	{id = "full", g = 3, key = "full", need = 1, pay = 25, art = "star"},
+	{id = "hot", g = 3, hat = "crown", pay = 60},
+	{id = "hot60", g = 3, key = "hotstars", need = 60, pay = 60, art = "add:chili"},
+	{id = "run5", g = 4, hat = "lid", pay = 15},
+	{id = "run12", g = 4, hat = "ingot", pay = 40},
+	{id = "run20", g = 4, key = "run", need = 20, pay = 80, art = "add:malt"},
+	{id = "day3", g = 4, hat = "lantern", pay = 20},
+	{id = "day10", g = 4, key = "days", need = 10, pay = 60, art = "add:haw"},
+	{id = "day8", g = 4, key = "dayrun", need = 8, pay = 40, art = "add:sugar"},
+	{id = "serve100", g = 4, key = "served", need = 100, pay = 40, art = "kind:2"},
+	{id = "nomiss", g = 4, key = "nomiss", need = 1, pay = 20, art = "kind:2"},
+	{id = "duo5", g = 5, hat = "cracker", pay = 15},
+	{id = "duo30", g = 5, key = "duo", need = 30, pay = 40, art = "kind:0"},
+	{id = "coop8", g = 5, hat = "wok", pay = 20},
+	{id = "coop15", g = 5, key = "coop", need = 15, pay = 60, art = "kind:1"},
+	{id = "goal20", g = 5, key = "goals", need = 20, pay = 30, art = "kind:3"},
+	{id = "shut", g = 5, key = "shut", need = 1, pay = 25, art = "kind:3"},
+	{id = "pops300", g = 5, key = "pops", need = 300, pay = 40, art = "kind:1"},
+	{id = "combo12", g = 5, key = "combo", need = 12, pay = 40, art = "add:fire"},
+	{id = "cast8", g = 6, hat = "scallion", pay = 30},
+	{id = "main25", g = 6, key = "main", need = 25, pay = 40, art = "who:7"},
+	{id = "skin4", g = 6, key = "skins", need = 4, pay = 30, art = "who:4"},
+	{id = "skin24", g = 6, key = "skins", need = 24, pay = 100, art = "who:3"},
+	{id = "hat10", g = 6, key = "hats", need = 10, pay = 40, art = "hat:crown"},
+	{id = "hat19", g = 6, key = "hats", need = 19, pay = 80, art = "hat:tiger"},
+	{id = "rich", g = 6, key = "earned", need = 1000, pay = 40, art = "coin"},
+	{id = "heavy", g = 6, key = "heavy", need = 200, pay = 30, art = "add:yeast"},
+	{id = "poke", g = 7, key = "poke", need = 1, pay = 10, art = "add:pepper"},
+	{id = "night", g = 7, key = "night", need = 1, pay = 15, art = "add:malt"},
+	{id = "greedy", g = 7, key = "greedy", need = 1, pay = 10, art = "add:yeast"},
+	{id = "shade", g = 7, key = "shade", need = 1, pay = 10, art = "who:-1"},
+	{id = "grit", g = 7, key = "grit", need = 1, pay = 40, art = "add:vinegar"},
+	{id = "peace", g = 7, key = "peace", need = 1, pay = 40, art = "add:osmanthus"},
+	{id = "slim", g = 7, key = "slim", need = 1, pay = 25, art = "who:1"},
+	{id = "own", g = 7, key = "own", need = 1, pay = 10, art = "kind:3"},
 ]
 
+
 static func _static_init() -> void:
-	for f in LIST:
-		if not f.has("hat"): f.hat = ""; continue
-		for h in Data.FEATS: if h.hat == f.hat: f.key = h.key; f.need = h.need; f.art = "hat:" + h.hat
+	for f in list:
+		if not f.has("hat"):
+			f.hat = ""
+			continue
+		for h in Data.feats:
+			if h.hat == f.hat:
+				f.key = h.key
+				f.need = h.need
+				f.art = "hat:" + h.hat
 	speak()
 
-static func speak() -> void: # 名字和条件填成眼下的语言
-	for f in LIST: f.name = Lang.t("feat." + f.id); f.tip = Lang.t("feat.%s.tip" % f.id if f.hat == "" else "hat.%s.tip" % f.hat); f.hint = Lang.t("feat.%s.hint" % f.id) if f.g == SECRET else ""
+
+# 名字和条件填成眼下的语言
+static func speak() -> void:
+	for f in list:
+		f.name = Lang.t("feat." + f.id)
+		f.tip = Lang.t("feat.%s.tip" % f.id if f.hat == "" else "hat.%s.tip" % f.hat)
+		f.hint = Lang.t("feat.%s.hint" % f.id) if f.g == SECRET else ""
+
 
 static func of(id: String) -> Dictionary:
-	for f in LIST: if f.id == id: return f
+	for f in list:
+		if f.id == id:
+			return f
 	return {}
 
-static func booms(n: int) -> int: # 有几种爆法能用
+
+# 有几种爆法能用
+static func booms(n: int) -> int:
 	var k := 0
-	for b in BOOMS: if n >= b: k += 1
+	for b in BOOMS:
+		if n >= b:
+			k += 1
 	return k

@@ -47,6 +47,7 @@ engine/              瘦身过的网页版引擎，重编它的脚本，Godot �
 
 ## 几条规矩
 
+- **代码照各语言通行的写法。** GDScript 照 Godot 的[官方写法](https://docs.godotengine.org/en/stable/tutorials/scripting/gdscript/gdscript_styleguide.html)：`gdformat` 负责排版，`gdlint` 查命名、顺序和行长，两个都在 `gdtoolkit` 里。Python 用 `ruff`，命令行脚本用 `shfmt`，JavaScript 和 HTML 用 `prettier`。
 - **给玩家看的字不写在代码里。** 写进 `lang/text.txt`，代码里用 `Lang.t("键")` 取。例外只有三处，都记在 `tools/check_text.py` 里。其中 `hash(day + "撑爆")` 是今日席的随机种子，翻译了各人就不是同一席了。
 - **每帧都变的图形走 `scripts/stage/ink.gd`。** 它把几百个小图形合成一次画完。在每帧重画的地方用 `draw_circle`、`draw_arc` 或 `StyleBoxFlat`，网页和手机上会卡。
 - **舞台外面要改位置，先调 `stage._back()`。** 高刷屏上，画面会在两步规则之间补位。
@@ -82,7 +83,19 @@ engine/build.sh
 
 ## 测试
 
-一次跑完词条检查、文档检查和各种场景，四核电脑大约二十秒：
+先把查格式的工具装好，装一次就行。没装的话，测试会跳过格式检查，并且告诉你跳过了：
+
+```bash
+pip install "gdtoolkit==4.*" ruff shfmt-py
+```
+
+把所有代码排好版：
+
+```bash
+tools/format.sh
+```
+
+一次跑完格式检查、词条检查、文档检查和各种场景，四核电脑大约二十秒：
 
 ```bash
 tests/run.sh
