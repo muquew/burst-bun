@@ -35,6 +35,7 @@ var night := 0.0  # 放烟花时天黑一会儿，1 到 0
 var seals: Array = []  # 墨宝盖的红印
 var shot := 0
 var had := false
+var idle: Array[Word] = []  # 飘完的字，下一句接着用
 var warm := 0
 var names := ""
 
@@ -91,9 +92,32 @@ func say(pos: Vector2, s: String, c: Color, sz := 40, life := 0.9, flip := false
 			life,
 			life,
 			ww,
-			flip
+			flip,
+			_word(s, c, size_for(sz), ww / sz)
 		]
 	)
+
+
+func _word(s: String, c: Color, z: int, w: float) -> Word:
+	var n: Word = idle.pop_back() if idle.size() else null
+	if n == null:
+		n = Word.new()
+		n.font = font
+		add_child(n)
+	else:
+		move_child(n, -1)  # 后说的压在上面
+	n.visible = false  # 等 tick 摆好位置再露面
+	n.s = s
+	n.c = Color(c, 1)
+	n.z = z
+	n.w = w * z
+	n.queue_redraw()
+	return n
+
+
+func _hush(n: Word) -> void:
+	n.visible = false
+	idle.append(n)
 
 
 func splat(pos: Vector2, r: float, c: Color) -> void:
@@ -111,6 +135,8 @@ func clear_all() -> void:
 	night = 0.0
 	parts.clear()
 	rings.clear()
+	for a in texts:
+		_hush(a[8])
 	texts.clear()
 	eyes.clear()
 	splats.clear()
@@ -346,8 +372,17 @@ func tick(dt: float, real := 0.0) -> void:
 	for a in texts:
 		a[4] -= dt
 		a[0].y -= 60 * dt * (-1 if a[7] else 1)
-		if a[4] > 0:
-			k.append(a)
+		if a[4] <= 0:
+			_hush(a[8])
+			continue
+		k.append(a)
+		var t: float = a[4] / a[5]
+		var n: Word = a[8]
+		n.position = a[0]
+		n.rotation = PI if a[7] else 0.0
+		n.scale = Vector2.ONE * a[3] * (1.0 + 0.5 * maxf(0, t - 0.8) * 5) / n.z
+		n.modulate.a = minf(1, t * 3)
+		n.visible = true
 	texts = k
 	for e in eyes:  # 眼珠：弹两下再滚走
 		e[4] += 1500 * dt
@@ -363,8 +398,8 @@ func tick(dt: float, real := 0.0) -> void:
 		if e[0].y < 30 or e[0].y > size.y - 30:
 			e[1].y *= -1
 		e[0] = e[0].clamp(Vector2(30, 30), size - Vector2(30, 30))
-	if texts.size() or seals.size() or had or warm > 0:
-		had = texts.size() > 0 or seals.size() > 0
+	if seals.size() or had or warm > 0:
+		had = seals.size() > 0
 		queue_redraw()
 
 
@@ -453,26 +488,6 @@ func _draw() -> void:
 			font, Vector2(-60, 44), "爆", HORIZONTAL_ALIGNMENT_LEFT, -1, 120, Color(1, 0.93, 0.86, t)
 		)
 		draw_set_transform(Vector2.ZERO)
-	for a in texts:
-		var t: float = a[4] / a[5]
-		var z := size_for(a[3])
-		var s: float = a[3] * (1.0 + 0.5 * maxf(0, t - 0.8) * 5) / z
-		var w: float = a[6] / a[3] * z
-		var al := minf(1, t * 3)
-		draw_set_transform(a[0], PI if a[7] else 0.0, Vector2(s, s))
-		var q := Vector2(-w * 0.5, 0)
-		draw_string_outline(
-			font,
-			q,
-			a[1],
-			HORIZONTAL_ALIGNMENT_LEFT,
-			-1,
-			z,
-			int(z * 0.28),
-			Color(0.2, 0.05, 0.04, al)
-		)
-		draw_string(font, q, a[1], HORIZONTAL_ALIGNMENT_LEFT, -1, z, Color(a[2], al))
-	draw_set_transform(Vector2.ZERO)
 	if warm > 0:  # 亮相时先把会用到的字描好，免得炸开那一下才描
 		warm -= 1
 		var words := Lang.glyphs("say.") + "+0123456789"
@@ -504,3 +519,19 @@ func _draw() -> void:
 			46,
 			Color.WHITE
 		)
+
+
+# 飘出来的一句话。字只写一次，往上飘、放大、变淡都靠挪动节点，不用每帧重写
+class Word:
+	extends Node2D
+	var font: Font
+	var s := ""
+	var c := Color.WHITE
+	var z := 48
+	var w := 0.0
+
+	func _draw() -> void:
+		var q := Vector2(-w * 0.5, 0)
+		var ink := Color(0.2, 0.05, 0.04)
+		draw_string_outline(font, q, s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, int(z * 0.28), ink)
+		draw_string(font, q, s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, c)

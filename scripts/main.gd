@@ -49,7 +49,6 @@ var mercy_at := Vector2i(-1, 0)
 var run := 0  # 每开一局或离开对局加一，作废还在等的倒计时
 var queue: Array = []  # 等着落下来的小条：[行头, 字, 图标]
 var slip: Control  # 正挂着的那条
-var top_hz := 60.0  # 见过的最高刷新率。卡的时候量出来会偏低，所以记最高的
 # 左下角的实时帧率，半秒换一次数
 var dial := Label.new()
 var tier := 0  # 清晰度降了几档
@@ -69,18 +68,25 @@ var drag := 0.0
 
 var _dt := 0.0
 var _dn := 0
-# 对打时每两秒看一眼帧率。到不了选的那档就降一档清晰度；
-# 降了也没变快，说明不是画面的事（比如手机开了省电），就退回去不再动
+# 对打时每两秒看一眼帧率，怎么调见 _pace
 var _pt := -1.0
 var _pn := 0
-var _was := 0.0
+var _was := 0.0  # 试降之前一帧多少毫秒
+var _from := -1  # 试降之前是哪档，没在试就是 -1
+var _tries := 0
 var _set := false
+var _framed := false
 var _live: Array = []
 var _stick_t := 0.0
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	# 直接画到屏幕上，不先画到中转画布再整屏拷一遍。靠 engine/direct.patch 才画得正
+	if OS.has_feature("web"):
+		RenderingServer.viewport_set_render_direct_to_screen(
+			get_viewport().get_viewport_rid(), true
+		)
 	Ink.setup(self)
 	Ink.use(steam)
 	tier = Save.d.tier
@@ -204,7 +210,7 @@ func _resize() -> void:
 	_measure()
 	# 只是清晰度变了，手指按着的不能松
 	if (was - full).length() < 12:
-		stage.floor_key = ""
+		stage.floor_vp = Vector2.ZERO
 		stage.wake = 3
 		return
 	ctl.reset()
@@ -382,7 +388,7 @@ func apply_lite() -> void:
 	stage.crowd.visible = not low
 	if stage.lite != low:
 		stage.lite = low
-		stage.floor_key = ""
+		stage.floor_vp = Vector2.ZERO
 		if stage.sim:
 			stage._scene()
 	_sharp()
@@ -399,15 +405,12 @@ func apply_all() -> void:
 
 func screen_hz() -> float:
 	var h := (
-		float(JavaScriptBridge.eval("window.burstHz?burstHz():60"))
+		float(JavaScriptBridge.eval("window.burstTop?burstTop():60"))
 		if OS.has_feature("web")
 		else DisplayServer.screen_get_refresh_rate()
 	)
 	# 有的设备报不出来，给个怪数
-	if not (h >= 24 and h < 1000):
-		h = 60
-	top_hz = maxf(top_hz, h)
-	return h
+	return h if h >= 24 and h < 1000 else 60.0
 
 
 func pace_to() -> void:
@@ -425,7 +428,8 @@ func cap_to(c: int) -> void:
 	tier = 0
 	Save.d.tier = 0
 	_set = false
-	_was = 0
+	_from = -1
+	_tries = 0
 	_pt = -1.0
 	_pn = 0
 	Save.put()
@@ -437,7 +441,7 @@ func cap_to(c: int) -> void:
 # 对打时每秒该有多少帧。跟着屏幕走时，保住 60 就不降清晰度
 func goal() -> float:
 	var c: int = Save.d.cap
-	return 60.0 if c == 0 else float(c) if c <= 60 else clampf(c, 60, top_hz)
+	return 60.0 if c == 0 else float(c) if c <= 60 else clampf(c, 60, maxf(60, screen_hz()))
 
 
 func meter() -> void:
@@ -476,6 +480,8 @@ func _sharp() -> void:
 		w.content_scale_mode = want
 
 
+# 帧数不够就降清晰度。屏幕按节拍换画面，差一点点也会整整掉一半，一档一档降看不出好转，
+# 所以先一口气降到底：没用就还原，说明慢的不是显卡；有用再一档一档往回升，停在够快的那档
 func _pace(dt: float) -> void:
 	if _set or stage.state != "fight" or paused or stage.nap or dt > 0.25:
 		_pt = -1.0
@@ -486,28 +492,37 @@ func _pace(dt: float) -> void:
 	if _pt <= 0:
 		return
 	_pn += 1
-	if _pt < 2.0:
+	if _pt < (2.0 if _from < 0 else 1.4):
 		return
 	var ms := _pt / _pn * 1000
-	_pt = -0.6
+	_pt = -0.5
 	_pn = 0
-	if _was > 0 and ms > _was * 0.93:
-		tier -= 1
-		_set = true
-		_was = 0
-		apply_lite()
-		Save.d.tier = tier
-		Save.put()
-		return
-	_was = 0
-	screen_hz()
 	var want := goal()
-	if ms > 1140.0 / want and tier < (3 if want <= 60 else 2):
-		_was = ms
-		tier += 1
+	var slow := ms > 1140.0 / want
+	var deep := 3 if want <= 60 else 2
+	if _from < 0:
+		if slow and tier < deep:
+			_from = tier
+			_was = ms
+			tier = deep
+			apply_lite()
+		return
+	if tier == deep and ms > _was * 0.93:
+		tier = _from
+		_tries = 3
+	elif not slow and tier > _from + 1:
+		tier -= 1
 		apply_lite()
-		Save.d.tier = tier
-		Save.put()
+		return
+	elif slow and tier < deep:
+		tier += 1
+	apply_lite()
+	Save.d.tier = tier
+	Save.put()
+	_from = -1
+	# 手机打久了发烫会变慢，所以定下来以后还接着看，但一次开机最多找三回
+	_tries += 1
+	_set = _tries >= 3
 
 
 # most 是最多能占多宽，不给就是整屏
@@ -1069,9 +1084,10 @@ func _portrait(p: Control, who: int, at: Vector2, r: float, ch := {}) -> BlobVie
 
 
 func _process(dt: float) -> void:
-	_live = _live.filter(func(v): return is_instance_valid(v) and v.is_inside_tree())
-	for v in _live:
-		v.animate(dt, v.get_meta("r"))
+	if _live.size():
+		_live = _live.filter(func(v): return is_instance_valid(v) and v.is_inside_tree())
+		for v in _live:
+			v.animate(dt, v.get_meta("r"))
 	if puff > 0:
 		puff = maxf(0, puff - minf(dt, 0.04) * 2.6)
 		steam.queue_redraw()
@@ -1083,7 +1099,9 @@ func _process(dt: float) -> void:
 	_count(dt)
 	_toasts()
 	_pad_nav(dt)
-	cursor.queue_redraw()
+	if nav or _framed:  # 收起来时也要重画一次，把框擦掉
+		_framed = nav
+		cursor.queue_redraw()
 
 
 # ---------------- 双人 ----------------

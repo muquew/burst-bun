@@ -41,6 +41,7 @@ var hat := ""  # 戴着什么行头
 var gape := 0.0  # 张大嘴等着接
 var hot := false  # 火候到了
 var full := false  # 嘴里含着刚接住的
+var rest := false  # 这一帧不用重画，见 Stage.spare
 
 
 func init(c: Dictionary) -> BlobView:
@@ -130,6 +131,8 @@ func animate(dt: float, r: float) -> void:
 	mat.set_shader_parameter("sq", sq)
 	mat.set_shader_parameter("wob", amp)
 	mat.set_shader_parameter("wph", pha)
+	if rest:  # 位置照样每帧跟着走，只是表情晚一帧换
+		return
 	face.queue_redraw()
 	feet.queue_redraw()
 	cap.queue_redraw()

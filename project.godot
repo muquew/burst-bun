@@ -21,6 +21,10 @@ boot_splash/show_image=false
 Snd="*res://scripts/base/snd.gd"
 Save="*res://scripts/base/save.gd"
 
+[audio]
+
+driver/output_latency.web=90
+
 [display]
 window/size/viewport_width=1600
 window/size/viewport_height=900

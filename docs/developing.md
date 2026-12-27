@@ -52,6 +52,7 @@ Comments in the code are in Chinese.
 - **Code follows each language's usual style.** GDScript follows Godot's [style guide](https://docs.godotengine.org/en/stable/tutorials/scripting/gdscript/gdscript_styleguide.html). `gdformat` lays it out and `gdlint` checks names, order and line length; both come with `gdtoolkit`. Python uses `ruff`, shell scripts use `shfmt`, JavaScript and HTML use `prettier`.
 - **No player-facing words in code.** Put them in `lang/text.txt` and fetch them with `Lang.t("key")`. There are only three exceptions, listed in `tools/check_text.py`. One of them, `hash(day + "撑爆")`, is the seed of the Daily Feast: translate it and players no longer share the same feast.
 - **Shapes that change every frame go through `scripts/stage/ink.gd`.** It draws hundreds of small shapes in one batch. Using `draw_circle`, `draw_arc` or `StyleBoxFlat` in something redrawn every frame makes the web and phones stutter.
+- **At high frame rates small motions are drawn every other frame.** Above 80 FPS, faces, weight bars and the crowd take turns being redrawn; see `_split` in `stage.gd`. Keep anything that must follow the hand, such as movement and shots, out of it.
 - **Call `stage._back()` before moving things from outside the stage.** On fast screens the picture is placed in between two rule steps.
 - **Don't use classes the slim engine lacks.** `engine/profile.json` lists what is switched off. Such a class works in the editor but not in the web version.
 
@@ -77,7 +78,7 @@ Windows and Android versions. Android needs the paths of the Android SDK and Jav
 tools/build_apps.sh
 ```
 
-Rebuilding the slim engine. Only needed for a new Godot version, or to use a class that `engine/profile.json` switches off. Compiling takes about five minutes on four cores, and the first run also downloads the source and the compiler:
+Rebuilding the slim engine. It carries one change of ours (`engine/direct.patch`); with the official engine the web version is drawn upside down. Rebuilding is only needed for a new Godot version, or to use a class that `engine/profile.json` switches off. Compiling takes about five minutes on four cores, and the first run also downloads the source and the compiler:
 
 ```bash
 engine/build.sh

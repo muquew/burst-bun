@@ -32,7 +32,10 @@ var world := Node2D.new()
 var floor_n := TextureRect.new()
 var floor_c := ColorRect.new()
 var floor_v := SubViewport.new()
-var floor_key := ""
+var floor_vp := Vector2.ZERO  # 地板照什么样子画的，变了才重画
+var floor_tr := Transform2D()
+var floor_kind := -1
+var floor_up := false
 var piece := SubViewport.new()  # 转盘或履带的一块图
 var piece_c := ColorRect.new()
 var pmat := ShaderMaterial.new()
@@ -81,6 +84,9 @@ var mode := "duel"
 var real_at: Array = []
 var wet := false
 var busy := false
+var spare := -1  # 这一帧轮到哪拨歇着：0、1，-1 就是都画，见 _split
+
+var _beat := 1.0 / 60
 
 
 func _ready() -> void:
@@ -202,7 +208,7 @@ func start(c: Dictionary) -> void:
 		fx.eyes.clear()
 		fx.rings.clear()
 	lens.clear()
-	floor_key = ""
+	floor_vp = Vector2.ZERO
 	pegs.queue_redraw()
 	_scene()
 	gang.queue_redraw()
@@ -259,6 +265,7 @@ func fit(vp: Vector2) -> Transform2D:
 
 func _process(dt: float) -> void:
 	if sim == null or state == "off" or nap and wake <= 0:
+		spare = -1
 		return
 	wake -= 1
 	_back()
@@ -301,6 +308,7 @@ func _process(dt: float) -> void:
 				+ (0.35 if sim.lit or sim.raged else 0.0)
 			)
 	_ahead()
+	_split(real)
 	for i in sim.blobs.size():
 		var b := sim.blobs[i]
 		stats.max[i] = maxf(stats.max[i], b.m)
@@ -308,6 +316,7 @@ func _process(dt: float) -> void:
 		if b.dead:
 			continue
 		v.hop = b.air * 250
+		v.rest = spare == i % 2
 		v.sync(b, dt, b.r() * (1 + b.air * 0.35))
 		if b.heat >= 1 and not v.hot and state == "fight" and not brains[i]:
 			_snd("ready")
@@ -333,6 +342,7 @@ func _process(dt: float) -> void:
 	var at := (
 		views[0].position if views.size() < 2 else (views[0].position + views[1].position) * 0.5
 	)
+	crowd.rest = spare == 1
 	fx.tick(dt, real)
 	crowd.tick(real, at)
 	for l in lens:
@@ -398,6 +408,13 @@ func _process(dt: float) -> void:
 			alarm.visible = true
 			alarm.size = vp
 			alarm.modulate.a = 0.6 + 0.4 * sin(time * 24)
+
+
+# 每秒画到八十帧以上时，每一帧能用的时间只有一半。表情、体重条、围观的人这些小动静一秒换六十次就够，
+# 分成两拨轮着画；走位、炮弹、影子还是每帧都动
+func _split(real: float) -> void:
+	_beat = lerpf(_beat, real, 0.05)
+	spare = -1 if _beat > 1.0 / 80 else 1 if spare != 1 else 0
 
 
 func _ahead() -> void:
@@ -477,10 +494,17 @@ func _splats(all := false) -> void:
 # 贴图只盖住镜头看得到的那块，外加一圈给晃动和拉近用的余量
 func _floor(vp: Vector2, tr: Transform2D) -> void:
 	var sc := tr.get_scale().x
-	var key := "%s %s %d %s" % [vp, tr, sim.arena.kind, sim.portrait]
-	if key == floor_key:
+	if (
+		vp == floor_vp
+		and tr == floor_tr
+		and sim.arena.kind == floor_kind
+		and sim.portrait == floor_up
+	):
 		return
-	floor_key = key
+	floor_vp = vp
+	floor_tr = tr
+	floor_kind = sim.arena.kind
+	floor_up = sim.portrait
 	var ext := vp / sc * 1.1
 	var org := tr.affine_inverse() * (vp * 0.5) - ext * 0.5
 	var win := Vector2(get_window().size)

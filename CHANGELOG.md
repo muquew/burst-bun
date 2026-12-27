@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- Fights take less work: at high frame rates small motions are redrawn every other frame, and the web version sends the graphics chip two thirds fewer commands and skips one full-screen copy.
+
+### Fixed
+
+- On phones set to 120 FPS, fights dropped to about 60. The game now finds a sharpness that is fast enough in one go instead of giving up after one try.
+- Music skipped now and then on slow phones.
+
 ## [1.2.1] - 2026-12-27
 
 ### Added

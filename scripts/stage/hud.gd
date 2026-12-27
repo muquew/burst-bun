@@ -49,6 +49,8 @@ var count: int:
 var lives := 0  # 掌柜还剩几条命
 var show_h := [0.0, 0.0]  # 火候
 
+var _owe := 0.0
+
 
 func _ready() -> void:
 	Ink.use(bars)
@@ -71,6 +73,12 @@ func _process(dt: float) -> void:
 	touch_help = maxf(0, touch_help - dt)
 	if not is_visible_in_tree() or _off():
 		return
+	# 高帧率时隔帧算一次，两帧的时间一起走。暂停时舞台不动，spare 停在哪都有可能，就不看它
+	_owe += dt
+	if stage.spare == 1 and stage.can_process():
+		return
+	dt = _owe
+	_owe = 0
 	var s := stage.sim
 	var bs := s.blobs
 	var key := []

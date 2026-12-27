@@ -20,6 +20,7 @@ var look := Vector2.ZERO
 var kind := 0
 var under := Node2D.new()  # 影子不动，画一次就够
 var both := false  # 面对面坐时上下两头都是体重条
+var rest := false  # 这一帧不用重画，见 Stage.spare
 
 
 func _init() -> void:
@@ -170,7 +171,8 @@ func tick(dt: float, at: Vector2) -> void:
 	time += dt
 	hype = maxf(0, hype - dt * (0.5 + hype * 0.5))
 	look = at
-	queue_redraw()
+	if not rest:
+		queue_redraw()
 
 
 func _draw() -> void:

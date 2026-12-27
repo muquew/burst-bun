@@ -1,0 +1,26 @@
+--- a/drivers/gles3/rasterizer_canvas_gles3.cpp
++++ b/drivers/gles3/rasterizer_canvas_gles3.cpp
+@@ -327,7 +327,9 @@
+ 		// If we've overridden the render target's color texture, then we need
+ 		// to invert the Y axis, so 2D texture appear right side up.
+ 		// We're probably rendering directly to an XR device.
+-		float y_scale = texture_storage->render_target_get_override_color(p_to_render_target).is_valid() ? -2.0f : 2.0f;
++		// Same when drawing straight to the screen: there is no blit that would flip it back.
++		bool upright = texture_storage->render_target_get_override_color(p_to_render_target).is_valid() || texture_storage->render_target_get_direct_to_screen(p_to_render_target);
++		float y_scale = upright ? -2.0f : 2.0f;
+ 
+ 		Transform3D screen_transform;
+ 		screen_transform.translate_local(-(ssize.width / 2.0f), -(ssize.height / 2.0f), 0.0f);
+@@ -698,7 +700,11 @@
+ 			current_clip = state.canvas_instance_batches[i].clip;
+ 			if (current_clip) {
+ 				glEnable(GL_SCISSOR_TEST);
+-				glScissor(current_clip->final_clip_rect.position.x, current_clip->final_clip_rect.position.y, current_clip->final_clip_rect.size.x, current_clip->final_clip_rect.size.y);
++				float clip_y = current_clip->final_clip_rect.position.y;
++				if (GLES3::TextureStorage::get_singleton()->render_target_get_direct_to_screen(p_to_render_target)) {
++					clip_y = GLES3::TextureStorage::get_singleton()->render_target_get_size(p_to_render_target).y - clip_y - current_clip->final_clip_rect.size.y;
++				}
++				glScissor(current_clip->final_clip_rect.position.x, clip_y, current_clip->final_clip_rect.size.x, current_clip->final_clip_rect.size.y);
+ 			} else {
+ 				glDisable(GL_SCISSOR_TEST);
+ 			}

@@ -343,12 +343,173 @@
           t.focus();
           if (text) t.select();
         };
+        // 引擎每画一批都把显卡的状态从头设一遍，一帧两千条指令，一半是重复的。手机上每条都要花时间，这里把重复的拦下
+        window.burstGl = (gl) => {
+          const P = WebGL2RenderingContext.prototype,
+            raw = (k) => P[k].bind(gl),
+            EL = gl.ELEMENT_ARRAY_BUFFER,
+            T0 = gl.TEXTURE0;
+          // 顶点数组：真绑着的和引擎以为绑着的，到要用时才真绑
+          const bindVao = raw('bindVertexArray'),
+            fresh = () => ({ on: 0, div: [] }),
+            none = fresh(),
+            vaos = new WeakMap();
+          let vaoReal = null,
+            vaoWant = null,
+            st = none;
+          const vao = () => {
+            if (vaoReal === vaoWant) return;
+            bindVao(vaoWant);
+            vaoReal = vaoWant;
+            st = none;
+            if (vaoWant) {
+              st = vaos.get(vaoWant);
+              if (!st) vaos.set(vaoWant, (st = fresh()));
+            }
+          };
+          gl.bindVertexArray = (v) => {
+            vaoWant = v || null;
+          };
+          const dropVao = raw('deleteVertexArray');
+          gl.deleteVertexArray = (v) => {
+            vao();
+            dropVao(v);
+            if (v && v === vaoReal) {
+              vaoReal = vaoWant = null;
+              st = none;
+            }
+          };
+          const on = raw('enableVertexAttribArray'),
+            off = raw('disableVertexAttribArray'),
+            div = raw('vertexAttribDivisor');
+          gl.enableVertexAttribArray = (i) => {
+            vao();
+            if (st.on & (1 << i)) return;
+            st.on |= 1 << i;
+            on(i);
+          };
+          gl.disableVertexAttribArray = (i) => {
+            vao();
+            if (!(st.on & (1 << i))) return;
+            st.on &= ~(1 << i);
+            off(i);
+          };
+          gl.vertexAttribDivisor = (i, n) => {
+            vao();
+            if ((st.div[i] || 0) === n) return;
+            st.div[i] = n;
+            div(i, n);
+          };
+          // 顶点缓冲
+          let arr = null;
+          const buf = raw('bindBuffer');
+          gl.bindBuffer = (t, b) => {
+            if (t === EL) vao();
+            else if (t === gl.ARRAY_BUFFER) {
+              if (arr === b) return;
+              arr = b;
+            }
+            buf(t, b);
+          };
+          const dropBuf = raw('deleteBuffer');
+          gl.deleteBuffer = (b) => {
+            vao();
+            if (b && arr === b) arr = null;
+            dropBuf(b);
+          };
+          // 贴图：每个槽位记着绑了什么
+          let unitReal = 0,
+            unit = 0;
+          const slots = [],
+            active = raw('activeTexture'),
+            tex = raw('bindTexture');
+          const slot = () => {
+            if (unitReal === unit) return;
+            active(T0 + unit);
+            unitReal = unit;
+          };
+          gl.activeTexture = (u) => {
+            unit = u - T0;
+          };
+          gl.bindTexture = (t, x) => {
+            const s = slots[unit] || (slots[unit] = new Map());
+            if (s.get(t) === x) return;
+            s.set(t, x);
+            slot();
+            tex(t, x);
+          };
+          const dropTex = raw('deleteTexture');
+          gl.deleteTexture = (x) => {
+            for (const s of slots) if (s) for (const [t, y] of s) if (y === x) s.set(t, null);
+            dropTex(x);
+          };
+          // 着色器程序和整数参数
+          let prog = null;
+          const use = raw('useProgram');
+          gl.useProgram = (p) => {
+            if (prog === p) return;
+            prog = p;
+            use(p);
+          };
+          const link = raw('linkProgram');
+          gl.linkProgram = (p) => {
+            prog = null;
+            link(p);
+          };
+          const held = new WeakMap(),
+            u1 = raw('uniform1ui');
+          gl.uniform1ui = (l, v) => {
+            if (!l || held.get(l) === v) return;
+            held.set(l, v);
+            u1(l, v);
+          };
+          // 下面这些要看上面的状态，先把欠着的补上
+          const need = (f, ...ks) => {
+            for (const k of ks) {
+              if (!P[k]) continue;
+              const g = raw(k);
+              gl[k] = (...a) => {
+                f();
+                return g(...a);
+              };
+            }
+          };
+          const at = raw('vertexAttribPointer'),
+            atI = raw('vertexAttribIPointer');
+          gl.vertexAttribPointer = (a, b, c, d, e, f) => {
+            vao();
+            at(a, b, c, d, e, f);
+          };
+          gl.vertexAttribIPointer = (a, b, c, d, e) => {
+            vao();
+            atI(a, b, c, d, e);
+          };
+          need(vao, 'drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced');
+          need(vao, 'drawRangeElements', 'getVertexAttrib', 'getVertexAttribOffset');
+          need(slot, 'texParameteri', 'texParameterf', 'texImage2D', 'texSubImage2D');
+          need(slot, 'texImage3D', 'texSubImage3D', 'texStorage2D', 'texStorage3D');
+          need(slot, 'copyTexImage2D', 'copyTexSubImage2D', 'copyTexSubImage3D', 'generateMipmap');
+          need(slot, 'compressedTexImage2D', 'compressedTexSubImage2D', 'getTexParameter');
+          need(slot, 'compressedTexImage3D', 'compressedTexSubImage3D');
+          need(
+            () => {
+              vao();
+              slot();
+            },
+            'getParameter',
+            'bufferData',
+            'bufferSubData',
+          );
+        };
         // 限帧：屏幕每刷新一次来问一遍，还没到点就不画。引擎自己的限帧不看屏幕节拍，60 的屏选 60 也会时不时漏一帧
-        // burstHz 是这块屏一秒刷几次，从最近九十次间隔里取偏短的那种（卡的时候间隔会成倍变长，不能取平均）
+        // hz 是这块屏一秒刷几次，从最近九十次间隔里取偏短的那种（卡的时候间隔会成倍变长，不能取平均）
+        // burstTop 报见过的最高那次：对局忙的时候每次都慢半拍，量出来会只有一半
         let cap = 0,
           next = 0,
           last = 0,
           hz = 60,
+          top = 0,
+          seen = 0,
           gaps = [];
         const known = [30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 200, 240, 360];
         const beat = (t) => {
@@ -357,14 +518,19 @@
           if (g <= 1 || g > 100) return;
           gaps.push(g);
           if (gaps.length < 90) return;
-          const v = 1000 / gaps.sort((a, b) => a - b)[18];
+          const s = gaps.sort((a, b) => a - b)[18],
+            near = gaps.filter((x) => x > s * 0.7 && x < s * 1.3),
+            v = (1000 * near.length) / near.reduce((a, b) => a + b, 0);
           hz = known.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
+          if (hz === seen) top = Math.max(top, hz); // 连着两回一样才算，免得哪次量歪了
+          seen = hz;
           gaps = [];
         };
         const go = (t, cb) => {
           beat(t);
-          if (cap && cap < hz * 0.95) {
-            if (t < next - 500 / hz) {
+          const most = top || hz;
+          if (cap && cap < most * 0.95) {
+            if (t < next - 500 / most) {
               requestAnimationFrame((u) => go(u, cb));
               return;
             }
@@ -378,7 +544,7 @@
           cap = n;
           next = 0;
         };
-        window.burstHz = () => hz;
+        window.burstTop = () => top || hz;
         window.burstTier = (n) => {
           tier = Math.max(0, Math.min(3, n));
         };

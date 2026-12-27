@@ -50,6 +50,7 @@ engine/              瘦身过的网页版引擎，重编它的脚本，Godot �
 - **代码照各语言通行的写法。** GDScript 照 Godot 的[官方写法](https://docs.godotengine.org/en/stable/tutorials/scripting/gdscript/gdscript_styleguide.html)：`gdformat` 负责排版，`gdlint` 查命名、顺序和行长，两个都在 `gdtoolkit` 里。Python 用 `ruff`，命令行脚本用 `shfmt`，JavaScript 和 HTML 用 `prettier`。
 - **给玩家看的字不写在代码里。** 写进 `lang/text.txt`，代码里用 `Lang.t("键")` 取。例外只有三处，都记在 `tools/check_text.py` 里。其中 `hash(day + "撑爆")` 是今日席的随机种子，翻译了各人就不是同一席了。
 - **每帧都变的图形走 `scripts/stage/ink.gd`。** 它把几百个小图形合成一次画完。在每帧重画的地方用 `draw_circle`、`draw_arc` 或 `StyleBoxFlat`，网页和手机上会卡。
+- **高帧率时小动静隔帧画。** 每秒八十帧以上，表情、体重条、围观的人分两拨轮着重画，见 `stage.gd` 的 `_split`。要跟手的东西（走位、炮弹）别放进去。
 - **舞台外面要改位置，先调 `stage._back()`。** 高刷屏上，画面会在两步规则之间补位。
 - **瘦身引擎里没有的类不能用。** 关掉了哪些见 `engine/profile.json`。用了的话编辑器里正常，网页版会报“找不到这个类”。
 
@@ -75,7 +76,7 @@ Windows 和安卓版。安卓要在 Godot 的编辑器设置里填好 Android SD
 tools/build_apps.sh
 ```
 
-重编瘦身引擎。换 Godot 版本，或者要用 `engine/profile.json` 里关掉的类时才需要。四核电脑编译约五分钟，第一次还要下载源码和编译工具：
+重编瘦身引擎。它比官方的多一处改动（`engine/direct.patch`），网页版换回官方引擎，画面会是倒的。换 Godot 版本，或者要用 `engine/profile.json` 里关掉的类时才需要。四核电脑编译约五分钟，第一次还要下载源码和编译工具：
 
 ```bash
 engine/build.sh

@@ -1,5 +1,5 @@
 # 打包后的收尾：python3 tools/tune_web.py <网页包目录>
-# 一是改引擎导出的 index.js 三处，找不到就报错停下，免得换了引擎版本悄悄失效；二是把加载页要说的话填进 index.html
+# 一是改引擎导出的 index.js 四处、声音脚本一处，找不到就报错停下，免得换了引擎版本悄悄失效；二是把加载页要说的话填进 index.html
 import json
 import os
 import sys
@@ -21,12 +21,29 @@ swap(
     "if(contextAttributes.explicitSwapControl&&!contextAttributes.renderViaOffscreenBackBuffer){contextAttributes.renderViaOffscreenBackBuffer=true}",
     "contextAttributes.renderViaOffscreenBackBuffer=false;",
 )
+# 画图的指令先过一遍 shell.html 里的 burstGl，重复的不发
+swap(
+    "var contextHandle=GL.createContext(canvas,contextAttributes);",
+    "var contextHandle=GL.createContext(canvas,contextAttributes);"
+    "if(contextHandle)window.burstGl(GL.getContext(contextHandle).GLctx);",
+)
 # 把声音的出口交给 shell.html 里的 burstSnd，音效不绕引擎
 swap("GodotAudio.ctx=ctx;", "GodotAudio.ctx=window.burstCtx=ctx;")
 # 每一帧先问过 shell.html 里的 burstRaf：选了 30、60 这些档，就由它按屏幕的节拍挑着放行
 swap(
     "MainLoop_scheduler_rAF(){MainLoop.requestAnimationFrame(MainLoop.runner)}",
     "MainLoop_scheduler_rAF(){window.burstRaf(MainLoop.runner)}",
+)
+open(p, "w").write(s)
+
+# 放音乐时，声音脚本每秒要叫主线程三四百次。攒够四份再叫一次。project.godot 里的声音缓冲也跟着加长了，免得断
+p = os.path.join(d, "index.audio.worklet.js")
+s = open(p).read()
+swap(
+    "this.port.postMessage({ 'cmd': 'read', 'data': chunk });",
+    "this.eaten = (this.eaten || 0) + chunk;"
+    " if (this.eaten >= chunk * 4) {"
+    " this.port.postMessage({ 'cmd': 'read', 'data': this.eaten }); this.eaten = 0; }",
 )
 open(p, "w").write(s)
 
