@@ -969,6 +969,25 @@ func go() -> void:
 						ok.append(["第 %d 桌和下一桌玩的一样：%s" % [n + 1, kinds[n]], false])
 				ok.append(["十桌里有 %d 种" % sd, kinds.count("ball") <= 2 and kinds.count("boss") == 2])
 			ok.append(["流水席八种玩法都轮得到", seen.size() == 8])
+			for sd in 8:  # 加了注，没有对手的那两样也得更难
+				var run := Feast.open(sd, sd * 31 + 2)
+				run.n = 2
+				var t0 := Feast.table(run)
+				run.bet = true
+				var t1 := Feast.table(run)
+				ok.append(["加注不换玩法和场地", t0.mode == t1.mode and t0.arena == t1.arena])
+				var a0: Dictionary = t0.o
+				var b0: Dictionary = t1.o
+				var sum := func(o: Dictionary) -> float:
+					if o.has("serve"):
+						return o.serve.need
+					var all := 0.0
+					for w in o.waves:
+						for k in w:
+							all += w[k] * Horde.COST[k]
+					return all
+				if sum.call(b0) <= sum.call(a0) or a0.mode != b0.mode:
+					ok.append(["加注没变难：%s" % a0.mode, false])
 			show(ok)
 		"spar":  # 和电脑切磋：六种玩法、四档强弱，都收得了场。让中等电脑替真人打，看胜率。spar 局数 [只打第几种]
 			for k in range(6) if a.size() < 3 else [int(a[2])]:

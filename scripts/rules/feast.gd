@@ -73,8 +73,9 @@ static func table(run: Dictionary) -> Dictionary:
 	var skill: float = minf(0.1 + n * 0.045, 1.0) - 0.07 * run.taken.size() + (0.16 if bet else 0.0)
 	var adds := {}
 	var left := (n / 3 if n < 9 else n / 2 - 1) + int(bet)
+	var luck := _g(run, 3000 + n)  # 单独抽，免得一加注，玩法和场地也跟着变
 	while left > 0:
-		_give(g, adds, who)
+		_give(luck, adds, who)
 		left -= 1
 	for k in run.taken:
 		adds[k] = int(adds.get(k, 0)) + int(run.taken[k])
@@ -99,7 +100,7 @@ static func table(run: Dictionary) -> Dictionary:
 			o.mode = _games(run, n / 5)[turn / 2]
 			o.goals = 3
 		2:
-			o.merge(_crowd(g, n), true)
+			o.merge(_crowd(_g(run, 4000 + n), n + (3 if bet else 0)), true)
 		4:
 			for k in ["fury", "split", "lives"]:
 				if boss.has(k):
@@ -140,11 +141,8 @@ static func _games(run: Dictionary, lap: int) -> Array:
 
 # 一窝小的，或者一桌客人
 static func _crowd(g: RandomNumberGenerator, n: int) -> Dictionary:
-	var waves := []
-	for k in 3:
-		waves.append(Horde.wave(n / 2 + k, g))
 	if g.randf() < 0.5:
-		return {mode = "wave", waves = waves}
+		return {mode = "wave", waves = range(3).map(func(k): return Horde.wave(n / 2 + k, g))}
 	return {
 		mode = "serve",
 		serve =

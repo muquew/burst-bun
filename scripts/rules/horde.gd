@@ -1,6 +1,7 @@
 class_name Horde
 # 小怪和客人。小怪也是一喂就胖、胖了就爆，爆开会溅到旁边的，所以挤在一起时能一串全炸。
 
+const COST := {xiao = 1.0, dou = 1.6, pao = 1.4, gai = 2.2, gao = 4.0}  # 一只有多难缠
 const RUN := 4.5  # 隔这么久以内再上一道，算连着上
 const PICKY := 1.4  # 挑嘴的只收蓄过力的，蓄到四成多才有这个数
 
@@ -66,13 +67,12 @@ static func edge(s: Sim) -> Vector2:
 static func wave(n: int, g: RandomNumberGenerator) -> Dictionary:
 	var pts := 4.0 + n * 2.4 + n * n * 0.1
 	var out := {}
-	var cost := {xiao = 1.0, dou = 1.6, pao = 1.4, gai = 2.2, gao = 4.0}
 	var from := {xiao = 0, pao = 1, dou = 2, gai = 4, gao = 5}
 	while pts >= 1:
-		var ids := cost.keys().filter(func(k): return from[k] <= n and cost[k] <= pts)
+		var ids := COST.keys().filter(func(k): return from[k] <= n and COST[k] <= pts)
 		var id: String = ids[g.randi() % ids.size()] if g.randf() < 0.6 else "xiao"
 		out[id] = int(out.get(id, 0)) + 1
-		pts -= cost[id]
+		pts -= COST[id]
 	return out
 
 

@@ -140,6 +140,8 @@ func go() -> void:
 				day = "",
 				pick = true,
 				lost = 1,
+				bet = false,
+				more = 0,
 			}
 			save.d.daily = {day = save.today(), best = 7, run = {}, trace = "ooxoooo", who = 3}
 			m.pages.feast()
@@ -148,6 +150,10 @@ func go() -> void:
 			m.pages.pick()
 			await wait(1)
 			await snap("pick_" + a[2])
+			save.d.run.bet = true
+			m.pages.pick()
+			await wait(1)
+			await snap("bet_" + a[2])
 		"wall":  # 成就、战绩、搬家
 			save.d.n = {
 				rounds = 212,
@@ -388,6 +394,8 @@ func go() -> void:
 				day = "",
 				pick = false,
 				lost = 1,
+				bet = false,
+				more = 0,
 			}
 			m.pages.fight()
 			await wait(1.0)
@@ -457,6 +465,8 @@ func go() -> void:
 					day = save.today(),
 					pick = false,
 					lost = 1,
+					bet = false,
+					more = 0,
 					trace = "oo",
 				},
 			}
@@ -576,6 +586,8 @@ func go() -> void:
 				day = "",
 				pick = false,
 				lost = 1,
+				bet = false,
+				more = 0,
 			}
 			m.pages.day = ""
 			m.pages.fight()

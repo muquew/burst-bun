@@ -319,13 +319,13 @@ func pick() -> void:
 		if first:
 			m.root.set_meta("main", b)
 			first = false
-	var y := view.y - 330.0 if p else view.y - 150.0
+	var y := view.y - 392.0 if p else view.y - 212.0
 	var x := view.x / 2 if p else view.x * 0.7
 	_next(table, r, Vector2(x, y))
 	if not mine.is_empty():
 		m.put(
 			UI.label(Lang.t("pick.mine"), 34, SUB),
-			Vector2(view.x / 2 if p else view.x * 0.26, view.y - 150.0 if p else y - 42)
+			Vector2(view.x / 2 if p else view.x * 0.26, view.y - 158.0 if p else y - 42)
 		)
 		_bag(
 			Vector2(view.x / 2 if p else view.x * 0.26, view.y - 88.0 if p else y + 24),
@@ -367,7 +367,8 @@ func _next(table: Dictionary, r: Dictionary, at: Vector2) -> void:
 		m.root,
 		500
 	)
-	_bag(at + Vector2(90, 66), table.adds)
+	if not table.mode in ["wave", "serve"]:  # 那两样没有对手
+		_bag(at + Vector2(90, 66), table.adds)
 	var bet := UI.btn(
 		Lang.t("pick.bet.on" if r.bet else "pick.bet"),
 		34,
@@ -378,7 +379,7 @@ func _next(table: Dictionary, r: Dictionary, at: Vector2) -> void:
 			pick()
 	)
 	bet.custom_minimum_size = Vector2(470, 78)
-	m.put(bet, at + Vector2(90, 128) if m.port() else at + Vector2(90, 112))
+	m.put(bet, at + Vector2(90, 134))
 
 
 func fight() -> void:
@@ -593,9 +594,16 @@ func vs(host: Control) -> void:
 	if kind != "duel":  # 不是对打的，得说清楚怎么算赢
 		rule = Lang.t("how." + kind)
 	if rule != "":
+		if p and kind != "duel":  # 竖屏窄，长的分两行，字才不会太小
+			rule = "\n".join(UI.lines(rule, 44, view.x - 80))
 		var n := UI.label(rule, 54 if kind == "duel" else 48, Color("9be37a"))
 		var low := 130.0 if kind == "duel" else view.y * 0.5 - 62  # 长的写在底下，别压着名字
-		m.put(n, view * 0.5 + off + Vector2(0, low if not p else 118.0), host, view.x - 80)
+		m.put(
+			n,
+			view * 0.5 + off + Vector2(0, low if not p else 146.0 if "\n" in rule else 118.0),
+			host,
+			view.x - 80
+		)
 		m.pop_in(n, 0.4)
 	var b := UI.label(Lang.t("kind." + kind if kind != "duel" else "vs.vs"), 150, UI.YOLK)
 	m.put(b, view * 0.5 + off, host, 0.0 if p else 430.0)
@@ -605,13 +613,13 @@ func vs(host: Control) -> void:
 	t2.tween_property(b, "scale", Vector2.ONE * 0.01, 0.15)
 
 
-# 没有对手的关：一块大牌子写清楚要干什么
 # 亮相停多久：没见过的玩法多留一会儿，好把规矩看完
 func stay() -> float:
 	var kind: String = m.opt.o.get("mode", "duel")
 	return 1.8 if kind == "duel" else 2.4 if Save.d.seen.has(kind) else 3.4
 
 
+# 没有对手的关：一块大牌子写清楚要干什么
 func brief(host: Control) -> void:
 	var view: Vector2 = m.full
 	var p: bool = m.port()
