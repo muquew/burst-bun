@@ -611,6 +611,8 @@ func title(keep := false) -> void:
 		for i in side.size():
 			put(side[i], Vector2(80 + i * 112, 80))
 	root.set_meta("main", a)
+	if OS.has_feature("web") and Save.nag():
+		toast("", Lang.t("move.nag"))
 	if not keep:
 		pop_in(a, 0.15)
 		pop_in(c, 0.22)
@@ -1136,6 +1138,8 @@ func versus() -> void:
 		)
 		if Save.d.versus > 0:
 			how = Lang.t("word.you") if i == 0 else ""
+		elif touch and Save.d.two:
+			how = Lang.t("versus.touch2")
 		elif touch and port():
 			how = Lang.t("versus." + ["touch_near", "touch_far"][i])
 		if how:
@@ -1175,7 +1179,21 @@ func versus() -> void:
 			versus()
 	)
 	vb.custom_minimum_size = Vector2(350, 84)
-	put(vb, Vector2(view.x * 0.25, view.y - 120) if port() else Vector2(view.x / 2, 262))
+	var vy := 0.0
+	if touch and Save.d.versus == 0:  # 和朋友挤一块屏幕：一根手指连走带打，还是一手走一手打
+		var hb := UI.btn(
+			Lang.t("versus.two" if Save.d.two else "versus.one"),
+			38,
+			UI.LEAF if Save.d.two else UI.PAPER,
+			func():
+				Save.d.two = not Save.d.two
+				Save.put()
+				versus()
+		)
+		hb.custom_minimum_size = Vector2(350, 84)
+		vy = 48.0
+		put(hb, Vector2(view.x * 0.25, view.y - 72) if port() else Vector2(view.x / 2, 360))
+	put(vb, Vector2(view.x * 0.25, view.y - 120 - vy) if port() else Vector2(view.x / 2, 262))
 	var go := UI.btn(Lang.t("market.fight"), 72, UI.YOLK, _go_duo)
 	go.custom_minimum_size = Vector2(380, 136)
 	root.set_meta("main", go)
@@ -1316,6 +1334,7 @@ func _match(c: Array, a: int, q := {}) -> void:
 	hud.adds = opt.adds
 	hud.duo = mode == "duo"
 	ctl.duo = mode == "duo"
+	ctl.both = Save.d.two
 	hud.names = c.map(func(i): return Data.chars[i].name)
 	if c.size() < 2:
 		hud.names.append("")
@@ -1386,7 +1405,7 @@ func _round() -> void:
 				break
 		if is_instance_valid(host):
 			host.queue_free()
-	if touch and mode != "duo" and round_no == 1 and Save.num("rounds") < 3:
+	if touch and round_no == 1 and (ctl.both if mode == "duo" else Save.num("rounds") < 3):
 		hud.touch_help = 7.0
 	if opt.need > 1:
 		var n := _shout(Lang.t("call.%d" % mini(round_no, 5)), 130, UI.PAPER)
@@ -1408,7 +1427,11 @@ func _round() -> void:
 	t.tween_callback(g.queue_free)
 	if mode == "duo" and round_no == 1 and Save.num("duo") < 2:
 		_say("", 7.0)
-		hud.hint2 = [Lang.t("tip.touch")] if touch else [Lang.t("tip.keys_l"), Lang.t("tip.keys_r")]
+		hud.hint2 = (
+			[Lang.t("tip.touch2" if ctl.both else "tip.touch")]
+			if touch
+			else [Lang.t("tip.keys_l"), Lang.t("tip.keys_r")]
+		)
 	elif opt.o.get("mode", "") == "ball":
 		_hint("ball")
 

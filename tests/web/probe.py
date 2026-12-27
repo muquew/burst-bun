@@ -53,8 +53,14 @@ func _physics_process(d: float) -> void:
 		spot = [ctl.home(0).x / k.x, ctl.home(0).y / k.y],
 		base = [ctl.stick(0).start.x / k.x, ctl.stick(0).start.y / k.y] if ctl.stick(0) else [],
 		view = k.x,
+		coin = Save.d.coin,
 	}
 	JavaScriptBridge.eval("window.__st=%s" % JSON.stringify(now))
+	# window.__earn = 100 就是挣一百个铜板并存下，查存档用
+	var pay := int(JavaScriptBridge.eval("(()=>{const n=window.__earn||0;window.__earn=0;return n})()"))
+	if pay:
+		Save.earn(pay)
+		Save.put()
 
 
 """,

@@ -1,6 +1,5 @@
 extends Node
 # 存档：夜市走到哪、星星、铜板、花色、行头、战绩、设置
-const PATH := "user://save.cfg"
 const KEEP := [
 	"music",
 	"sfx",
@@ -11,14 +10,21 @@ const KEEP := [
 	"swap",
 	"stick",
 	"spot",
+	"two",
 	"pic",
 	"fps",
 	"cap",
 	"slow",
 	"lang",
+	"kept",
+	"was",
 ]  # 这些跟着设备走，不搬
 
+const CODE := "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=."
+
+var path := "user://save.cfg"
 var disk := true  # 测试时关掉，不碰玩家的存档
+var no := 0  # 第几次存。同一份存档有好几处，读的时候认最新的
 var d := fresh()
 
 
@@ -39,6 +45,7 @@ static func fresh() -> Dictionary:
 		swap = false,
 		stick = Controls.FOLLOW,
 		spot = Controls.SPOT.duplicate(),
+		two = false,  # 同屏两个人，每人两根手指
 		pic = 1,
 		who = 0,
 		seen = {},
@@ -66,28 +73,70 @@ static func fresh() -> Dictionary:
 		cap = 0,
 		slow = false,  # 提醒过一回“觉得卡就调低画质”
 		lang = "",
+		kept = 0,  # 上回备份或者提醒备份时有几颗星
+		was = "",  # 清空、换存档之前的那份，反悔时换回来
 	}
 
 
 func _ready() -> void:
-	var c := ConfigFile.new()
-	if c.load(PATH) == OK:
+	load_all()
+
+
+# 存档有四处：正本、写到一半的新本、上一本，网页里浏览器另存的一份。挑最新的那份完整的
+func load_all() -> void:
+	d = fresh()
+	no = 0
+	var best := {}
+	for o in [_file(path), _file(path + ".new"), _file(path + ".old"), _web()]:
+		if not o.is_empty() and (best.is_empty() or o.no > best.no):
+			best = o
+	if not best.is_empty():
+		no = maxi(0, best.no)
 		for k in d:
-			var v: Variant = c.get_value("s", k, d[k])
 			# 存档坏了一项就用默认的，不连累别的
-			if typeof(v) == typeof(d[k]):
-				d[k] = v
-		_old(c)
+			if best.has(k) and typeof(best[k]) == typeof(d[k]):
+				d[k] = best[k]
+		_old(best)
 	mend()
 
 
-func _old(c: ConfigFile) -> void:
+# 读一个文件。写全了的末尾有 end；没写全的记成 -1，别处都没有时，能捡回几项算几项
+func _file(at_path: String) -> Dictionary:
+	if not FileAccess.file_exists(at_path):
+		return {}
+	var c := ConfigFile.new()
+	var ok := c.load(at_path) == OK
+	var o := {}
+	if c.has_section("s"):
+		for k in c.get_section_keys("s"):
+			o[k] = c.get_value("s", k)
+	if o.is_empty():
+		return {}
+	# 旧版存的没有编号，也没有 end
+	if o.has("no") and not (o.no is int and o.get("end") == true):
+		ok = false
+	o.no = int(o.get("no", 0)) if ok else -1
+	return o
+
+
+# 网页版：引擎的文件要过一会儿才真正落盘，关得快就丢了，所以在浏览器里当场另存一份
+func _web() -> Dictionary:
+	if not OS.has_feature("web"):
+		return {}
+	var a := str(JavaScriptBridge.eval("burstLoad()")).split("|")
+	var o := _open(a[1]) if a.size() == 2 and a[0].is_valid_int() else {}
+	if not o.is_empty():
+		o.no = int(a[0])
+	return o
+
+
+func _old(o: Dictionary) -> void:
 	# 画质以前叫“流畅优先”，只有开和关。再早的版本一卡就自己打开它，还记了一笔，那种不算
-	if not c.has_section_key("s", "pic"):
-		var low: bool = str(c.get_value("s", "lite", false)) == "true"
+	if not o.has("pic"):
+		var low: bool = str(o.get("lite", false)) == "true"
 		d.pic = 0 if low and not d.seen.has("lite") else 1
 	# 旧版是八笼，现在是八个摊位：打过的那笼，整摊都算过
-	var stars: Variant = c.get_value("s", "stars", [])
+	var stars: Variant = o.get("stars", [])
 	if not stars is Array or not d.map.is_empty():
 		return
 	for i in mini(stars.size(), 8):
@@ -175,6 +224,7 @@ func mend() -> void:
 	d.cap = int(d.cap) if int(d.cap) in [0, 30, 60, 90, 120, 144] else 0
 	d.duo = clampi(d.duo, 0, 2)
 	d.coin = maxi(0, d.coin)
+	d.kept = maxi(0, d.kept)
 	# 空着就是跟系统走
 	if not d.lang in Lang.codes:
 		d.lang = ""
@@ -204,18 +254,60 @@ func mend() -> void:
 func put() -> void:
 	if not disk:
 		return
+	# 同一个浏览器里又开了一个页面，这一页就不再写了，免得拿旧的盖掉新的
+	if OS.has_feature("web") and not JavaScriptBridge.eval('burstStore(%d,"%s")' % [no, _seal(d)]):
+		return
+	no += 1
 	var c := ConfigFile.new()
+	c.set_value("s", "no", no)
 	for k in d:
 		c.set_value("s", k, d[k])
-	c.save(PATH)
+	c.set_value("s", "end", true)
+	# 先写新本再换上去。写到一半断了电，原来那本还在
+	if c.save(path + ".new") != OK:
+		return
+	if FileAccess.file_exists(path):
+		DirAccess.rename_absolute(path, path + ".old")
+	DirAccess.rename_absolute(path + ".new", path)
 
 
 func wipe() -> void:
-	var keep := {}
-	for k in KEEP:
-		keep[k] = d[k]
-	d = fresh()
-	d.merge(keep, true)
+	_swap(fresh())
+
+
+# 换成另一份进度。原来的留着，还能换回来；设置跟着设备走，不动
+func _swap(o: Dictionary) -> void:
+	var old := pack() if any() else str(d.was)
+	var n := fresh()
+	for k in n:
+		if k in KEEP:
+			n[k] = d[k]
+		elif o.has(k) and typeof(o[k]) == typeof(n[k]):
+			n[k] = o[k]
+	d = n
+	mend()
+	d.was = "" if old == pack() else old
+	d.kept = stars() + stars(true)
+	put()
+
+
+# 有没有值得留的进度
+func any() -> bool:
+	return stars() + stars(true) + d.coin + d.feats.size() > 0
+
+
+# 离上回备份又攒了一截，该提醒一声了。提醒过就算，不追着念
+func nag() -> bool:
+	var n := stars() + stars(true)
+	if n - d.kept < 24:
+		return false
+	d.kept = n
+	put()
+	return true
+
+
+func kept() -> void:
+	d.kept = stars() + stars(true)
 	put()
 
 
@@ -365,14 +457,25 @@ func pack() -> String:
 	for k in d:
 		if not k in KEEP:
 			o[k] = d[k]
+	return _seal(o)
+
+
+func _seal(o: Dictionary) -> String:
 	var raw := var_to_bytes(o)
 	var z := raw.compress(FileAccess.COMPRESSION_DEFLATE)
 	return "BUN1.%d.%s.%s" % [raw.size(), Marshalls.raw_to_base64(z), str(hash(z) & 0xffffff)]
 
 
-# 对不上号就给个空的
+# 对不上号就给个空的。聊天软件会给长串折行，前后还可能带上别的话，先把码挑出来
 func _open(s: String) -> Dictionary:
-	var a := s.replace("\n", "").replace("\r", "").replace(" ", "").split(".")
+	var t := ""
+	for ch in s:
+		if ch in CODE:
+			t += ch
+	var a := t.substr(maxi(0, t.find("BUN1."))).split(".")
+	if a.size() > 3:
+		a[3] = str(int(a[3].substr(0, 8))) if a[3].left(1).is_valid_int() else ""
+		a.resize(4)
 	if (
 		a.size() != 4
 		or a[0] != "BUN1"
@@ -404,15 +507,7 @@ func unpack(s: String) -> bool:
 	var o := _open(s)
 	if o.is_empty():
 		return false
-	var was := d
-	d = fresh()
-	for k in KEEP:
-		d[k] = was[k]
-	for k in d:
-		if o.has(k) and not k in KEEP and typeof(o[k]) == typeof(d[k]):
-			d[k] = o[k]
-	mend()
-	put()
+	_swap(o)
 	return true
 
 

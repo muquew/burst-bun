@@ -11,11 +11,13 @@ const STICK := 74.0
 const SPOT := [0.16, 0.74, 0.25, 0.86]  # 钉住时在哪：横屏的横竖、竖屏的横竖，各占屏幕几分之几
 
 var duo := false
+var both := false  # 同屏两个人时，每人两根手指：一根走一根打，和单人一样
 var portrait := false
 var swap := false  # 左撇子：左右两只手对调
 var stick_mode := FOLLOW
 var spot: Array = SPOT
-var touches := {}  # 手指编号 -> {side, start, pos, t}
+# 手指编号 -> {side, start, pos}。side 单人时 0 走 1 打；双人时 0、1 是两个人，双指时 2、3 是他俩打的那只手
+var touches := {}
 var touch_used := false
 var mouse := Vector2.ZERO
 var mouse_down := false
@@ -26,7 +28,7 @@ var auto_aim := false  # 只用键盘或手柄时自动瞄准
 
 var _nth := 0
 var _touch_ms := -9999  # 上一次碰屏幕的时间
-var _last_aim := Vector2.ZERO
+var _last_aim := [Vector2.ZERO, Vector2.ZERO]
 
 
 # 键盘不清：换局、转屏时手还按着，接着走
@@ -43,9 +45,14 @@ func let_go() -> void:
 
 func side_of(p: Vector2) -> int:
 	var v := get_viewport().get_visible_rect().size
-	if duo and portrait:
-		return 0 if p.y > v.y * 0.5 else 1
-	return int(p.x >= v.x * 0.5) if duo or not swap else int(p.x < v.x * 0.5)
+	if not duo:
+		return int(p.x >= v.x * 0.5) if not swap else int(p.x < v.x * 0.5)
+	var s := int(p.y <= v.y * 0.5) if portrait else int(p.x >= v.x * 0.5)
+	if both:  # 各自那半边再分左右，左走右打。对面坐的那位左右是反的
+		var right := p.x >= v.x * 0.5 if portrait else fposmod(p.x, v.x * 0.5) >= v.x * 0.25
+		if right != (portrait and s == 1):
+			s += 2
+	return s
 
 
 # 抬手一定要收到：就算抬起时手指正压在按钮上，也不能留下一根“幽灵手指”
@@ -117,7 +124,7 @@ func _deep(p: Vector2) -> float:
 
 # 这一边的手指管不管走路
 func _walks(s: int) -> bool:
-	return duo or s == 0
+	return s < 2 if duo else s == 0
 
 
 # 这一边的摇杆是不是钉在原地
@@ -129,9 +136,12 @@ func pinned(s: int) -> bool:
 func home(s: int) -> Vector2:
 	var v := get_viewport().get_visible_rect().size
 	if duo and portrait:
-		return Vector2(v.x * 0.5, v.y - 330.0 if s == 0 else 330.0)
+		var x := (0.25 if s == 0 else 0.75) if both else 0.5
+		return Vector2(v.x * x, v.y - 330.0 if s == 0 else 330.0)
 	var k := 2 if v.y > v.x else 0
 	var p := Vector2(v.x * spot[k], v.y * spot[k + 1])
+	if duo and both:
+		return Vector2(v.x * (0.125 + s * 0.5), p.y)
 	return Vector2(v.x - p.x, p.y) if (s == 1 if duo else swap) else p
 
 
@@ -201,7 +211,9 @@ func read(i: int, s: Sim, world: Transform2D) -> Dictionary:
 		if t != null:  # 一根手指就够：按住走，松手打
 			var v: Vector2 = t.pos - t.start
 			out.move = (v / STICK).limit_length(1) if v.length() > 10 else Vector2.ZERO
-			out.hold = true
+			out.hold = not both
+		if both:
+			_shot(out, i, stick(i + 2), b)
 		return out
 	out.move = (_keys(0) + _keys(1)).limit_length(1)
 	if touch_used:
@@ -211,17 +223,8 @@ func read(i: int, s: Sim, world: Transform2D) -> Dictionary:
 			var v: Vector2 = l.pos - l.start
 			if v.length() > 8:
 				out.move = (v / STICK).limit_length(1)
-		out.aim = auto(s, i)  # 不拖就自动瞄，拖了就听手指的
-		if r != null:
-			var v: Vector2 = r.pos - r.start
-			out.hold = true
-			_last_aim = v if v.length() > 18 else Vector2.ZERO
-			if _last_aim != Vector2.ZERO:
-				out.aim = v
-		else:
-			if b.charge >= 0 and _last_aim != Vector2.ZERO:
-				out.aim = _last_aim
-			_last_aim = Vector2.ZERO
+		out.aim = auto(s, i)
+		_shot(out, i, r, b)
 	else:
 		var space := down.has(KEY_SPACE)
 		if space:
@@ -236,6 +239,20 @@ func read(i: int, s: Sim, world: Transform2D) -> Dictionary:
 			pad_used = true
 		_mix(out, p)
 	return out
+
+
+# 打的那只手：按住蓄力。不拖就自动瞄，拖了就听手指的，松手那一下也还算
+func _shot(out: Dictionary, i: int, t: Variant, b: Sim.Blob) -> void:
+	if t != null:
+		var v: Vector2 = t.pos - t.start
+		out.hold = true
+		_last_aim[i] = v if v.length() > 18 else Vector2.ZERO
+		if _last_aim[i] != Vector2.ZERO:
+			out.aim = v
+		return
+	if b.charge >= 0 and _last_aim[i] != Vector2.ZERO:
+		out.aim = _last_aim[i]
+	_last_aim[i] = Vector2.ZERO
 
 
 func _mix(o: Dictionary, p: Dictionary) -> void:

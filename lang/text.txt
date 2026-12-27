@@ -288,6 +288,7 @@ tip.dish|地上的小碟，踩上去有好处|Step on a little dish for a boost
 tip.split|裂开了！把小的也撑爆|It split! Burst the little ones too
 tip.revive|他还有一条命，更凶了|They've got one more life, and now they're angry
 tip.touch|手指按住拖着走，松手就打|Hold and drag to move, let go to fire
+tip.touch2|左手拖着走，右手按住再松开就打|Left hand drags to move. Right hand holds, then lets go to fire
 tip.keys_l|WASD 走，按住空格再松开就打|WASD to move. Hold Space, let go to fire
 tip.keys_r|方向键走，按住回车再松开就打|Arrows to move. Hold Enter, let go to fire
 
@@ -682,6 +683,9 @@ versus.touch_l|左半边：拖着走，松手打|Left half: drag, let go to fire
 versus.touch_r|右半边：拖着走，松手打|Right half: drag, let go to fire
 versus.touch_near|下面：拖着走，松手打|Bottom: drag, let go to fire
 versus.touch_far|上面：拖着走，松手打|Top: drag, let go to fire
+versus.one|每人一根手指|One Finger Each
+versus.two|每人两根手指|Two Fingers Each
+versus.touch2|左手走，右手打|Left hand moves, right hand fires
 versus.left|左边|Left
 versus.right|右边|Right
 versus.near|下面|Bottom
@@ -767,21 +771,30 @@ set.cap|帧率|FPS
 set.cap.auto|跟屏幕|Auto
 set.cap.top|这块屏幕最高 %d 帧|This screen goes up to %d FPS
 set.learn|再学一遍|Tutorial
-set.move|存档搬家|Move Save
+set.move|存档备份|Back Up Save
 set.wipe|清空存档|Erase Save
 set.wipe.sure|真的清空？|Erase it all?
-set.wiped|存档清空了|Save erased
+set.wiped|清空了。想反悔，去“存档备份”里换回来|Erased. Changed your mind? Undo it in Back Up Save
 set.credit|字体：站酷快乐体、Lilita One\n引擎：Godot（godotengine.org/license）|Fonts: ZCOOL KuaiLe, Lilita One\nEngine: Godot (godotengine.org/license)
-move.how|星星、成就、花色都在一串码里。\n在这边复制，到另一台设备上贴进来|Stars, feats and flavors all fit in one code.\nCopy it here, paste it on your other device
-move.copy|复制我的存档码|Copy My Code
-move.paste|贴一份进来|Paste a Code
+move.how|进度只存在这台设备上。备份一份，\n换手机、清了数据都能贴回来|Your progress lives only on this device.\nBack it up, and you can load it anywhere
+move.copy|复制存档码|Copy Save Code
+move.file|存成文件|Save to a File
+move.name|撑爆存档-%s|burst-bun-save-%s
+move.filed|存好了|Saved
+move.paste|贴回来|Load a Backup
+move.was|换回上一份|Undo Last Switch
+move.last|上一份：%d 颗星，%d 个成就，%d 个铜板|Previous save: %d star{s}, %d feat{s}, %d coin{s}
+move.firm|浏览器答应不会随便清掉它|This browser has agreed to keep it
+move.loose|清理浏览器数据时，它会一起被清掉|Clearing browser data will erase it too
+move.ios|太久不玩，Safari 可能会清掉它。\n添加到主屏幕更稳，记得把存档贴过去|Safari may erase it if you stay away too long.\nA Home Screen icon is safer: load your backup there
+move.nag|进度只存在这台设备上，去设置里备份一份吧|Your progress lives only on this device. Back it up in Settings
 move.theirs|贴进来的：%d 颗星，%d 个成就，%d 个铜板|Pasted save: %d star{s}, %d feat{s}, %d coin{s}
 move.mine|这台设备：%d 颗星，%d 个成就，%d 个铜板|This device: %d star{s}, %d feat{s}, %d coin{s}
-move.warn|换过去以后，现在这份就没了|Switching will replace the save on this device
+move.warn|换过去以后，现在这份会留着，还能换回来|Your current save is kept, so you can switch back
 move.no|不换了|Keep Mine
 move.yes|换成那份|Switch
-move.done|搬过来了|Save moved
-move.bad|这串码不对，重新复制一次试试|That code doesn't work. Try copying it again
+move.done|换好了|Save switched
+move.bad|这份存档认不出来，重新复制一次试试|Couldn't read that save. Try copying it again
 
 # 网页外壳：游戏还没加载好时，页面自己要说的话。tools/build_web.sh 会把它们填进 tools/shell.html
 web.load|正在发面 %d%%|Dough rising %d%%
@@ -796,4 +809,7 @@ web.cancel|算了|Cancel
 web.copy|复制|Copy
 web.done|贴好了|Done
 web.copied|复制好了|Copied
+web.file|选文件|Choose File
+web.away|游戏在另一个页面里打开了|The game is open in another tab
+web.here|在这里接着玩|Play Here
 web.hold|长按上面的字来复制|Hold the text above to copy it

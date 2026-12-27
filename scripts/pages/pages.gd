@@ -1258,8 +1258,9 @@ func move() -> void:
 	var y := view.y * (0.3 if not p else 0.26)
 	if code != "":
 		var o := Save.peek(code)
+		var from := "move.last" if code == Save.d.was else "move.theirs"
 		m.put(
-			UI.label(Lang.t("move.theirs", [o.stars, o.feats, o.coin]), 42 if not p else 36),
+			UI.label(Lang.t(from, [o.stars, o.feats, o.coin]), 42 if not p else 36),
 			Vector2(view.x / 2, y)
 		)
 		m.put(
@@ -1272,7 +1273,8 @@ func move() -> void:
 			),
 			Vector2(view.x / 2, y + 80)
 		)
-		m.put(UI.label(Lang.t("move.warn"), 38, UI.YOLK), Vector2(view.x / 2, y + 190))
+		if Save.any():
+			m.put(UI.label(Lang.t("move.warn"), 38, UI.YOLK), Vector2(view.x / 2, y + 190))
 		var no := UI.btn(
 			Lang.t("move.no"),
 			52,
@@ -1300,21 +1302,59 @@ func move() -> void:
 		m.root.set_meta("main", no)
 		return
 	m.put(UI.label(Lang.t("move.how"), 42 if not p else 38, SUB), Vector2(view.x / 2, y))
-	var a := UI.btn(Lang.t("move.copy"), 52, UI.YOLK, func(): pass)
-	var b := UI.btn(Lang.t("move.paste"), 52, UI.PAPER, func(): pass)
-	for k in [a, b]:
-		k.custom_minimum_size = Vector2(520, 128)
-	m.put(a, Vector2(view.x / 2, y + 200))
-	m.put(b, Vector2(view.x / 2, y + 360))
+	var web := OS.has_feature("web")
+	var a := UI.btn(Lang.t("move.copy"), 50, UI.YOLK, func(): pass)
+	var f := UI.btn(Lang.t("move.file"), 50, UI.YOLK, func(): pass)
+	var b := UI.btn(Lang.t("move.paste"), 50, UI.PAPER, func(): pass)
+	var c := UI.btn(
+		Lang.t("move.was"),
+		50,
+		UI.PAPER,
+		func():
+			code = Save.d.was
+			move()
+	)
+	# 手机版、电脑版的存档本来就是个文件，不会被浏览器清掉，不用再存一个
+	var all := [a, f, b, c] if web else [a, b, c]
+	if Save.peek(Save.d.was).is_empty():
+		all.erase(c)
+	for k in all.size():
+		all[k].custom_minimum_size = Vector2(460, 122)
+		var at := Vector2(view.x / 2, y + 190 + k * 146)
+		if not p:
+			var last: bool = k == all.size() - 1 and k % 2 == 0
+			at = Vector2(view.x / 2 + (0 if last else k % 2 * 500 - 250), y + 180 + k / 2 * 146)
+		m.put(all[k], at)
 	m.root.set_meta("main", a)
+	if web:
+		var firm := int(JavaScriptBridge.eval("window.burstFirm||0"))
+		m.put(
+			UI.label(Lang.t(["move.loose", "move.firm", "move.ios"][firm]), 34, Color("c49a80")),
+			Vector2(view.x / 2, view.y - (70 if not p else 110))
+		)
 	a.pressed.connect(
 		func():
 			var s := Save.pack()
 			var ok: bool = await _copy(s)
-			if is_instance_valid(a) and ok:
+			_hold()
+			if ok and is_instance_valid(a):
 				a.text = Lang.t("word.copied")
 			if not ok and m.screen == "move":
 				await _ask(s)
+	)
+	f.pressed.connect(
+		func():
+			var n := Lang.t("move.name", [Save.today()]) + ".txt"
+			JavaScriptBridge.eval(
+				"burstFile(%s,%s)" % [JSON.stringify(n), JSON.stringify(Save.pack())]
+			)
+			while m.screen == "move" and not JavaScriptBridge.eval("window.burstSaved||0"):
+				await m.get_tree().create_timer(0.15).timeout
+			if int(JavaScriptBridge.eval("window.burstSaved||0")) != 1:
+				return
+			_hold()
+			if is_instance_valid(f):
+				f.text = Lang.t("move.filed")
 	)
 	b.pressed.connect(
 		func():
@@ -1328,6 +1368,13 @@ func move() -> void:
 			code = s
 			move()
 	)
+
+
+# 备份过了：记下来，顺便再请浏览器别清掉
+func _hold() -> void:
+	Save.kept()
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("burstHold()")
 
 
 func _copy(s: String) -> bool:

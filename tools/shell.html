@@ -112,6 +112,7 @@
       }
       #ask div {
         display: flex;
+        flex-wrap: wrap;
         gap: 14px;
         justify-content: center;
       }
@@ -124,6 +125,16 @@
         font: inherit;
         font-weight: 700;
         line-height: 1;
+      }
+      #ask.away {
+        background: rgba(40, 12, 8, 0.94);
+        text-align: center;
+        font-size: 24px;
+        font-weight: 700;
+      }
+      #ask p {
+        max-width: 80vw;
+        margin: 0;
       }
       #ask button:last-child {
         background: #ffb52e;
@@ -304,11 +315,14 @@
             say(text ? 'mine' : 'paste') +
             '</label><textarea id="code" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea><div><button type="button">' +
             say(text ? 'close' : 'cancel') +
+            (text ? '' : '</button><button type="button" class="file">' + say('file')) +
             '</button><button type="button">' +
             say(text ? 'copy' : 'done') +
             '</button></div>';
           const t = asking.querySelector('textarea'),
-            [no, yes] = asking.querySelectorAll('button'),
+            all = asking.querySelectorAll('button'),
+            no = all[0],
+            yes = all[all.length - 1],
             shut = (s) => {
               window.burstAnswer = s;
               asking.remove();
@@ -317,6 +331,17 @@
               back();
             };
           no.onclick = () => shut('');
+          if (!text)
+            all[1].onclick = () => {
+              const f = document.createElement('input');
+              f.type = 'file';
+              f.accept = '.txt,text/plain';
+              f.onchange = async () => {
+                const g = f.files[0];
+                if (g && asking) shut(g.size < 1e6 ? (await g.text()).trim() || '?' : '?');
+              };
+              f.click();
+            };
           asking.oncancel = (e) => {
             e.preventDefault();
             shut('');
@@ -527,6 +552,7 @@
           gaps = [];
         };
         const go = (t, cb) => {
+          if (gone) return;
           beat(t);
           const most = top || hz;
           if (cap && cap < most * 0.95) {
@@ -597,6 +623,84 @@
         cv.addEventListener('blur', () => setTimeout(back));
         window.addEventListener('focus', back);
         window.addEventListener('pointerdown', back, true);
+        // 存档另存一份：引擎自己那份要过一会儿才落盘，这份当场写好。前面的号是第几次存（见 scripts/base/save.gd）
+        // 号对不上，说明另一个页面里已经存过新的，这一页就停下来，不能拿旧的去盖
+        let mine = '',
+          gone = false;
+        const slot = () => {
+          try {
+            return localStorage.burstSave || '';
+          } catch (e) {
+            return '';
+          }
+        };
+        window.burstLoad = () => {
+          const s = slot();
+          mine = s.split('|')[0];
+          return s;
+        };
+        window.burstStore = (no, s) => {
+          const now = slot().split('|')[0];
+          if (gone || (now && now !== mine)) {
+            leave();
+            return 0;
+          }
+          mine = String(no + 1);
+          try {
+            localStorage.burstSave = mine + '|' + s;
+          } catch (e) {}
+          return 1;
+        };
+        // 新开一个页面，旧的那个就停下让位，点一下再接回来
+        const leave = () => {
+          if (gone) return;
+          gone = true;
+          if (window.burstCtx) window.burstCtx.suspend().catch(() => {});
+          if (asking) asking.remove();
+          asking = document.createElement('dialog');
+          asking.id = 'ask';
+          asking.className = 'away';
+          asking.innerHTML = '<p></p><div><button type="button"></button></div>';
+          asking.firstChild.textContent = w('away');
+          const b = asking.querySelector('button');
+          b.textContent = w('here');
+          b.onclick = () => location.reload();
+          const box = asking;
+          box.onclose = () => box.showModal();
+          document.body.append(box);
+          box.showModal();
+        };
+        let tabs = null;
+        try {
+          tabs = new BroadcastChannel('burst-bun');
+          tabs.onmessage = leave;
+        } catch (e) {}
+        // 存成文件。苹果手机上走分享面板，能存进“文件”；别处直接下载。burstSaved：1 存了，2 自己点了取消
+        const ios =
+          /iP(hone|ad|od)/.test(navigator.userAgent) ||
+          (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        window.burstFile = async (name, s) => {
+          window.burstSaved = 0;
+          const f = new File([s], name, { type: 'text/plain' });
+          if (ios && navigator.canShare && navigator.canShare({ files: [f] })) {
+            try {
+              await navigator.share({ files: [f] });
+              window.burstSaved = 1;
+              return;
+            } catch (e) {
+              if (e.name === 'AbortError') {
+                window.burstSaved = 2;
+                return;
+              }
+            }
+          }
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(f);
+          a.download = name;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+          window.burstSaved = 1;
+        };
         const miss = Engine.getMissingFeatures({ threads: false });
         if (miss.length) {
           fail(w('old'));
@@ -631,10 +735,20 @@
           show();
         };
         const engine = new Engine(conf);
-        // 请浏览器别随便清掉存档（火狐会弹窗问人，就不问了）；在自己的网址上再装个后台脚本，下回秒开，断网也能玩
-        const keep = () => {
+        // 请浏览器别随便清掉存档（火狐会弹窗问人，等点了备份再问）；在自己的网址上再装个后台脚本，下回秒开，断网也能玩
+        // burstFirm：1 答应了，2 苹果手机上没添加到主屏幕，0 没答应
+        window.burstFirm = ios && !navigator.standalone ? 2 : 0;
+        window.burstHold = () => {
           try {
-            if (!/Firefox/.test(navigator.userAgent)) navigator.storage.persist().catch(() => {});
+            navigator.storage.persist().then(
+              (v) => v && (window.burstFirm = 1),
+              () => {},
+            );
+          } catch (e) {}
+        };
+        const keep = () => {
+          if (!/Firefox/.test(navigator.userAgent)) burstHold();
+          try {
             if (Q && navigator.serviceWorker)
               setTimeout(() => navigator.serviceWorker.register('sw.js').catch(() => {}), 5000);
           } catch (e) {}
@@ -659,6 +773,7 @@
         };
         Promise.all([engine.init(conf.executable), pack()])
           .then(([, buf]) => engine.preloadFile(buf, 'index.pck'))
+          .then(() => tabs && tabs.postMessage('open'))
           .then(() => engine.start({ args: ['--main-pack', 'index.pck'].concat(conf.args || []) }))
           .then(() => {
             keep();

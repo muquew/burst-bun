@@ -259,6 +259,73 @@ const check = (ok, name, more = '') => {
         await wait(400);
       }
     },
+    async two() {
+      // 一块屏幕两个人，每人两根手指：走的时候不蓄力，另一只手按住才蓄
+      await press(T('title.versus'));
+      await press(T('versus.one'));
+      check(await has(T('versus.two')), '换成两根手指');
+      await press(T('market.fight'));
+      if (process.env.DRAW) {
+        await wait(5200);
+        await p.screenshot({ path: process.env.DRAW });
+      }
+      await fighting();
+      const at = port
+        ? [
+            [0.25, 0.8],
+            [0.75, 0.8],
+            [0.75, 0.2],
+            [0.25, 0.2],
+          ]
+        : [
+            [0.12, 0.7],
+            [0.38, 0.7],
+            [0.62, 0.7],
+            [0.88, 0.7],
+          ];
+      const [m1, f1, m2, f2] = at.map(([x, y]) => [x * W, y * H]),
+        d = port ? [0, -1] : [1, 0],
+        go = async (k, more) => {
+          const step = (q) => [
+            [m1[0] + (d[0] * k * q) / 8, m1[1] + (d[1] * k * q) / 8, 1],
+            [m2[0] - (d[0] * k * q) / 8, m2[1] - (d[1] * k * q) / 8, 2],
+            ...more,
+          ];
+          await touch('touchStart', step(0));
+          for (let q = 1; q < 9; q++) {
+            await touch('touchMove', step(q));
+            await wait(30);
+          }
+          await wait(300);
+          return st();
+        };
+      const a = await st(),
+        b = await go(45, []);
+      went(a, b, 0, d, '一号走');
+      went(a, b, 1, [-d[0], -d[1]], '二号走');
+      check(
+        b.blobs.every((x) => x[3] < 0),
+        '光走不蓄力',
+        b.blobs.map((x) => x[3]) + '',
+      );
+      const c = await go(45, [
+        [...f1, 3],
+        [...f2, 4],
+      ]);
+      check(
+        c.blobs.every((x) => x[3] > 0.05),
+        '另一只手按住才蓄',
+        c.blobs.map((x) => x[3]) + '',
+      );
+      await touch('touchEnd', []);
+      await wait(300);
+      check(
+        (await st()).blobs.every((x) => x[3] < 0),
+        '松手就打出去',
+      );
+      await leave();
+      await on('versus', '回切磋');
+    },
     async spar() {
       // 切磋换成电脑陪
       await press(T('title.versus'));
@@ -407,6 +474,96 @@ const check = (ok, name, more = '') => {
       await press(T('move.yes'));
       await on('title', '换好回标题');
       check(await p.evaluate(() => document.activeElement.id === 'canvas'), '焦点回到画布');
+    },
+    async keep() {
+      // 存档丢不丢：存完马上关、开两个页面、文件坏了、清空了反悔、存成文件再读回来
+      const coin = (q) => q.evaluate(() => window.__st.coin);
+      const earn = async (q, n) => {
+        await q.evaluate((n) => (window.__earn = n), n);
+        await q.waitForFunction(() => window.__earn === 0);
+      };
+      const more = async () => {
+        const q = await cx.newPage();
+        await q.goto(p.url());
+        await q.waitForSelector('#load', { state: 'detached', timeout: 60000 });
+        await q.waitForFunction(() => window.__st);
+        await q.waitForTimeout(500);
+        return q;
+      };
+      await earn(p, 100);
+      const b = await more();
+      check((await coin(b)) === 100, '刚存完，另一处马上读得到', await coin(b));
+      check((await p.textContent('#ask p')) === T('web.away'), '旧页面停下来让位');
+      await earn(b, 50);
+      await p.evaluate(() => (window.__earn = 1));
+      await b.close();
+      await p.bringToFront();
+      await wait(500);
+      await p.keyboard.press('Escape');
+      await p.keyboard.press('Escape');
+      check(await p.isVisible('#ask p'), '按 Esc 也关不掉');
+      await p.click('#ask button');
+      await p.waitForTimeout(500);
+      await p.waitForSelector('#load', { state: 'detached', timeout: 60000 });
+      await p.waitForFunction(() => window.__st);
+      check((await coin(p)) === 150, '点一下接回来，是新的那份', await coin(p));
+      // 引擎存的文件只剩一半
+      const cut = () =>
+        new Promise((ok) => {
+          const r = indexedDB.open('/userfs');
+          r.onsuccess = () => {
+            const t = r.result.transaction('FILE_DATA', 'readwrite');
+            t.objectStore('FILE_DATA').openCursor().onsuccess = (e) => {
+              const c = e.target.result;
+              if (!c) return;
+              if (/save\.cfg/.test(c.key))
+                c.update({ ...c.value, contents: c.value.contents.slice(0, 40) });
+              c.continue();
+            };
+            t.oncomplete = () => ok(r.result.close());
+          };
+        });
+      await p.evaluate(cut);
+      await open(true);
+      check((await coin(p)) === 150, '文件坏了，靠浏览器里那份读回来', await coin(p));
+      // 反过来，浏览器里那份坏了，靠文件
+      await earn(p, 10);
+      await wait(1500);
+      await p.evaluate(() => (localStorage.burstSave = '999|BUN1.9.坏的.1'));
+      await open(true);
+      check((await coin(p)) === 160, '浏览器里那份坏了，靠文件', await coin(p));
+      await earn(p, 10);
+      check(!(await p.$('#ask')), '坏过之后照样能存');
+      // 存成文件
+      await press('gear');
+      await press(T('set.move'));
+      if (process.env.DRAW) await p.screenshot({ path: process.env.DRAW });
+      const [got] = await Promise.all([p.waitForEvent('download'), press(T('move.file'))]);
+      const name = got.suggestedFilename(),
+        text = fs.readFileSync(await got.path(), 'utf8');
+      check(/\d{4}-\d\d-\d\d\.txt$/.test(name) && text.startsWith('BUN1.'), '存成文件', name);
+      await wait(400);
+      check(await has(T('move.filed')), '说一声存好了');
+      // 清空，再反悔
+      await press('back');
+      await press(T('set.wipe'));
+      await press(T('set.wipe.sure'));
+      check((await coin(p)) === 0, '清空');
+      await press(T('set.move'));
+      await press(T('move.was'));
+      await press(T('move.yes'));
+      check((await coin(p)) === 170, '反悔换回来', await coin(p));
+      // 从文件读
+      await press('gear');
+      await press(T('set.wipe'));
+      await press(T('set.wipe.sure'));
+      await press(T('set.move'));
+      await press(T('move.paste'));
+      const [pick] = await Promise.all([p.waitForEvent('filechooser'), p.click('#ask .file')]);
+      await pick.setFiles({ name, mimeType: 'text/plain', buffer: Buffer.from(text) });
+      await wait(700);
+      await press(T('move.yes'));
+      check((await coin(p)) === 170, '从文件读回来', await coin(p));
     },
     async pic() {
       // 画质三档；帧率怎么选都不动清晰度

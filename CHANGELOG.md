@@ -10,6 +10,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Quality: low, mid or high. Smooth Mode is now part of low.
 - Three joystick styles on phones: fixed (you choose the spot, separately for portrait and landscape), free, and follow.
+- Two players on one screen can use two fingers each: left hand moves, right hand fires, so walking no longer fires by itself.
+- Back Up Save: besides copying a code, you can save to a file. The game reminds you once in a while when a lot of new stars have no backup.
+- After erasing or switching saves, you can bring the previous one back.
 
 ### Changed
 
@@ -20,6 +23,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - On phones set to 120 FPS, fights dropped to about 60. Each frame simply had too much to do; that work has been cut.
 - Music skipped now and then on slow phones.
+- Closing the web page right after a win lost that win.
+- With the game open in two tabs, the older one wrote over newer progress. Now the older tab steps aside.
+- A damaged save file meant starting over. The previous copy is now kept and used instead.
 - With two players on one screen, a finger straying over the line took the other player's stick, and fired their shot when it lifted.
 
 ## [1.2.1] - 2026-12-27

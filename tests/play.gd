@@ -505,8 +505,7 @@ func go() -> void:
 			show(ok)
 		"save":  # 旧存档搬过来、坏存档、花色
 			var ok := []
-			var c := ConfigFile.new()
-			c.set_value("s", "stars", [3, 2, 1, 0, 0, 0, 0, 0])
+			var c := {stars = [3, 2, 1, 0, 0, 0, 0, 0]}
 			save.d = save.fresh()
 			save._old(c)
 			save.mend()
@@ -521,7 +520,7 @@ func go() -> void:
 					)
 				]
 			)
-			c.set_value("s", "stars", [1, 1, 1, 1, 1, 1, 1, 1])
+			c.stars = [1, 1, 1, 1, 1, 1, 1, 1]
 			save.d = save.fresh()
 			save._old(c)
 			save.mend()
@@ -529,7 +528,7 @@ func go() -> void:
 			m.at = save.at()
 			m.market()
 			ok.append(["能开加辣", m.screen == "market"])
-			c.set_value("s", "stars", "坏的")
+			c.stars = "坏的"
 			save.d = save.fresh()
 			save._old(c)
 			save.d.wear = [9, 0]
@@ -555,8 +554,7 @@ func go() -> void:
 			ok.append(["买过的随便换", save.d.coin == 10])
 			var pic := []
 			for was in [[true, {}], [false, {}], [true, {lite = true}], [null, {}]]:
-				c = ConfigFile.new()
-				c.set_value("s", "lite", was[0])
+				c = {lite = was[0]}
 				save.d = save.fresh()
 				save.d.seen = was[1]
 				save._old(c)
@@ -575,7 +573,7 @@ func go() -> void:
 			ok.append(["影子花色要先和好", not save.own_skin(0, 4)])
 			save.d.map["6-3"] = 1
 			ok.append(["和好了就有", save.own_skin(0, 4)])
-			show(ok)
+			show(ok + _files())
 		"feats":  # 成就：每个都能达成、能领，存档搬得走；再造几局特别的，看认不认得
 			var ok := []
 			var alone := func(f):
@@ -1183,3 +1181,63 @@ class Puppet:
 
 	func act(_s: Sim, _dt: float) -> Dictionary:
 		return o
+
+
+# 真往盘上写几回：坏了、写到一半、旧版的，都得读得回来。用的是另一个文件名，不碰玩家的存档
+func _files() -> Array:
+	var ok := []
+	var p := "user://test_save.cfg"
+	var all := [p, p + ".new", p + ".old"]
+	var clear := func():
+		for f in all:
+			DirAccess.remove_absolute(f)
+	var text := func(f, s):
+		var o := FileAccess.open(f, FileAccess.WRITE)
+		o.store_string(s)
+		o.close()
+	var half := func(f):
+		var s := FileAccess.get_file_as_string(f)
+		text.call(f, s.left(s.length() / 2))
+	var was: String = save.path
+	clear.call()
+	save.path = p
+	save.disk = true
+	save.load_all()
+	for v in [100, 200]:
+		save.d.coin = v
+		save.put()
+	save.load_all()
+	ok.append(["存了读得回来", save.d.coin == 200 and save.no == 2])
+	half.call(p)
+	save.load_all()
+	ok.append(["正本坏了用上一本", save.d.coin == 100 and save.no == 1])
+	save.d.coin = 300
+	save.put()
+	DirAccess.rename_absolute(p, p + ".new")
+	save.load_all()
+	ok.append(["换本换到一半也认得", save.d.coin == 300])
+	clear.call()
+	save.put()
+	half.call(p)
+	save.load_all()
+	ok.append(["只剩半本，能捡几项算几项", save.d.coin == 300])
+	clear.call()
+	text.call(p, '[s]\n\ncoin=70\nmap={\n"0-0": 7\n}\nlite=true\n')
+	save.load_all()
+	ok.append(["旧版的存档照读", save.d.coin == 70 and save.stars() == 3 and save.d.pic == 0])
+	var mine: String = save.pack()
+	save.wipe()
+	ok.append(["清空了还留着上一份", save.d.coin == 0 and save.d.was == mine and save.d.pic == 0])
+	save.wipe()
+	ok.append(["连清两回也不丢", save.d.was == mine])
+	save.unpack("看我的：\n" + mine.left(40) + "\n " + mine.substr(40) + "\n从手机发送")
+	ok.append(["换得回来，折了行、夹了字也认", save.d.coin == 70 and save.stars() == 3])
+	save.d.map = {}
+	for i in 8:
+		save.d.map["%d-0" % i] = 7
+		save.d.map["%d-1" % i] = 7
+	ok.append(["攒多了提醒备份，只提一回", save.nag() and not save.nag()])
+	clear.call()
+	save.disk = false
+	save.path = was
+	return ok

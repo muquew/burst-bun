@@ -381,11 +381,27 @@ func _heart(n: CanvasItem, p: Vector2, r: float, on: bool) -> void:
 		)
 
 
+# 手该按在哪：位置、写什么、是不是朝着对面那位
 func _spots() -> Array:
+	if duo:
+		var out := []
+		for i in 2:
+			for far in 2:
+				var at: Vector2 = ctl.home(i)
+				if far:
+					at.x += size.x * (0.25 if size.x > size.y else 0.5 - i)
+				out.append(
+					[
+						at - position,
+						Lang.t(["hud.move", "hud.fire"][far]),
+						i == 1 and size.y > size.x
+					]
+				)
+		return out
 	var at := Vector2(size.x * (0.78 if ctl.swap else 0.22), size.y - 190)
 	return [
-		[ctl.home(0) - position if ctl.pinned(0) else at, Lang.t("hud.move")],
-		[Vector2(size.x * (0.22 if ctl.swap else 0.78), size.y - 190), Lang.t("hud.fire")],
+		[ctl.home(0) - position if ctl.pinned(0) else at, Lang.t("hud.move"), false],
+		[Vector2(size.x * (0.22 if ctl.swap else 0.78), size.y - 190), Lang.t("hud.fire"), false],
 	]
 
 
@@ -502,7 +518,9 @@ func _nums() -> void:
 		)
 	if touch_help > 0 and ctl.touches.is_empty():
 		for s in _spots():
-			UI.text(nums, s[0] + Vector2(0, 20), s[1], 58, Color.WHITE, 0, 0, 142)
+			nums.draw_set_transform(s[0], PI if s[2] else 0.0)
+			UI.text(nums, Vector2(0, 20), s[1], 58, Color.WHITE, 0, 0.2, 142)
+		nums.draw_set_transform(Vector2.ZERO)
 
 
 func _tip() -> void:
