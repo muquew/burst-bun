@@ -1,18 +1,52 @@
 # 给 GitHub Pages 的那份网站加上版本号、后台缓存和“装到桌面”：python3 tools/pages_site.py <网站目录>
 # 每个大文件的网址都带上内容的指纹：换了新版，网址就变，绝不会新旧混着用；没换，就直接用存好的
-import sys, os, json, hashlib, html
+import hashlib
+import html
+import json
+import os
+import sys
+
 from PIL import Image
-d = sys.argv[1]; f = lambda n: os.path.join(d, n); big = ['index.js', 'index.wasm', 'pack.txt']
-v = hashlib.md5(b''.join(open(f(n), 'rb').read() for n in big + ['index.html'])).hexdigest()[:10]; q = '?v=' + v
-s = open(f('index.html')).read()
+
+d = sys.argv[1]
+
+
+def f(n):
+    return os.path.join(d, n)
+
+
+big = ["index.js", "index.wasm", "pack.txt"]
+v = hashlib.md5(b"".join(open(f(n), "rb").read() for n in big + ["index.html"])).hexdigest()[:10]
+q = "?v=" + v
+s = open(f("index.html")).read()
+
+
 def swap(a, b):
     global s
-    if s.count(a) != 1: sys.exit('pages_site: index.html 里找不到：' + a)
+    if s.count(a) != 1:
+        sys.exit("pages_site: index.html 里找不到：" + a)
     s = s.replace(a, b)
-rows = [l.split('|') for l in open(os.path.join(os.path.dirname(__file__), '../lang/text.txt'), encoding='utf8').read().splitlines() if l and l[0] != '#']; codes = rows[0][1:]; say = {r[0]: [t or r[1 + codes.index('en')] for t in r[1:]] for r in rows} # 没翻的用英文
-home = 'https://muquew.github.io/burst-bun/'; name = '撑爆 Burst Bun'; about = html.escape(' '.join(x for x in say['title.sub'] if x)) # 预览卡片不知道看的人用什么语言，几种都写上
-swap('<script src="index.js">', f'<script src="index.js{q}">'); swap("const Q = ''", f"const Q = '{q}'")
-swap('<!--pages-->', f'''<link rel="manifest" id="app" href="app.en.webmanifest">
+
+
+rows = [
+    line.split("|")
+    for line in open(os.path.join(os.path.dirname(__file__), "../lang/text.txt"), encoding="utf8")
+    .read()
+    .splitlines()
+    if line and line[0] != "#"
+]
+codes = rows[0][1:]
+say = {r[0]: [t or r[1 + codes.index("en")] for t in r[1:]] for r in rows}  # 没翻的用英文
+home = "https://muquew.github.io/burst-bun/"
+name = "撑爆 Burst Bun"
+about = html.escape(
+    " ".join(x for x in say["title.sub"] if x)
+)  # 预览卡片不知道看的人用什么语言，几种都写上
+swap('<script src="index.js">', f'<script src="index.js{q}">')
+swap("const Q = ''", f"const Q = '{q}'")
+swap(
+    "<!--pages-->",
+    f"""<link rel="manifest" id="app" href="app.en.webmanifest">
 <link rel="apple-touch-icon" href="icon180.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -27,18 +61,82 @@ swap('<!--pages-->', f'''<link rel="manifest" id="app" href="app.en.webmanifest"
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta property="og:image:alt" content="{name}">
-<meta name="twitter:card" content="summary_large_image">''')
-open(f('index.html'), 'w').write(s)
-pic = lambda n: Image.open(os.path.join(os.path.dirname(__file__), '..', n))
-for to, src, z in [('icon192', 'icon', 192), ('icon512', 'icon', 512), ('icon180', 'full', 180), ('mask512', 'mask', 512)]: # 180 是苹果桌面用的，mask 留了边，随安卓桌面裁成什么形状
-    pic(f'assets/icon/{src}.png').convert('RGB' if src != 'icon' else 'RGBA').resize((z, z), Image.LANCZOS).save(f(to + '.png'), optimize=True)
-here = os.path.join(os.path.dirname(__file__), '..')
-open(f('licenses.txt'), 'w', encoding='utf8').write('\n\n'.join(open(os.path.join(here, p), encoding='utf8').read() for p in ['engine/GODOT_LICENSE.txt', 'engine/GODOT_COPYRIGHT.txt', 'assets/fonts/OFL-kuaile.txt', 'assets/fonts/OFL-lilita.txt'])) # 引擎和字体的许可
-pic('docs/images/share.png').convert('RGB').save(f('cover.jpg'), quality=90) # 发链接时的预览图
-for i, c in enumerate(codes): # 每种语言一份“装到桌面”的说明，页面按正在用的语言挑
-    json.dump({'name': say['title.name'][i], 'short_name': say['title.name'][i], 'description': say['title.sub'][i], 'lang': c, 'start_url': './', 'scope': './', 'display': 'fullscreen', 'background_color': '#c7331f', 'theme_color': '#c7331f', 'icons': [{'src': f'icon{z}.png', 'sizes': f'{z}x{z}', 'type': 'image/png', 'purpose': 'any'} for z in (192, 512)] + [{'src': 'mask512.png', 'sizes': '512x512', 'type': 'image/png', 'purpose': 'maskable'}]}, open(f(f'app.{c}.webmanifest'), 'w'), ensure_ascii=False)
-files = ['./', 'icon.png', 'icon192.png', 'icon512.png', 'icon180.png', 'mask512.png', 'index.audio.worklet.js', 'index.audio.position.worklet.js'] + [f'app.{c}.webmanifest' for c in codes] + [n + q for n in big]
-open(f('sw.js'), 'w').write('''// 后台缓存。网页本身有网就拿最新的，三秒拿不到、或者网站出错，就用存好的；带版本号的大文件存一次就够
+<meta name="twitter:card" content="summary_large_image">""",
+)
+open(f("index.html"), "w").write(s)
+
+
+def pic(n):
+    return Image.open(os.path.join(os.path.dirname(__file__), "..", n))
+
+
+for to, src, z in [
+    ("icon192", "icon", 192),
+    ("icon512", "icon", 512),
+    ("icon180", "full", 180),
+    ("mask512", "mask", 512),
+]:  # 180 是苹果桌面用的，mask 留了边，随安卓桌面裁成什么形状
+    pic(f"assets/icon/{src}.png").convert("RGB" if src != "icon" else "RGBA").resize(
+        (z, z), Image.LANCZOS
+    ).save(f(to + ".png"), optimize=True)
+here = os.path.join(os.path.dirname(__file__), "..")
+open(f("licenses.txt"), "w", encoding="utf8").write(
+    "\n\n".join(
+        open(os.path.join(here, p), encoding="utf8").read()
+        for p in [
+            "LICENSE",
+            "engine/GODOT_LICENSE.txt",
+            "engine/GODOT_COPYRIGHT.txt",
+            "assets/fonts/OFL-kuaile.txt",
+            "assets/fonts/OFL-lilita.txt",
+        ]
+    )
+)  # 游戏自己的许可，加上引擎和字体的
+pic("docs/images/share.png").convert("RGB").save(f("cover.jpg"), quality=90)  # 发链接时的预览图
+for i, c in enumerate(codes):  # 每种语言一份“装到桌面”的说明，页面按正在用的语言挑
+    json.dump(
+        {
+            "name": say["title.name"][i],
+            "short_name": say["title.name"][i],
+            "description": say["title.sub"][i],
+            "lang": c,
+            "start_url": "./",
+            "scope": "./",
+            "display": "fullscreen",
+            "background_color": "#c7331f",
+            "theme_color": "#c7331f",
+            "icons": [
+                {"src": f"icon{z}.png", "sizes": f"{z}x{z}", "type": "image/png", "purpose": "any"}
+                for z in (192, 512)
+            ]
+            + [
+                {
+                    "src": "mask512.png",
+                    "sizes": "512x512",
+                    "type": "image/png",
+                    "purpose": "maskable",
+                }
+            ],
+        },
+        open(f(f"app.{c}.webmanifest"), "w"),
+        ensure_ascii=False,
+    )
+files = (
+    [
+        "./",
+        "icon.png",
+        "icon192.png",
+        "icon512.png",
+        "icon180.png",
+        "mask512.png",
+        "index.audio.worklet.js",
+        "index.audio.position.worklet.js",
+    ]
+    + [f"app.{c}.webmanifest" for c in codes]
+    + [n + q for n in big]
+)
+open(f("sw.js"), "w").write(
+    """// 后台缓存。网页本身有网就拿最新的，三秒拿不到、或者网站出错，就用存好的；带版本号的大文件存一次就够
 const V = 'bun-%s', FILES = %s;
 // 换新版时，页面自己也正在下这几个大文件，旧的后台脚本会替它存进来；先等一会儿，别下两遍
 const have = async (c, u) => { let h = await c.match(u); for (let i = 0; !h && i < 40 && self.registration.active && u.includes('?v='); i++) { await new Promise(f => setTimeout(f, 500)); h = await c.match(u); } return h; };
@@ -51,5 +149,7 @@ self.addEventListener('fetch', e => {
     const v = new URL(q.url).searchParams.get('v'); if (r.ok && v) { const k = r.clone(); e.waitUntil(caches.open('bun-' + v).then(c => c.put(q, k)).catch(() => {})); } return r; }))); return; }
   e.respondWith(new Promise((ok, no) => { const t = setTimeout(() => kept().then(r => r && ok(r)), 3000); fetch(q.url, { cache: 'no-cache' }).then(r => { clearTimeout(t); r.ok ? ok(r) : kept().then(k => ok(k || r)); }, err => { clearTimeout(t); kept().then(r => r ? ok(r) : no(err)); }); }));
 });
-''' % (v, json.dumps(files)))
-print('版本', v)
+"""
+    % (v, json.dumps(files))
+)
+print("版本", v)

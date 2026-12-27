@@ -92,4 +92,4 @@ Questions, bugs and ideas are welcome in the [issues](https://github.com/muquew/
 
 ## License
 
-UNLICENSED © [muquew](https://github.com/muquew). No license has been chosen for this game's own code and art yet, so all rights are reserved. The engine and the fonts keep their own licenses, listed under [Credits](#credits).
+UNLICENSED © [muquew](https://github.com/muquew). All rights reserved; see [LICENSE](LICENSE). You are welcome to play the game, share videos of it and read the code. Please don't copy, change, publish or sell any part of it without written permission. The engine and the fonts keep their own licenses, listed under [Credits](#credits).

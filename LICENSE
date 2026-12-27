@@ -1,0 +1,65 @@
+Burst Bun (撑爆)
+Copyright (c) 2026 muquew. All rights reserved.
+
+This is not an open-source license.
+
+This notice covers everything in this repository that muquew made: the code,
+the art, the sound and music, the words, and the published builds of the game.
+
+You may:
+  - play the game on its official website, or in a build published by muquew;
+  - read this repository on GitHub, and fork it there, as GitHub's Terms of
+    Service allow for every public repository;
+  - change your fork in order to send that change back here;
+  - record, stream and share videos and pictures of the game, paid or not.
+
+Without written permission from muquew you may not:
+  - copy, change, publish or sell the game or any part of it anywhere else;
+  - use its code, art, sound, music, words, name or icon in another work.
+
+To ask for permission, open an issue:
+https://github.com/muquew/burst-bun/issues
+
+If you send a change to this repository, you keep the copyright in it, and you
+allow muquew to use, change and publish it as part of the game.
+
+The following parts belong to other people and keep their own licenses:
+  - the Godot Engine, and the web build of it in engine/:
+    engine/GODOT_LICENSE.txt and engine/GODOT_COPYRIGHT.txt
+  - the fonts: assets/fonts/OFL-kuaile.txt and assets/fonts/OFL-lilita.txt
+
+The game is provided "as is", without warranty of any kind.
+
+------------------------------------------------------------------------------
+
+《撑爆》
+版权所有 (c) 2026 muquew，保留所有权利。
+
+这不是开源许可证。
+
+本声明管的是这个仓库里 muquew 做的一切：代码、美术、音效和音乐、文字，以及
+发布出来的游戏。
+
+你可以：
+  - 在官方网址上玩，或者玩 muquew 发布的版本；
+  - 在 GitHub 上看这个仓库，也可以在 GitHub 上复刻（fork）它：所有公开仓库
+    都这样，这是 GitHub 服务条款定的；
+  - 为了把改动提交回来，修改你复刻的那一份；
+  - 录制、直播、分享游戏的视频和图片，赚不赚钱都行。
+
+没有 muquew 的书面同意，你不可以：
+  - 把游戏或其中任何一部分拿到别处复制、修改、发布或出售；
+  - 把它的代码、美术、音效、音乐、文字、名字或图标用进别的作品。
+
+想要授权，请开一个 issue：
+https://github.com/muquew/burst-bun/issues
+
+你给这个仓库提交的改动，版权仍归你，同时你允许 muquew 把它作为游戏的一部分
+使用、修改和发布。
+
+下面这些属于别人，各按自己的许可：
+  - Godot 引擎，以及 engine/ 里的网页版引擎：
+    engine/GODOT_LICENSE.txt 和 engine/GODOT_COPYRIGHT.txt
+  - 字体：assets/fonts/OFL-kuaile.txt 和 assets/fonts/OFL-lilita.txt
+
+游戏按现状提供，不作任何担保。

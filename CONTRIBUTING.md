@@ -10,23 +10,24 @@ Open an [issue](https://github.com/muquew/burst-bun/issues). For a bug, say what
 
 ## Code
 
-This repository has no open-source license yet, so please open an issue and agree on the change before you write code.
+This is not an open-source project: all rights are reserved, see [LICENSE](LICENSE). Changes are still welcome. You keep the copyright in what you send, and you allow it to be used in the game. Please open an issue and agree on the change before you write code.
 
 1. Read the [developer notes](docs/developing.md), above all the house rules.
 2. Keep one pull request to one thing.
-3. Run the tests. They must all pass:
+3. Format the code. [House rules](docs/developing.md#house-rules) lists the tools.
+4. Run the tests. They must all pass:
 
    ```bash
    tests/run.sh
    ```
 
-4. If you touched controls, pages or the loading page, also run the browser test:
+5. If you touched controls, pages or the loading page, also run the browser test:
 
    ```bash
    tests/web/run.sh
    ```
 
-5. If players will notice the change, add a line under Unreleased in `CHANGELOG.md` and `CHANGELOG.zh.md`.
+6. If players will notice the change, add a line under Unreleased in `CHANGELOG.md` and `CHANGELOG.zh.md`.
 
 ## Translations
 

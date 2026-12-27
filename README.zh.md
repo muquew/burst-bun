@@ -92,4 +92,4 @@ godot --editor --path .
 
 ## 许可证
 
-UNLICENSED © [muquew](https://github.com/muquew)。游戏自己的代码和美术还没有选定许可证，目前保留所有权利。引擎和字体各有自己的许可，见[致谢](#致谢)。
+UNLICENSED © [muquew](https://github.com/muquew)。保留所有权利，全文见 [LICENSE](LICENSE)。欢迎玩、分享视频、看代码；没有书面同意，请不要复制、修改、发布或出售其中任何部分。引擎和字体各有自己的许可，见[致谢](#致谢)。
