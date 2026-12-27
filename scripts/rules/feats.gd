@@ -1,7 +1,7 @@
 class_name Feats
-# 成就。八组，一组八个。key 是 Save.num() 认得的数，need 是要到多少，pay 是领多少铜板。
+# 成就。九组，一组八个。key 是 Save.num() 认得的数，need 是要到多少，pay 是领多少铜板。
 # 带 hat 的顺便给一件行头，条件和 Data.feats 里那件一样，不用再写一遍。art 是图标："add:" 配料，"kind:" 玩法，"who:" 角色。
-const SECRET := 7  # 这一组先不说是什么，只给一句提示
+const SECRET := 8  # 这一组先不说是什么，只给一句提示
 const BOOMS := [0, 8, 16, 26, 38, 50, 64]  # 攒够几个成就，多一种爆法
 
 static var list: Array = [
@@ -61,14 +61,22 @@ static var list: Array = [
 	{id = "hat19", g = 6, key = "hats", need = 19, pay = 80, art = "hat:tiger"},
 	{id = "rich", g = 6, key = "earned", need = 1000, pay = 40, art = "coin"},
 	{id = "heavy", g = 6, key = "heavy", need = 200, pay = 30, art = "add:yeast"},
-	{id = "poke", g = 7, key = "poke", need = 1, pay = 10, art = "add:pepper"},
-	{id = "night", g = 7, key = "night", need = 1, pay = 15, art = "add:malt"},
-	{id = "greedy", g = 7, key = "greedy", need = 1, pay = 10, art = "add:yeast"},
-	{id = "shade", g = 7, key = "shade", need = 1, pay = 10, art = "who:-1"},
-	{id = "grit", g = 7, key = "grit", need = 1, pay = 40, art = "add:vinegar"},
-	{id = "peace", g = 7, key = "peace", need = 1, pay = 40, art = "add:osmanthus"},
-	{id = "slim", g = 7, key = "slim", need = 1, pay = 25, art = "who:1"},
-	{id = "own", g = 7, key = "own", need = 1, pay = 10, art = "kind:3"},
+	{id = "sunk1", g = 7, key = "sunk", need = 1, pay = 10, art = "kind:5"},
+	{id = "sunk10", g = 7, key = "sunk", need = 10, pay = 40, art = "kind:5"},
+	{id = "pass40", g = 7, key = "passes", need = 40, pay = 30, art = "kind:6"},
+	{id = "bombkeep", g = 7, key = "bombkeep", need = 1, pay = 25, art = "kind:6"},
+	{id = "dunk20", g = 7, key = "dunks", need = 20, pay = 30, art = "kind:7"},
+	{id = "ringkeep", g = 7, key = "ringkeep", need = 1, pay = 25, art = "kind:7"},
+	{id = "bet5", g = 7, key = "bets", need = 5, pay = 40, art = "add:sugar"},
+	{id = "brutal", g = 7, key = "brutal", need = 1, pay = 50, art = "add:chili"},
+	{id = "poke", g = 8, key = "poke", need = 1, pay = 10, art = "add:pepper"},
+	{id = "night", g = 8, key = "night", need = 1, pay = 15, art = "add:malt"},
+	{id = "greedy", g = 8, key = "greedy", need = 1, pay = 10, art = "add:yeast"},
+	{id = "shade", g = 8, key = "shade", need = 1, pay = 10, art = "who:-1"},
+	{id = "grit", g = 8, key = "grit", need = 1, pay = 40, art = "add:vinegar"},
+	{id = "peace", g = 8, key = "peace", need = 1, pay = 40, art = "add:osmanthus"},
+	{id = "slim", g = 8, key = "slim", need = 1, pay = 25, art = "who:1"},
+	{id = "own", g = 8, key = "own", need = 1, pay = 10, art = "kind:3"},
 ]
 
 

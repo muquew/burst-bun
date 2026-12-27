@@ -13,6 +13,13 @@ const TIPS := {
 	wave = 5,
 	serve = 5,
 	ball = 5,
+	scale = 6,
+	bomb = 6,
+	ring = 5,
+	cat = 5,
+	rush = 4,
+	big = 5,
+	picky = 6,
 	dish = 4,
 	split = 4,
 	revive = 4,
@@ -114,7 +121,7 @@ func _process(dt: float) -> void:
 				bs[i].heat >= 1 and _slow()
 			]
 		)
-	if s.ball:
+	if Games.scored(s):
 		wins = s.score
 		need = s.goals
 	elif s.raging:

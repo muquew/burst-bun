@@ -30,19 +30,33 @@ static func wide(s: String, sz: int) -> float:
 	return font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
 
 
-# 一行要缩太小才放得下，就在中间的空格处折成两行
+# 一行要缩太小才放得下，就折行：英文在空格处折，中文在标点后头折。
+# 先试着匀成两行，两行还不够再一行行往下排
 static func lines(s: String, sz: int, most: float) -> PackedStringArray:
 	var best := PackedStringArray([s])
 	if wide(s, sz) <= most * 1.15:
 		return best
+	var cuts := []
+	for i in range(1, s.length()):
+		if s[i - 1] in " ，。、：；！？":
+			cuts.append(i)
 	var low := INF
-	var at := s.find(" ")
-	while at > 0:
-		var w := maxf(wide(s.left(at), sz), wide(s.substr(at + 1), sz))
+	for at in cuts:
+		var two := [s.left(at).strip_edges(), s.substr(at).strip_edges()]
+		var w := maxf(wide(two[0], sz), wide(two[1], sz))
 		if w < low:
 			low = w
-			best = [s.left(at), s.substr(at + 1)]
-		at = s.find(" ", at + 1)
+			best = two
+	if low <= most * 1.15 or cuts.size() < 2:
+		return best
+	best = []
+	var from := 0
+	for i in cuts.size():
+		var next: int = cuts[i + 1] if i + 1 < cuts.size() else s.length()
+		if wide(s.substr(from, next - from).strip_edges(), sz) > most:
+			best.append(s.substr(from, cuts[i] - from).strip_edges())
+			from = cuts[i]
+	best.append(s.substr(from).strip_edges())
 	return best
 
 

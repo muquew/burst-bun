@@ -59,6 +59,11 @@ var dry := 0.0  # 多久没进球了
 var score := [0, 0]
 var goals := 3
 var rest := 0.0  # 进球以后歇一下
+var scale := {}  # 压秤：{at}，1 是自己这头沉到底。这三样见 games.gd
+var bomb := {}  # 传炮仗：{on 在谁头上, t 还剩几秒, full, lock}
+var lid := 0.0  # 滚锅：锅盖现在多大，0 就是没有
+var soft := 1.0  # 挨打长多少肉。不靠撑爆定输赢的玩法里打折
+var round_t := 0.0  # 上次得分到现在多久
 var zones: Array = []  # 榴莲酥的臭气
 var dishes: Array = []  # 天上端下来的小碟
 var dish_t := INF
@@ -160,6 +165,7 @@ class Mob:
 	var wait := 0.0
 	var wait0 := 1.0
 	var look := 0
+	var taste := ""  # 难伺候的客人：rush 急 / big 大胃王 / picky 只要大块的
 	var guard := -1.0  # >=0 是正绕着掌柜转的，0~1 慢慢转出去
 	var ang := 0.0
 
@@ -237,7 +243,7 @@ func gate(x: float, y: float) -> Vector2:
 
 # o：mode 玩法（duel 对打 / wave 群殴 / serve 上菜 / ball 抢丸子），其余见 data.gd 里每一关
 func setup(a: int, c: Array, port := false, seed_v := 0, adds: Array = [{}, {}], o := {}) -> void:
-	arena = Data.arenas[a]
+	arena = Data.arenas[a if o.get("mode", "") != "ring" else 8]  # 滚锅只在锅里打
 	portrait = port
 	size = Vector2(900, 1600) if port else Vector2(1600, 900)
 	if seed_v:
@@ -255,6 +261,7 @@ func setup(a: int, c: Array, port := false, seed_v := 0, adds: Array = [{}, {}],
 	ghost.pos = size * 0.5
 	_rules(o)
 	for b in blobs:
+		b.pos = seat(b.id, blobs.size())
 		b.aim = (foe(b).pos - b.pos).normalized()
 	match arena.id:
 		"board":
@@ -266,8 +273,8 @@ func setup(a: int, c: Array, port := false, seed_v := 0, adds: Array = [{}, {}],
 		"stove":
 			for p in [[500, 270], [1100, 630], [1100, 270], [500, 630]]:
 				vents.append({pos = spot(p[0], p[1]), t = 3.0 + vents.size() * 1.3, on = 0.0})
-	# 踢丸子时场子得空着
-	if ball:
+	# 踢丸子、压秤、滚锅时场子得空着
+	if ball or lid > 0 or scale.size():
 		posts.clear()
 	for i in 4:  # 开局地上就有几块，先给手感
 		add_dough(spot(800, 170 + i * 187), 7.0)
@@ -282,8 +289,11 @@ func seat(i: int, n: int) -> Vector2:
 			if portrait
 			else Vector2(660 if i == 0 else 940, 450)
 		)
+	var off := 460.0 if lid <= 0 else 250.0  # 滚锅时都得站在锅盖上
 	return (
-		Vector2(450, 1260 if i == 0 else 340) if portrait else Vector2(340 if i == 0 else 1260, 450)
+		Vector2(450, 800 + (off if i == 0 else -off))
+		if portrait
+		else Vector2(800 + (-off if i == 0 else off), 450)
 	)  # 竖屏时自己在下面
 
 
@@ -315,6 +325,13 @@ func _rules(o: Dictionary) -> void:
 				lo = 11.0,
 				hi = 20.0,
 				gap = 0.4,
+				taste = [],  # 会来哪几种难伺候的
+				cat = 0.0,  # 馋猫隔多久来一回，0 就不来
+				cat_t = 9.0,
+				sat = 0,
+				run = 0,
+				run_t = 0.0,
+				last = false,
 			}
 			serve.merge(o.get("serve", {}), true)
 			helper = {}
@@ -323,6 +340,8 @@ func _rules(o: Dictionary) -> void:
 			ball.pos = size * 0.5
 			goals = o.get("goals", 3)
 			fixed = true
+		"scale", "bomb", "ring":
+			Games.setup(self, o)
 	# 上菜时顺便来捣乱的
 	if o.has("mix"):
 		waves = o.mix.duplicate()
@@ -506,6 +525,8 @@ func step(dt: float, inputs: Array) -> void:
 			var inp: Dictionary = inputs[i] if rest <= 0 else STILL
 			_blob(blobs[i], inp if i == 0 or not raging else Fury.grip(self, inp), dt)
 	_bodies()
+	if scale.size() or bomb.size() or lid > 0:
+		Games.step(self, dt)
 	if raging:
 		Fury.step(self, dt)
 	_doughs(dt)
@@ -590,6 +611,10 @@ func _burst(b: Blob) -> void:
 		helper = {}
 		events.append({k = "split", b = b.id, pos = b.pos, r = b.r()})
 		return
+	if scale.size() or bomb.size() or lid > 0:
+		events.append({k = "bust", b = b.id, pos = b.pos, r = b.r()})
+		Games.lose(self, b, 2.0 if scale.size() else 1.3)
+		return
 	if ball:
 		b.back_t = 2.6
 		events.append({k = "bust", b = b.id, pos = b.pos, r = b.r()})
@@ -619,7 +644,7 @@ func _wake(b: Blob, dt: float) -> void:
 		b.vel = Vector2.ZERO
 		b.pos = seat(b.id, blobs.size())
 		b.numb = 0.0
-		b.shell = true
+		b.shell = lid <= 0 and bomb.is_empty()
 		events.append({k = "back", b = b.id, pos = b.pos})
 
 
@@ -660,19 +685,8 @@ func _blob(b: Blob, inp: Dictionary, dt: float) -> void:
 			Ult.fire(self, b)
 		else:
 			shoot(b, c)
-	var slow := 1.0 - 0.52 * maxf(b.charge, 0)
-	var top: float = (
-		430.0
-		* pow(100.0 / b.m, 0.42)
-		* b.speed
-		* slow
-		* (0.5 if b.numb > 0 else 1.0)
-		* (0.5 if b.stuck else 1.0)
-		* (1.3 if b.buff.has("chili") else 1.0)
-	)
-	var grip := 8.5 * pow(100.0 / b.m, 0.5)
-	if arena.id == "ice":
-		grip *= 0.2
+	var top := top_speed(b)
+	var grip := grip_of(b)
 	var want: Vector2 = inp.move.limit_length(1.0) * top
 	if not Ult.rolling(b) and b.air <= 0 and not Fury.rushing(self, b):
 		b.vel = b.vel.lerp(want, 1.0 - exp(-grip * dt))
@@ -699,6 +713,30 @@ func _blob(b: Blob, inp: Dictionary, dt: float) -> void:
 					d.bounced = 0
 					d.maxb = 0
 					d.age = 0.0
+
+
+# 眼下最快能跑多快。电脑算自己躲不躲得开也用它
+func top_speed(b: Blob) -> float:
+	return (
+		430.0
+		* pow(100.0 / b.m, 0.42)
+		* b.speed
+		* (1.0 - 0.52 * maxf(b.charge, 0))
+		* (0.5 if b.numb > 0 else 1.0)
+		* (0.5 if b.stuck else 1.0)
+		* (1.3 if b.buff.has("chili") else 1.0)
+		* (1.14 if bomb.size() and bomb.on == b.id else 1.0)
+	)  # 头上顶着炮仗，跑得快一点
+
+
+# 脚下多抓地，越大越能急停急转
+func grip_of(b: Blob) -> float:
+	return (
+		8.5
+		* pow(100.0 / b.m, 0.5)
+		* (0.2 if arena.id == "ice" and lid <= 0 else 1.0)
+		* (0.55 if lid > 0 else 1.0)
+	)  # 锅盖上有油，挨一下能滑出去老远
 
 
 func _wall(p: Vector2, r: float) -> Vector2:
@@ -989,7 +1027,7 @@ func _hit(b: Blob, d: Dough, v: Vector2) -> void:
 	var foul := d.own >= 0 and d.own != b.id
 	if foul and (blobs[d.own].pepper or blobs[d.own].buff.has("pepper")):
 		b.numb = 0.5
-	b.vel += v * d.m / b.m * 2.2
+	b.vel += v * d.m / b.m * 2.2 * (1.6 if lid > 0 else 1.0)
 	_gain(
 		b,
 		(
@@ -1039,12 +1077,14 @@ func _gain(
 		return
 	if b.dead or over:
 		return
-	b.m += g
+	b.m += g * soft
 	b.flash = 1.0
 	b.heat = minf(1, b.heat + g * 0.0016 * heat_k)
 	if by >= 0 and by != b.id:
 		var a := blobs[by]
 		a.heat = minf(1, a.heat + g * 0.0040 * heat_k)
+		if bomb.size():
+			Games.hand(self, by)
 	events.append(
 		{
 			k = "hit",
@@ -1070,6 +1110,9 @@ func _ball(dt: float) -> void:
 	dry += dt
 	if rest > 0:
 		o.vel *= exp(-4 * dt)
+		for b in blobs:  # 进球以后各自走回位子
+			if not b.dead:
+				b.pos = b.pos.lerp(seat(b.id, 2), 1 - exp(-5 * dt))
 	o.vel *= exp(-0.6 * dt)
 	o.vel = o.vel.limit_length(1500)
 	o.pos += o.vel * dt
@@ -1113,7 +1156,6 @@ func _ball(dt: float) -> void:
 			o.vel = Vector2.ZERO
 			for b in blobs:
 				if not b.dead:
-					b.pos = seat(b.id, 2)
 					b.vel = Vector2.ZERO
 					b.charge = -1.0
 					b.ult_t = 0.0
@@ -1168,7 +1210,12 @@ func _dish(dt: float) -> void:
 			dishes.append(
 				{
 					id = DISH[rng.randi() % DISH.size()],
-					pos = spot(rng.randf_range(560, 1040), rng.randf_range(160, 740)),
+					pos =
+					(
+						spot(rng.randf_range(560, 1040), rng.randf_range(160, 740))
+						if lid <= 0
+						else size * 0.5 + Vector2.from_angle(rng.randf() * TAU) * rng.randf() * 200
+					),
 					z = 520.0,
 					t = 11.0
 				}
@@ -1216,7 +1263,14 @@ func _arena(dt: float) -> void:
 		if arena.id == "feast":
 			sky *= 0.6
 		add_dough(
-			Vector2(rng.randf_range(0.18, 0.82) * size.x, rng.randf_range(0.18, 0.82) * size.y),
+			(
+				Vector2(rng.randf_range(0.18, 0.82) * size.x, rng.randf_range(0.18, 0.82) * size.y)
+				if lid <= 0
+				else (
+					size * 0.5
+					+ Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * lid * 0.8
+				)
+			),
 			11.0 + (minf(t, 80.0) * 0.2 if not fixed else 0.0),
 			720.0
 		)

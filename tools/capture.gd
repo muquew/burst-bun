@@ -111,9 +111,11 @@ func go() -> void:
 			await snap("markethot_" + a[2])
 			save.d.spicy = false
 			upto.call(3, 2)
-			m.versus()
-			await wait(0.8)
-			await snap("versus_" + a[2])
+			for k in 4:
+				m.spar.tab = k
+				m.versus()
+				await wait(0.8)
+				await snap("versus%d_%s" % [k, a[2]])
 			m.title()
 			m.pages.book()
 			await wait(0.8)
@@ -194,7 +196,7 @@ func go() -> void:
 			m.title(true)
 			await wait(0.6)
 			await snap(tag + "_title")
-			for g in 8:
+			for g in 9:
 				m.wall.group = g
 				m.wall.show()
 				await wait(0.7)
@@ -480,6 +482,52 @@ func go() -> void:
 			m._result(1)
 			await wait(1.2)
 			await snap(tag + "_end")
+		"spar":  # 切磋的四页，和电脑、和朋友各一遍。末尾带 1 就当是手机
+			m.ctl.by_hand = a.size() > 3 and a[3] == "1"
+			for lv in [0, 4]:
+				save.d.versus = lv
+				save.d.duo = 0 if lv else 3
+				save.d.arena = 3 if lv else -1
+				save.d.coop = 7
+				for k in 4:
+					m.spar.tab = k
+					m.versus()
+					await wait(0.5)
+					await snap("%s_%d%d" % [tag, lv, k])
+			m._go_solo()
+			m._pause()
+			await wait(0.3)
+			await snap(tag + "_pause")
+		"game":  # 新玩法：game 尺寸 第几摊 第几关 打多久
+			tag += "_%s_%s" % [a[3], a[4]]
+			upto.call(int(a[3]), int(a[4]))
+			m.at = Vector2i(int(a[3]), int(a[4]))
+			m._go_solo()
+			await wait(1.4)
+			await snap(tag + "_vs")
+			m.skip = true
+			await until(func(): return m.stage.state == "fight")
+			await play.call(float(a[5]) if a.size() > 5 else 6.0)
+			await snap(tag + "_a")
+			for k in ["b", "c"]:
+				await wait(2.5)
+				await snap(tag + "_" + k)
+		"tops":  # 每张台面空着拍一张，切磋页选场地用，拍完交给 tools/art/arenas.py。尺寸用 1600x900
+			for k in 9:
+				m.mode = "duo"
+				m._match(
+					[0, 1], k % 8, {ai = [-1.0, -1.0], o = {mode = "ring" if k == 8 else "duel"}}
+				)
+				m.skip = true
+				m.stage.crowd.visible = false
+				for n in [m.stage.actors, m.stage.low, m.stage.high, m.stage.gang, m.hud, m.root]:
+					n.visible = false
+				await wait(0.6)
+				await snap("top%d" % k)
+			var b: Rect2 = (
+				m.stage.world.get_global_transform() * Rect2(Vector2.ZERO, m.stage.sim.size)
+			)
+			print("台面 ", [b.position.x, b.position.y, b.end.x, b.end.y])
 		"cover":  # 标题和地图，文档配图用
 			await wait(2.5)
 			await snap(a[0] + "_title")

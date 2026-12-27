@@ -41,6 +41,9 @@ const N := [
 	"talk",
 	"rocket",
 	"bang",
+	"drum",
+	"splash",
+	"meow",
 ]
 const SONGS := ["menu", "fight", "fight2", "boss", "street", "wave", "story", "party"]
 

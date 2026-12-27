@@ -778,6 +778,22 @@ def i_wave(d):
         bun(d, x, y, r, "#fdf0dc")
 
 
+def i_coop(d):
+    for x, c in ((-27, "#fdf0dc"), (27, "#ffc7d0")):
+        bun(d, x, 4, 33, c)
+
+
+def i_friend(d):
+    bun(d, -27, 4, 33, "#fdf0dc")
+    bun(d, 27, 4, 33, "#a9d8f0")
+
+
+def i_cpu(d):
+    bun(d, 0, 6, 44, "#ffd27a")
+    d.ink(poly((0, -40), (0, -56)), 5)
+    d.draw(circle(0, -60, 8), "#e23b2e", 4, None)
+
+
 def i_serve(d):
     d.draw(circle(0, 28, 57, 15), "#fffaf0", 5.4, (6, 4), hg=5)
     p = np.vstack([arc(0, 20, 41, math.pi, TAU, 44), [[41, 20], [-41, 20]]])
@@ -1139,6 +1155,13 @@ def k_full(d):
         for y in (-1, 1):
             L(d, (x * 12, y * 40), (x * 40, y * 40), w=13)
             L(d, (x * 40, y * 12), (x * 40, y * 40), w=13)
+
+
+def k_unfull(d):
+    for x in (-1, 1):
+        for y in (-1, 1):
+            L(d, (x * 14, y * 42), (x * 14, y * 14), w=13)
+            L(d, (x * 42, y * 14), (x * 14, y * 14), w=13)
 
 
 def k_pause(d):
@@ -1561,6 +1584,191 @@ def arrowtail(d):
     d.ink(poly((24, -6), (2, 40)), 6.5)
 
 
+# ---- 馋猫、炮仗、秤，客人的脾气 ----
+def cat(f):
+    """馋猫，从正面看。0 溜达 1 吓一跳 2 埋头吃"""
+
+    def g(d):
+        tail = bez((44, 34), (84, 40), (92, 2), (70, -16), (62, -34))
+        d.ink(tail, 21, taper=0.12)
+        d.ink(tail, 12, color="#f2a24a", taper=0.12, over=False)
+        for s in (-1, 1):
+            d.draw(circle(s * 27, 56, 15, 11), "#fff3dc", 4.4, None)
+        body = bez((-52, 20), (-44, 58), (0, 64), (44, 58), (52, 20), (0, 0), (-52, 20), n=80)
+        d.draw(body, "#f2a24a", 5.6, (10, 9), True, hg=7)
+        up = -10 if f == 1 else 0
+        for s in (-1, 1):
+            e = poly((s * 55, -14), (s * 50, -70 + up), (s * 13, -46))
+            d.draw(e, "#f2a24a", 5.6, None)
+            d.fill(poly((s * 47, -26), (s * 45, -54 + up), (s * 25, -42)), "#ffc2cb", 0, off=(0, 0))
+        head = circle(0, -4, 61, 50)
+        d.draw(head, "#f7ad55", 5.8, (12, 11), True, hg=7.5)
+        for x in (-15, 0, 15):  # 脑门上三道
+            d.ink(
+                bez((x, -50), (x * 0.8, -40), (x * 0.7, -29 - abs(x) * 0.2)),
+                5.4,
+                color="#b8621e",
+                taper=0.35,
+            )
+        d.fill(circle(0, 18, 25, 18), "#fff3dc", 0.3, off=(0, 0))
+        for s in (-1, 1):
+            for k in (-1, 1):
+                d.ink(poly((s * 34, 12 + k * 5), (s * 74, 8 + k * 13)), 3, taper=0.3)
+            x = s * 26
+            if f == 0:
+                d.fill(circle(x, -8, 13, 12), "#fff8c8", 0, off=(0, 0))
+                d.ink(circle(x, -8, 13, 12), 3.8, True, over=False)
+                d.fill(circle(x + 2, -8, 4, 9.5), INK, 0, off=(0, 0))
+                d.ink(poly((x - 15, -19), (x + 15, -19)), 5.5)
+            elif f == 1:
+                d.fill(circle(x, -9, 15), "#ffffff", 0, off=(0, 0))
+                d.ink(circle(x, -9, 15), 4, True, over=False)
+                d.dot(x, -8, 4.4, INK)
+            else:
+                d.ink(arc(x, -2, 11, math.pi + 0.3, TAU - 0.3, n=12), 5.4, jit=0.4)
+        d.fill(poly((-6, 7), (6, 7), (0, 14)), "#e8627a", 0, off=(0, 0))
+        if f == 1:
+            d.draw(circle(0, 27, 8, 10), "#a3242f", 4, None, tex=0)
+        elif f == 2:
+            q = bez((-15, 18), (0, 15), (15, 18), (11, 38), (0, 42), (-11, 38), (-15, 18), n=40)
+            d.draw(q, "#a3242f", 4, None, tex=0)
+            d.fill(circle(0, 36, 8, 5), "#ff8a8a", 0, off=(0, 0))
+        else:
+            for s in (-1, 1):
+                d.ink(bez((0, 15), (s * 2, 24), (s * 13, 22)), 4, jit=0.4)
+
+    return g
+
+
+def bomb(d):
+    """一串大炮仗，顶在头上。捻子的火另画"""
+    d.ink(bez((0, -46), (4, -66), (24, -70), (34, -58)), 9)
+    d.ink(bez((0, -46), (4, -66), (24, -70), (34, -58)), 4, color="#e8c89a", over=False)
+    for x, a in ((-31, -0.24), (31, 0.24), (0, 0.0)):
+        p = turn(rrect(-19, -44, 38, 88, 10), a) + (x, 6 + abs(x) * 0.12)
+        d.draw(p, "#ea3424", 6, (8, 6), hg=6.5)
+        for y in (-31, 31):
+            q = turn(rrect(-19, y - 6, 38, 12, 3), a) + (x, 6 + abs(x) * 0.12)
+            d.draw(q, "#ffc62e", 3.8, None, tex=0.3)
+    p = rrect(-47, -7, 94, 22, 8)
+    d.draw(p, "#ffd257", 5, (6, 5), hg=5)
+    d.draw(circle(0, 4, 13), "#fff3c4", 4, None, tex=0)
+    d.ink(poly((-5, 0), (5, 8)), 3.6, color="#d8371f")
+    d.ink(poly((5, 0), (-5, 8)), 3.6, color="#d8371f")
+
+
+def beam(d):
+    """秤杆，转着画，中间是原点"""
+    p = np.vstack([bez((-176, -5), (0, -11), (176, -5)), bez((176, 5), (0, 11), (-176, 5))])
+    d.draw(p, "#d8973c", 6, (4, 6), hg=6)
+    for k in range(-7, 8):
+        if k:
+            d.dot(k * 22, 0, 2.6, "#7a3c10")
+    for s in (-1, 1):
+        d.draw(circle(s * 170, 0, 9), "#ffc62e", 5, None, tex=0)
+    d.draw(circle(0, 0, 17), "#ffc62e", 5.6, (4, 4), hg=5)
+    d.draw(circle(0, 0, 6), "#e23b2e", 3.6, None, tex=0)
+
+
+def pan(d):
+    """秤盘，吊着的那点是原点"""
+    for x in (-44, 44):
+        d.ink(poly((0, 0), (x, 52)), 4)
+    p = np.vstack([arc(0, 52, 54, 0, math.pi, 25), [[-54, 52], [54, 52]]])
+    d.draw(p, "#ffc62e", 5.6, (7, 6), hg=5.5)
+    d.draw(circle(0, 52, 54, 7), "#ffe08a", 4.4, None, tex=0.3)
+    d.draw(circle(0, 0, 6), "#ffe08a", 4, None, tex=0)
+
+
+def t_rush(d):
+    """赶时间：闹钟"""
+    for s in (-1, 1):
+        d.draw(circle(s * 25, -36, 15, 12), "#ffc62e", 5, None)
+        d.ink(poly((s * 22, 34), (s * 32, 48)), 8)
+    d.draw(circle(0, 2, 40), "#e23b2e", 6, (6, 6), hg=6)
+    d.draw(circle(0, 2, 28), "#fffaf0", 4.4, None, tex=0.3)
+    L(d, (0, 4), (0, -16), w=7)
+    L(d, (0, 4), (14, 10), w=7)
+
+
+def t_big(d):
+    """胃口大：一大碗堆尖了"""
+    for x, y, r in ((-21, -10, 17), (21, -10, 17), (0, -28, 19)):
+        d.draw(circle(x, y, r), "#fff1d6", 5, (4, 4), hg=5)
+    p = np.vstack([arc(0, 2, 47, 0, math.pi, 42), [[-47, 2], [47, 2]]])
+    d.draw(p, "#3a7fc4", 6, (8, 6), hg=6)
+    d.ink(bez((-39, 16), (0, 24), (39, 16)), 4, color="#cfe6ff")
+
+
+def t_picky(d):
+    """嘴刁：只要大火炒的"""
+    p = bez(
+        (0, -52),
+        (16, -26),
+        (38, -8),
+        (38, 22),
+        (20, 46),
+        (-20, 46),
+        (-38, 22),
+        (-34, -4),
+        (-18, -14),
+        (-14, -30),
+        (0, -52),
+        n=90,
+    )
+    d.draw(p, "#ff6a2a", 6.5, (7, 6), hg=6)
+    d.fill(
+        bez((2, -16), (18, 6), (18, 26), (0, 40), (-18, 26), (-16, 6), (2, -16), n=60),
+        "#ffd84d",
+        0.3,
+        off=(0, 0),
+    )
+
+
+def i_scale(d):
+    d.draw(poly((-8, 48), (-5, -34), (5, -34), (8, 48)), "#b5813c", 4.6, None)
+    d.draw(rrect(-28, 42, 56, 12, 5), "#b5813c", 5, (4, 3), hg=5)
+    d.ink(poly((-46, -20), (46, -42)), 10)
+    d.ink(poly((-44, -20), (44, -41)), 4.4, color="#ffc62e", over=False)
+    for x, y in ((-44, -18), (44, -39)):
+        for s in (-1, 1):
+            d.ink(poly((x, y), (x + s * 17, y + 28)), 3.4)
+        q = np.vstack([arc(x, y + 28, 22, 0, math.pi, 13), [[x - 22, y + 28], [x + 22, y + 28]]])
+        d.draw(q, "#ffc62e", 5, (4, 3), hg=5)
+    d.draw(circle(-44, 0, 13), "#fff1d6", 4.4, (3, 3), hg=4)
+    d.draw(circle(0, -31, 8), "#e23b2e", 4.4, None)
+
+
+def i_bomb(d):
+    bomb(Shift(d, 0.86, (-2, 8)))
+    d.spark(27, -43, 13, "#ffd84d", 5)
+
+
+def i_ring(d):
+    d.draw(circle(0, 10, 58, 40), "#d8542a", 5.6, (6, 6), hg=6)
+    for s in (-1, 1):
+        d.ink(bez((s * 30, 34), (s * 40, 30), (s * 47, 22)), 4, color="#ffb648", taper=0.3)
+    d.draw(circle(0, 8, 42, 26), "#8a5426", 5, None)
+    d.draw(circle(0, 2, 42, 26), "#efc488", 5, (5, 4), hg=5)
+    for y in (-8, 4, 14):
+        w = 38 * math.sqrt(max(0.1, 1 - ((y - 2) / 26) ** 2))
+        d.ink(poly((-w, y), (w, y)), 2.6, color="#8a5426")
+    d.draw(circle(-15, -14, 14), "#fff1d6", 4.6, (3, 3), hg=4)
+    d.draw(circle(16, -16, 17), "#ffb3c7", 4.6, (4, 4), hg=4)
+
+
+def kd_5(d):
+    i_scale(Shift(d, 0.74, (0, 0)))
+
+
+def kd_6(d):
+    i_bomb(Shift(d, 0.72, (0, 0)))
+
+
+def kd_7(d):
+    i_ring(Shift(d, 0.72, (0, 0)))
+
+
 def spiky(r, k, n, seed, lean=0.0):
     """漫画里“砰”的那种尖角：长短不齐"""
     g = np.random.default_rng(seed)
@@ -1611,6 +1819,7 @@ ICONS = dict(
     sfx=k_sfx,
     sfx_off=k_sfx_off,
     full=k_full,
+    unfull=k_unfull,
     pause=k_pause,
     left=k_left,
     right=k_right,
@@ -1632,18 +1841,27 @@ if __name__ == "__main__":
     item("star0", -72, -72, 72, 72, 1, st_off)
     item("badge1", -72, -72, 72, 72, 1, b_on)
     item("badge0", -72, -72, 72, 72, 1, b_off)
-    for k in range(5):
+    for k in range(8):
         item(f"kind{k}", -64, -64, 64, 64, 1, globals()[f"kd_{k}"])
     for n, f in HATS.items():
         item(f"hat_{n}", -150, -262, 150, 130, 1, f)
     for k in ("xiao", "dou", "pao", "gao", "gai", "tang"):
         for f in range(3):
             item(f"mob_{k}{f}", -84, -88, 84, 84, 1, mob(k, f))
+    for f in range(3):
+        item(f"mob_mao{f}", -88, -92, 100, 84, 1, cat(f))
+    item("bomb", -70, -84, 70, 70, 1, bomb)
+    item("beam", -192, -30, 192, 30, 1, beam)
+    item("pan", -66, -14, 66, 92, 1, pan)
+    for n, f in dict(rush=t_rush, big=t_big, picky=t_picky).items():
+        item(f"taste_{n}", -60, -64, 60, 60, 1, f)
     item("plate", -76, -76, 76, 76, 1, plate)
     item("lid", -50, -80, 50, 80, 1, lid)
     item("ball", -150, -150, 150, 150, 1, ball)
     item("coin", -72, -72, 72, 72, 1, coin)
-    for n, f in dict(duel=i_duel, wave=i_wave, serve=i_serve, ball=i_ball, boss=i_boss).items():
+    nodes = dict(duel=i_duel, wave=i_wave, serve=i_serve, ball=i_ball, boss=i_boss)
+    nodes |= dict(scale=i_scale, bomb=i_bomb, ring=i_ring, coop=i_coop, friend=i_friend, cpu=i_cpu)
+    for n, f in nodes.items():
         item(f"node_{n}", -72, -72, 72, 72, 1, f)
     item("saucer", -76, -76, 76, 80, 1, saucer)
     for n, f in ADDS.items():

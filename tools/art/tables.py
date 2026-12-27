@@ -1,4 +1,4 @@
-"""八张台面和八块桌布，从正上方看。台面图比场地每边多出 PAD，桌布是能拼接的一小块。
+"""九张台面和九块桌布，从正上方看。台面图比场地每边多出 PAD，桌布是能拼接的一小块。
 
 python tables.py 输出目录 [第几张...]
 """
@@ -9,7 +9,22 @@ import sys
 
 import numpy as np
 import skia
-from doodle import TAU, Pad, arc, bez, circle, dark, light, poly, resample, rrect, spath, star, turn
+from doodle import (
+    INK,
+    TAU,
+    Pad,
+    arc,
+    bez,
+    circle,
+    dark,
+    light,
+    poly,
+    resample,
+    rrect,
+    spath,
+    star,
+    turn,
+)
 
 FW, FH, PAD = 1600, 900, 74
 HW, HH, R = 806, 456, 54  # 台面到这儿，再往外 40 是边框
@@ -742,6 +757,53 @@ def t7(d):
         d.draw(circle(x, y, 17), "#e23b2e", 4.4, (5, 5), True, hg=5)
 
 
+def t8(d):
+    """滚锅：一大锅红汤，铁锅沿。锅盖另画，见 raft"""
+    clip(d)
+    bed(d, "#d8542a", 1.0, -0.3, 34)
+    for r, c in ((640, "#e0632f"), (470, "#e8733a")):  # 中间翻滚得亮一点
+        d.fill(circle(0, 0, r, r * 0.62), c, 0.6, off=(0, 0))
+    for k in range(46):  # 汤面的波纹
+        x, y, w = (
+            d.g.uniform(-HW + 40, HW - 40),
+            d.g.uniform(-HH + 40, HH - 40),
+            d.g.uniform(50, 150),
+        )
+        s = 1 if k % 2 else -1
+        d.ink(
+            bez((x - w, y), (x - w / 2, y - 16 * s), (x, y), (x + w / 2, y + 16 * s), (x + w, y)),
+            4.4,
+            color="#f49a5a" if k % 3 else "#a83418",
+            a=0.75,
+            taper=0.3,
+        )
+    for x, y in spots(d, 30, 120):  # 油花
+        r = d.g.uniform(12, 32)
+        d.fill(circle(x, y, r, r * 0.8), "#ffb648", 0.4, off=(0, 0))
+        d.ink(circle(x, y, r, r * 0.8), 3, True, "#a83418")
+        d.ink(arc(x, y, r * 0.62, 3.3, 4.8, r * 0.48), 3, color="#fff0c0", taper=0.3)
+    for k, (x, y) in enumerate(spots(d, 34, 105)):  # 葱花、辣椒、香菇
+        a = d.g.uniform(0, 6)
+        if k % 3 == 0:
+            d.draw(circle(x, y, 15, 13), "#8cc85a", 3.6, None, tex=0.3)
+            d.ink(circle(x, y, 7, 6), 3, True, "#4a7a2c")
+        elif k % 3 == 1:
+            p = turn(bez((-26, 0), (-6, -13), (26, -4), (30, 0), (10, 10), (-26, 0)), a) + (x, y)
+            d.draw(p, "#b01c14", 3.6, (3, 3), hg=5)
+        else:
+            d.draw(circle(x, y, 24, 22), "#8a5a3a", 4, (5, 5), hg=5)
+            for t in range(3):
+                q = turn(poly((-13, 0), (13, 0)), t * math.pi / 3 + a) + (x, y)
+                d.ink(q, 4.4, color="#e8c89a", taper=0.2)
+    d.c.restore()
+    inner_shadow(d, "#4a0e08", 0.5)
+    frame(d, "#4c4c58", "#9a9aa8")
+    for s in (-1, 1):  # 锅耳朵那两截铆钉
+        for y in (-120, -60, 0, 60, 120):
+            d.draw(circle(s * (HW + 20), y, 9), "#a8a8b4", 3.4, (3, 3), hg=4, tex=0)
+    rim(d)
+
+
 # ---- 桌布 ----
 def tile_at(d, s, x, y, fn, far=140):
     """画在接缝上的，隔壁那块也画一遍"""
@@ -939,6 +1001,61 @@ def cloth7(d, s):
     tooth(d, s)
 
 
+def cloth8(d, s):
+    """灶台的小方砖"""
+    flat(d, s, "#8a4a34")
+    n = 4
+    w = s / n
+    for j in range(n):
+        for i in range(n):
+            c = ["#c8775a", "#bd6b50", "#d28467"][(i * 2 + j * 3 + i * j) % 3]
+            p = rrect(i * w + 5, j * w + 5, w - 10, w - 10, 7)
+            d.fill(p, c, 0.9, off=(0, 0))
+            d.shade(p, 6, 6, base="#7a3422", gap=6, w=2)
+            d.ink(p, 3.4, True, "#5a2418")
+    tooth(d, s)
+
+
+def raft(path):
+    """滚锅里浮着的木锅盖。会缩，所以木纹都朝一个方向，边画得粗"""
+    d = Pad(900, 900, 1.0, (450, 450), seed=64)
+    p = circle(0, 0, 432, n=220)
+    d.fill(circle(10, 16, 434, n=220), "#7a2410", 0, off=(0, 0))
+    d.c.save()
+    d.c.clipPath(spath(p), True)
+    d.fill(p, "#e6b87a", 0.9, ang=0.0, off=(0, 0))
+    for k in range(9):
+        y = -432 + k * 96
+        q = rrect(-440, y, 880, 96, 3)
+        c = ["#efc488", "#e2b070", "#e9bc7c", "#f3cc94"][int(d.g.integers(0, 4))]
+        d.fill(q, c, 1.0, ang=0.0, gap=14, off=(0, 0))
+        for _ in range(9):
+            x, yy, L = d.g.uniform(-420, 260), d.g.uniform(y + 10, y + 86), d.g.uniform(70, 240)
+            d.ink(
+                bez((x, yy), (x + L / 2, yy + d.g.uniform(-5, 5)), (x + L, yy)),
+                2.2,
+                color="#a8713a",
+                a=0.6,
+                taper=0.3,
+            )
+        if k % 3 == 1:
+            x, yy = d.g.uniform(-240, 240), y + 48
+            for r in (20, 12, 5):
+                d.ink(circle(x, yy, r * 1.5, r), 2.6, True, "#a8713a", a=0.8)
+        d.ink(poly((-440, y), (440, y)), 4.4, color="#8a5426")
+    d.shade(p, 26, 30, base="#8a4a1c", gap=10, w=3)
+    d.c.restore()
+    for r, w, c in ((432, 8, INK), (404, 5, "#8a5426"), (418, 12, "#c98a4a")):
+        d.ink(circle(0, 0, r, n=220), w, True, c)
+    d.ink(circle(0, 0, 432, n=220), 9, True)
+    d.ink(circle(0, 0, 92), 5, True, "#a8492a", a=0.85)
+    d.ink(circle(0, 0, 80), 2.6, True, "#a8492a", a=0.85)
+    for k in range(4):
+        q = turn(bez((14, 0), (36, -22), (66, 0), (36, 22), (14, 0)), k * TAU / 4 + 0.4)
+        d.ink(q, 4, True, "#a8492a", a=0.85)
+    d.save(path, 82)
+
+
 # ---- 会动的两样 ----
 def disc(path):
     """转盘，绕着圆心转，所以光影画得均匀"""
@@ -1000,16 +1117,17 @@ def belt(path):
     d.save(path, 84)
 
 
-TOPS = [t0, t1, t2, t3, t4, t5, t6, t7]
-CLOTHS = [cloth0, cloth1, cloth2, cloth3, cloth4, cloth5, cloth6, cloth7]
-SIDE = [340, 480, 400, 330, 440, 360, 400, 360]  # 桌布一块多大，stage.gd 里也有一份
+TOPS = [t0, t1, t2, t3, t4, t5, t6, t7, t8]
+CLOTHS = [cloth0, cloth1, cloth2, cloth3, cloth4, cloth5, cloth6, cloth7, cloth8]
+SIDE = [340, 480, 400, 330, 440, 360, 400, 360, 320]  # 桌布一块多大，stage.gd 里也有一份
 
 if __name__ == "__main__":
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
     disc(f"{out}/disc.webp")
     belt(f"{out}/belt.webp")
-    for i in [int(a) for a in sys.argv[2:]] or range(8):
+    raft(f"{out}/raft.webp")
+    for i in [int(a) for a in sys.argv[2:]] or range(9):
         d = top(i)
         TOPS[i](d)
         d.save(f"{out}/top{i}.webp", 78)

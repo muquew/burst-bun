@@ -22,6 +22,9 @@ func show() -> void:
 	var view: Vector2 = m.view
 	var p: bool = m.port()
 	m.put(UI.icon("back", 92, func(): m.title(true)), Vector2(80, 80))
+	var right := pg.top_right(true)
+	var bw := minf(196, (right - 160) / 2) if p else 196.0
+	var bx := (140 + right) / 2 if p else view.x / 2
 	for k in 2:
 		var b := UI.btn(
 			Lang.t(["wall.feats", "wall.stats"][k]),
@@ -31,9 +34,8 @@ func show() -> void:
 				nums = k == 1
 				show()
 		)
-		b.custom_minimum_size = Vector2(196, 100)
-		m.put(b, Vector2(view.x / 2 + (k * 2 - 1) * 106 + (24 if p else 0), 80))
-	m.chip(Vector2(view.x - 26, 80), str(Save.d.coin), "coin")
+		b.custom_minimum_size = Vector2(bw, 100)
+		m.put(b, Vector2(bx + (k * 2 - 1) * (bw / 2 + 6), 80))
 	if nums:
 		_nums()
 	else:
@@ -48,10 +50,10 @@ func _feats() -> void:
 	var due := Save.due()
 	var c := Vector2(view.x / 2, 218 if not p else 226)
 	_track(c, minf(view.x - 120, 1240), have)
-	var gz := 38  # 八个组名一样大
-	for g in 8:
-		gz = mini(gz, UI.fit(Lang.t("group.%d" % g), 38, 82 if not p else 94))
-	for g in 8:
+	var gz := 38  # 九个组名一样大
+	for g in 9:
+		gz = mini(gz, UI.fit(Lang.t("group.%d" % g), 38, 74 if not p else 160))
+	for g in 9:
 		var of := Feats.list.filter(func(f): return f.g == g)
 		var got := of.filter(func(f): return Save.d.feats.has(f.id)).size()
 		var hot := due.any(func(f): return f.g == g)
@@ -63,7 +65,9 @@ func _feats() -> void:
 				group = g
 				show()
 		)
-		b.custom_minimum_size = Vector2(188, 86) if not p else Vector2(200, 78)
+		b.custom_minimum_size = (
+			Vector2(minf(188, (view.x - 30) / 9 - 6), 86) if not p else Vector2(272, 78)
+		)
 		b.draw.connect(
 			func():
 				var y := b.size.y * 0.5 + 8
@@ -83,9 +87,9 @@ func _feats() -> void:
 		m.put(
 			b,
 			(
-				Vector2(view.x / 2 + (g - 3.5) * minf(195, (view.x - 30) / 8), 364)
+				Vector2(view.x / 2 + (g - 4) * minf(195, (view.x - 30) / 9), 364)
 				if not p
-				else Vector2(view.x / 2 + (g % 4 - 1.5) * 212, 366 + (g / 4) * 92)
+				else Vector2(view.x / 2 + (g % 3 - 1) * 284, 366 + (g / 3) * 90)
 			)
 		)
 		if g == group:
@@ -93,7 +97,7 @@ func _feats() -> void:
 	var list := Feats.list.filter(func(f): return f.g == group)
 	var x0 := 24.0 if not p else 20.0
 	var w := (view.x - 36) * 0.5 if not p else view.x - 40.0
-	var top := 420.0 if not p else 514.0
+	var top := 420.0 if not p else 602.0
 	var h := (view.y - top - 12) / 4 if not p else minf((view.y - top - 16) / 8, 150)
 	for i in list.size():
 		_card(
@@ -240,8 +244,8 @@ func _track(c: Vector2, w: float, have: int) -> void:
 				_try(i)
 		)
 	m.put(
-		UI.label("%d/64" % have, 40, UI.YOLK),
-		Vector2(214, 80) if not m.port() else Vector2(190, 80)
+		UI.label("%d/%d" % [have, Feats.list.size()], 40, UI.YOLK),
+		Vector2(214, 80) if not m.port() else Vector2(m.view.x / 2, 156)
 	)
 
 

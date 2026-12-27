@@ -64,6 +64,12 @@ func init(c: Dictionary) -> BlobView:
 	return self
 
 
+# 接着另一个的样子往下动，看不出换过
+func like(o: BlobView) -> void:
+	for k in ["amp", "ampv", "pha", "rd", "rv", "time", "blink", "aim", "fat"]:
+		set(k, o.get(k))
+
+
 # 榴莲酥把壳甩了，光溜溜的
 func bald() -> void:
 	bare = true

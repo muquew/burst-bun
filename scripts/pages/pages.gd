@@ -19,9 +19,22 @@ func _init(main: Node) -> void:
 	m = main
 
 
-func _head(s: String, back: Callable) -> void:
+# 顶上一排：返回、标题、铜板、全屏
+func _head(s: String, back: Callable, coin := false) -> void:
 	m.put(UI.icon("back", 92, back), Vector2(80, 80))
-	m.put(UI.label(s, 76, UI.YOLK), Vector2(m.view.x / 2, 86), m.root, m.view.x - 300)
+	var right := top_right(coin)
+	var c: float = m.view.x / 2
+	var room: float = m.view.x - 300
+	if coin and m.port():  # 竖屏窄，标题往左让一让
+		c = (140 + right) / 2
+		room = right - 160
+	m.put(UI.label(s, 76, UI.YOLK), Vector2(c, 86), m.root, room)
+
+
+# 右上角的全屏和铜板，返回左边还剩到哪
+func top_right(coin: bool) -> float:
+	var x: float = m.view.x - (138 if m.full_key(Vector2(m.view.x - 80, 80)) else 26)
+	return x - m.chip(Vector2(x, 80), str(Save.d.coin), "coin") if coin else x
 
 
 func _draw(c: Vector2, sz: Vector2, f: Callable) -> Control:
@@ -250,7 +263,14 @@ func pick() -> void:
 	var r := run()
 	var table := Feast.table(r)
 	var mine := Feast.bag(r.adds)
-	_head(Lang.t("pick.first") if r.n == 0 else Lang.t("pick.more", r.n), feast)
+	_head(
+		(
+			Lang.t("pick.first")
+			if r.n == 0
+			else Lang.t("pick.bonus") if r.more > 0 else Lang.t("pick.more", r.n)
+		),
+		feast
+	)
 	var first := true
 	for i in 3:
 		var of := Feast.offers(r)
@@ -289,7 +309,10 @@ func pick() -> void:
 				Snd.play("gift")
 				Feast.take(r, a.id)
 				Save.put()
-				fight()
+				if r.pick:  # 上一桌加了注，还能再挑一样
+					pick()
+				else:
+					fight()
 		)
 		m.put(b, c)
 		m.pop_in(b, 0.08 * i)
@@ -298,37 +321,7 @@ func pick() -> void:
 			first = false
 	var y := view.y - 330.0 if p else view.y - 150.0
 	var x := view.x / 2 if p else view.x * 0.7
-	var ar: Dictionary = Data.arenas[table.arena]
-	if table.mode == "wave":
-		m.art_icon(m.root, "wave", Vector2(x - 250, y), 74)
-	else:
-		var foe: Dictionary = Data.chars[table.who]
-		if table.who == r.who:
-			foe = Data.twin(foe)
-		_face(table.who, Vector2(x - 250, y), 74, table.hat, 0.0, foe)
-	m.put(
-		UI.label(
-			Lang.t(
-				"pick.next",
-				(
-					Lang.t("pick.wave")
-					if table.mode == "wave"
-					else (
-						Lang.t("pick.boss", Data.rival(table.who, r.who))
-						if table.boss
-						else Data.rival(table.who, r.who)
-					)
-				)
-			),
-			44,
-			UI.YOLK
-		),
-		Vector2(x + 90, y - 42),
-		m.root,
-		500
-	)
-	m.put(UI.label(ar.name, 34), Vector2(x + 90, y + 12))
-	_bag(Vector2(x + 90, y + 66), table.adds)
+	_next(table, r, Vector2(x, y))
 	if not mine.is_empty():
 		m.put(
 			UI.label(Lang.t("pick.mine"), 34, SUB),
@@ -341,33 +334,75 @@ func pick() -> void:
 		)
 
 
+# 下一桌是什么：玩法、对手、场地、他带的配料，还有要不要加注
+func _next(table: Dictionary, r: Dictionary, at: Vector2) -> void:
+	var foe: String = Data.rival(table.who, r.who)
+	var kind := Lang.t("kind." + table.mode)
+	var name := kind
+	if table.boss:
+		name = (
+			Lang.t("pick.boss", foe)
+			if not table.shadow
+			else Lang.t("node.shadow", Data.chars[r.who].name)
+		)
+	elif table.mode == "duel":
+		name = foe
+	elif not table.mode in ["wave", "serve"]:
+		name = Lang.t("pick.game", [kind, foe])
+	if table.mode in ["duel", "boss"]:
+		var look: Dictionary = Data.chars[table.who]
+		if table.who == r.who:
+			look = Data.twin(look)
+		var v := _face(table.who, at - Vector2(250, 0), 74, table.hat, 0.0, look)
+		if table.shadow:
+			v.tint(Color(0.35, 0.28, 0.5))
+	else:
+		m.art_icon(m.root, table.mode, at - Vector2(250, 0), 74)
+	m.put(UI.label(Lang.t("pick.next", name), 44, UI.YOLK), at + Vector2(90, -42), m.root, 500)
+	var rule: String = table.o.get("rule", "")
+	var place: String = Data.arenas[8 if table.mode == "ring" else table.arena].name
+	m.put(
+		UI.label(place if rule == "" else Lang.t("pick.rule", [place, Lang.t("rule." + rule)]), 34),
+		at + Vector2(90, 12),
+		m.root,
+		500
+	)
+	_bag(at + Vector2(90, 66), table.adds)
+	var bet := UI.btn(
+		Lang.t("pick.bet.on" if r.bet else "pick.bet"),
+		34,
+		UI.RED if r.bet else UI.PAPER,
+		func():
+			r.bet = not r.bet
+			Save.put()
+			pick()
+	)
+	bet.custom_minimum_size = Vector2(470, 78)
+	m.put(bet, at + Vector2(90, 128) if m.port() else at + Vector2(90, 112))
+
+
 func fight() -> void:
 	var r := run()
 	var table := Feast.table(r)
 	m.mode = "run"
 	r.fight = true
 	Save.put()
-	var wave: bool = table.mode == "wave"
-	m._match(
-		[r.who] if wave else [r.who, table.who],
-		table.arena,
-		{
-			ai = maxf(0.02, table.skill),
-			adds = [Feast.bag(r.adds), table.adds],
-			hats = [Save.d.hat, table.hat],
-			looks = [Save.look(r.who)],
-			song = "wave" if wave else "boss" if table.boss else "",
-			o =
+	var alone: bool = table.mode in ["wave", "serve"]
+	(
+		m
+		. _match(
+			[r.who] if alone else [r.who, table.who],
+			table.arena,
 			{
-				mode = table.mode,
-				boss = table.boss,
-				waves = table.waves,
-				tough = table.tough,
-				dishes = r.n > 1,
-				limit = table.limit,
-				rush = table.rush
+				ai = table.skill,
+				adds = [Feast.bag(r.adds), table.adds],
+				hats = [Save.d.hat, table.hat],
+				looks = [Save.look(r.who)],
+				shadow = table.shadow,
+				song = "boss" if table.boss else m.SONG.get(table.mode, ""),
+				o = table.o,
 			}
-		}
+		)
 	)
 
 
@@ -383,6 +418,8 @@ func done(w: int) -> void:
 		if day != "" and Save.d.n.get("last_day", "") != t:
 			Save.d.n["last_day"] = t
 			Save.add("days")
+		if r.bet:
+			Save.add("bets")
 		Feast.won(r)
 		res.best = _best(r.n)
 		Save.top("run" if day == "" else "dayrun", r.n)
@@ -548,24 +585,33 @@ func vs(host: Control) -> void:
 		t.tween_property(g, "position", off, 0.32).set_trans(Tween.TRANS_BACK).set_ease(
 			Tween.EASE_OUT
 		)
-		t.tween_interval(1.25)
+		t.tween_interval(stay() - 0.55)
 		var leave := t.tween_property(g, "position", off + from * 1.8, 0.22)
 		leave.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	var ball: bool = o.o.get("mode", "") == "ball"
+	var kind: String = o.o.get("mode", "duel")
 	var rule: String = Lang.t("rule." + o.o.rule) if o.o.get("rule", "") != "" else ""
-	if rule != "" or ball:
-		var n := UI.label(rule if rule != "" else Lang.t("vs.three"), 54, Color("9be37a"))
-		m.put(n, view * 0.5 + off + (Vector2(0, 130) if not p else Vector2(0, 118)), host)
+	if kind != "duel":  # 不是对打的，得说清楚怎么算赢
+		rule = Lang.t("how." + kind)
+	if rule != "":
+		var n := UI.label(rule, 54 if kind == "duel" else 48, Color("9be37a"))
+		var low := 130.0 if kind == "duel" else view.y * 0.5 - 62  # 长的写在底下，别压着名字
+		m.put(n, view * 0.5 + off + Vector2(0, low if not p else 118.0), host, view.x - 80)
 		m.pop_in(n, 0.4)
-	var b := UI.label(Lang.t("kind.ball" if ball else "vs.vs"), 150, UI.YOLK)
+	var b := UI.label(Lang.t("kind." + kind if kind != "duel" else "vs.vs"), 150, UI.YOLK)
 	m.put(b, view * 0.5 + off, host, 0.0 if p else 430.0)
 	m.pop_in(b, 0.28)
 	var t2 := b.create_tween()
-	t2.tween_interval(1.57)
+	t2.tween_interval(stay() - 0.23)
 	t2.tween_property(b, "scale", Vector2.ONE * 0.01, 0.15)
 
 
 # 没有对手的关：一块大牌子写清楚要干什么
+# 亮相停多久：没见过的玩法多留一会儿，好把规矩看完
+func stay() -> float:
+	var kind: String = m.opt.o.get("mode", "duel")
+	return 1.8 if kind == "duel" else 2.4 if Save.d.seen.has(kind) else 3.4
+
+
 func brief(host: Control) -> void:
 	var view: Vector2 = m.full
 	var p: bool = m.port()
@@ -645,13 +691,12 @@ func book() -> void:
 		from = m.screen
 		see = Save.d.who
 	m.page("book")
-	_head(Lang.t("title.book"), _back)
+	_head(Lang.t("title.book"), _back, true)
 	var view: Vector2 = m.view
 	var p: bool = m.port()
 	see = clampi(see, 0, 7)
 	var own := Save.has_char(see)
 	var ch: Dictionary = Save.look(see)
-	m.chip(Vector2(view.x - 26, 80), str(Save.d.coin), "coin")
 	for i in 8:  # 左边（竖屏在上面）八张脸
 		var ok := Save.has_char(i)
 		var b := Button.new()
@@ -1231,8 +1276,6 @@ func options() -> void:
 	for k in 3:
 		l[k].custom_minimum_size = Vector2(270, 104)
 		m.put(l[k], Vector2(view.x / 2 + (k - 1) * 288, y))
-	if m._can_full():
-		m.put(UI.icon("full", 92, m._full), Vector2(view.x - 80, 80))
 
 
 # ---------------- 存档搬家：换手机、换浏览器，进度带着走 ----------------

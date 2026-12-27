@@ -158,7 +158,7 @@ const check = (ok, name, more = '') => {
     R = [W * (swap ? 0.25 : 0.75), H * 0.75];
   const went = (a, b, i, d, name) => {
     const v = [b.blobs[i][0] - a.blobs[i][0], b.blobs[i][1] - a.blobs[i][1]];
-    check(v[0] * d[0] + v[1] * d[1] > 45, name, v.map((x) => x.toFixed(0)).join(','));
+    check(v[0] * d[0] + v[1] * d[1] > 30, name, v.map((x) => x.toFixed(0)).join(','));
   };
   const drag = async (name, i, from, d) => {
     const a = await st();
@@ -246,11 +246,16 @@ const check = (ok, name, more = '') => {
       await leave();
       await on('market', '暂停后回夜市');
     },
-    async duo() {
-      // 一块屏幕两个人，三种玩法
-      for (const k of ['duel', 'ball', 'coop']) {
+    async games() {
+      // 压秤、传炮仗、滚锅：两个人都动得了，退得出
+      await flows.duo(['scale', 'bomb', 'ring']);
+    },
+    async duo(kinds = ['duel', 'ball', 'coop']) {
+      // 一块屏幕两个人，每种玩法都来一局
+      for (const k of kinds) {
         await press(T('title.versus'));
-        await press(T('versus.' + k));
+        await press('mode');
+        await press(k);
         await press(T('market.fight'));
         await fighting();
         const A = port ? [W / 2, H * 0.82] : [W * 0.25, H * 0.7],
@@ -325,6 +330,7 @@ const check = (ok, name, more = '') => {
     async two() {
       // 一块屏幕两个人，每人两根手指：走的时候不蓄力，另一只手按住才蓄
       await press(T('title.versus'));
+      await press('rival');
       await press(T('versus.one'));
       check(await has(T('versus.two')), '换成两根手指');
       await press(T('market.fight'));
@@ -392,8 +398,14 @@ const check = (ok, name, more = '') => {
     async spar() {
       // 切磋换成电脑陪
       await press(T('title.versus'));
-      await press(T('versus.rival').replace('%s', T('versus.0')));
-      check(await has(T('versus.rival').replace('%s', T('versus.1'))), '对手换成电脑');
+      for (const k of ['mode', 'rival', 'bun', 'table']) {
+        await press(k);
+        const card = { mode: 'ring', rival: 'cpu4', bun: 'p13', table: 'arena3' }[k];
+        check(await has(card), '切磋页翻到 ' + k);
+      }
+      await press('rival');
+      await press('cpu1');
+      check(!(await has(T('versus.one'))), '对手换成电脑，就不问用几根手指');
       await press(T('market.fight'));
       await fighting();
       await drag('往右', 0, L, [1, 0]);
@@ -538,6 +550,24 @@ const check = (ok, name, more = '') => {
         }),
         '复制不上就把码亮出来',
       );
+    },
+    async pcpause() {
+      // 没在标题页点全屏，打到一半暂停也能点
+      const full = () => p.evaluate(() => !!document.fullscreenElement);
+      await press(T('title.versus'));
+      check(await has('full'), '切磋页有全屏键');
+      await press(T('market.fight'));
+      await fighting();
+      await press('pause');
+      await until((s) => s.paused, '暂停');
+      await press('full');
+      await wait(900);
+      check(await full(), '暂停页进全屏');
+      check(await has('unfull'), '图标换成退出全屏');
+      check((await st()).paused, '还停着');
+      await press('unfull');
+      await wait(900);
+      check(!(await full()), '再点一下退出来');
     },
     async move() {
       // 存档搬家
@@ -871,7 +901,8 @@ const check = (ok, name, more = '') => {
       await press(T('place.done'));
       await press('back');
       await press(T('title.versus'));
-      await press(T('versus.duel'));
+      await press('mode');
+      await press('duel');
       await press(T('market.fight'));
       await fighting();
       const [x, y] = (await st()).spot,

@@ -31,11 +31,16 @@ func _get_minimum_size() -> Vector2:
 func _make(sz: Vector2) -> Pen:
 	var q := Pen.new(int(sz.x * 7 + sz.y * 13 + rad))
 	var amp := clampf(minf(sz.x, sz.y) * 0.018, 0.7, 1.9)
-	q.fill(q.shake(Pen.rrect(Rect2(Vector2.ZERO, sz), rad), amp), ink)
+	var rim := q.shake(Pen.rrect(Rect2(Vector2.ZERO, sz), rad), amp)
 	var r := Rect2(edge, edge, sz.x - edge * 2, sz.y - edge * 2 - drop)
+	var ir := maxf(3, rad - edge)
+	var hole := r.grow(-minf(ir, minf(r.size.x, r.size.y) * 0.5) * 0.3 - 4)
+	if bg.a < 0.99 or hole.size.x < 4 or hole.size.y < 4:
+		q.fill(rim, ink)
+	else:
+		q.ring(rim, hole, ink)
 	if r.size.x < 4 or r.size.y < 4:
 		return q
-	var ir := maxf(3, rad - edge)
 	q.fill(q.shake(Pen.rrect(r, ir), amp * 0.8), bg)
 	if bg.a < 0.99:
 		return q

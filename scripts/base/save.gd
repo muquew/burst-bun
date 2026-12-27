@@ -217,7 +217,7 @@ func _sane() -> void:
 
 func mend() -> void:
 	_sane()
-	d.versus = clampi(d.versus, 0, 3)
+	d.versus = clampi(d.versus, 0, 4)
 	d.who = clampi(d.who, 0, 7)
 	d.p1 = clampi(d.p1, 0, 7)
 	d.p2 = clampi(d.p2, 0, 7)
@@ -227,7 +227,7 @@ func mend() -> void:
 	if d.spot.size() != 4 or not d.spot.all(func(x): return x is float and x > 0 and x < 1):
 		d.spot = Controls.SPOT.duplicate()
 	d.cap = int(d.cap) if int(d.cap) in [0, 30, 60, 90, 120, 144] else 0
-	d.duo = clampi(d.duo, 0, 2)
+	d.duo = clampi(d.duo, 0, 5)
 	d.coin = maxi(0, d.coin)
 	d.kept = maxi(0, d.kept)
 	# 空着就是跟系统走

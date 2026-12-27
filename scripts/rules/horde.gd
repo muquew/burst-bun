@@ -1,6 +1,9 @@
 class_name Horde
 # 小怪和客人。小怪也是一喂就胖、胖了就爆，爆开会溅到旁边的，所以挤在一起时能一串全炸。
 
+const RUN := 4.5  # 隔这么久以内再上一道，算连着上
+const PICKY := 1.4  # 挑嘴的只收蓄过力的，蓄到四成多才有这个数
+
 # m 开局多重，top 撑到多重会爆，r 多大，v 跑多快
 const K := {
 	xiao = {m = 26.0, top = 54.0, r = 31.0, v = 240.0},  # 小笼包：扑到你身上，你就胖
@@ -11,6 +14,7 @@ const K := {
 	tang = {m = 40.0, top = 68.0, r = 42.0, v = 265.0},  # 汤圆掌柜裂出来的
 	ying = {m = 30.0, top = 31.0, r = 62.0, v = 250.0},  # 影子掌柜的分身，一碰就散
 	ke = {m = 1.0, top = 24.0, r = 54.0, v = 0.0},  # 客人的盘子：装满就算上了一道菜
+	mao = {m = 24.0, top = 42.0, r = 40.0, v = 230.0},  # 馋猫：专偷盘子里的，喂饱了才肯走
 }
 
 
@@ -91,6 +95,10 @@ static func step(s: Sim, dt: float) -> void:
 	for q in s.mobs:
 		if q.guard >= 0:
 			Fury.orbit(s, q, dt)
+		elif q.kind == "mao":
+			q.flash = maxf(0, q.flash - dt * 4)
+			q.t += dt
+			_cat(s, q, dt)
 		else:
 			_one(s, q, dt)
 		dead = dead or q.dead
@@ -117,7 +125,7 @@ static func step(s: Sim, dt: float) -> void:
 static func _foes(s: Sim) -> int:
 	var n := 0
 	for q in s.mobs:
-		n += int(q.kind != "ke")
+		n += int(q.kind != "ke" and q.kind != "mao")
 	return n
 
 
@@ -293,6 +301,49 @@ static func _one(s: Sim, q: Sim.Mob, dt: float) -> void:
 				s._gain(f, 12.0, -2, q.pos, to)
 
 
+# 馋猫：盯着最满的那盘，坐下就吃。挨了喂先蹦开，喂饱了才走
+static func _cat(s: Sim, q: Sim.Mob, dt: float) -> void:
+	q.fat = clampf((q.m - q.m0) / (q.limit - q.m0), 0, 1)
+	var goal: Sim.Mob = null
+	var top := -INF
+	for o in s.mobs:
+		if o.kind == "ke" and not o.dead:
+			var w := o.m * 14 - o.pos.distance_to(q.pos) * 0.4
+			if w > top:
+				top = w
+				goal = o
+	q.fuse = 0.0  # >0 就是正在吃
+	var want := Vector2.ZERO
+	if goal:
+		var to := goal.pos - q.pos
+		var l := to.length()
+		q.aim = to / maxf(l, 1)
+		if l > goal.r0 + q.r0 * 0.75:
+			want = q.aim.rotated(sin(q.t * 2.6) * 0.35 * float(l > 220))
+		elif goal.m > 0 and q.flash <= 0:
+			var n := minf(goal.m, 6.0 * dt)
+			goal.m -= n
+			q.wait = minf(12, q.wait + n)
+			q.fuse = 1.0
+		elif q.flash <= 0:  # 盘子空了就在那喵喵叫，客人更着急
+			goal.wait -= dt * 0.5
+			q.fuse = 1.0
+	if q.numb <= 0:
+		q.vel = q.vel.lerp(want * q.speed * s.pace, 1 - exp(-6 * dt))
+	else:
+		q.vel *= exp(-3 * dt)
+	q.numb = maxf(0, q.numb - dt)
+	q.pos += q.vel * dt
+	if Rect2(Vector2.ZERO, s.size).grow(-q.r()).has_point(q.pos):
+		q.came = true
+	elif q.came:
+		q.pos = s._wall(q.pos, q.r())
+	for b in s.blobs:  # 撞它一下也会吓跑
+		if not b.dead and b.air <= 0 and b.pos.distance_to(q.pos) < b.r() + q.r() and q.numb <= 0:
+			q.vel = (q.pos - b.pos).normalized() * 700
+			q.numb = 0.5
+
+
 # 爆竹自己炸了
 static func boom(s: Sim, q: Sim.Mob) -> void:
 	q.dead = true
@@ -314,6 +365,8 @@ static func feed(s: Sim, q: Sim.Mob, g: float, dir: Vector2) -> void:
 	q.m += g
 	q.flash = 1.0
 	q.vel += dir * minf(700, g * 260 / q.m0)
+	if q.kind == "mao":
+		q.numb = 0.45
 	if q.m >= q.limit:
 		pop(s, q)
 	else:
@@ -326,6 +379,14 @@ static func pop(s: Sim, q: Sim.Mob) -> void:
 	q.dead = true
 	if q.kind == "ying":
 		s.events.append({k = "poof", pos = q.pos, fake = true})
+		return
+	if q.kind == "mao":  # 吃饱了，打着滚走了，偷来的也吐出来
+		s.events.append({k = "purr", pos = q.pos})
+		var d := s.add_dough(q.pos, 8.0 + q.wait)
+		d.vel = (s.size * 0.5 - q.pos).normalized() * 300
+		d.age = 0.0
+		for b in s.blobs:
+			b.heat = minf(1, b.heat + 0.06 * s.heat_k)
 		return
 	s.combo += 1
 	s.combo_t = 1.4
@@ -347,7 +408,7 @@ static func pop(s: Sim, q: Sim.Mob) -> void:
 	var reach := 250.0 if q.kind == "pao" else 155.0
 	var g := 36.0 if q.kind == "pao" else 15.0
 	for o in s.mobs:
-		if o == q or o.dead or o.kind == "ke" or o.pos.distance_to(q.pos) > reach + o.r():
+		if o == q or o.dead or o.kind in ["ke", "mao"] or o.pos.distance_to(q.pos) > reach + o.r():
 			continue
 		if o.guard >= 0:  # 护着掌柜的要一个个打，不连着爆
 			continue
@@ -362,6 +423,13 @@ static func pop(s: Sim, q: Sim.Mob) -> void:
 # 面团撞上小怪。返回真就是面团用完了
 static func hit(s: Sim, q: Sim.Mob, d: Sim.Dough) -> bool:
 	if q.kind == "ke":
+		if q.taste == "picky" and d.g < PICKY and d.z <= 0:  # 没蓄过力的，推回来
+			d.vel = (s.size * 0.5 - q.pos).normalized() * 420
+			d.hot = false
+			d.age = 0.0
+			q.flash = 0.6
+			s.events.append({k = "refuse", pos = q.pos})
+			return false
 		s.events.append({k = "plate", pos = q.pos, m = d.m})
 		plate(s, q, d.m * 1.1)
 		return true
@@ -395,19 +463,42 @@ static func plate(s: Sim, q: Sim.Mob, m: float) -> void:
 	q.flash = 1.0
 	if q.m >= q.limit:
 		q.dead = true
-		s.serve.done += 1
-		s.events.append({k = "served", pos = q.pos, n = s.serve.done})
+		var v: Dictionary = s.serve
+		v.done += 2 if q.taste == "big" else 1
+		v.run = v.run + 1 if v.run_t > 0 else 1  # 接连上了几道
+		v.run_t = RUN
+		s.events.append(
+			{k = "served", pos = q.pos, n = mini(v.done, v.need), run = v.run, taste = q.taste}
+		)
 		_tip(s, q)
 
 
-# 吃饱的客人往场子里回赠一团，喂得越快越有得喂
+# 吃饱的客人往场子里回赠一团，喂得越快越有得喂。难伺候的给得多
 static func _tip(s: Sim, q: Sim.Mob) -> void:
+	var v: Dictionary = s.serve
 	for b in s.blobs:
-		b.heat = minf(1, b.heat + 0.09 * s.heat_k)
+		b.heat = minf(1, b.heat + (0.07 + 0.03 * mini(v.run, 5)) * s.heat_k)
 	var to := (s.size * 0.5 - q.pos).normalized()
-	var d := s.add_dough(q.pos + to * 70, 15.0)
-	d.vel = to.rotated(s.rng.randf_range(-0.4, 0.4)) * 560
-	d.age = 0.0
+	for k in 2 if q.taste == "rush" else 1:
+		var d := s.add_dough(q.pos + to * 70, 15.0)
+		d.vel = to.rotated(s.rng.randf_range(-0.4, 0.4)) * 560
+		d.age = 0.0
+	if q.taste == "big" and s.dishes.size() < 3:  # 大胃王端一碟谢礼上来
+		s.dishes.append(
+			{
+				id = Sim.DISH[s.rng.randi() % Sim.DISH.size()],
+				pos = q.pos + to * 210,
+				z = 120.0,
+				t = 12.0
+			}
+		)
+	if q.taste == "picky" and v.miss > 0:  # 挑嘴的满意了，把丢的心补回来一颗
+		v.miss -= 1
+		s.events.append({k = "heart", pos = q.pos})
+	if v.run % 3 == 0:  # 连上三道，别的客人看着也高兴，都肯多等一会儿
+		for o in s.mobs:
+			if o.kind == "ke" and not o.dead:
+				o.wait = minf(o.wait0, o.wait + 3.0)
 
 
 # 客人坐的位子：盘子在桌边，人在桌外
@@ -432,6 +523,22 @@ static func slots(s: Sim) -> Array:
 static func _serve(s: Sim, dt: float) -> void:
 	var v: Dictionary = s.serve
 	v.gap -= dt
+	v.run_t -= dt
+	if v.cat > 0:
+		v.cat_t -= dt
+		if v.cat_t <= 0:
+			v.cat_t = v.cat * s.rng.randf_range(0.8, 1.2)
+			if s.mobs.all(func(q): return q.kind != "mao"):
+				var c := spawn(s, "mao", edge(s))
+				c.wait = 0.0
+				s.events.append({k = "cat", pos = c.pos})
+	# 最后几道，客人一起拥上来
+	if not v.last and v.need > 5 and v.need - v.done <= 3:
+		v.last = true
+		v.live += 1
+		v.gap = 0.0
+		v.every *= 0.5
+		s.events.append({k = "lastcall"})
 	var here := s.mobs.filter(func(q): return q.kind == "ke")
 	for q in here:
 		q.wait -= dt * s.pace
@@ -472,9 +579,25 @@ static func _serve(s: Sim, dt: float) -> void:
 			q.m = 0.0
 			q.limit = s.rng.randf_range(v.lo, v.hi)
 			q.wait = v.wait
-			q.wait0 = v.wait
+			v.sat += 1
+			# 每隔一位来个不一样的，一样只坐一个
+			if v.taste.size() and v.sat % 2 == 0:
+				var x: String = v.taste[(v.sat / 2 - 1) % v.taste.size()]
+				if here.all(func(q): return q.taste != x):
+					q.taste = x
+			match q.taste:
+				"rush":
+					q.wait *= 0.6
+					q.limit *= 0.75
+				"big":
+					q.wait *= 1.7
+					q.limit *= 2.1
+				"picky":
+					q.wait *= 1.2
+					q.limit = maxf(q.limit, 15.0)
+			q.wait0 = q.wait
 			q.came = true
 			q.cool = 0.0
 			q.look = s.rng.randi() % 8
-			s.events.append({k = "sit", pos = q.pos})
+			s.events.append({k = "sit", pos = q.pos, taste = q.taste})
 		v.gap = v.every

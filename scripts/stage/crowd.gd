@@ -16,6 +16,7 @@ const DISH := [
 	["bowl0", "buns", "nuts", "tea", "buns", "tea"],
 	["noodle", "bowl0", "sauce", "nuts", "buns", "sauce"],
 	["buns", "noodle", "tea", "sauce", "bowl0", "nuts"],
+	["noodle", "sauce", "bowl0", "nuts", "noodle", "tea"],
 ]
 
 var folk: Array = []

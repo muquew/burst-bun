@@ -262,17 +262,32 @@
         // 画布画多少像素，由设置里的画质定：流畅、标准、高清（见 scripts/main.gd 的 _sharp）。和帧率无关
         const own = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio') || {},
           real = () => (own.get ? own.get.call(window) : own.value || 1);
-        let pic = 1;
-        const most = matchMedia('(pointer: coarse)').matches
-          ? [1e6, 1.5e6, 3.8e6]
-          : [1.5e6, 2.4e6, 8.3e6];
+        let pic = 1,
+          most = matchMedia('(pointer: coarse)').matches
+            ? [1e6, 1.5e6, 3.8e6]
+            : [1.5e6, 2.4e6, 8.3e6],
+          soft = null;
+        // 有的电脑没有显卡，或者浏览器不肯用，画面全靠处理器一个点一个点算。认出来就少画些点；高清是玩家自己选的，照画
+        window.burstSoft = () => {
+          if (soft === null) {
+            const g = document.getElementById('canvas').getContext('webgl2'),
+              x = g && g.getExtension('WEBGL_debug_renderer_info'),
+              n = g ? g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER) : '';
+            soft = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(n);
+            if (soft) most = [4.2e5, 6.5e5, most[2]];
+          }
+          return soft;
+        };
         try {
           Object.defineProperty(window, 'devicePixelRatio', {
             configurable: true,
             get: () =>
               Math.min(
                 real(),
-                Math.max(0.6, Math.sqrt(most[pic] / Math.max(1, innerWidth * innerHeight))),
+                Math.max(
+                  soft ? 0.45 : 0.6,
+                  Math.sqrt(most[pic] / Math.max(1, innerWidth * innerHeight)),
+                ),
               ),
           });
         } catch (e) {}
@@ -865,7 +880,11 @@
           .then(() => {
             keep();
             load.classList.add('done');
-            setTimeout(() => load.remove(), 500);
+            setTimeout(() => {
+              load.remove();
+              // 画布和窗口差不到一个点时，边上会露出一条底色
+              document.body.style.background = '#1c0f24';
+            }, 500);
             conf.canvas.focus();
           })
           .catch((e) => {

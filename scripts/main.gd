@@ -15,7 +15,12 @@ const OPT := {
 }  # o 原样交给 sim.gd 的 _rules()
 # 帧率档位：0 是跟着屏幕走。选得比屏幕还高，就等于跟着屏幕走
 const CAPS := [0, 30, 60, 90, 120, 144]
-const DUO := ["duel", "ball", "coop"]
+const DUO := ["duel", "ball", "coop", "scale", "bomb", "ring"]  # 存档里记的是第几个，只能往后加
+const SONG := {
+	wave = "wave", bomb = "wave", serve = "fight2", ring = "fight2", ball = "fight", boss = "boss"
+}
+# 输了的时候标题写什么，没列的就是“你被撑爆了”
+const BAD := {serve = "gone", ball = "stolen", scale = "outweighed", bomb = "boom", ring = "fell"}
 
 var stage := Stage.new()
 var ctl := Controls.new()
@@ -56,6 +61,7 @@ var after := Callable()
 var story := Story.new(self)
 var wall := Wall.new(self)
 var about := About.new(self)
+var spar := Versus.new(self)
 var skip := false  # 亮相时按一下就跳过
 var idle := false
 var tally := [0, 0]  # 今天和朋友打成几比几
@@ -72,6 +78,8 @@ var _dn := 0
 # 对打时数帧，见 _watch
 var _pt := -1.0
 var _pn := 0
+var _mt := 0.0  # 菜单里也数一数
+var _mn := 0
 var _framed := false
 var _live: Array = []
 var _stick_t := 0.0
@@ -457,6 +465,8 @@ func _count(real: float) -> void:
 func _sharp() -> void:
 	# 网页上直接改画布画多少像素，见 tools/shell.html
 	if OS.has_feature("web"):
+		if JavaScriptBridge.eval("!!window.burstSoft&&burstSoft()"):
+			street.tired()
 		JavaScriptBridge.eval("window.burstPic&&burstPic(%d)" % Save.d.pic)
 		return
 	var w := get_window()
@@ -472,6 +482,14 @@ func _sharp() -> void:
 
 # 连着六秒掉到 45 帧以下（选 30 的是 23 以下），就提一句可以调画质，只提一回。清晰度是玩家选的，不背着他改
 func _watch(dt: float) -> void:
+	if street.visible and not street.weak and dt < 0.25:  # 菜单里都跑不动，背景就省着画
+		_mt += dt
+		_mn += 1
+		if _mt > 3:
+			if _mn / _mt < 0.6 * minf(float(Save.d.cap) if Save.d.cap else 60.0, 60.0):
+				street.tired()
+			_mt = 0.0
+			_mn = 0
 	if stage.state != "fight" or paused or stage.nap or dt > 0.25:
 		_pt = -1.0
 		_pn = 0
@@ -531,11 +549,34 @@ func _can_full() -> bool:
 	return doc != null and doc.fullscreenEnabled == true
 
 
+func _is_full() -> bool:
+	return DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+
+
+func _full_icon() -> Button:
+	return UI.icon("unfull" if _is_full() else "full", 92, _full)
+
+
+# 每一页都在同一个角上放一个。不能全屏的地方不放。
+# 摆上了返回 true，页面好给它让位
+func full_key(c: Vector2) -> bool:
+	if _can_full():
+		put(_full_icon(), c)
+		return true
+	return false
+
+
 func _full() -> void:
-	var on := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+	var on := _is_full()
 	DisplayServer.window_set_mode(
 		DisplayServer.WINDOW_MODE_WINDOWED if on else DisplayServer.WINDOW_MODE_FULLSCREEN
 	)
+	# 屏幕大小没变的话页面不会重摆，图标得自己换
+	await get_tree().create_timer(0.4).timeout
+	for b in _buttons():
+		if b.get_meta("k", "") in ["full", "unfull"]:
+			b.set_meta("k", "unfull" if _is_full() else "full")
+			b.queue_redraw()
 
 
 # ---------------- 语言 ----------------
@@ -599,7 +640,7 @@ func title(keep := false) -> void:
 	)
 	var side := [UI.icon("gear", 92, pages.options), cup]
 	if _can_full():
-		side.append(UI.icon("full", 92, _full))
+		side.append(_full_icon())
 	var info := UI.icon("info", 92, about.show)
 	if port():
 		side.append(info)
@@ -847,7 +888,7 @@ func market() -> void:
 	)
 	# 顶上一排
 	put(UI.icon("back", 92, func(): title(true)), Vector2(80, 80))
-	var x := view.x - 26
+	var x := view.x - (138 if full_key(Vector2(view.x - 80, 80)) else 26)
 	x -= chip(Vector2(x, 60), str(Save.d.coin), "coin") + 14
 	chip(Vector2(x, 60), "%d/96" % Save.stars(hot), "star" if not hot else "chili")
 	put(UI.icon("book", 92, pages.book), Vector2(190, 80))
@@ -929,16 +970,9 @@ func market() -> void:
 			UI.text(
 				info, Vector2(0, 66), "%d-%d  %s" % [s + 1, at.y + 1, name], 52, UI.INK, -1, 0, wide
 			)
-			UI.text(
-				info,
-				Vector2(0, 114),
-				sub,
-				34,
-				Color("7a4a38"),
-				-1,
-				0,
-				wide if not port() else view.x - 110 - (190 if hotb else 0)
-			)
+			var most := wide if not port() else view.x - 110 - (190 if hotb else 0)
+			var sz1 := 34 if UI.wide(sub, 30) <= most else 28  # 太长就分两行
+			UI.para(info, Vector2(0, 113), sub, sz1, Color("7a4a38"), -1, 0, most)
 			for j in 3:
 				var p := Vector2(gx, 164) if not port() else Vector2(20, 164 + j * 52)
 				gx += 34 + UI.wide(goals[j], gz) + gap
@@ -964,7 +998,7 @@ func market() -> void:
 		put(UI.icon("left" if d < 0 else "right", 80, flip), mc + Vector2(d * 122, 4))
 	var nm := UI.label(Data.chars[who].name, 34, UI.INK, false)
 	put(nm, mc + Vector2(0, 80), root, 300)
-	if level.t in ["duel", "boss", "ball"]:
+	if not level.t in ["wave", "serve"]:
 		var o := _portrait(
 			face,
 			0,
@@ -1032,7 +1066,16 @@ func swap_who(s: int) -> void:
 # 不给 ch 就是玩家自己的花色
 func _portrait(p: Control, who: int, at: Vector2, r: float, ch := {}) -> BlobView:
 	var v := BlobView.new().init(ch if ch else Save.look(who))
-	v.rd = r * 0.8
+	v.rd = r
+	# 页面点一下就整个重摆。原来就在的人接着原来的样子，不然点什么他都抖一下；换了人才蹦
+	for o in _live:
+		if not is_instance_valid(o) or o.is_inside_tree() or absf(o.get_meta("r") - r) > 1:
+			continue
+		if o.ch.id == v.ch.id:
+			v.like(o)
+			_live.erase(o)
+			break
+		v.rd = r * 0.8
 	p.add_child(v)
 	v.position = at
 	v.aim = Vector2(0, 0.3)
@@ -1064,138 +1107,7 @@ func _process(dt: float) -> void:
 
 # ---------------- 双人 ----------------
 func versus() -> void:
-	page("versus")
-	var coop: bool = Save.d.duo == 2
-	put(UI.icon("back", 92, func(): title(true)), Vector2(80, 80))
-	var touch := ctl.by_hand
-	var bw := 224.0
-	for i in 3:
-		var b := UI.btn(
-			Lang.t("versus." + DUO[i]),
-			46,
-			UI.YOLK if Save.d.duo == i else UI.PAPER,
-			func():
-				Save.d.duo = i
-				Save.put()
-				versus()
-		)
-		b.custom_minimum_size = Vector2(bw, 96)
-		put(b, Vector2(view.x / 2 + (i - 1) * (bw + 14) + (60 if port() else 0), 80))
-	put(
-		UI.label(
-			(
-				Lang.t("versus.%s.how" % DUO[Save.d.duo])
-				if not coop or Save.d.coop == 0
-				else Lang.t("versus.coop.best", Save.d.coop)
-			),
-			38,
-			Color("ffd9a0")
-		),
-		Vector2(view.x / 2, 172)
-	)
-	for i in 2:
-		var key := "p1" if i == 0 else "p2"
-		var ch: Dictionary = Data.chars[Save.d[key]]
-		var c := (
-			Vector2(view.x / 2, view.y * (0.6 if i == 0 else 0.285))
-			if port()
-			else Vector2(view.x * (0.25 if i == 0 else 0.75), view.y * 0.46)
-		)
-		var r := 108.0 if port() else 112.0
-		var h := Control.new()
-		h.size = Vector2(r * 3, r * 3)
-		h.position = c - Vector2(r * 1.5, r * 1.5 + 14)
-		h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		root.add_child(h)
-		h.draw.connect(func(): _basket(h, r * 1.42, true, false))
-		_portrait(h, Save.d[key], Vector2(r * 1.5, r * 1.42 + 14), r * 0.82).hat = Save.d[
-			"h%d" % (i + 1)
-		]
-		for s in [-1, 1]:
-			var turn := func():
-				Save.d[key] = posmod(Save.d[key] + s, 8)
-				Save.put()
-				versus()
-			put(UI.icon("left" if s < 0 else "right", 92, turn), c + Vector2(s * r * 2.05, 0))
-		if Save.d.hats.size():
-			var dress := func():
-				_next_hat("h%d" % (i + 1))
-				versus()
-			put(UI.icon("hat", 76, dress), c + Vector2(r * 1.2, r * 1.12))
-		put(UI.label(ch.name, 50), c + Vector2(0, r * 1.42 + 38))
-		put(
-			UI.label(Lang.t("ult.line", [ch.ult, ch.ultt]), 34, Color("ffd9a0")),
-			c + Vector2(0, r * 1.42 + 90),
-			root,
-			view.x * 0.47 if not port() else 0.0
-		)
-		var how := Lang.t(
-			"versus." + (["touch_l", "touch_r"] if touch else ["keys_l", "keys_r"])[i]
-		)
-		if Save.d.versus > 0:
-			how = Lang.t("word.you") if i == 0 else ""
-		elif touch and Save.d.two:
-			how = Lang.t("versus.touch2")
-		elif touch and port():
-			how = Lang.t("versus." + ["touch_near", "touch_far"][i])
-		if how:
-			put(
-				UI.label(how, 32, UI.YOLK),
-				c + Vector2(0, -r * 1.42 - 34),
-				root,
-				view.x * 0.27 if not port() else 0.0
-			)
-	var ar: Dictionary = (
-		Data.arenas[Save.d.arena]
-		if Save.d.arena >= 0
-		else {name = Lang.t("arena.any"), note = Lang.t("arena.any.note")}
-	)
-	var ay := view.y - (276.0 if port() else 112.0)
-	var ax := view.x / 2 if port() else view.x * 0.33
-	for s in [-1, 1]:
-		var turn := func():
-			Save.d.arena = posmod(Save.d.arena + 1 + s, 9) - 1
-			Save.put()
-			versus()
-		put(UI.icon("left" if s < 0 else "right", 88, turn), Vector2(ax + s * 270, ay))
-	put(UI.label(ar.name, 54), Vector2(ax, ay - (20 if ar.note else 0)), root, 430)
-	if ar.note:
-		put(UI.label(ar.note, 32, Color("ffd9a0")), Vector2(ax, ay + 36))
-	var vb := UI.btn(
-		Lang.t(
-			"versus.mate" if Save.d.duo == 2 else "versus.rival",
-			Lang.t("versus.%d" % Save.d.versus)
-		),
-		38,
-		UI.LEAF if Save.d.versus else UI.PAPER,
-		func():
-			Save.d.versus = (Save.d.versus + 1) % 4
-			tally = [0, 0]
-			Save.put()
-			versus()
-	)
-	vb.custom_minimum_size = Vector2(350, 84 if port() else 76)
-	var vy := 0.0
-	if touch and Save.d.versus == 0:  # 和朋友挤一块屏幕：一根手指连走带打，还是一手走一手打
-		var hb := UI.btn(
-			Lang.t("versus.two" if Save.d.two else "versus.one"),
-			38,
-			UI.LEAF if Save.d.two else UI.PAPER,
-			func():
-				Save.d.two = not Save.d.two
-				Save.put()
-				versus()
-		)
-		hb.custom_minimum_size = Vector2(350, 84 if port() else 76)
-		vy = 48.0
-		put(hb, Vector2(view.x * 0.25, view.y - 72) if port() else Vector2(view.x / 2, 326))
-	put(vb, Vector2(view.x * 0.25, view.y - 120 - vy) if port() else Vector2(view.x / 2, 242))
-	var go := UI.btn(Lang.t("market.fight"), 72, UI.YOLK, _go_duo)
-	go.custom_minimum_size = Vector2(380, 136)
-	root.set_meta("main", go)
-	put(
-		go, Vector2(view.x * 0.73, view.y - 120) if port() else Vector2(view.x * 0.75, view.y - 112)
-	)
+	spar.show()
 
 
 # ---------------- 对局 ----------------
@@ -1210,20 +1122,20 @@ func _go_duo() -> void:
 	var lv: int = Save.d.versus
 	mode = "duo" if lv == 0 else "spar"
 	var k: int = Save.d.duo
-	var o: Dictionary = [
-		{mode = "duel", dishes = true},
-		{mode = "ball", dishes = true, goals = 3},
-		{mode = "wave", coop = true, endless = true, dishes = true},
-	][k]
+	var o := {mode = DUO[k], dishes = true}
+	if k == 2:
+		o = {mode = "wave", coop = true, endless = true, dishes = true}
+	elif k != 0:
+		o.goals = 3
 	_match(
 		[Save.d.p1, Save.d.p2],
 		Save.d.arena if Save.d.arena >= 0 else randi() % 8,
 		{
-			ai = [-1.0, 0.08, 0.4, 0.74][lv],
+			ai = [-1.0, 0.08, 0.4, 0.74, 1.0][lv],
 			hats = [Save.d.h1, Save.d.h2],
 			need = 2 if k == 0 else 1,
 			o = o,
-			song = "wave" if k == 2 else "",
+			song = SONG.get(o.mode, ""),
 			looks =
 			[Save.look(Save.d.p1), Save.look(Save.d.p2) if Save.d.p1 != Save.d.p2 else null],
 		}
@@ -1254,7 +1166,7 @@ func _go_solo() -> void:
 		gear.erase(gear.keys()[0])
 	if ease_off >= 5:
 		gear = {}
-	if level.t == "ball":
+	if level.t in ["ball", "bomb", "ring"]:
 		o.goals = 3
 	if ease_off and solo:
 		o.tough = o.get("tough", 1.0) - 0.05 * ease_off
@@ -1280,8 +1192,7 @@ func _go_solo() -> void:
 			looks = [Save.look(who)],
 			shadow = foe < 0,
 			pal = _pal(level, who),
-			song =
-			{wave = "wave", serve = "fight2", ball = "fight", boss = "boss"}.get(level.t, ""),
+			song = SONG.get(level.t, ""),
 		}
 	)
 
@@ -1289,7 +1200,7 @@ func _go_solo() -> void:
 # 对面是已经入伙的
 func _pal(level: Dictionary, who: int) -> bool:
 	return (
-		level.t in ["duel", "ball"]
+		level.t in ["duel", "ball", "scale", "bomb", "ring"]
 		and level.get("who", -1) >= 0
 		and level.who != who
 		and Save.has_char(level.who)
@@ -1391,7 +1302,7 @@ func _round() -> void:
 		else:
 			pages.vs(host)
 		Snd.play("go", 0.75)
-		var left := 1.8 if not brief else 2.1
+		var left := pages.stay() if not brief else 2.1
 		while left > 0 and not skip:
 			await get_tree().process_frame
 			if f != run:
@@ -1429,8 +1340,8 @@ func _round() -> void:
 			if touch
 			else [Lang.t("tip.keys_l"), Lang.t("tip.keys_r")]
 		)
-	elif opt.o.get("mode", "") == "ball":
-		_hint("ball")
+	elif opt.o.get("mode", "") in ["ball", "scale", "bomb", "ring"]:
+		_hint(opt.o.mode)
 
 
 # 两个人面对面坐，一人看一头
@@ -1534,11 +1445,23 @@ func _round_over(w: int) -> void:
 
 
 # 这一局有没有做成什么了不起的事，成就要用
+# 压秤、传炮仗、滚锅各记各的
+func _games(s: Sim, w: int, st: Dictionary) -> void:
+	if s.scale.size() and w == 0:
+		Save.add("sunk")
+	Save.add("passes", st.passed)
+	if s.lid > 0:
+		Save.add("dunks", s.score[0])
+	var kind := "bombkeep" if s.bomb.size() else "ringkeep" if s.lid > 0 else ""
+	if kind != "" and w == 0 and s.score[1] == 0:
+		Save.top(kind, 1)
+
+
 func _deeds(w: int, st: Dictionary) -> void:
 	var s := stage.sim
 	var me := s.blobs[0]
 	var who: int = chars[0]
-	var duel: bool = chars.size() > 1 and not s.ball and not s.coop
+	var duel: bool = opt.o.get("mode", "duel") == "duel" and not s.coop
 	Save.used(who, 0)
 	if st.ult[0] > 0:
 		Save.used(who, 2)
@@ -1554,6 +1477,7 @@ func _deeds(w: int, st: Dictionary) -> void:
 		Save.top("own", mini(1, st.own))
 		if w == 0 and s.score[1] == 0:
 			Save.top("shut", 1)
+	_games(s, w, st)
 	if (
 		w == 1
 		and me.dead
@@ -1631,6 +1555,8 @@ func _result(w: int) -> void:
 		Save.add("duo")
 	if mode == "spar" and w == 0:
 		res.coin = 3 * int(Save.d.versus)
+		if Save.d.versus == 4:
+			Save.top("brutal", 1)
 	if coop and not idle:
 		res.best = log.wave > Save.d.coop
 		Save.d.coop = maxi(Save.d.coop, log.wave)
@@ -1671,15 +1597,7 @@ func _result_ui(anim := false) -> void:
 			+ (
 				["left", "right"][w]
 				if mode == "duo"
-				else (
-					kind
-					if win
-					else (
-						"popped"
-						if popped
-						else {serve = "gone", ball = "stolen"}.get(kind, "popped")
-					)
-				)
+				else (kind if win else "popped" if popped else BAD.get(kind, "popped"))
 			)
 		)
 	)
@@ -1788,7 +1706,7 @@ func _result_ui(anim := false) -> void:
 				stat = [log.wave, log.combo]
 			"serve":
 				stat = [stage.sim.serve.get("done", 0), log.miss]
-			"ball":
+			"ball", "bomb", "ring":
 				stat = [log.against]
 		put(UI.label(Lang.t("end.stat." + kind, stat), 42), Vector2(cx, cy + 114))
 		put(UI.label(_advice(), 40, UI.YOLK), Vector2(cx, cy + 186))
@@ -1808,7 +1726,7 @@ func _result_ui(anim := false) -> void:
 					"%d : %d"
 					% (
 						[stage.sim.score[0], stage.sim.score[1]]
-						if kind == "ball"
+						if Games.scored(stage.sim)
 						else [wins[0], wins[1]]
 					)
 				),
@@ -1876,8 +1794,8 @@ func _result_facing(anim: bool) -> void:
 	shade_bg(0.62)
 	var w: int = last_result.w
 	var s := stage.sim
-	var ball: bool = s.ball != null
-	var pts: Array = s.score if ball else wins
+	var kind: String = opt.o.get("mode", "duel")
+	var pts: Array = s.score if Games.scored(s) else wins
 	var c := Vector2(view.x / 2, view.y / 2)
 	for i in 2:
 		var g := Control.new()
@@ -1887,7 +1805,9 @@ func _result_facing(anim: bool) -> void:
 		g.rotation = PI * i
 		var won := i == w
 		var h := UI.label(
-			Lang.t("end.you." + ("win" if won else "ball" if ball else "burst")),
+			Lang.t(
+				"end.you." + ("win" if won else {ball = "ball", duel = "burst"}.get(kind, "lose"))
+			),
 			120,
 			UI.YOLK if won else UI.PAPER
 		)
@@ -1974,8 +1894,8 @@ func _advice() -> String:
 			k = "wave_low" if log.combo < 4 else "wave_full"
 		"serve":
 			k = "serve_burst" if _popped() else "serve_late" if log.miss else "serve_far"
-		"ball":
-			k = "ball"
+		"ball", "scale", "bomb", "ring":
+			k = opt.o.mode
 		_:
 			if log.ult == 0 and log.t > 25:
 				k = "ult"
@@ -2009,6 +1929,7 @@ func _pause_ui() -> void:
 	root = pause_box
 	shade_bg(0.8)
 	var c := view / 2
+	full_key(Vector2(view.x - 80, 80))
 	put(UI.label(Lang.t("pause.title"), 110, UI.YOLK), Vector2(c.x, view.y * 0.13))
 	pages.knobs(Vector2(c.x, view.y * 0.45), view.x)
 	var a := UI.btn(Lang.t("word.go_on"), 60, UI.YOLK, _resume)

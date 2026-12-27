@@ -3,6 +3,8 @@ extends Control
 
 # 夜市：天、月亮、屋顶、八个摊子、石板路、灯笼、热气。标题、地图、故事和其他菜单都站在它前面。
 # 房子、摊子、石板路是画好的图（tools/art），靠挪位置出远近；热气、萤火用 Ink 一次画完。
+# 街景一层叠一层，最费画的时间。菜单里压得很暗，就先画到一张小图（pane）上，隔几帧才重画一次；
+# 没有显卡的机器（weak）在标题和地图上也这么办，只是图不缩小。
 
 const SKY := [Color("150d2e"), Color("3a1846"), Color("8f3440"), Color("e0803c")]
 const ROOF := Vector2(1500, 470)  # 一排房子多大，左右接得上
@@ -29,6 +31,12 @@ var row := Control.new()
 var glow := Control.new()
 var live := Control.new()
 var veil := ColorRect.new()
+var back := Control.new()  # 从天到摊子底下的光
+var pane := SubViewport.new()
+var film := TextureRect.new()  # 摆 pane 里画好的那张
+var weak := false
+var drift := 0.0
+var rest := 0.0  # 再过多久重画一次 pane
 var stalls: Array = []  # {node, back, front, keeper}
 var folk: Array = []  # 标题上坐成一排的八个 / 故事里的演员
 var folk_n := Control.new()
@@ -46,11 +54,18 @@ var away: Array = []  # 这几个摊的掌柜不在摊上（演戏去了）
 func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	clip_contents = true
-	for n in [
-		far, stars, roofs[0], roofs[1], strings, lamps, ground, row, glow, live, near, veil, folk_n
-	]:
+	for n in [film, back, live, near, veil, folk_n]:
 		n.mouse_filter = MOUSE_FILTER_IGNORE
 		add_child(n)
+	for n in [far, stars, roofs[0], roofs[1], strings, lamps, ground, row, glow]:
+		n.mouse_filter = MOUSE_FILTER_IGNORE
+		back.add_child(n)
+	pane.disable_3d = true
+	pane.size_2d_override_stretch = true
+	pane.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(pane)
+	film.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	film.texture = pane.get_texture()
 	far.draw.connect(_far)
 	Bits.use(far)
 	stars.draw.connect(_stars)
@@ -108,14 +123,17 @@ func lay(sz: Vector2) -> void:
 	wide = sz.x >= sz.y
 	gap = 760.0 if wide else sz.x
 	for n in [
-		far, stars, roofs[0], roofs[1], strings, lamps, ground, row, glow, live, near, folk_n, veil
+		back, far, stars, roofs[0], roofs[1], strings, lamps, ground, row, glow, live, near, folk_n
 	]:
 		n.size = sz
+	veil.size = sz
+	film.size = sz
 	# 引擎看一层在不在屏幕里，只看它的 size。这几层会往左挪出去老远，得按画了多宽来报，不然整层就不画了
 	ground.size.x += PAVE.x
 	glow.size.x += gap * 8
 	for i in 2:
 		roofs[i].size.x += _roof(i)
+	_shoot()
 	_spot()
 
 
@@ -145,11 +163,45 @@ func _spot() -> void:
 	_step(0)
 
 
+# 哪些层画到小图上，图多大
+func _shoot() -> void:
+	var dim := kind == "menu"
+	var on := dim or weak
+	film.visible = on
+	if on:
+		var px := Vector2(get_window().size) if is_inside_tree() else size
+		pane.size = Vector2i(
+			(size * minf(1, px.x / size.x) * (0.5 if dim else 1.0)).max(Vector2(8, 8))
+		)
+		pane.size_2d_override = Vector2i(size)
+	for q in [[back, on], [live, dim], [veil, dim]]:
+		var n: Control = q[0]
+		var home: Node = pane if q[1] else self
+		if n.get_parent() != home:
+			n.get_parent().remove_child(n)
+			home.add_child(n)
+	if not on:
+		move_child(back, 0)
+	move_child(near, -1)
+	if not dim:
+		move_child(veil, -1)
+	move_child(folk_n, -1)
+	rest = 0
+
+
+# 这台机器画不动，往后省着画
+func tired() -> void:
+	if not weak:
+		weak = true
+		_shoot()
+
+
 func show_as(s: String) -> void:
 	visible = s != ""
 	if s == kind:
 		return
 	kind = s
+	_shoot()
 	if s == "":
 		return
 	veil.color = Color(0.13, 0.03, 0.07, 0.8 if s == "menu" else 0.0)
@@ -285,7 +337,9 @@ func _process(dt: float) -> void:
 func _step(dt: float) -> void:
 	time += dt
 	if kind == "title" or kind == "menu":
-		to = 3.5 + 3.2 * sin(time * 0.05)
+		if not weak:  # 省着画的时候就不挪了，隔几帧才画一次，挪起来会一顿一顿
+			drift += dt * 0.05
+		to = 3.5 + 3.2 * sin(drift)
 		cam = to
 	else:
 		cam = lerpf(cam, to, 1 - exp(-6 * dt))
@@ -339,9 +393,18 @@ func _step(dt: float) -> void:
 		if gap_t <= 0:
 			gap_t = randf_range(0.25, 0.7)
 			boom(Vector2(randf_range(0.08, 0.92) * size.x, randf_range(0.08, 0.34) * size.y))
-	live.queue_redraw()
-	strings.queue_redraw()
-	lamps.queue_redraw()
+	veil.visible = veil.color.a > 0
+	rest -= dt
+	if film.visible and rest > 0 and (kind != "map" or cam == to):
+		if live.get_parent() == self:
+			live.queue_redraw()
+	else:
+		rest = 0.16 if weak else 1 / 15.0
+		if film.visible:
+			pane.render_target_update_mode = SubViewport.UPDATE_ONCE
+		live.queue_redraw()
+		strings.queue_redraw()
+		lamps.queue_redraw()
 	if near.visible:
 		near.queue_redraw()
 	if next < 8 and dt > 0:

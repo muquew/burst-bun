@@ -110,7 +110,7 @@ func street(st: int, k: int, sk: float, count: int, hot: bool) -> void:
 					g.saves += 1
 				elif e.k == "angry":
 					g.miss += 1
-				elif e.k == "goal" and e.by == 1:
+				elif e.k in ["goal", "point"] and e.by == 1:
 					g.against += 1
 			s.events.clear()
 			if not s.blobs[0].pos.is_finite():

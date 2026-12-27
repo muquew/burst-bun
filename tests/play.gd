@@ -2,6 +2,7 @@ extends SceneTree
 # 让电脑把整个游戏真玩一遍，不画面，尽快跑。一次跑全部：tests/run.sh
 #   godot --headless --fixed-fps 60 --path . -s tests/play.gd -- <场景> [参数]
 # 场景：fury 八个掌柜发飙  learn 教学  nav 方向键走遍菜单  save 存档  feats 成就  abuse 乱点乱转  text 两种语言每页都摆得下
+#       versus 切磋页和流水席
 #       street 水平 从 到 [hot] 夜市  run 水平 次数 [种子 最多几桌] 流水席  combo 角色 双人组合  spar 次数 切磋打电脑
 # 每条结果“过”或“没过”开头；有一条没过，退出码就是 1
 var m: Node
@@ -172,12 +173,12 @@ func go() -> void:
 				out.append(r.n)
 			tell()
 			print("水平 %.2f 吃到第几桌散席：%s  每桌 %.0f 秒" % [sk, out, secs / tables])
-		"combo":  # 每个角色对每个角色，三种双人玩法轮着来，顺便带上各种配料
+		"combo":  # 每个角色对每个角色，六种双人玩法轮着来，顺便带上各种配料
 			var n := 0
 			var i := int(a[1])
 			var bad := 0
 			for j in 8:
-				save.d.duo = j % 3
+				save.d.duo = j % 6
 				save.d.p1 = i
 				save.d.p2 = j
 				save.d.arena = (i * 3 + j) % 8
@@ -478,15 +479,17 @@ func go() -> void:
 							await look.call("夜市 %d-%d" % [i / 4 + 1, i % 4 + 1])
 					save.d.spicy = false
 					m.at = Vector2i.ZERO
-					for k in 3:
+					for k in 6:
 						save.d.duo = k
 						for j in 8:
 							save.d.p1 = j
 							save.d.p2 = 7 - j
 							save.d.arena = j
-							save.d.versus = j % 4
+							save.d.versus = j % 5
+							m.spar.tab = j % 4
 							m.versus()
 							await look.call("切磋")
+					m.spar.tab = 0
 					for j in 8:
 						m.pages.see = j
 						m.pages.book()
@@ -503,13 +506,15 @@ func go() -> void:
 						day = "",
 						pick = true,
 						lost = 1,
+						bet = false,
+						more = 0,
 					}
 					m.pages.feast()
 					await look.call("流水席")
 					m.pages.pick()
 					await look.call("挑配料")
 					save.d.run = {}
-					for g in 8:
+					for g in 9:
 						m.wall.nums = false
 						m.wall.group = g
 						m.wall.show()
@@ -641,10 +646,10 @@ func go() -> void:
 				)
 			ok.append(
 				[
-					"六十四个，八组各八个，名字不重",
+					"七十二个，九组各八个，名字不重",
 					(
-						Feats.list.size() == 64
-						and range(8).all(
+						Feats.list.size() == 72
+						and range(9).all(
 							func(g): return Feats.list.filter(func(f): return f.g == g).size() == 8
 						)
 						and Feats.list.all(alone)
@@ -818,7 +823,7 @@ func go() -> void:
 						save.top(f.key, f.need)
 			save.feats()
 			save.feats()
-			ok.append(["六十四个都拿得到", save.d.feats.size() == 64])
+			ok.append(["七十二个都拿得到", save.d.feats.size() == 72])
 			ok.append(["七种爆法全开", Feats.booms(save.d.feats.size()) == Feats.BOOMS.size()])
 			ok.append(["行头十九件", save.d.hats.size() == 19])
 			var c0: int = save.d.coin
@@ -826,7 +831,7 @@ func go() -> void:
 			var sum := 0
 			for f in save.due():
 				sum += f.pay
-			for g in 8:
+			for g in 9:
 				m.wall.group = g
 				m.wall._take()
 			ok.append(["一共能领 %d，领完就空了" % sum, save.d.coin == c0 + sum and save.due().is_empty()])
@@ -841,7 +846,7 @@ func go() -> void:
 			ok.append(
 				[
 					"先看后换",
-					save.peek(code) == {stars = save.count(7) * 64, feats = 64, coin = c0 + sum}
+					save.peek(code) == {stars = save.count(7) * 64, feats = 72, coin = c0 + sum}
 				]
 			)
 			ok.append(
@@ -916,9 +921,58 @@ func go() -> void:
 			save.mend()
 			ok.append(["好的席面原样留着", save.d.run == good])
 			show(ok)
-		"spar":  # 和电脑切磋：三种玩法、三档强弱，都收得了场。让中等电脑替真人打，看胜率
-			for k in 3:
-				for lv in [1, 2, 3]:
+		"versus":  # 切磋页：点什么人都不抖；六种玩法都打得完，流水席花样够多，全屏键到处都有
+			var ok := []
+			save.d.versus = 2
+			save.d.duo = 0
+			m.versus()
+			await create_timer(0.8).timeout
+			var faces := func() -> Array:
+				return m.root.find_children("*", "Node2D", true, false).filter(
+					func(v): return v is BlobView
+				)
+			var shook := 0.0
+			var looked := 0
+			for q in [["rival", 1], ["cpu3", 1], ["bun", 2], ["p13", 2], ["p15", 2], ["table", 3]]:
+				for b in m.root.find_children("*", "Button", true, false):
+					if b.get_meta("k", "") == q[0]:
+						b.pressed.emit()
+						break
+				ok.append(["翻到第 %d 个签" % q[1], m.spar.tab == q[1]])
+				for i in 20:
+					await process_frame
+					for v in faces.call():
+						if v.has_meta("r") and v.ch.id == save.look(save.d.p2).id:  # 对面那个一直没换
+							looked += 1
+							shook = maxf(shook, absf(v.rd / v.get_meta("r") - 1))
+			ok.append(["没换的那个一动不动（%.3f）" % shook, shook < 0.03 and looked > 30])
+			ok.append(["选的都记住了", save.d.versus == 3 and save.d.p1 == 5])
+			for f in [
+				m.versus, m.market, m.pages.feast, m.pages.book, m.pages.options, m.wall.show
+			]:
+				f.call()
+				var key: Array = m.root.find_children("*", "Button", true, false).filter(
+					func(b): return b.get_meta("k", "") == "full"
+				)
+				ok.append(["%s 页有全屏键" % m.screen, key.size() == 1])
+			var seen := {}
+			for sd in 12:
+				var run := Feast.open(sd % 8, sd * 77 + 1)
+				var kinds := []
+				for n in 10:
+					run.n = n
+					var t := Feast.table(run)
+					kinds.append("boss" if t.boss else t.mode)
+					seen[kinds[-1]] = 1
+				for n in 9:
+					if kinds[n] == kinds[n + 1]:
+						ok.append(["第 %d 桌和下一桌玩的一样：%s" % [n + 1, kinds[n]], false])
+				ok.append(["十桌里有 %d 种" % sd, kinds.count("ball") <= 2 and kinds.count("boss") == 2])
+			ok.append(["流水席八种玩法都轮得到", seen.size() == 8])
+			show(ok)
+		"spar":  # 和电脑切磋：六种玩法、四档强弱，都收得了场。让中等电脑替真人打，看胜率。spar 局数 [只打第几种]
+			for k in range(6) if a.size() < 3 else [int(a[2])]:
+				for lv in [1, 2, 3, 4]:
 					var won := 0
 					var n := 0
 					var got := 0
@@ -950,12 +1004,12 @@ func go() -> void:
 						(
 							"%s 电脑%s：%d 局赢 %d，领 %d 铜板%s"
 							% [
-								["对打", "抢丸子", "一起扛"][k],
-								["易", "中", "难"][lv - 1],
+								m.DUO[k],
+								["易", "中", "难", "狠"][lv - 1],
 								n,
 								won,
 								got,
-								"" if k < 2 else "，扛到第 %d 波" % m.log.wave,
+								"" if k != 2 else "，扛到第 %d 波" % m.log.wave,
 							]
 						)
 					)
@@ -1051,7 +1105,7 @@ func go() -> void:
 			await until(func(): return m.stage.state == "ko", 300)
 			m._resize()
 			ok.append(["爆的瞬间转屏", await until(func(): return m.screen == "result", 900)])
-			for k in 3:  # 三种双人玩法，中途转屏、把人撑爆
+			for k in 6:  # 六种双人玩法，中途转屏、把人撑爆
 				save.d.duo = k
 				m._go_duo()
 				m.skip = true
@@ -1083,6 +1137,10 @@ func go() -> void:
 				var a1 := await until(func(): return m.stage.state == "fight", 600)
 				m.stage.sim.blobs[0].lives = 1
 				m.stage.sim.blobs[0].m = 900.0
+				if m.stage.sim.bomb.size() or m.stage.sim.lid > 0:
+					m.stage.sim.score = [0, 2]
+				if m.stage.sim.scale.size():
+					m.stage.sim.scale.at = -0.99
 				if m.stage.sim.ball:
 					m.stage.sim.score = [0, 2]
 					m.stage.sim.ball.pos = m.stage.sim.gate(20, 450)
@@ -1145,6 +1203,8 @@ func go() -> void:
 				day = "",
 				pick = false,
 				lost = 1,
+				bet = false,
+				more = 0,
 			}
 			m.pages.day = ""
 			m.pages.fight()
@@ -1175,6 +1235,8 @@ func go() -> void:
 				day = "",
 				pick = false,
 				lost = 1,
+				bet = false,
+				more = 0,
 			}
 			m.pages.day = ""
 			m.pages.fight()
@@ -1231,7 +1293,9 @@ func go() -> void:
 			m.stage.sim.blobs[0].m = 400.0
 			await until(func(): return m.screen == "result", 60 * 30)
 			ok.append(["上菜时自己爆了，不赖客人", m._popped() and texts().has(Lang.t("end.popped"))])
-			m.at = Vector2i(1, 1)
+			for i in 32:  # 找一关抢丸子
+				if Data.street[i / 4].nodes[i % 4].t == "ball":
+					m.at = Vector2i(i / 4, i % 4)
 			m._go_solo()
 			m.skip = true
 			await until(func(): return m.stage.state == "fight", 600)

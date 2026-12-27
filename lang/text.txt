@@ -114,7 +114,7 @@ flavor.7.3|夜桃|Night Peach
 
 # 场地
 arena.steamer|蒸笼|Steamer
-arena.board|案板|Chopping Board
+arena.board|案板|Cutting Board
 arena.board.note|木桩能挡炮，也能弹炮|Posts block shots, or bounce them
 arena.susan|转盘桌|Lazy Susan
 arena.susan.note|中间的转盘一直在转|The middle never stops turning
@@ -128,6 +128,8 @@ arena.stove|灶台|Stovetop
 arena.stove.note|灶眼会定时喷气|Burners blast on a timer
 arena.feast|寿宴|Banquet
 arena.feast.note|天上掉的面团特别多|Extra dough falls from above
+arena.pot|汤锅|Hot Pot
+arena.pot.note|锅盖外头全是滚汤|Nothing but boiling soup past the lid
 arena.any|随机|Random
 arena.any.note|每场换一个|A new one every match
 
@@ -148,11 +150,17 @@ kind.duel|对打|Duel
 kind.wave|群殴|Swarm
 kind.serve|上菜|Serving
 kind.ball|抢丸子|Meatball
+kind.scale|压秤|Heavyweight
+kind.bomb|传炮仗|Firecracker
+kind.ring|滚锅|Hot Pot
 kind.boss|掌柜|Boss
 how.duel|喂胖他，撑爆他|Stuff them till they burst
 how.wave|把扑上来的全撑爆，挤在一起能连爆|Burst them all. Packed together, they chain
 how.serve|把面团吐进盘子里，别让客人等急|Spit dough onto the plates before guests get fed up
 how.ball|把丸子顶进他的碗，先进三个算赢|Knock the meatball into their bowl. First to three
+how.scale|谁重，秤就往谁那边沉，沉到底就赢。太重会爆|The scale sinks for whoever weighs more. Sink it to win, but don't burst
+how.bomb|炮仗在你头上，就打中他传过去。炸在谁手里谁丢一分，先拿三分|Holding it? Hit them to pass it on. Whoever it blows up on loses a point. First to three
+how.ring|把他打进汤里得一分，先拿三分。锅盖越来越小|Knock them into the soup for a point. First to three. The lid keeps shrinking
 how.boss|掌柜更难对付，各有各的花招|Tougher, and full of tricks
 how.rule|%s。%s|%s. %s
 rule.fat|开局就胖|Everyone starts stuffed
@@ -181,6 +189,8 @@ did.combo|最长连爆 %d 个|Best chain %d
 did.nomiss|气走 %d 位|Lost %d
 did.fast|用了 %d 秒|Took %d s
 did.clean|丢了 %d 个|Conceded %d
+goal.keep|一分不丢|Lose no points
+did.keep|丢了 %d 分|Lost %d
 did.slim|最胖 %d 克|Peaked at %d g
 
 # 配料
@@ -284,6 +294,13 @@ tip.heat|火候满了！蓄到底再松手，放绝活|Heat's full! Charge all t
 tip.wave|喂胖它们。挤在一起时能一串全爆|Stuff them. Packed together, they burst in a chain
 tip.serve|把面团吐进盘子里，装满就上菜|Spit dough onto a plate till it's full
 tip.ball|用炮顶，用身子撞，把丸子送进他的碗|Shoot or shove the meatball into their bowl
+tip.scale|多吃少吐，比他重，秤就往你这边沉|Eat more, fire less. Outweigh them and the scale sinks your way
+tip.bomb|炮仗在你头上就快打他，在他头上就躲开|Got the firecracker? Hit them. They've got it? Keep away
+tip.ring|站在锅盖中间，把他往汤里打|Hold the middle and knock them into the soup
+tip.cat|馋猫来偷吃了，喂饱它才肯走|A cat's stealing the food. Stuff it and it'll leave
+tip.rush|带闹钟的客人急，先给他|Guests with a clock can't wait. Serve them first
+tip.big|端大碗的要两份，上齐了送你一碟|Guests with a big bowl want double, and leave you a treat
+tip.picky|带火苗的只收蓄过力的炮，能补一颗心|Flaming guests want charged shots and give a heart back
 tip.dish|地上的小碟，踩上去有好处|Step on a little dish for a boost
 tip.split|裂开了！把小的也撑爆|It split! Burst the little ones too
 tip.fury_guard|小汤圆替他挡炮，先把它们撑爆|They block your shots. Burst them first
@@ -318,6 +335,20 @@ say.yum|好吃！|Yum!
 say.leave|不等了！|I'm leaving!
 say.goal|进了！|Goal!
 say.conceded|丢了一个|They scored
+say.point|得一分！|Point!
+say.lost|丢一分|Point lost
+say.pass|快传走！|Pass it on!
+say.yours|归你了！|All yours!
+say.bang|轰！|BOOM!
+say.splash|扑通！|Splash!
+say.tipped|压到底了！|Scale tipped!
+say.outweighed|被他压下去了|Outweighed
+say.run|连上 %d 道！|%d in a row!
+say.refuse|要大块的！|Bigger, please!
+say.heart|补回一颗心|+1 heart
+say.cat|喵！|Meow!
+say.purr|吃饱了，喵～|Purr...
+say.lastcall|最后几桌！|Last orders!
 say.chili|跑得飞快！|Speed up!
 say.quick|蓄力变快！|Quick charge!
 say.guard|裹上糖壳！|Shell up!
@@ -360,7 +391,6 @@ call.open|开张！|Serve!
 vs.vs|VS|VS
 vs.shadow|没人要的那个你。|The you nobody picked.
 vs.pal|点到为止啊。|Just a friendly match, partner.
-vs.three|先进三个|First to three
 
 # 教学
 learn.move.pad|推左摇杆，走进圈里|Left stick: walk into the circles
@@ -388,10 +418,16 @@ end.right|右边赢了！|Right wins!
 end.wave|一个不剩！|All clear!
 end.serve|菜上齐了！|All served!
 end.ball|丸子归你！|The meatball's yours!
+end.scale|秤归你了！|You tipped the scale!
+end.bomb|他被炸飞了！|Boom! They're out!
+end.ring|他掉锅里了！|Into the soup!
 end.duel|撑爆他了！|They burst!
 end.popped|你被撑爆了|You burst
 end.gone|气走三位客人了|Three guests walked out
 end.stolen|丸子被抢走了|They took the meatball
+end.outweighed|被他压下去了|They outweighed you
+end.boom|炸在你手里了|It blew up on you
+end.fell|你掉锅里了|You fell in the soup
 end.coop|扛到第 %d 波|You made it to wave %d
 end.feast|散席了|The feast is over
 end.best|新纪录！|New record!
@@ -404,12 +440,16 @@ end.total|一共吃了 %d 桌|%d table{s} cleared
 end.stat.wave|打到第 %d 波    最长连爆 %d 个|Reached wave %d    Best chain %d
 end.stat.serve|上了 %d 盘    气走 %d 位客人|Served %d    Guests lost %d
 end.stat.ball|他进了 %d 个|They scored %d
+end.stat.scale|最胖 %d 克    命中 %d%%    接住 %d 炮|Peak %d g    Accuracy %d%%    Caught %d
+end.stat.bomb|你丢了 %d 分|You lost %d
+end.stat.ring|你丢了 %d 分|You lost %d
 end.stat.duel|最胖 %d 克    命中 %d%%    接住 %d 炮|Peak %d g    Accuracy %d%%    Caught %d
 end.stat.coop|撑爆 %d 个    最长连爆 %d 个|Burst %d    Best chain %d
 end.idle|光让搭档打，这局不算数|Your partner did it all. This one doesn't count
 end.sum|一共 %d : %d|Overall %d : %d
 end.you.win|你赢了！|You win!
 end.you.ball|丸子被抢了|You lose
+end.you.lose|你输了|You lose
 end.you.burst|你爆了|You burst
 end.pick|挑配料|Pick a Topping
 end.rematch|再战|Rematch
@@ -422,6 +462,9 @@ advice.wave_full|快撑爆时，先往空地吐两炮|Nearly full? Fire a couple
 advice.serve_late|圈子快转完的那盘先喂|Feed the plate with the least time left
 advice.serve_far|离盘子近一点，一炮就满|Get closer. One big shot can fill a plate
 advice.ball|大炮顶得远。守在丸子和自己的碗中间|Big shots push farther. Guard your own bowl
+advice.scale|多捡地上的面团。他快爆时再喂他一炮|Eat off the floor. When they're nearly full, feed them one more
+advice.bomb|炮仗在他头上时，躲远点，先蓄好一炮|While they hold it, keep away and charge a shot
+advice.ring|占住锅盖中间，他靠边时再开大炮|Hold the middle. Fire big when they're near the edge
 advice.ult|火候满了就蓄到底，放绝活|When heat's full, charge all the way for your special
 advice.more|多开炮，别把肉都留在自己身上|Fire more. Don't carry all that dough around
 advice.near|离他近一点再松手，更容易中|Get closer before you let go
@@ -507,7 +550,8 @@ group.3|夜市|Stalls
 group.4|宴席|Feast
 group.5|切磋|Versus
 group.6|家当|Loot
-group.7|怪事|Quirks
+group.7|花样|Games
+group.8|怪事|Quirks
 boom.0|原汁|Classic
 boom.1|撒花|Petals
 boom.2|铜钱雨|Coin Rain
@@ -610,6 +654,22 @@ feat.rich|攒钱罐|Piggy Bank
 feat.rich.tip|一共挣到 1000 个铜板|Earn 1000 coins in total
 feat.heavy|大肚能容|Heavyweight
 feat.heavy.tip|胖到 200 克，照样赢了|Reach 200 g and still win
+feat.sunk1|压得住|Heavy Hitter
+feat.sunk1.tip|赢一场压秤|Win a match of Heavyweight
+feat.sunk10|稳如泰山|Rock Solid
+feat.sunk10.tip|赢十场压秤|Win 10 matches of Heavyweight
+feat.pass40|烫手山芋|Hot Potato
+feat.pass40.tip|把炮仗传出去 40 次|Pass the firecracker 40 times
+feat.bombkeep|毫发无伤|Cool Hands
+feat.bombkeep.tip|传炮仗一次没炸到自己，赢下来|Win Firecracker without it going off on you
+feat.dunk20|下锅喽|Soup's On
+feat.dunk20.tip|把对手打进汤里 20 次|Knock rivals into the soup 20 times
+feat.ringkeep|滴汤不沾|Bone Dry
+feat.ringkeep.tip|滚锅一次没掉下去，赢下来|Win Hot Pot without falling in
+feat.bet5|越吃越大|High Roller
+feat.bet5.tip|流水席加了注，赢下 5 桌|Win 5 feast tables you raised
+feat.brutal|硬碰硬|Giant Slayer
+feat.brutal.tip|切磋打赢“电脑（狠）”|Beat CPU Brutal in Versus
 feat.poke|手欠|Couldn't Resist
 feat.poke.tip|把标题上的“爆”字戳爆了|Poked the title till it popped
 feat.poke.hint|标题上有个字快憋不住了|Something in the title is about to pop
@@ -683,28 +743,39 @@ market.fight|开  打|Fight!
 market.open|开  张|Serve!
 
 # 切磋
+versus.tab.mode|玩法|Mode
+versus.tab.rival|对手|Rival
+versus.tab.mate|搭档|Partner
+versus.tab.bun|点心|Buns
+versus.tab.table|场地|Table
 versus.0|朋友|Friend
+versus.0.note|同一块屏幕，一人一边|Same screen, one side each
 versus.1|电脑（易）|CPU Easy
+versus.1.note|刚上手也打得过|Fine for a first match
 versus.2|电脑（中）|CPU Medium
+versus.2.note|会躲，也会接炮|Dodges and catches
 versus.3|电脑（难）|CPU Hard
-versus.rival|对手：%s|Rival: %s
-versus.mate|搭档：%s|Partner: %s
+versus.3.note|算准了才开炮|Leads its shots
+versus.4|电脑（狠）|CPU Brutal
+versus.4.note|一点都不让你|No mercy at all
 versus.duel|对打|Duel
 versus.duel.how|互相喂，先撑爆对面两回|First to burst the other twice wins
 versus.ball|抢丸子|Meatball
 versus.ball.how|把丸子顶进对面的碗，先进三个|Knock the meatball into their bowl. First to three
 versus.coop|一起扛|Co-op
 versus.coop.how|背靠背，看能扛到第几波|Back to back. How many waves can you last?
-versus.coop.best|背靠背，看能扛到第几波。最多 %d 波|Back to back. Your best so far: wave %d
+versus.best|最多扛到第 %d 波|Best so far: wave %d
+versus.scale|压秤|Heavyweight
+versus.bomb|传炮仗|Firecracker
+versus.ring|滚锅|Hot Pot
+versus.pot|滚锅只在汤锅上打|Hot Pot is always played on the pot
 versus.keys_l|WASD 走，空格打|WASD to move, Space to fire
 versus.keys_r|方向键走，回车打|Arrows to move, Enter to fire
-versus.touch_l|左半边：拖着走，松手打|Left half: drag, let go to fire
-versus.touch_r|右半边：拖着走，松手打|Right half: drag, let go to fire
-versus.touch_near|下面：拖着走，松手打|Bottom: drag, let go to fire
-versus.touch_far|上面：拖着走，松手打|Top: drag, let go to fire
 versus.one|每人一根手指|One Finger Each
 versus.two|每人两根手指|Two Fingers Each
+versus.touch1|拖着走，松手打|Drag to move, let go to fire
 versus.touch2|左手走，右手打|Left hand moves, right hand fires
+versus.who|%s：%s|%s: %s
 versus.left|左边|Left
 versus.right|右边|Right
 versus.near|下面|Bottom
@@ -733,7 +804,11 @@ pick.first|开席前先挑一样|Pick a topping to start
 pick.more|吃下 %d 桌，再挑一样|%d down. Pick another topping
 pick.next|下一桌：%s|Next: %s
 pick.boss|%s掌柜|Boss %s
-pick.wave|一窝小笼包|Dumpling Swarm
+pick.game|%s，对%s|%s vs. %s
+pick.rule|%s，%s|%s. %s
+pick.bonus|加注赢了，再挑一样|You raised and won! One more
+pick.bet|加注：他更厉害，赢了多挑一样|Raise: tougher rival, extra topping
+pick.bet.on|已加注，再点一下撤回|Raised! Tap to take it back
 pick.mine|我的配料|My toppings
 date.1|1 月 %d 日|Jan %d
 date.2|2 月 %d 日|Feb %d

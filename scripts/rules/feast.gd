@@ -14,6 +14,8 @@ static func open(who: int, sd: int, day := "") -> Dictionary:
 		day = day,
 		pick = true,
 		lost = 0,
+		bet = false,
+		more = 0,
 	}
 
 
@@ -21,6 +23,7 @@ static func open(who: int, sd: int, day := "") -> Dictionary:
 static func sound(r: Dictionary) -> bool:
 	if r.is_empty():
 		return true
+	r.merge({bet = false, more = 0})  # 以前的存档没有这两样
 	var o := open(0, 0)
 	var ids := Data.adds.map(func(a): return a.id)
 	return (
@@ -54,40 +57,105 @@ static func _g(run: Dictionary, salt: int) -> RandomNumberGenerator:
 	return g
 
 
-# 第 n 桌坐着谁、在哪打、多厉害、带了什么
+# 第 n 桌玩什么、坐着谁、在哪打、多厉害、带了什么。
+# 五桌一轮：对打、玩点别的、一窝小的或者伺候客人、再玩点别的、掌柜
 static func table(run: Dictionary) -> Dictionary:
 	var n: int = run.n
 	var g := _g(run, 1000 + n)
-	var boss := n % 5 == 4
-	var who := 7 if boss else (int(run.who) + 1 + g.randi() % 7) % 8
-	var arena := 7 if boss else g.randi() % 8
+	var bet: bool = run.get("bet", false)
+	var turn := n % 5
+	var stall: Dictionary = Data.street[g.randi() % (5 if n < 9 else 8)]
+	var boss: Dictionary = stall.nodes[3] if turn == 4 else {}
+	var who := (int(run.who) + 1 + g.randi() % 7) % 8
+	if turn == 4:
+		who = boss.who if boss.who >= 0 else int(run.who)
 	# 重打同一桌时手下留情
-	var skill: float = minf(0.03 + n * 0.043, 0.92) - 0.07 * run.taken.size()
+	var skill: float = minf(0.1 + n * 0.045, 1.0) - 0.07 * run.taken.size() + (0.16 if bet else 0.0)
 	var adds := {}
-	var left := n / 3 if n < 9 else n / 2 - 1
+	var left := (n / 3 if n < 9 else n / 2 - 1) + int(bet)
 	while left > 0:
 		_give(g, adds, who)
 		left -= 1
 	for k in run.taken:
 		adds[k] = int(adds.get(k, 0)) + int(run.taken[k])
-	# 每五桌有一桌是一窝小的
-	var mode := "wave" if n % 5 == 2 and n > 1 else "duel"
-	var waves := []
-	if mode == "wave":
-		for k in 3:
-			waves.append(Horde.wave(n / 2 + k, g))
+	var o := {
+		mode = "duel",
+		boss = turn == 4,
+		dishes = n > 1,
+		limit = 3.5 * maxi(0, n - 7) + 3.0 * maxi(0, n - 15) + (8.0 if bet else 0.0),
+		rush = 0.002 * maxi(0, n - 7),
+		tough =
+		(
+			minf(2.6, 0.95 + n * 0.022 + 0.03 * maxi(0, n - 9))
+			- 0.06 * run.taken.size()
+			+ (0.15 if bet else 0.0)
+		),
+	}
+	match turn:
+		0:
+			if n > 0:
+				o.rule = ["fat", "glass", "big", "rain", "hot"][g.randi() % 5]
+		1, 3:
+			o.mode = _games(run, n / 5)[turn / 2]
+			o.goals = 3
+		2:
+			o.merge(_crowd(g, n), true)
+		4:
+			for k in ["fury", "split", "lives"]:
+				if boss.has(k):
+					o[k] = boss[k]
+			o.limit += boss.limit * 0.6
+			o.rush += boss.rush
+			if n > 5 and boss.has("helper"):
+				o.helper = boss.helper.duplicate(true)
 	return {
-		mode = mode,
-		waves = waves,
-		limit = (16.0 if boss else 0.0) + 3.5 * maxi(0, n - 7) + 3.0 * maxi(0, n - 15),
-		rush = (0.04 if boss else 0.0) + 0.002 * maxi(0, n - 7),
-		tough = minf(2.6, 0.92 + n * 0.02 + 0.03 * maxi(0, n - 9)) - 0.06 * run.taken.size(),
+		o = o,
+		mode = o.mode,
 		who = who,
-		arena = arena,
-		skill = skill,
+		shadow = turn == 4 and boss.who < 0,
+		arena = stall.arena if turn == 4 else g.randi() % 8,
+		skill = clampf(skill, 0.02, 1.0),
 		adds = adds,
-		boss = boss,
-		hat = Data.feats[g.randi() % Data.feats.size()].hat if g.randf() < 0.6 else "",
+		boss = turn == 4,
+		hat =
+		(
+			"chef"
+			if turn == 4
+			else Data.feats[g.randi() % Data.feats.size()].hat if g.randf() < 0.6 else ""
+		),
+	}
+
+
+# 这一轮玩哪两样：四样洗一遍，两轮正好各来一回
+static func _games(run: Dictionary, lap: int) -> Array:
+	var g := _g(run, 5000 + lap / 2)
+	var l := ["scale", "bomb", "ring", "ball"]
+	for i in range(3, 0, -1):
+		var k := g.randi() % (i + 1)
+		var was: String = l[i]
+		l[i] = l[k]
+		l[k] = was
+	return l.slice(lap % 2 * 2, lap % 2 * 2 + 2)
+
+
+# 一窝小的，或者一桌客人
+static func _crowd(g: RandomNumberGenerator, n: int) -> Dictionary:
+	var waves := []
+	for k in 3:
+		waves.append(Horde.wave(n / 2 + k, g))
+	if g.randf() < 0.5:
+		return {mode = "wave", waves = waves}
+	return {
+		mode = "serve",
+		serve =
+		{
+			need = mini(9 + n / 2, 20),
+			live = 2 + mini(n / 5, 2),
+			wait = maxf(13, 16.5 - n * 0.1),
+			cat = maxf(9, 13.5 - n * 0.15),
+			taste = ["rush", "big", "picky"].slice(0, 1 + mini(n / 4, 2)),
+		},
+		mix = [{xiao = 1 + n / 6}, {xiao = 2 + n / 6}] if n > 5 else [],
 	}
 
 
@@ -123,18 +191,23 @@ static func offers(run: Dictionary) -> Array:
 static func take(run: Dictionary, id: String) -> void:
 	run.adds.append(id)
 	run.picks += 1
-	run.pick = false
+	run.pick = int(run.get("more", 0)) > 0
+	run.more = maxi(0, int(run.get("more", 0)) - 1)
 
 
+# 加注：这一桌他更厉害，赢了多挑一样
 static func won(run: Dictionary) -> void:
 	run.n += 1
 	run.taken = {}
 	run.pick = true
+	run.more = int(run.get("bet", false))
+	run.bet = false
 
 
 # 输一桌：最后加的那样归他，他这桌就用上。返回被吃掉的，空字符串就是散席了
 static func lost(run: Dictionary) -> String:
 	run.lost += 1
+	run.bet = false
 	if run.adds.is_empty():
 		return ""
 	var a: String = run.adds.pop_back()

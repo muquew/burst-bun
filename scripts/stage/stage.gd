@@ -20,7 +20,7 @@ const GUT := {
 	tang = Color("2b2430"),
 }  # 小怪爆出来的馅
 # 桌布一块多大，见 tools/art/tables.py
-const SIDE := [340.0, 480.0, 400.0, 330.0, 440.0, 360.0, 400.0, 360.0]
+const SIDE := [340.0, 480.0, 400.0, 330.0, 440.0, 360.0, 400.0, 360.0, 320.0]
 const SHADOW := Color(0.12, 0.03, 0.02, 0.55)
 const BUFF := {chili = Color("e8291c"), fire = Color("ff9a1f"), pepper = Color("9c3527")}
 
@@ -40,6 +40,7 @@ var floor_kind := -1
 var floor_up := false
 var table := -1  # 现在读进来的是哪张台面
 var disc := Sprite2D.new()
+var raft := Sprite2D.new()  # 滚锅的锅盖，越缩越小
 var spots: Array = []  # 会动的地面：水纹或两条履带
 var decal := TextureRect.new()  # 溅上去的馅，画一次就留在图上
 var decal_v := SubViewport.new()
@@ -62,6 +63,8 @@ var pegs := Node2D.new()  # 木桩不动，只画一次
 var rug := Node2D.new()
 var trap := Node2D.new()
 var tall := Node2D.new()
+var bomb_at := Vector2.ZERO  # 炮仗这会儿画在哪，传的时候是飞过去的
+var sink := {}  # 掉进汤里的：谁 -> 掉了多久
 var fakes := {}  # 影子掌柜的分身：小怪的 uid -> BlobView
 var lean := Vector2.ZERO  # 桌子歪了多少
 var pops := Node2D.new()  # 漫画里“砰”的尖角
@@ -119,7 +122,7 @@ func _ready() -> void:
 	floor_v.set("disable_3d", true)
 	floor_n.texture = floor_v.get_texture()
 	floor_n.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	for n in [disc, halo, guests, pegs, rug, trap, tall, crowd, crowd.props]:
+	for n in [disc, raft, halo, guests, pegs, rug, trap, tall, crowd, crowd.props]:
 		Bits.use(n)
 	disc.scale = Vector2.ONE / 1.1
 	halo.draw.connect(_halo)
@@ -161,16 +164,26 @@ func _ready() -> void:
 	over_fx.add_child(alarm)
 	fx.font = font
 	fx.canvas = high
-	for n in [floor_n, disc, spots[0], spots[1], decal, crowd]:
+	for n in [floor_n, disc, spots[0], spots[1], decal, raft, crowd]:
 		world.add_child(n)
 	for n in [
 		rug, halo, bed_low, low, bed_high, trap, gang, guests, actors, pegs, tall, pops, high, fx
 	]:
 		world.add_child(n)
-	rug.draw.connect(func(): FuryArt.rug(rug, sim, time))
+	rug.draw.connect(
+		func():
+			if sim.raging:
+				FuryArt.rug(rug, sim, time)
+			elif sim.scale.size():
+				GamesArt.scale(rug, sim, facing())
+	)
 	trap.draw.connect(func(): FuryArt.trap(trap, sim))
 	tall.draw.connect(
 		func():
+			if sim.bomb.size() and sim.rest <= 0 and state != "ko":
+				GamesArt.bomb(tall, sim, bomb_at, time)
+			if not sim.raging:
+				return
 			FuryArt.tall(tall, sim, time)
 			if views.size() > 1:
 				FuryArt.mood(tall, sim, views[1], time)
@@ -225,8 +238,13 @@ func start(c: Dictionary) -> void:
 	fakes.clear()
 	lean = Vector2.ZERO
 	for n in [rug, trap, tall]:
-		n.visible = sim.raging
+		n.visible = (
+			sim.raging or n == tall and sim.bomb.size() > 0 or n == rug and sim.scale.size() > 0
+		)
 		n.queue_redraw()
+	if sim.bomb.size():
+		bomb_at = sim.blobs[sim.bomb.on].pos
+	sink.clear()
 	var looks: Array = c.get("looks", [])
 	for i in mini(looks.size(), sim.blobs.size()):
 		if looks[i]:
@@ -256,6 +274,7 @@ func start(c: Dictionary) -> void:
 	pegs.queue_redraw()
 	_scene()
 	gang.queue_redraw()
+	guests.queue_redraw()  # 不然上一张台面的果冻墩子会留在桌上
 	nap = false
 	wake = 3
 	fx.warm = 2
@@ -270,6 +289,7 @@ func start(c: Dictionary) -> void:
 		ult = [0, 0],
 		miss = 0,
 		against = 0,
+		passed = 0,
 		combo = 0,
 		wave = 0,
 		hits = [0, 0],
@@ -362,6 +382,13 @@ func _process(dt: float) -> void:
 		stats.max[i] = maxf(stats.max[i], b.m)
 		var v := views[i]
 		if b.dead:
+			if sink.has(i):  # 掉进汤里：转着圈往下沉
+				sink[i] += dt
+				var u := clampf(sink[i] / 0.7, 0, 1)
+				v.scale = Vector2.ONE * (1 - 0.75 * u)
+				v.rotation = u * 3
+				v.modulate = Color(1, 1 - 0.4 * u, 1 - 0.6 * u, 1 - u * u)
+				v.animate(dt, b.r())
 			continue
 		v.hop = b.air * 250
 		v.rest = spare == i % 2
@@ -433,8 +460,9 @@ func _process(dt: float) -> void:
 			)
 			* world.transform
 		)
-	if sim.raging:  # 肉包一发飙，整张桌子都歪过去
-		lean = lean.lerp(sim.tilt * (1.0 if Save.d.shake else 0.3), 1 - exp(-7 * real))
+	if sim.raging or sim.scale.size():  # 肉包一发飙，整张桌子都歪过去；压秤时往重的那头歪
+		var want := sim.tilt if sim.raging else Vector2(-sim.scale.at, 0)
+		lean = lean.lerp(want * (1.0 if Save.d.shake else 0.3), 1 - exp(-7 * real))
 		if lean.length_squared() > 0.0001:
 			var h := vp * 0.5
 			var g := Transform2D(lean.x * 0.036, h) * Transform2D(0, -h)
@@ -443,6 +471,17 @@ func _process(dt: float) -> void:
 	_cover(vp)
 	if disc.visible:
 		disc.rotation = sim.spin
+	if sim.lid > 0:
+		raft.scale = Vector2.ONE * sim.lid / 432
+		raft.rotation = 0.03 * sin(time * 0.8)
+		raft.position = sim.size * 0.5 + Vector2(sin(time * 0.9), cos(time * 1.3)) * 3
+	if sim.bomb.size():
+		var v := views[sim.bomb.on]
+		var head := v.position - Vector2(0, v.rd + 40 + v.hop)
+		bomb_at = bomb_at.lerp(head, 1 - exp(-13 * real))
+		tall.queue_redraw()
+	if sim.scale.size():
+		rug.queue_redraw()
 	for c in spots:
 		if c.visible:
 			c.material.set_shader_parameter("time", time)
@@ -529,6 +568,7 @@ func _scene() -> void:
 	var p := sim.portrait
 	disc.visible = k == 2
 	disc.position = sim.size * 0.5
+	raft.visible = k == 8
 	for i in 2:
 		var c: ColorRect = spots[i]
 		c.visible = k == 4 or k == 3 and i == 0 and pic > 0
@@ -544,6 +584,8 @@ func _scene() -> void:
 		)
 	if k == 2:
 		disc.texture = Bits.tex("disc")
+	elif k == 8:
+		raft.texture = Bits.tex("raft")
 	elif k == 4:
 		for c in spots:
 			c.material.set_shader_parameter("tile", Bits.tex("belt"))
@@ -946,6 +988,13 @@ func _events() -> void:
 			"boom":
 				shake = 24
 				_snd("burst", 1.5, -4)
+				if e.has("big"):  # 炮仗在人头上炸了
+					_snd("bang")
+					stop = 0.08
+					zoom = 0.12
+					focus = e.pos
+					sink[e.b] = 0.3
+					fx.say(e.pos - Vector2(0, 90), Lang.t("say.bang"), Color("ffd84d"), 130, 1.1)
 				fx.ring(e.pos, 30, e.r + 40, Color("ff8a3d"), 0.4, 34)
 				fx.pow_at(e.pos, e.r * 0.95, true)
 				fx.burst_dots(e.pos, Vector2.UP, 24, 760, Color("ff6a3d"), 3, 11, 0.6)
@@ -969,7 +1018,7 @@ func _events() -> void:
 					fx.say(e.pos - Vector2(0, 110), Lang.t("say.help"), Color("ff8a6a"), 60, 0.9)
 					_snd("tick", 0.7)
 			"sit":
-				hint.emit("serve")
+				hint.emit(e.taste if e.taste != "" else "serve")
 				_snd("tick", 1.5, -8)
 				fx.ring(e.pos, 20, 100, Color("ffd84d"), 0.4, 8)
 			"plate":
@@ -977,7 +1026,13 @@ func _events() -> void:
 				fx.burst_dots(e.pos, Vector2.UP, 5, 260, Color("fff3dc"), 2, 6, 0.35)
 			"served":
 				_snd("serve", minf(1.6, 1 + e.n * 0.035))
-				fx.say(e.pos, Lang.t("say.yum"), Color("9be37a"), 58, 0.9)
+				fx.say(
+					e.pos,
+					Lang.t("say.yum") if e.run < 2 else Lang.t("say.run", e.run),
+					Color("9be37a") if e.run < 3 else Color("ffd84d"),
+					mini(92, 54 + e.run * 6),
+					0.9
+				)
 				crowd.cheer(0.35)
 				for i in 10:
 					fx.p(
@@ -1077,6 +1132,10 @@ func _events() -> void:
 				if e.k == "bust" and not brains[e.b]:
 					_buzz(200, 1)
 			"back":
+				sink.erase(e.b)
+				views[e.b].scale = Vector2.ONE
+				views[e.b].rotation = 0
+				views[e.b].modulate = Color.WHITE
 				views[e.b].visible = true
 				views[e.b].rd = 8
 				views[e.b].position = e.pos
@@ -1118,10 +1177,9 @@ func _events() -> void:
 				var good := (
 					sim.winner == 0 or brains[1] == null and sim.blobs.size() > 1 and not sim.coop
 				)
-				var won := {wave = "clear", serve = "served", ball = "win", duel = "burst"}
-				var word: String = "gone" if mode == "serve" else "lose"
-				if good:
-					word = won[mode]
+				var won := {wave = "clear", serve = "served", scale = "tipped"}
+				var bad := {serve = "gone", scale = "outweighed"}
+				var word: String = won.get(mode, "win") if good else bad.get(mode, "lose")
 				var tone := Color("ffd84d") if good else Color("ff8a6a")
 				fx.say(sim.size * Vector2(0.5, 0.42), Lang.t("say." + word), tone, 150, 1.7)
 				if good:
@@ -1155,6 +1213,8 @@ func _events() -> void:
 				_cast(e)
 			"mark", "leg", "splat", "dash", "crash", "chomp", "stick", "prick", "poof":
 				_fury_fx(e)
+			"drum", "pass", "point", "fall", "plop", "cat", "purr", "refuse", "heart", "lastcall":
+				GamesArt.play(self, e)
 			"eat":
 				stats.eat[e.b] += 1
 				if e.b == 0 and e.m > 1:
@@ -1396,7 +1456,8 @@ func _gang() -> void:
 	for q in sim.mobs:
 		if q.kind != "ke":
 			continue
-		Bits.put(n, "things_plate", q.pos, q.r() * (1 + q.flash * 0.12) / 60)
+		var big := 1.22 if q.taste == "big" else 1.0
+		Bits.put(n, "things_plate", q.pos, big * q.r() * (1 + q.flash * 0.12) / 60)
 	for d in sim.dishes:
 		if d.t > 3 or fmod(time, 0.24) < 0.14:
 			Art.add(
@@ -1406,7 +1467,9 @@ func _gang() -> void:
 				(38 + 3 * sin(time * 6)) * 1.03
 			)
 	for q in sim.mobs:
-		if q.kind != "ke" and q.kind != "ying":
+		if q.kind == "mao":
+			GamesArt.cat(n, q, time)
+		elif q.kind != "ke" and q.kind != "ying":
 			Art.mob(n, q, time)
 	if sim.ball:
 		var b := sim.ball
@@ -1495,6 +1558,8 @@ func _guests() -> void:
 			1.12,
 			Color(1, 0.55, 0.5) if hurry and fmod(time, 0.3) < 0.15 else Color.WHITE
 		)
+		if q.taste != "":
+			GamesArt.taste(guests, q, q.pos + out * 118, time)
 
 
 func _low() -> void:
@@ -1510,6 +1575,10 @@ func _low() -> void:
 			)
 	if sim.raging:
 		FuryArt.mark(n, sim, time)
+	elif sim.lid > 0:
+		GamesArt.soup(n, sim, time)
+	elif sim.bomb.size() and state != "ko":
+		GamesArt.danger(n, sim, time)
 	for z in sim.zones:  # 臭气
 		if z.has("goo"):
 			continue
@@ -1703,16 +1772,17 @@ func _high() -> void:
 		if q.kind == "ke":  # 盘子：里头盛了多少、还肯等多久
 			var f := clampf(q.m / q.limit, 0, 1)
 			var w: float = q.wait / q.wait0
+			var big := 1.22 if q.taste == "big" else 1.0
 			if f > 0:
-				var k := 12 + 32 * f
+				var k := (12 + 32 * f) * big
 				Ink.put(
 					n, Rect2(q.pos - Vector2(k, k), Vector2(k, k) * 2), Ink.DOUGH, Color("fff1d6")
 				)
-			Ink.ring(n, q.pos, 47, 4, Color(1, 0.7, 0.2, 0.55 + 0.3 * sin(time * 6)))
+			Ink.ring(n, q.pos, 47 * big, 4, Color(1, 0.7, 0.2, 0.55 + 0.3 * sin(time * 6)))
 			Ink.arc(
 				n,
 				q.pos,
-				66,
+				66 * big,
 				-PI / 2,
 				-PI / 2 + TAU * w,
 				10,
@@ -1732,6 +1802,8 @@ func _high() -> void:
 				6,
 				Color("ffd84d").lerp(Color("ff3a22"), q.fat)
 			)
+	if sim.bomb.size() and sim.rest <= 0 and state != "ko":
+		GamesArt.spark(n, sim, bomb_at, time)
 	for i in sim.blobs.size():  # 开头指一下哪个是你
 		var b := sim.blobs[i]
 		if (
