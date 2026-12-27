@@ -32,15 +32,17 @@ engine/              瘦身过的网页版引擎，重编它的脚本，Godot �
 | 规则和节奏 | `scripts/rules/sim.gd` 开头几行常量 |
 | 绝活 | `scripts/rules/ult.gd`（规则）、`scripts/stage/cutin.gd`（特写） |
 | 小怪、一波一波怎么来、上菜的客人 | `scripts/rules/horde.gd` |
+| 压秤、传炮仗、滚锅：规则、画面 | `scripts/rules/games.gd`、`scripts/stage/games_art.gd` |
 | 掌柜发飙的八招：规则、画面 | `scripts/rules/fury.gd`、`scripts/stage/fury_art.gd` |
 | 电脑怎么打 | `scripts/rules/brain.gd` |
-| 流水席怎么越来越难 | `scripts/rules/feast.gd` |
+| 流水席一轮怎么排、怎么越来越难、加注 | `scripts/rules/feast.gd` |
 | 成就 | `scripts/rules/feats.gd`（名目）、`scripts/pages/wall.gd`（页面） |
 | 爆开的样子 | `scripts/stage/fx.gd` |
 | 故事 | `scripts/pages/story.gd`（谁说、发生什么），台词在 `lang/text.txt` 的 `story.` |
 | 夜市的街景 | `scripts/pages/street.gd` |
 | 作者页、二维码、署名 | `scripts/pages/about.gd` |
 | 教学 | `scripts/pages/lesson.gd` |
+| 切磋页 | `scripts/pages/versus.gd` |
 | 音效和音乐 | `tools/make_audio.py`（要 `numpy` 和 `ffmpeg`） |
 | 画面里的图：摊子、台面、小怪、行头、配料、图标 | `tools/art/` 里的脚本，见下面“怎么改图” |
 | 应用图标、分享图、README 最上面那张图 | `tools/art/cover.py`，各个平台要的大小和留边都从这里出 |
@@ -58,6 +60,7 @@ engine/              瘦身过的网页版引擎，重编它的脚本，Godot �
 - **不变的图画好了再贴。** 用 `scripts/base/bits.gd` 的 `Bits.put(节点, 名字, 位置, 倍数)`，同一张图连着贴只算画一次。图里不写字，字要跟着语言换；只有标题的两个大字例外，中英文各画了一份。
 - **高帧率时小动静隔帧画。** 每秒八十帧以上，表情、体重条、围观的人分两拨轮着重画，见 `stage.gd` 的 `_split`。要跟手的东西（走位、炮弹）别放进去。
 - **帧率和画质分开管。** 选帧率只限每秒画几次，不许动清晰度；清晰度只听画质那一项。对打时掉到 45 帧以下，只提醒一次，见 `main.gd` 的 `_watch`，不背着玩家改。
+- **没有显卡也要能玩。** 这种电脑上每个像素都是处理器算的，所以能不叠就不叠：透明度是零的整屏方块也要钱。菜单后面的街景先画成一张半大的图，一秒只换几次，见 `street.gd` 的 `_shoot`；网页认出没有显卡，会让“流畅”和“标准”少画些像素，见 `tools/shell.html` 的 `burstSoft`。
 - **不动的东西别每帧重画。** 躺稳的面团、体重条的底板、名字，都是变了才画一次，见 `stage.gd` 的 `_settle` 和 `hud.gd` 的 `_redo`。
 - **舞台外面要改位置，先调 `stage._back()`。** 高刷屏上，画面会在两步规则之间补位。
 - **瘦身引擎里没有的类不能用。** 关掉了哪些见 `engine/profile.json`。用了的话编辑器里正常，网页版会报“找不到这个类”。
@@ -79,6 +82,7 @@ pip install skia-python numpy Pillow
 | `things.py` | 小怪、行头、配料、图标 | `things` |
 | `fury.py` | 掌柜发飙冒出来的：章鱼腿、糯米坨、榴莲刺、长寿面 | `fury` |
 | `logo.py` | 标题的大字 | `logo` |
+| `arenas.py` | 切磋页里九张场地小图，从 `tools/capture.gd` 的 `tops` 截图裁出来 | `arenas` |
 | `cover.py` | 应用图标、分享图 | `assets/icon`、`docs/images` |
 
 在 `tools/art/` 里跑，比如改了小怪：
@@ -131,13 +135,13 @@ pip install "gdtoolkit==4.*" ruff shfmt-py
 tools/format.sh
 ```
 
-一次跑完格式检查、词条检查、文档检查和各种场景，四核电脑大约二十秒：
+一次跑完格式检查、词条检查、文档检查和各种场景，四核电脑大约一分钟：
 
 ```bash
 tests/run.sh
 ```
 
-在真浏览器里把手机、电脑、两种语言的流程走一遍，四核电脑大约四分钟，要先装好 [Playwright](https://playwright.dev)：
+在真浏览器里把手机、电脑、两种语言的流程走一遍，四核电脑大约五分钟，要先装好 [Playwright](https://playwright.dev)：
 
 ```bash
 tests/web/run.sh

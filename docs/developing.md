@@ -34,15 +34,17 @@ Comments in the code are in Chinese.
 | Rules and pacing | The constants at the top of `scripts/rules/sim.gd` |
 | Specials | `scripts/rules/ult.gd` (rules), `scripts/stage/cutin.gd` (close-up) |
 | Small foes, their waves, and the guests in Serving | `scripts/rules/horde.gd` |
+| Heavyweight, Firecracker, Hot Pot: rules and pictures | `scripts/rules/games.gd`, `scripts/stage/games_art.gd` |
 | The eight boss rage moves: rules and pictures | `scripts/rules/fury.gd`, `scripts/stage/fury_art.gd` |
 | How the CPU plays | `scripts/rules/brain.gd` |
-| How Endless Feast gets harder | `scripts/rules/feast.gd` |
+| How a round of Endless Feast is laid out, how it gets harder, raising | `scripts/rules/feast.gd` |
 | Feats | `scripts/rules/feats.gd` (list), `scripts/pages/wall.gd` (page) |
 | What a burst looks like | `scripts/stage/fx.gd` |
 | Story | `scripts/pages/story.gd` (who speaks, what happens); the lines are under `story.` in `lang/text.txt` |
 | The night market street | `scripts/pages/street.gd` |
 | The About page, its QR code and the credits | `scripts/pages/about.gd` |
 | Tutorial | `scripts/pages/lesson.gd` |
+| Versus page | `scripts/pages/versus.gd` |
 | Sound effects and music | `tools/make_audio.py` (needs `numpy` and `ffmpeg`) |
 | Pictures in the game: stalls, tables, mobs, hats, ingredients, icons | The scripts in `tools/art/`, see "Changing a picture" below |
 | App icon, share image and the banner of the README | `tools/art/cover.py`, which makes every size and margin the platforms ask for |
@@ -60,6 +62,7 @@ Comments in the code are in Chinese.
 - **Things that keep their look are pictures.** Place them with `Bits.put(node, name, position, scale)` from `scripts/base/bits.gd`; several in a row from the same sheet cost one draw. Pictures carry no words, since words change with the language. The two big words of the title are the only exception and exist in both languages.
 - **At high frame rates small motions are drawn every other frame.** Above 80 FPS, faces, weight bars and the crowd take turns being redrawn; see `_split` in `stage.gd`. Keep anything that must follow the hand, such as movement and shots, out of it.
 - **FPS and quality are separate.** The FPS choice only limits how often a frame is drawn and must never touch sharpness; sharpness follows the Quality setting alone. If a fight drops below 45 FPS the game suggests a lower quality once (`_watch` in `main.gd`) and changes nothing by itself.
+- **It must run without a graphics chip.** On such computers the processor works out every pixel, so don't stack layers for nothing: even a full-screen rectangle at zero opacity costs time. The street behind the menus is first drawn into a half-size picture that changes a few times a second, see `_shoot` in `street.gd`; the web page notices a missing graphics chip and draws fewer pixels on Low and Mid, see `burstSoft` in `tools/shell.html`.
 - **Don't redraw what stands still.** Dough at rest, the plates behind the weight bars and the names are drawn once, when they change; see `_settle` in `stage.gd` and `_redo` in `hud.gd`.
 - **Call `stage._back()` before moving things from outside the stage.** On fast screens the picture is placed in between two rule steps.
 - **Don't use classes the slim engine lacks.** `engine/profile.json` lists what is switched off. Such a class works in the editor but not in the web version.
@@ -81,6 +84,7 @@ pip install skia-python numpy Pillow
 | `things.py` | Mobs, hats, ingredients, icons | `things` |
 | `fury.py` | What the raging bosses bring: tentacles, sticky rice, durian spikes, noodles | `fury` |
 | `logo.py` | The big words of the title | `logo` |
+| `arenas.py` | The nine small table pictures on the Versus page, cropped from the `tops` shots of `tools/capture.gd` | `arenas` |
 | `cover.py` | App icon, share image | `assets/icon`, `docs/images` |
 
 Run them inside `tools/art/`. After changing a mob, for example:
@@ -133,13 +137,13 @@ Format everything:
 tools/format.sh
 ```
 
-The style check, the text check, the docs check and all scenes in one go, about twenty seconds on four cores:
+The style check, the text check, the docs check and all scenes in one go, about a minute on four cores:
 
 ```bash
 tests/run.sh
 ```
 
-A walk through the phone and computer flows in a real browser, in both languages, about four minutes on four cores. Install [Playwright](https://playwright.dev) first:
+A walk through the phone and computer flows in a real browser, in both languages, about five minutes on four cores. Install [Playwright](https://playwright.dev) first:
 
 ```bash
 tests/web/run.sh

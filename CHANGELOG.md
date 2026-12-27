@@ -8,6 +8,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Added
 
+- Three new ways to play, on the street, in Versus and at the Endless Feast:
+  - Heavyweight: the scale sinks for whoever weighs more. Sink it to win, but don't burst.
+  - Firecracker: when you hold it, hit them to pass it on. Whoever it blows up on loses a point.
+  - Hot Pot: stand on the lid and knock them into the soup, while the lid keeps shrinking.
+- A fourth computer level in Versus, CPU Brutal, which shows no mercy.
+- At the Endless Feast you can raise before a table: a tougher rival, and one extra topping if you win.
+- A new group of eight feats, Games, for seventy-two in all.
+- Full screen from the pause page and every menu. Before, only the title screen had it.
 - Each of the eight bosses has its own rage move: tangyuan guards, a tipping table, tentacles from below, sticky rice, a bull rush, durian spikes, three shadows, and longevity noodles sweeping the table. The first time you meet one, a hint tells you how to beat it.
 - Quality: low, mid or high. Smooth Mode is now part of low.
 - Three joystick styles on phones: fixed (you choose the spot, separately for portrait and landscape), free, and follow.
@@ -18,6 +26,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- The Versus page is split into four tabs, Mode, Rival, Buns and Table, and every table has a picture.
+- The street is reshuffled: Meatball drops from four stages to two, and each new mode takes two.
+- The Endless Feast runs in rounds of five tables: a duel, a game, a swarm or a serving, another game, then a boss.
+- Serving is tighter: some guests are in a hurry, some only take charged shots, a cat steals dough off the plates, and serving in a row pays extra.
+- The computer plays better: it leads its shots, steers around danger and uses the table. In Meatball it gets behind the ball and knocks it toward your bowl.
+- On computers without a graphics chip, menus run more than twice as fast and fights about 40% faster. Only on such computers, Low and Mid quality draw a little coarser; High is unchanged.
 - Bosses get furious earlier and repeat their move every few seconds. Before, all eight shared one ring of dough at half full. After a few losses in a row they do it less often.
 - All the art is redrawn as hand-made doodles: the eight stalls and tables, the street, the snacks, mobs, hats, ingredients, buttons, title and icons. Dishes and small onlookers now sit around the table, and hits and bursts flash a comic-book star.
 - A ready special is easier to see: an orange ring spins under the bun, the flames are bigger, and on touch screens the circle under your firing thumb turns orange.
@@ -27,6 +41,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The lower half of the picture sometimes flashed red.
+- On pages with two buns, both of them jumped at every tap.
 - On phones set to 120 FPS, fights dropped to about 60. Each frame simply had too much to do; that work has been cut.
 - Music skipped now and then on slow phones.
 - Closing the web page right after a win lost that win.
