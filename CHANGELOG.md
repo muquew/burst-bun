@@ -149,8 +149,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - First version: duels against the CPU or a friend, eight snacks, eight arenas, on the web, Windows and Android.
 
-[Unreleased]: https://github.com/muquew/burst-bun/compare/@@@...main
-[1.4.0]: https://github.com/muquew/burst-bun/compare/11d3232...@@@
+[Unreleased]: https://github.com/muquew/burst-bun/compare/fdb5773...main
+[1.4.0]: https://github.com/muquew/burst-bun/compare/11d3232...fdb5773
 [1.3.0]: https://github.com/muquew/burst-bun/compare/79237bb...11d3232
 [1.2.1]: https://github.com/muquew/burst-bun/compare/becaedf...79237bb
 [1.2.0]: https://github.com/muquew/burst-bun/compare/70f6337...becaedf
