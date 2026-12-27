@@ -1032,6 +1032,13 @@ func _try_hat(id: String, own: bool) -> void:
 
 
 # ---------------- 设置 ----------------
+# 设置那一栏多宽。手机横着时多一排摇杆，要宽些才写得下
+func _span(w: float) -> float:
+	if w <= 940:
+		return minf(860, w - 30)
+	return clampf(w - 60, 900, 1200) if DisplayServer.is_touchscreen_available() else 900.0
+
+
 # 几个开关，标题页和暂停时共用。返回占了多高
 func knobs(c: Vector2, w: float) -> float:
 	var knob := []
@@ -1071,7 +1078,7 @@ func knobs(c: Vector2, w: float) -> float:
 			m.ctl.swap = o
 		knob.append(UI.toggle(Lang.t("set.swap"), 42, Save.d.swap, set_swap))
 	var cols := 2 if w > 940 else 1
-	var wide := 900.0 if cols == 2 else minf(860, w - 30)
+	var wide := _span(w)
 	var never := func(_i: int): return false
 	var set_pic := func(i: int):
 		Save.d.pic = i
@@ -1092,7 +1099,8 @@ func knobs(c: Vector2, w: float) -> float:
 	# 两组三选一：横屏并排，竖屏各占一行
 	var trio := []
 	var pics: Array = words.call("pic", ["low", "mid", "high"])
-	var half := 430.0 if cols == 2 and touch else wide
+	var side := wide * 0.5 - 20 if cols == 2 else 430.0
+	var half := side if cols == 2 and touch else wide
 	trio.append(UI.pick(Lang.t("set.pic"), 42, half, pics, Save.d.pic, never, set_pic, 158.0))
 	if touch:
 		var ways: Array = words.call("stick", ["fixed", "here", "follow"])
@@ -1103,8 +1111,9 @@ func knobs(c: Vector2, w: float) -> float:
 	var rows := top + (trio.size() if cols == 1 else 1) + 1
 	var gap := 104.0 if cols == 1 else 95.0
 	var spot := func(i: int, row: int, n: int) -> Vector2:
-		return c + Vector2((i % n - (n - 1) * 0.5) * 470, (row - (rows - 1) * 0.5) * gap)
+		return c + Vector2((i % n - (n - 1) * 0.5) * (side + 40), (row - (rows - 1) * 0.5) * gap)
 	for i in knob.size():
+		knob[i].custom_minimum_size.x = side
 		m.put(knob[i], spot.call(i, i / cols, cols))
 	for i in trio.size():
 		m.put(trio[i], spot.call(i, top + i / cols, mini(cols, trio.size())))
@@ -1205,7 +1214,7 @@ func options() -> void:
 		UI.pick(
 			"语言 Language",
 			42,
-			900 if view.x > 940 else minf(860, view.x - 30),
+			_span(view.x),
 			Array(Lang.codes).map(
 				func(k: String): return Lang.rows["lang.name"][Lang.codes.find(k)]
 			),
@@ -1320,8 +1329,11 @@ func move() -> void:
 			code = Save.d.was
 			move()
 	)
-	# 手机版、电脑版的存档本来就是个文件，不会被浏览器清掉，不用再存一个
-	var all := [a, f, b, c] if web else [a, b, c]
+	# 手机版、电脑版的存档本来就是个文件，不会被浏览器清掉，不用再存一个。
+	# 嵌在别人页面里时，浏览器多半不让下载
+	var all := [a, f, b, c]
+	if not web or not JavaScriptBridge.eval("self===top"):
+		all.erase(f)
 	if Save.peek(Save.d.was).is_empty():
 		all.erase(c)
 	for k in all.size():
