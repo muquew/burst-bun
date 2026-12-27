@@ -45,7 +45,9 @@ Comments in the code are in Chinese.
 | Icon | `tools/icon.gd`, which makes every size and margin the platforms ask for |
 | Share image and the banner of the README | `tools/share.gd` |
 | Screenshots in the README | `tools/docs_images.sh`, which retakes them in both languages |
-| FPS choices | `CAPS`, `goal()` and `_pace()` in `scripts/main.gd`. The web limiter is `burstRaf` in `tools/shell.html` |
+| FPS choices | `CAPS`, `cap_to()` and `pace_to()` in `scripts/main.gd`. The web limiter is `burstRaf` in `tools/shell.html` |
+| Quality choices | `apply_pic()` and `_sharp()` in `scripts/main.gd`. How many pixels the web version draws is `burstPic` in `tools/shell.html` |
+| The three joystick styles | `FIXED`, `HERE` and `FOLLOW` in `scripts/base/controls.gd`; the page for placing the stick is `place()` in `scripts/pages/pages.gd` |
 
 ## House rules
 
@@ -53,6 +55,8 @@ Comments in the code are in Chinese.
 - **No player-facing words in code.** Put them in `lang/text.txt` and fetch them with `Lang.t("key")`. There are only three exceptions, listed in `tools/check_text.py`. One of them, `hash(day + "撑爆")`, is the seed of the Daily Feast: translate it and players no longer share the same feast.
 - **Shapes that change every frame go through `scripts/stage/ink.gd`.** It draws hundreds of small shapes in one batch. Using `draw_circle`, `draw_arc` or `StyleBoxFlat` in something redrawn every frame makes the web and phones stutter.
 - **At high frame rates small motions are drawn every other frame.** Above 80 FPS, faces, weight bars and the crowd take turns being redrawn; see `_split` in `stage.gd`. Keep anything that must follow the hand, such as movement and shots, out of it.
+- **FPS and quality are separate.** The FPS choice only limits how often a frame is drawn and must never touch sharpness; sharpness follows the Quality setting alone. If a fight drops below 45 FPS the game suggests a lower quality once (`_watch` in `main.gd`) and changes nothing by itself.
+- **Don't redraw what stands still.** Dough at rest, the plates behind the weight bars and the names are drawn once, when they change; see `_settle` in `stage.gd` and `_redo` in `hud.gd`.
 - **Call `stage._back()` before moving things from outside the stage.** On fast screens the picture is placed in between two rule steps.
 - **Don't use classes the slim engine lacks.** `engine/profile.json` lists what is switched off. Such a class works in the editor but not in the web version.
 
@@ -78,7 +82,7 @@ Windows and Android versions. Android needs the paths of the Android SDK and Jav
 tools/build_apps.sh
 ```
 
-Rebuilding the slim engine. It carries one change of ours (`engine/direct.patch`); with the official engine the web version is drawn upside down. Rebuilding is only needed for a new Godot version, or to use a class that `engine/profile.json` switches off. Compiling takes about five minutes on four cores, and the first run also downloads the source and the compiler:
+Rebuilding the slim engine. It carries two changes of ours: `engine/direct.patch` draws straight to the screen, and with the official engine the web version is upside down; `engine/members.patch` saves lookups when scripts read and write variables. Rebuilding is only needed for a new Godot version, or to use a class that `engine/profile.json` switches off. Compiling takes about five minutes on four cores, and the first run also downloads the source and the compiler:
 
 ```bash
 engine/build.sh
@@ -104,7 +108,7 @@ The style check, the text check, the docs check and all scenes in one go, about 
 tests/run.sh
 ```
 
-A walk through the phone and computer flows in a real browser, in both languages, a little over a minute on four cores. Install [Playwright](https://playwright.dev) first:
+A walk through the phone and computer flows in a real browser, in both languages, about two minutes on four cores. Install [Playwright](https://playwright.dev) first:
 
 ```bash
 tests/web/run.sh

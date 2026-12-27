@@ -32,6 +32,7 @@ wave() {
 # 一波四个：开多了机器忙不过来，会把慢当成错
 wave "390 844 first zh" "844 390 solo en old" "390 844 duo en old" "1280 720 pc zh old"
 wave "390 844 lang zh old" "1280 720 pcduo en old" "390 844 pages en old,all" "390 844 move en old"
-wave "844 390 lang en old" "844 390 spar zh old" "390 844 solo zh old,swap" "1280 720 pcfull en old"
+wave "844 390 lang en old" "844 390 spar zh old" "390 844 solo zh old,swap" "1280 720 pcfull en old" "390 844 pic zh old"
+wave "390 844 stick zh old" "844 390 stick en old,swap" "390 844 stick en old,swap" "844 390 stick zh old"
 [ $code = 0 ] && echo "网页全过" || echo "网页有没过的"
 exit $code

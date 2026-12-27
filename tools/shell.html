@@ -216,20 +216,20 @@
           load = document.getElementById('load'),
           say = document.getElementById('say'),
           bun = document.getElementById('bun');
-        // 画布画多少像素：屏幕再细也不必全画满，游戏吃力时会叫它再降一档（见 scripts/main.gd 的 _sharp）
+        // 画布画多少像素，由设置里的画质定：流畅、标准、高清（见 scripts/main.gd 的 _sharp）。和帧率无关
         const own = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio') || {},
           real = () => (own.get ? own.get.call(window) : own.value || 1);
-        let tier = 0;
+        let pic = 1;
         const most = matchMedia('(pointer: coarse)').matches
-          ? [1.5e6, 1e6, 7e5, 5e5]
-          : [2.4e6, 1.5e6, 9e5, 6e5];
+          ? [1e6, 1.5e6, 3.8e6]
+          : [1.5e6, 2.4e6, 8.3e6];
         try {
           Object.defineProperty(window, 'devicePixelRatio', {
             configurable: true,
             get: () =>
               Math.min(
                 real(),
-                Math.max(0.6, Math.sqrt(most[tier] / Math.max(1, innerWidth * innerHeight))),
+                Math.max(0.6, Math.sqrt(most[pic] / Math.max(1, innerWidth * innerHeight))),
               ),
           });
         } catch (e) {}
@@ -545,8 +545,22 @@
           next = 0;
         };
         window.burstTop = () => top || hz;
-        window.burstTier = (n) => {
-          tier = Math.max(0, Math.min(3, n));
+        // 引擎每帧都要量一遍网页多大。没人动过窗口就不用量，隔一阵再看一眼，免得有的浏览器改了大小不吭声
+        let moved = true,
+          since = 0;
+        const move = () => (moved = true);
+        for (const k of ['resize', 'orientationchange']) window.addEventListener(k, move);
+        document.addEventListener('fullscreenchange', move);
+        if (window.visualViewport) visualViewport.addEventListener('resize', move);
+        window.burstMoved = () => {
+          if (!moved && ++since < 12) return false;
+          moved = false;
+          since = 0;
+          return true;
+        };
+        window.burstPic = (n) => {
+          pic = Math.max(0, Math.min(2, n));
+          moved = true;
         };
         const fail = (m) => {
           say.textContent = m;

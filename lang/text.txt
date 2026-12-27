@@ -744,10 +744,25 @@ set.title|设置|Settings
 set.music|音乐|Music
 set.sfx|音效|Sound
 set.shake|画面晃动|Screen Shake
-set.lite|流畅优先|Smooth Mode
 set.fps|显示帧率|Show FPS
 set.buzz|震动|Vibration
 set.swap|左右手对调|Swap Hands
+set.pic|画质|Quality
+set.pic.low|流畅|Low
+set.pic.mid|标准|Mid
+set.pic.high|高清|High
+set.stick|摇杆|Stick
+set.stick.fixed|固定|Fixed
+set.stick.here|随手|Free
+set.stick.follow|跟随|Follow
+set.stick.fixed.how|想换位置，去标题页的设置里再点一次“固定”|To move it, tap Fixed in Settings from the title screen
+set.stick.here.how|手指按哪，摇杆就在哪|The stick shows up wherever you press
+set.stick.follow.how|手指拖远了，摇杆跟着走|Drag far and the stick comes along
+place.title|摆摇杆|Stick Position
+place.how|拖到拇指最顺的地方。以后想改，再点一次“固定”|Drag it to where your thumb rests. Tap Fixed again to change it
+place.reset|放回原处|Reset
+place.done|好了|Done
+set.slow|觉得卡？设置里把画质调低一档|Running slow? Try a lower Quality in Settings
 set.cap|帧率|FPS
 set.cap.auto|跟屏幕|Auto
 set.cap.top|这块屏幕最高 %d 帧|This screen goes up to %d FPS

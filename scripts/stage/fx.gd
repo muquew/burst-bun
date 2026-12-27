@@ -18,7 +18,7 @@ const LAMP := [
 const BLOOM := [1.5, 2.1, 1.4]  # 三种样子各开多久
 
 var parts: Array = []
-var cap := 260  # 流畅优先时少放点
+var cap := 260  # 画质选流畅时少放点
 var rings: Array = []
 var texts: Array = []
 var eyes: Array = []  # 爆掉以后滚出来的两只眼珠

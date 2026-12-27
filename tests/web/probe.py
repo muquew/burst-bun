@@ -35,7 +35,7 @@ func _physics_process(d: float) -> void:
 		var t: String = c.text if c is Button else ""
 		if t == "":
 			t = str(c.get_meta("k", ""))
-		btns.append([t, r.get_center().x / k.x, r.get_center().y / k.y])
+		btns.append([t, r.get_center().x / k.x, r.get_center().y / k.y, r.size.x, k.x, c.get_meta("v", 0)])
 	var blobs := []
 	if stage.sim:
 		for b in stage.sim.blobs:
@@ -50,6 +50,9 @@ func _physics_process(d: float) -> void:
 		state = stage.state,
 		at = [at.x, at.y],
 		lang = Lang.code(),
+		spot = [ctl.home(0).x / k.x, ctl.home(0).y / k.y],
+		base = [ctl.stick(0).start.x / k.x, ctl.stick(0).start.y / k.y] if ctl.stick(0) else [],
+		view = k.x,
 	}
 	JavaScriptBridge.eval("window.__st=%s" % JSON.stringify(now))
 

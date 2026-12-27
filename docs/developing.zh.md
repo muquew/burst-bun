@@ -43,7 +43,9 @@ engine/              瘦身过的网页版引擎，重编它的脚本，Godot �
 | 图标 | `tools/icon.gd`，各个平台要的大小和留边都从这里出 |
 | 分享图、README 最上面那张图 | `tools/share.gd` |
 | README 里的截图 | `tools/docs_images.sh`，两种语言一起重拍 |
-| 帧率档位 | `scripts/main.gd` 的 `CAPS`、`goal()` 和 `_pace()`。网页的限帧在 `tools/shell.html` 的 `burstRaf` |
+| 帧率档位 | `scripts/main.gd` 的 `CAPS`、`cap_to()` 和 `pace_to()`。网页的限帧在 `tools/shell.html` 的 `burstRaf` |
+| 画质档位 | `scripts/main.gd` 的 `apply_pic()` 和 `_sharp()`。网页画多少像素在 `tools/shell.html` 的 `burstPic` |
+| 摇杆的三种方式 | `scripts/base/controls.gd` 的 `FIXED`、`HERE`、`FOLLOW`，摆位置的页面是 `scripts/pages/pages.gd` 的 `place()` |
 
 ## 几条规矩
 
@@ -51,6 +53,8 @@ engine/              瘦身过的网页版引擎，重编它的脚本，Godot �
 - **给玩家看的字不写在代码里。** 写进 `lang/text.txt`，代码里用 `Lang.t("键")` 取。例外只有三处，都记在 `tools/check_text.py` 里。其中 `hash(day + "撑爆")` 是今日席的随机种子，翻译了各人就不是同一席了。
 - **每帧都变的图形走 `scripts/stage/ink.gd`。** 它把几百个小图形合成一次画完。在每帧重画的地方用 `draw_circle`、`draw_arc` 或 `StyleBoxFlat`，网页和手机上会卡。
 - **高帧率时小动静隔帧画。** 每秒八十帧以上，表情、体重条、围观的人分两拨轮着重画，见 `stage.gd` 的 `_split`。要跟手的东西（走位、炮弹）别放进去。
+- **帧率和画质分开管。** 选帧率只限每秒画几次，不许动清晰度；清晰度只听画质那一项。对打时掉到 45 帧以下，只提醒一次，见 `main.gd` 的 `_watch`，不背着玩家改。
+- **不动的东西别每帧重画。** 躺稳的面团、体重条的底板、名字，都是变了才画一次，见 `stage.gd` 的 `_settle` 和 `hud.gd` 的 `_redo`。
 - **舞台外面要改位置，先调 `stage._back()`。** 高刷屏上，画面会在两步规则之间补位。
 - **瘦身引擎里没有的类不能用。** 关掉了哪些见 `engine/profile.json`。用了的话编辑器里正常，网页版会报“找不到这个类”。
 
@@ -76,7 +80,7 @@ Windows 和安卓版。安卓要在 Godot 的编辑器设置里填好 Android SD
 tools/build_apps.sh
 ```
 
-重编瘦身引擎。它比官方的多一处改动（`engine/direct.patch`），网页版换回官方引擎，画面会是倒的。换 Godot 版本，或者要用 `engine/profile.json` 里关掉的类时才需要。四核电脑编译约五分钟，第一次还要下载源码和编译工具：
+重编瘦身引擎。它比官方的多两处改动：`engine/direct.patch` 让画面直接画到屏幕上，网页版换回官方引擎，画面会是倒的；`engine/members.patch` 让脚本读写变量时少查表。换 Godot 版本，或者要用 `engine/profile.json` 里关掉的类时才需要。四核电脑编译约五分钟，第一次还要下载源码和编译工具：
 
 ```bash
 engine/build.sh
@@ -102,7 +106,7 @@ tools/format.sh
 tests/run.sh
 ```
 
-在真浏览器里把手机、电脑、两种语言的流程走一遍，四核电脑大约一分多钟，要先装好 [Playwright](https://playwright.dev)：
+在真浏览器里把手机、电脑、两种语言的流程走一遍，四核电脑大约两分钟，要先装好 [Playwright](https://playwright.dev)：
 
 ```bash
 tests/web/run.sh

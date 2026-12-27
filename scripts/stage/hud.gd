@@ -35,8 +35,11 @@ var touch_help := 0.0
 var task := {}  # 教学里正在做的事
 var adds := [{}, {}]  # 流水席两边各带了什么配料
 var time := 0.0
-# 分三层：底板和名字变了才重画；体重条和摇杆每帧画，但都合成一次；体重数字变了才写。
+# 分三层：底板和名字画在一张图上，变了才重画，平时一次贴完；体重条和摇杆每帧画，但都合成一次；体重数字变了才写。
 var base := Control.new()
+var board := SubViewport.new()
+var paint := Control.new()
+var used: Array[Rect2] = []  # 图上哪几块有东西，只贴这几块
 var bars := Control.new()
 var nums := Control.new()
 var tip := Control.new()  # 冒出来的提示，靠整体透明度淡掉
@@ -54,7 +57,14 @@ var _owe := 0.0
 
 func _ready() -> void:
 	Ink.use(bars)
+	board.transparent_bg = true
+	board.set("disable_3d", true)
+	board.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	board.add_child(paint)
+	add_child(board)
+	base.material = Ink.lay
 	base.draw.connect(_base)
+	paint.draw.connect(_paint)
 	bars.draw.connect(_bars)
 	nums.draw.connect(_nums)
 	tip.draw.connect(_tip)
@@ -116,6 +126,8 @@ func _process(dt: float) -> void:
 	var a := hash(
 		[
 			size,
+			global_position,
+			_dense(),
 			up and not task.is_empty(),
 			wins,
 			names,
@@ -131,7 +143,7 @@ func _process(dt: float) -> void:
 	if a != kb:
 		kb = a
 		kn = 0
-		base.queue_redraw()
+		_redo()
 	key.append(touch_help > 0 and ctl.touches.is_empty())
 	var b := hash(key)
 	if b != kn:
@@ -207,7 +219,55 @@ func _tint(i: int) -> Color:
 	)
 
 
+# 记下这块有东西，留一圈给描边和投影
+func _use(r: Rect2, tr := Transform2D()) -> void:
+	r = (tr * r).grow(16).intersection(Rect2(Vector2.ZERO, size))
+	var i := 0
+	while i < used.size():  # 挨着的并成一块，叠着贴会发暗
+		if used[i].intersects(r):
+			r = r.merge(used[i])
+			used.remove_at(i)
+			i = 0
+		else:
+			i += 1
+	used.append(r)
+
+
+# 一个逻辑单位是屏幕上几个点
+func _dense() -> Vector2:
+	var w := get_window()
+	if w.content_scale_mode == Window.CONTENT_SCALE_MODE_VIEWPORT:  # 电脑上选了流畅，见 main.gd 的 _sharp
+		return Vector2.ONE
+	return Vector2(w.size) / get_viewport_rect().size
+
+
+# 换了内容：图和屏幕一样大，点对点画，字才不会糊
+func _redo() -> void:
+	var k := _dense()
+	var o := global_position * k
+	board.size = Vector2i((size * k).ceil()) + Vector2i.ONE
+	board.oversampling_override = k.x
+	board.canvas_transform = Transform2D(0, k, 0, o - o.floor())
+	board.render_target_update_mode = SubViewport.UPDATE_ONCE
+	paint.queue_redraw()
+
+
 func _base() -> void:
+	if _off():
+		return
+	var k := _dense()
+	var o := global_position * k
+	for r in used:
+		var a := (r.position * k).floor()
+		var b := Rect2(a, (r.end * k).ceil() - a)
+		base.draw_texture_rect_region(
+			board.get_texture(), Rect2((o.floor() + a) / k - global_position, b.size / k), b
+		)
+
+
+func _paint() -> void:
+	used.clear()
+	base.queue_redraw()
 	if _off():
 		return
 	var v := size
@@ -218,29 +278,30 @@ func _base() -> void:
 		var w: float = q[i][1]
 		var rev: bool = q[i][2]
 		var s := -1.0 if rev else 1.0
-		base.draw_set_transform_matrix(q[i][3])
+		paint.draw_set_transform_matrix(q[i][3])
 		var plate := StyleBoxFlat.new()
 		plate.bg_color = Color(0.16, 0.05, 0.04, 0.62)
 		plate.set_corner_radius_all(22)
-		base.draw_style_box(
-			plate,
-			Rect2(
-				o.x - 18 if not rev else o.x - w - 18, o.y - 14, w + 36, 130.0 if w > 420 else 170.0
-			)
+		var box := Rect2(
+			o.x - 18 if not rev else o.x - w - 18, o.y - 14, w + 36, 130.0 if w > 420 else 170.0
 		)
+		paint.draw_style_box(plate, box)
+		_use(box, q[i][3])
 		var dots: int = (lives if i == 1 else 0) if stage.sim.raging else maxi(0, need)
 		var nz := UI.fit(names[i], 36, w - 40 * dots - 20 - (130 if w > 420 else 0))
-		UI.text(base, Vector2(o.x, o.y + 32), names[i], nz, UI.PAPER, 1 if rev else -1)
+		UI.text(paint, Vector2(o.x, o.y + 32), names[i], nz, UI.PAPER, 1 if rev else -1)
 		var nx: float = o.x + s * (UI.wide(names[i], nz) + 30)
 		if stage.sim.raging:
 			for k in lives if i == 1 else 0:
-				_heart(base, Vector2(nx + s * k * 40, o.y + 20), 15, true)
+				_heart(paint, Vector2(nx + s * k * 40, o.y + 20), 15, true)
 		elif need > 0:
 			for k in need:
 				var p := Vector2(nx + s * k * 38, o.y + 20)
-				base.draw_circle(p, 16, UI.INK, true, -1, true)
-				base.draw_circle(p, 11, UI.YOLK if k < wins[i] else Color("6b3a2c"), true, -1, true)
-	base.draw_set_transform(Vector2.ZERO)
+				paint.draw_circle(p, 16, UI.INK, true, -1, true)
+				paint.draw_circle(
+					p, 11, UI.YOLK if k < wins[i] else Color("6b3a2c"), true, -1, true
+				)
+	paint.draw_set_transform(Vector2.ZERO)
 	var g := _goal()
 	if not g.is_empty():  # 右上角：这一场的进度。一起扛时放中间
 		var mid := count > 1
@@ -254,14 +315,17 @@ func _base() -> void:
 		plate.bg_color = Color(0.16, 0.05, 0.04, 0.62)
 		plate.set_corner_radius_all(22)
 		if mid and port:
-			base.draw_style_box(plate, Rect2(10, v.y / 2 - 28, 150, 56))
-			UI.text(base, Vector2(85, v.y / 2 + 13), g[0], 34, UI.YOLK, 0, 0.28, 136)
+			paint.draw_style_box(plate, Rect2(10, v.y / 2 - 28, 150, 56))
+			_use(Rect2(10, v.y / 2 - 28, 150, 56))
+			UI.text(paint, Vector2(85, v.y / 2 + 13), g[0], 34, UI.YOLK, 0, 0.28, 136)
 		if not mid or not port:
-			base.draw_style_box(plate, Rect2(x, y, w, 122.0 if g[1] != "" or g[3] > 0 else 76.0))
-			UI.text(base, Vector2(x + w / 2, y + 54), g[0], z, UI.YOLK)
-			UI.text(base, Vector2(x + w / 2, y + 104), g[1], 32, UI.PAPER)
+			var box := Rect2(x, y, w, 122.0 if g[1] != "" or g[3] > 0 else 76.0)
+			paint.draw_style_box(plate, box)
+			_use(box)
+			UI.text(paint, Vector2(x + w / 2, y + 54), g[0], z, UI.YOLK)
+			UI.text(paint, Vector2(x + w / 2, y + 104), g[1], 32, UI.PAPER)
 		for k in g[3]:
-			_heart(base, Vector2(x + w / 2 + (k - (g[3] - 1) * 0.5) * 50, y + 92), 19, k < g[2])
+			_heart(paint, Vector2(x + w / 2 + (k - (g[3] - 1) * 0.5) * 50, y + 92), 19, k < g[2])
 	for i in count:  # 配料排在体重条下面，叠了几层就标几
 		var x := (44.0 if i == 0 else v.x - 44.0) if not port else (36.0 if i == 0 else v.x - 36.0)
 		var y := 162.0 if not port else 214.0
@@ -269,16 +333,21 @@ func _base() -> void:
 		var k := 0
 		for id in adds[i]:
 			var p := Vector2(x + s * (22 + (k % 7) * 50), y + (k / 7) * 52)
-			Art.add(base, id, p, 21)
+			Art.add(paint, id, p, 21)
 			if adds[i][id] > 1:
-				UI.text(base, p + Vector2(17, 24), str(adds[i][id]), 26, UI.YOLK)
+				UI.text(paint, p + Vector2(17, 24), str(adds[i][id]), 26, UI.YOLK)
 			k += 1
+		if k:
+			var a := x + s * 22
+			var b := a + s * 50 * (mini(k, 7) - 1)
+			_use(Rect2(minf(a, b) - 26, y - 26, absf(b - a) + 52, 52 * ((k + 6) / 7) + 16))
 	if not task.is_empty():
 		var sz := UI.fit(task.s, 44 if not port else 40, v.x - 110 - task.need * 44)
 		var w: float = UI.wide(task.s, sz) + 80 + task.need * 44
 		var y := 236.0 if up or port else v.y - 74.0
-		base.draw_style_box(UI.box(UI.PAPER, 30, 5), Rect2(v.x / 2 - w / 2, y - 58, w, 88))
-		base.draw_string(
+		paint.draw_style_box(UI.box(UI.PAPER, 30, 5), Rect2(v.x / 2 - w / 2, y - 58, w, 88))
+		_use(Rect2(v.x / 2 - w / 2, y - 58, w, 88))
+		paint.draw_string(
 			UI.font,
 			Vector2(v.x / 2 - w / 2 + 40, y),
 			task.s,
@@ -290,8 +359,8 @@ func _base() -> void:
 		# 做到几次了
 		for k in task.need:
 			var p := Vector2(v.x / 2 + w / 2 - 46 - (task.need - 1 - k) * 44, y - 16)
-			base.draw_circle(p, 17, UI.INK, true, -1, true)
-			base.draw_circle(p, 12, UI.YOLK if k < task.n else Color("cdbb9f"), true, -1, true)
+			paint.draw_circle(p, 17, UI.INK, true, -1, true)
+			paint.draw_circle(p, 12, UI.YOLK if k < task.n else Color("cdbb9f"), true, -1, true)
 
 
 func _heart(n: CanvasItem, p: Vector2, r: float, on: bool) -> void:
@@ -313,8 +382,9 @@ func _heart(n: CanvasItem, p: Vector2, r: float, on: bool) -> void:
 
 
 func _spots() -> Array:
+	var at := Vector2(size.x * (0.78 if ctl.swap else 0.22), size.y - 190)
 	return [
-		[Vector2(size.x * (0.78 if ctl.swap else 0.22), size.y - 190), Lang.t("hud.move")],
+		[ctl.home(0) - position if ctl.pinned(0) else at, Lang.t("hud.move")],
 		[Vector2(size.x * (0.22 if ctl.swap else 0.78), size.y - 190), Lang.t("hud.fire")],
 	]
 
@@ -355,6 +425,17 @@ func _bars() -> void:
 				)
 			)
 	n.draw_set_transform(Vector2.ZERO)
+	if (
+		ctl.stick_mode == Controls.FIXED
+		and stage.state in ["intro", "fight"]
+		and DisplayServer.is_touchscreen_available()
+	):  # 钉住的摇杆一直在那，手指按上去才变亮
+		for i in 2:
+			if ctl.pinned(i) and ctl.stick(i) == null:
+				var at := ctl.home(i) - position
+				Ink.dot(n, at, Controls.STICK, Color(0.24, 0.09, 0.07, 0.16))
+				Ink.ring(n, at, Controls.STICK, 5, Color(1, 1, 1, 0.6))
+				Ink.dot(n, at, 34, Color(1, 1, 1, 0.55))
 	for k in ctl.touches:
 		var t: Dictionary = ctl.touches[k]
 		var at: Vector2 = t.start - position

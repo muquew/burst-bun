@@ -1,0 +1,131 @@
+--- a/modules/gdscript/gdscript.cpp
++++ b/modules/gdscript/gdscript.cpp
+@@ -1465,6 +1465,10 @@
+ 	}
+ 	member_functions.clear();
+ 
++#ifndef DEBUG_ENABLED
++	forget_member_slots();
++#endif
++
+ 	for (KeyValue<StringName, MemberInfo> &E : member_indices) {
+ 		E.value.data_type.script_type_ref = Ref<Script>();
+ 	}
+--- a/modules/gdscript/gdscript.h
++++ b/modules/gdscript/gdscript.h
+@@ -101,6 +101,11 @@
+ 	Dictionary rpc_config;
+ 
+ public:
++#ifndef DEBUG_ENABLED
++	// Burst Bun: forget which slot holds which member. See gdscript_vm.cpp.
++	static void forget_member_slots();
++#endif
++
+ 	struct LambdaInfo {
+ 		int capture_count;
+ 		bool use_self;
+--- a/modules/gdscript/gdscript_compiler.cpp
++++ b/modules/gdscript/gdscript_compiler.cpp
+@@ -2749,6 +2749,9 @@
+ 
+ 	p_script->member_functions.clear();
+ 	p_script->member_indices.clear();
++#ifndef DEBUG_ENABLED
++	GDScript::forget_member_slots();
++#endif
+ 	p_script->static_variables_indices.clear();
+ 	p_script->static_variables.clear();
+ 	p_script->_signals.clear();
+--- a/modules/gdscript/gdscript_vm.cpp
++++ b/modules/gdscript/gdscript_vm.cpp
+@@ -462,6 +462,51 @@
+ #define METHOD_CALL_ON_NULL_VALUE_ERROR(method_pointer) "Cannot call method '" + (method_pointer)->get_name() + "' on a null value."
+ #define METHOD_CALL_ON_FREED_INSTANCE_ERROR(method_pointer) "Cannot call method '" + (method_pointer)->get_name() + "' on a previously freed instance."
+ 
++#ifndef DEBUG_ENABLED
++// Burst Bun: reading or writing a member of another script object goes through a hash lookup every time.
++// Remember where the last ones were found: script + name -> member info. Members with a setter or getter,
++// and everything that is not a plain member, still take the normal way.
++// An entry holds as long as its script does: the script keeps the name alive, and forgets on clear().
++struct MemberSlot {
++	const void *script = nullptr;
++	const void *name = nullptr;
++	const void *info = nullptr;
++};
++static constexpr uint32_t MEMBER_SLOTS = 1024;
++static MemberSlot member_slots[MEMBER_SLOTS];
++
++void GDScript::forget_member_slots() {
++	for (MemberSlot &slot : member_slots) {
++		slot = MemberSlot();
++	}
++}
++
++#define FIND_MEMBER_SLOT(m_base, m_name)                                                                                          \
++	const GDScript::MemberInfo *slot_info = nullptr;                                                                              \
++	GDScriptInstance *slot_instance = nullptr;                                                                                    \
++	if (m_base->get_type() == Variant::OBJECT) {                                                                                  \
++		Object *slot_object = m_base->get_validated_object();                                                                     \
++		ScriptInstance *si = slot_object ? slot_object->get_script_instance() : nullptr;                                          \
++		if (si && si->get_language() == GDScriptLanguage::get_singleton() && !si->is_placeholder()) {                             \
++			slot_instance = static_cast<GDScriptInstance *>(si);                                                                  \
++			const GDScript *slot_script = slot_instance->script.ptr();                                                            \
++			const void *slot_name = (m_name)->data_unique_pointer();                                                              \
++			MemberSlot &slot = member_slots[((uintptr_t(slot_script) >> 5) ^ (uintptr_t(slot_name) >> 4)) & (MEMBER_SLOTS - 1)];  \
++			if (likely(slot.script == slot_script && slot.name == slot_name)) {                                                   \
++				slot_info = static_cast<const GDScript::MemberInfo *>(slot.info);                                                 \
++			} else {                                                                                                              \
++				const GDScript::MemberInfo *found = slot_script->member_indices.getptr(*(m_name));                                \
++				if (found && !found->setter && !found->getter) {                                                                  \
++					slot.script = slot_script;                                                                                    \
++					slot.name = slot_name;                                                                                        \
++					slot.info = found;                                                                                            \
++					slot_info = found;                                                                                            \
++				}                                                                                                                 \
++			}                                                                                                                     \
++		}                                                                                                                         \
++	}
++#endif // DEBUG_ENABLED
++
+ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_args, int p_argcount, Callable::CallError &r_err, CallState *p_state) {
+ 	GodotProfileZoneScript(this, source, name, name, _initial_line);
+ 
+@@ -1183,6 +1228,15 @@
+ 				GD_ERR_BREAK(indexname < 0 || indexname >= _global_names_count);
+ 				const StringName *index = &_global_names_ptr[indexname];
+ 
++#ifndef DEBUG_ENABLED
++				FIND_MEMBER_SLOT(dst, index);
++				if (slot_info && slot_info->data_type.is_type(*value)) {
++					slot_instance->members[slot_info->index] = *value;
++					ip += 4;
++					DISPATCH_OPCODE;
++				}
++#endif
++
+ 				bool valid;
+ 				dst->set_named(*index, *value, valid);
+ 
+@@ -1235,6 +1289,21 @@
+ 				GD_ERR_BREAK(indexname < 0 || indexname >= _global_names_count);
+ 				const StringName *index = &_global_names_ptr[indexname];
+ 
++#ifndef DEBUG_ENABLED
++				FIND_MEMBER_SLOT(src, index);
++				if (slot_info) {
++					if (likely(dst != src)) {
++						*dst = slot_instance->members[slot_info->index];
++					} else {
++						// dst may hold the last reference to the object being read.
++						Variant copy(slot_instance->members[slot_info->index]);
++						*dst = copy;
++					}
++					ip += 4;
++					DISPATCH_OPCODE;
++				}
++#endif
++
+ 				bool valid;
+ #ifdef DEBUG_ENABLED
+ 				//allow better error message in cases where src and dst are the same stack position

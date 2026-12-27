@@ -1,5 +1,5 @@
 # 打包后的收尾：python3 tools/tune_web.py <网页包目录>
-# 一是改引擎导出的 index.js 四处、声音脚本一处，找不到就报错停下，免得换了引擎版本悄悄失效；二是把加载页要说的话填进 index.html
+# 一是改引擎导出的 index.js 五处、声音脚本一处，找不到就报错停下，免得换了引擎版本悄悄失效；二是把加载页要说的话填进 index.html
 import json
 import os
 import sys
@@ -33,6 +33,11 @@ swap("GodotAudio.ctx=ctx;", "GodotAudio.ctx=window.burstCtx=ctx;")
 swap(
     "MainLoop_scheduler_rAF(){MainLoop.requestAnimationFrame(MainLoop.runner)}",
     "MainLoop_scheduler_rAF(){window.burstRaf(MainLoop.runner)}",
+)
+# 网页大小没变就不量，见 shell.html 里的 burstMoved
+swap(
+    "function _godot_js_display_size_update(){",
+    "function _godot_js_display_size_update(){if(!window.burstMoved())return 0;",
 )
 open(p, "w").write(s)
 

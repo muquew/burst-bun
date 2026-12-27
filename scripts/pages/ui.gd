@@ -245,6 +245,7 @@ static func pick(
 ) -> Button:
 	var b := Button.new()
 	b.set_meta("v", cur)
+	b.set_meta("k", text)
 	b.custom_minimum_size = Vector2(w, 84)
 	var g := (w - x0 - 16) / names.size()
 	for k in ["normal", "hover", "pressed"]:

@@ -44,7 +44,13 @@ var spots: Array = []  # 会动的地面：水纹或两条履带
 var decal := TextureRect.new()  # 溅上去的馅，画一次就留在图上
 var decal_v := SubViewport.new()
 var decal_n := Node2D.new()
-var low := Node2D.new()  # 影子、尾巴、地上的面团
+var low := Node2D.new()  # 影子、尾巴、还在动的面团
+# 躺稳了的面团：影子在 low 底下，身子在 low 上头。哪块都没动就不重画
+var bed_low := Node2D.new()
+var bed_high := Node2D.new()
+var beds: Array[Sim.Dough] = []
+var bed_key := -1
+var loose: Array[Sim.Dough] = []  # 还在动的
 var gang := Node2D.new()  # 小怪、盘子、丸子、小碟
 var art := MobArt.new()
 var actors := Node2D.new()
@@ -55,7 +61,7 @@ var high := Node2D.new()  # 体重圈、天上掉的面团、粒子
 var fx := Fx.new()
 var crowd := Crowd.new()
 var marks: Array = []  # 教学里要走过去的圈
-var lite := false  # 流畅优先
+var pic := 1  # 画质：0 流畅、1 标准、2 高清
 var over_fx := Control.new()
 var alarm := TextureRect.new()
 var nap := false  # 菜单盖住时不用动
@@ -81,7 +87,9 @@ var font: Font
 var mode := "duel"
 # 规则一秒走 120 步，和屏幕刷新对不齐：有的帧走两步，有的走一步甚至不走，高刷屏上看着一顿一顿的。
 # 所以画之前把每样东西按速度往前挪一点点（不到一步），画完下一帧再挪回来，规则一点不受影响。
-var real_at: Array = []
+var real_at: Array[Sim.Blob] = []
+var lumps: Array[Sim.Dough] = []
+var ball_at: Sim.Ball
 var wet := false
 var busy := false
 var spare := -1  # 这一帧轮到哪拨歇着：0、1，-1 就是都画，见 _split
@@ -90,7 +98,7 @@ var _beat := 1.0 / 60
 
 
 func _ready() -> void:
-	for n in [low, high, over_fx, decal_n, pegs, crowd.under]:
+	for n in [bed_low, low, bed_high, high, over_fx, decal_n, pegs, crowd.under]:
 		Ink.use(n)
 	fmat.shader = FLOOR
 	pmat.shader = FLOOR
@@ -153,18 +161,38 @@ func _ready() -> void:
 	over_fx.add_child(alarm)
 	fx.font = font
 	fx.canvas = high
-	for n in [floor_n, disc, spots[0], spots[1], decal, crowd, low, gang, actors, pegs, high, fx]:
+	for n in [floor_n, disc, spots[0], spots[1], decal, crowd]:
+		world.add_child(n)
+	for n in [bed_low, low, bed_high, gang, actors, pegs, high, fx]:
 		world.add_child(n)
 	decal_n.draw.connect(
 		func(): fx.draw_splats(decal_n, decal_v.size.x / sim.size.x if sim else 1.0)
 	)
 	low.draw.connect(_low)
+	bed_low.draw.connect(
+		func():
+			for d in beds:
+				_shade(bed_low, d)
+	)
+	bed_high.draw.connect(
+		func():
+			for d in beds:
+				_dough(bed_high, d, d.pos)
+	)
 	pegs.draw.connect(_pegs)
 	high.draw.connect(_high)
 
 
 func start(c: Dictionary) -> void:
 	real_at.clear()
+	lumps.clear()
+	ball_at = null
+	# 上一局的面团别留到这一局的头一帧
+	loose.clear()
+	beds = []
+	bed_key = -1
+	bed_low.queue_redraw()
+	bed_high.queue_redraw()
 	cfg = c
 	sim = Sim.new()
 	sim.calm = c.get("calm", false)
@@ -393,6 +421,7 @@ func _process(dt: float) -> void:
 			c.material.set_shader_parameter("time", time)
 	if fx.fresh:
 		_splats()
+	_settle()
 	low.queue_redraw()
 	high.queue_redraw()
 	if busy or sim.mobs.size() or sim.ball or sim.dishes.size():
@@ -422,30 +451,40 @@ func _ahead() -> void:
 		return
 	for b in sim.blobs:
 		if not b.dead and b.air <= 0:
-			real_at.append([b, b.pos])
+			real_at.append(b)
+			b.was = b.pos
 			b.pos += b.vel * acc
 	for d in sim.doughs:
+		lumps.append(d)
+		d.was = d.pos
+		d.was_z = d.z
 		if d.z > 0:
-			real_at.append([d, d.pos, d.z])
 			d.z = maxf(0.01, d.z - 620.0 * acc)
 		else:
-			real_at.append([d, d.pos])
 			d.pos += d.vel * acc
 	for q in sim.mobs:
 		if not q.dead and q.kind != "ke":
-			real_at.append([q, q.pos])
+			real_at.append(q)
+			q.was = q.pos
 			q.pos += q.vel * acc
 	if sim.ball:
-		real_at.append([sim.ball, sim.ball.pos])
-		sim.ball.pos += sim.ball.vel * acc
+		var o := sim.ball
+		ball_at = o
+		o.was = o.pos
+		o.pos += o.vel * acc
 
 
 func _back() -> void:
-	for a in real_at:
-		a[0].pos = a[1]
-		if a.size() > 2:
-			a[0].z = a[2]
+	for b in real_at:
+		b.pos = b.was
 	real_at.clear()
+	for d in lumps:
+		d.pos = d.was
+		d.z = d.was_z
+	lumps.clear()
+	if ball_at:
+		ball_at.pos = ball_at.was
+		ball_at = null
 
 
 # 换场地或转屏时摆一次：转盘、履带、水纹、溅馅的那层
@@ -456,7 +495,7 @@ func _scene() -> void:
 	disc.position = sim.size * 0.5
 	for i in 2:
 		var c: ColorRect = spots[i]
-		c.visible = k == 4 or k == 3 and i == 0 and not lite
+		c.visible = k == 4 or k == 3 and i == 0 and pic > 0
 		c.material.set_shader_parameter("kind", k)
 		c.material.set_shader_parameter("dir", 1.0 if i == 0 else -1.0)
 		c.size = sim.size if k == 3 else Vector2(1600, 216)
@@ -472,7 +511,7 @@ func _scene() -> void:
 		piece_c.size = piece.size
 		pmat.set_shader_parameter("part", 1 if k == 2 else 2)
 		piece.render_target_update_mode = SubViewport.UPDATE_ONCE
-	var s := 0.6 if lite else 0.75 if DisplayServer.is_touchscreen_available() else 1.0
+	var s: float = [0.6, 0.75 if DisplayServer.is_touchscreen_available() else 1.0, 1.25][pic]
 	decal_v.size = Vector2i(sim.size * s)
 	decal.size = sim.size
 	_splats(true)
@@ -509,7 +548,9 @@ func _floor(vp: Vector2, tr: Transform2D) -> void:
 	var org := tr.affine_inverse() * (vp * 0.5) - ext * 0.5
 	var win := Vector2(get_window().size)
 	var px := ext * sc * (win.x / vp.x)
-	var top := 1024.0 if lite else 1536.0 if DisplayServer.is_touchscreen_available() else 2048.0
+	var top: float = [
+		1024.0, 1536.0 if DisplayServer.is_touchscreen_available() else 2048.0, 4096.0
+	][pic]
 	px *= minf(1, top / maxf(px.x, px.y))
 	floor_v.size = Vector2i(px.ceil())
 	floor_c.size = px.ceil()
@@ -524,6 +565,7 @@ func _floor(vp: Vector2, tr: Transform2D) -> void:
 
 func turn() -> void:
 	_back()
+	bed_key = -1
 	var p := sim.portrait
 	var w := sim.size.x
 	var h := sim.size.y
@@ -1220,6 +1262,41 @@ func _gang() -> void:
 		n.draw_set_transform(Vector2.ZERO)
 
 
+# 把面团分成还在动的和躺稳了的。转盘和履带上的一直在挪，都算在动
+func _settle() -> void:
+	var rides: bool = sim.arena.kind in [2, 4]
+	var key := 0
+	var flat: Array[Sim.Dough] = []
+	loose.clear()
+	for d in sim.doughs:
+		if rides or d.hot or d.z > 0 or d.vel.length_squared() > 1.0:
+			loose.append(d)
+		else:
+			flat.append(d)
+			# 位置也要算：没有速度的也会被桩子、墙挤开
+			key = key * 33 + (d.uid * 16 + d.own) * 256 + int(d.m * 8)
+			key = key * 33 + int(d.pos.x * 16) * 7919 + int(d.pos.y * 16)
+	if key != bed_key:
+		bed_key = key
+		beds = flat
+		bed_low.queue_redraw()
+		bed_high.queue_redraw()
+
+
+func _shade(n: Node2D, d: Sim.Dough) -> void:
+	var q := d.r()
+	var r := q * (1.35 if d.z <= 0 else lerpf(2.6, 1.3, 1 - d.z / 720))
+	var a := 1.0 if d.z <= 0 else 0.5 + 0.5 * (1 - d.z / 720)
+	Ink.put(
+		n,
+		Rect2(d.pos + Vector2(3, r * 0.35) - Vector2(r, r * 0.8), Vector2(r * 2, r * 1.6)),
+		Ink.SOFT,
+		Color(SHADOW, SHADOW.a * a)
+	)
+	if d.z > 0:
+		Ink.ring(n, d.pos, q + 8, 4, Color(1, 0.3, 0.2, a))
+
+
 func _low() -> void:
 	var n := low
 	# 火眼一明一暗
@@ -1319,18 +1396,8 @@ func _low() -> void:
 				Ink.SOFT,
 				SHADOW
 			)
-	for d in sim.doughs:
-		var q := d.r()
-		var r := q * (1.35 if d.z <= 0 else lerpf(2.6, 1.3, 1 - d.z / 720))
-		var a := 1.0 if d.z <= 0 else 0.5 + 0.5 * (1 - d.z / 720)
-		Ink.put(
-			n,
-			Rect2(d.pos + Vector2(3, r * 0.35) - Vector2(r, r * 0.8), Vector2(r * 2, r * 1.6)),
-			Ink.SOFT,
-			Color(SHADOW, SHADOW.a * a)
-		)
-		if d.z > 0:
-			Ink.ring(n, d.pos, q + 8, 4, Color(1, 0.3, 0.2, a))
+	for d in loose:
+		_shade(n, d)
 	for p in sim.posts:
 		Ink.put(
 			n,
@@ -1344,7 +1411,7 @@ func _low() -> void:
 		Ink.ring(n, p, 66, 13, Color("3a1712"))
 		Ink.ring(n, p, 66, 7, Color("ffd84d"))
 		Ink.ring(n, p, 66 + u * 46, 5, Color(1, 0.9, 0.5, 1 - u))
-	for d in sim.doughs:
+	for d in loose:
 		if d.hot:
 			var sp := d.vel.length()
 			if sp < 60:
@@ -1393,7 +1460,7 @@ func _low() -> void:
 				Ink.DOUGH,
 				Color("ff5f86") if int(p.pos.x + p.pos.y) % 200 < 100 else Color("ffa62b")
 			)
-	for d in sim.doughs:
+	for d in loose:
 		if d.z <= 0:
 			_dough(n, d, d.pos)
 
@@ -1581,7 +1648,7 @@ func _high() -> void:
 					else (Color("ffd84d") if fmod(time, 0.16) < 0.08 else Color.WHITE)
 				)
 			)
-	for d in sim.doughs:
+	for d in loose:
 		if d.z > 0:
 			_dough(n, d, d.pos - Vector2(0, d.z))
 	fx.draw_bits(n)

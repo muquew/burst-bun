@@ -232,10 +232,16 @@ func go() -> void:
 			m.pages.options()
 			await wait(1.2)
 			await snap(tag + "_opt")
+			save.d.stick = 0
+			m.ctl.stick_mode = 0
+			m.pages.place()
+			await wait(0.5)
+			await snap(tag + "_place")
 			save.d.cap = 0
 			m.mode = "duo"
 			m._go_duo()
 			await play.call(0.4)
+			await snap(tag + "_duo")
 			m._pause()
 			await wait(0.8)
 			await snap(tag + "_pause")

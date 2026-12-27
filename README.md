@@ -67,8 +67,10 @@ Menus work with a keyboard or a gamepad too.
 
 - **Language**: English or Chinese. The first start follows your system.
 - **FPS**: match the screen, or 30, 60, 90, 120, 144. Choices above what your screen can show are dimmed. Safari on iPhone holds web pages at 60 by default.
+- **Quality**: low, mid or high. This alone decides how sharp the picture is; FPS never changes it.
+- **Stick** on phones: fixed where you put it, wherever your thumb lands, or following your thumb. With two players face to face, a fixed stick sits in the middle in front of each.
 - **Move Save**: copy a code, paste it on your other device, and your progress comes along.
-- Music and sound volume, vibration, screen shake, smooth mode, and swapped hands.
+- Music and sound volume, vibration, screen shake, and swapped hands.
 
 ## Documentation
 

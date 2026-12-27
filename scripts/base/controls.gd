@@ -3,12 +3,18 @@ extends Node
 
 # 键鼠、手柄、触屏，全部翻译成 {move, aim, hold}。
 
+# 走位的摇杆：钉在一处、手指按哪就在哪、手指拖远了底座跟着走
+enum { FIXED, HERE, FOLLOW }
+
 const KEYS := [[KEY_W, KEY_S, KEY_A, KEY_D], [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT]]
 const STICK := 74.0
+const SPOT := [0.16, 0.74, 0.25, 0.86]  # 钉住时在哪：横屏的横竖、竖屏的横竖，各占屏幕几分之几
 
 var duo := false
 var portrait := false
 var swap := false  # 左撇子：左右两只手对调
+var stick_mode := FOLLOW
+var spot: Array = SPOT
 var touches := {}  # 手指编号 -> {side, start, pos, t}
 var touch_used := false
 var mouse := Vector2.ZERO
@@ -73,8 +79,9 @@ func _unhandled_input(e: InputEvent) -> void:
 			return
 		var t: Dictionary = touches[e.index]
 		t.pos = e.position
-		var v: Vector2 = t.pos - t.start  # 摇杆底座跟着手指走，不会拖出界
-		if v.length() > STICK * 1.35:
+		var v: Vector2 = t.pos - t.start
+		# 瞄准那只手的底座一直跟着，免得拖出界
+		if (stick_mode == FOLLOW or not _walks(t.side)) and v.length() > STICK * 1.35:
 			t.start = t.pos - v.normalized() * STICK * 1.35
 	elif e is InputEventMouse and e.device != InputEvent.DEVICE_ID_EMULATION:
 		# 浏览器会给手指的每一次拖动再补发一份鼠标移动，不能因此切回键鼠
@@ -95,7 +102,27 @@ func _press(id: int, at: Vector2) -> void:
 	for k in touches.keys():
 		if touches[k].side == s:
 			touches.erase(k)
-	touches[id] = {side = s, start = at, pos = at}
+	touches[id] = {side = s, start = home(s) if pinned(s) else at, pos = at}
+
+
+# 这一边的手指管不管走路
+func _walks(s: int) -> bool:
+	return duo or s == 0
+
+
+# 这一边的摇杆是不是钉在原地
+func pinned(s: int) -> bool:
+	return stick_mode == FIXED and _walks(s)
+
+
+# 钉住时的位置。双人时一边一个，面对面坐就各在自己跟前
+func home(s: int) -> Vector2:
+	var v := get_viewport().get_visible_rect().size
+	if duo and portrait:
+		return Vector2(v.x * 0.5, v.y - 330.0 if s == 0 else 330.0)
+	var k := 2 if v.y > v.x else 0
+	var p := Vector2(v.x * spot[k], v.y * spot[k + 1])
+	return Vector2(v.x - p.x, p.y) if (s == 1 if duo else swap) else p
 
 
 func stick(s: int) -> Variant:

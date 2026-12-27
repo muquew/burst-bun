@@ -553,6 +553,25 @@ func go() -> void:
 			m.pages._skin(0, 0)
 			m.pages._skin(0, 1)
 			ok.append(["买过的随便换", save.d.coin == 10])
+			var pic := []
+			for was in [[true, {}], [false, {}], [true, {lite = true}], [null, {}]]:
+				c = ConfigFile.new()
+				c.set_value("s", "lite", was[0])
+				save.d = save.fresh()
+				save.d.seen = was[1]
+				save._old(c)
+				pic.append(save.d.pic)
+			ok.append(["流畅优先搬成画质", pic == [0, 1, 1, 1]])
+			save.d.pic = 9
+			save.d.stick = -3
+			save.d.spot = [0.2, "坏的", 0.3, 0.4]
+			save.mend()
+			ok.append(
+				[
+					"画质和摇杆坏了用默认的",
+					save.d.pic == 2 and save.d.stick == 0 and save.d.spot == Array(Controls.SPOT)
+				]
+			)
 			ok.append(["影子花色要先和好", not save.own_skin(0, 4)])
 			save.d.map["6-3"] = 1
 			ok.append(["和好了就有", save.own_skin(0, 4)])

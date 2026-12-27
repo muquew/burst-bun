@@ -2,7 +2,20 @@ extends Node
 # 存档：夜市走到哪、星星、铜板、花色、行头、战绩、设置
 const PATH := "user://save.cfg"
 const KEEP := [
-	"music", "sfx", "mvol", "svol", "buzz", "shake", "swap", "lite", "tier", "fps", "cap", "lang"
+	"music",
+	"sfx",
+	"mvol",
+	"svol",
+	"buzz",
+	"shake",
+	"swap",
+	"stick",
+	"spot",
+	"pic",
+	"fps",
+	"cap",
+	"slow",
+	"lang",
 ]  # 这些跟着设备走，不搬
 
 var disk := true  # 测试时关掉，不碰玩家的存档
@@ -24,8 +37,9 @@ static func fresh() -> Dictionary:
 		buzz = true,
 		shake = true,
 		swap = false,
-		lite = false,
-		tier = 0,
+		stick = Controls.FOLLOW,
+		spot = Controls.SPOT.duplicate(),
+		pic = 1,
 		who = 0,
 		seen = {},
 		p1 = 0,
@@ -50,6 +64,7 @@ static func fresh() -> Dictionary:
 		versus = 0,
 		fps = false,
 		cap = 0,
+		slow = false,  # 提醒过一回“觉得卡就调低画质”
 		lang = "",
 	}
 
@@ -66,8 +81,12 @@ func _ready() -> void:
 	mend()
 
 
-# 旧版是八笼，现在是八个摊位：打过的那笼，整摊都算过
 func _old(c: ConfigFile) -> void:
+	# 画质以前叫“流畅优先”，只有开和关。再早的版本一卡就自己打开它，还记了一笔，那种不算
+	if not c.has_section_key("s", "pic"):
+		var low: bool = str(c.get_value("s", "lite", false)) == "true"
+		d.pic = 0 if low and not d.seen.has("lite") else 1
+	# 旧版是八笼，现在是八个摊位：打过的那笼，整摊都算过
 	var stars: Variant = c.get_value("s", "stars", [])
 	if not stars is Array or not d.map.is_empty():
 		return
@@ -149,7 +168,10 @@ func mend() -> void:
 	d.p1 = clampi(d.p1, 0, 7)
 	d.p2 = clampi(d.p2, 0, 7)
 	d.arena = clampi(d.arena, -1, 7)
-	d.tier = clampi(d.tier, 0, 3)
+	d.pic = clampi(d.pic, 0, 2)
+	d.stick = clampi(d.stick, 0, 2)
+	if d.spot.size() != 4 or not d.spot.all(func(x): return x is float and x > 0 and x < 1):
+		d.spot = Controls.SPOT.duplicate()
 	d.cap = int(d.cap) if int(d.cap) in [0, 30, 60, 90, 120, 144] else 0
 	d.duo = clampi(d.duo, 0, 2)
 	d.coin = maxi(0, d.coin)
@@ -169,10 +191,7 @@ func mend() -> void:
 		or not open(clampi(int(a[0]), 0, 7), clampi(int(a[1]), 0, 3))
 	):
 		d.at = "0-0"
-	# 旧版一卡就自动开了流畅优先，现在用不着了，还给玩家完整的画面
-	if d.seen.has("lite"):
-		d.seen.erase("lite")
-		d.lite = false
+	d.seen.erase("lite")
 	# 老存档没单独记过这两样，照已有的补上
 	if not d.n.has("won") and num("wins") > 0:
 		d.n["won"] = num("wins")

@@ -129,6 +129,7 @@ class Blob:
 	var buff := {}  # 小碟的效果：名字 -> 还剩几秒
 	var lives := 1
 	var back_t := 0.0  # 爆了以后还有多久揉回来
+	var was := Vector2.ZERO  # 见 Stage._ahead
 
 	func r() -> float:
 		return 62.0 * pow(m / 100.0, 0.8)
@@ -165,6 +166,7 @@ class Ball:
 	var r := 66.0
 	var spin := 0.0
 	var by := -1  # 最后谁碰的
+	var was := Vector2.ZERO  # 见 Stage._ahead
 
 
 class Dough:
@@ -183,6 +185,9 @@ class Dough:
 	var magic := false  # 青团的绝活：越弹越多
 	var peach := false
 	var volley := 0  # 哪一炮打出来的，一炮几颗也只算一炮
+	var off := false  # 吃掉或者化了，这一步算完就拿走
+	var was := Vector2.ZERO  # 舞台借去补画半步时，真正的位置存在这，见 Stage._ahead
+	var was_z := 0.0
 
 	func r() -> float:
 		return 9.0 + 4.4 * sqrt(m)
@@ -756,14 +761,19 @@ func _pair(a: Blob, b: Blob) -> void:
 
 # 一秒跑 120 遍，所以半径先算好存着，躺着不动的面团走近路
 func _doughs(dt: float) -> void:
-	var keep: Array[Dough] = []
+	var lost := false
 	var bn := blobs.size()
-	var br := []
+	var br := PackedFloat64Array()
 	for b in blobs:
 		br.append(b.r())
+	var pn := posts.size()
+	var pp := PackedVector2Array()
+	var pr := PackedFloat64Array()
+	for p in posts:
+		pp.append(p.pos)
+		pr.append(p.r)
 	var hot_k := exp(-0.55 * dt)
 	var cold_k := exp(-3.2 * dt)
-	var open := posts.is_empty()
 	var w := size.x
 	var h := size.y
 	for d in doughs:
@@ -789,8 +799,9 @@ func _doughs(dt: float) -> void:
 						else:
 							Horde.feed(self, q, d.m * d.g, Vector2.ZERO)
 						d.m = 0
-			if d.m > 0:
-				keep.append(d)
+			if d.m <= 0:
+				d.off = true
+				lost = true
 			continue
 		if not d.magic:
 			d.vel *= hot_k if d.hot else cold_k
@@ -814,13 +825,15 @@ func _doughs(dt: float) -> void:
 				q = c
 			else:
 				d.pos = q
-			if not open:
-				for p in posts:
-					var v: Vector2 = d.pos - p.pos
+			if pn:
+				for i in pn:
+					var v := q - pp[i]
 					var l := v.length()
-					if l < p.r + dr and l > 0.01:
+					if l < pr[i] + dr and l > 0.01:
+						var p: Dictionary = posts[i]
 						var nn := v / l
-						d.pos = p.pos + nn * (p.r + dr + 0.5)
+						q = pp[i] + nn * (pr[i] + dr + 0.5)
+						d.pos = q
 						# 躺着的面团只挪开，不弹
 						if not d.hot and d.vel.length() < 90:
 							continue
@@ -833,7 +846,6 @@ func _doughs(dt: float) -> void:
 							events.append({k = "boing", pos = d.pos})
 						elif d.hot:
 							_bounce(d, 0.85)
-				q = d.pos
 			for i in bn:
 				var b := blobs[i]
 				if b.dead or b.air > 0:
@@ -897,12 +909,13 @@ func _doughs(dt: float) -> void:
 				if gone or not d.hot:
 					break
 		if gone:
-			continue
-		if d.hot and not d.magic and d.vel.length() < 330:
+			d.off = true
+			lost = true
+		elif d.hot and not d.magic and d.vel.length() < 330:
 			d.hot = false
 			d.age = 0.0
-		keep.append(d)
-	doughs = keep
+	if lost:
+		doughs.assign(doughs.filter(func(d: Dough) -> bool: return not d.off))
 	# 地上太多了就让最早的那块干掉，不然满地碎渣
 	var cold := 0
 	var old: Dough = null

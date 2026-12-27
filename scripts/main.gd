@@ -51,7 +51,6 @@ var queue: Array = []  # 等着落下来的小条：[行头, 字, 图标]
 var slip: Control  # 正挂着的那条
 # 左下角的实时帧率，半秒换一次数
 var dial := Label.new()
-var tier := 0  # 清晰度降了几档
 var after := Callable()
 var story := Story.new(self)
 var wall := Wall.new(self)
@@ -68,13 +67,9 @@ var drag := 0.0
 
 var _dt := 0.0
 var _dn := 0
-# 对打时每两秒看一眼帧率，怎么调见 _pace
+# 对打时数帧，见 _watch
 var _pt := -1.0
 var _pn := 0
-var _was := 0.0  # 试降之前一帧多少毫秒
-var _from := -1  # 试降之前是哪档，没在试就是 -1
-var _tries := 0
-var _set := false
 var _framed := false
 var _live: Array = []
 var _stick_t := 0.0
@@ -89,7 +84,6 @@ func _ready() -> void:
 		)
 	Ink.setup(self)
 	Ink.use(steam)
-	tier = Save.d.tier
 	UI.speak(Save.d.lang)
 	_title_bar.call_deferred()
 	stage.font = UI.font
@@ -237,6 +231,8 @@ func _resize() -> void:
 			pages.closet()
 		"options":
 			pages.options()
+		"place":
+			pages.place()
 		"wall":
 			wall.show()
 		"move":
@@ -381,13 +377,14 @@ func gifts() -> void:
 		toast(f.hat, Lang.t("wall.got", f.name), f.art)
 
 
-# 流畅优先：少放粒子，不画看热闹的，清晰度也低一档
-func apply_lite() -> void:
-	var low: bool = Save.d.lite
-	stage.fx.cap = 110 if low or tier >= 2 else 260
+# 画质：0 流畅（少放粒子，不画看热闹的，少画点像素）、1 标准、2 高清（屏幕有多细就画多细）。
+# 和帧率是两回事，选哪档帧率都不动它
+func apply_pic() -> void:
+	var low: bool = Save.d.pic == 0
+	stage.fx.cap = 110 if low else 260
 	stage.crowd.visible = not low
-	if stage.lite != low:
-		stage.lite = low
+	if stage.pic != Save.d.pic:
+		stage.pic = Save.d.pic
 		stage.floor_vp = Vector2.ZERO
 		if stage.sim:
 			stage._scene()
@@ -397,8 +394,9 @@ func apply_lite() -> void:
 # 设置照存档来一遍
 func apply_all() -> void:
 	ctl.swap = Save.d.swap
-	tier = Save.d.tier
-	apply_lite()
+	ctl.stick_mode = Save.d.stick
+	ctl.spot = Save.d.spot
+	apply_pic()
 	meter()
 	pace_to()
 
@@ -422,26 +420,11 @@ func pace_to() -> void:
 		Engine.max_fps = c if c and c < screen_hz() * 0.95 else 0
 
 
-# 换了档，清晰度从头再试：低档用不着降，高档要重新看看够不够快
 func cap_to(c: int) -> void:
 	Save.d.cap = c
-	tier = 0
-	Save.d.tier = 0
-	_set = false
-	_from = -1
-	_tries = 0
-	_pt = -1.0
-	_pn = 0
 	Save.put()
-	apply_lite()
 	pace_to()
 	meter()
-
-
-# 对打时每秒该有多少帧。跟着屏幕走时，保住 60 就不降清晰度
-func goal() -> float:
-	var c: int = Save.d.cap
-	return 60.0 if c == 0 else float(c) if c <= 60 else clampf(c, 60, maxf(60, screen_hz()))
 
 
 func meter() -> void:
@@ -464,65 +447,42 @@ func _count(real: float) -> void:
 
 
 func _sharp() -> void:
-	var t := maxi(tier, 1 if Save.d.lite else 0)
-	# 网页上直接让画布少画点像素，见 tools/shell.html
+	# 网页上直接改画布画多少像素，见 tools/shell.html
 	if OS.has_feature("web"):
-		JavaScriptBridge.eval("window.burstTier&&burstTier(%d)" % t)
+		JavaScriptBridge.eval("window.burstPic&&burstPic(%d)" % Save.d.pic)
 		return
 	var w := get_window()
 	var big := minf(w.size.x, w.size.y) > 900 * 1.25
 	var want := (
 		Window.CONTENT_SCALE_MODE_VIEWPORT
-		if t > 0 and big
+		if Save.d.pic == 0 and big
 		else Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	)
 	if w.content_scale_mode != want:
 		w.content_scale_mode = want
 
 
-# 帧数不够就降清晰度。屏幕按节拍换画面，差一点点也会整整掉一半，一档一档降看不出好转，
-# 所以先一口气降到底：没用就还原，说明慢的不是显卡；有用再一档一档往回升，停在够快的那档
-func _pace(dt: float) -> void:
-	if _set or stage.state != "fight" or paused or stage.nap or dt > 0.25:
+# 连着六秒掉到 45 帧以下（选 30 的是 23 以下），就提一句可以调画质，只提一回。清晰度是玩家选的，不背着他改
+func _watch(dt: float) -> void:
+	if stage.state != "fight" or paused or stage.nap or dt > 0.25:
 		_pt = -1.0
 		_pn = 0
 		return
 	_pt += dt
-	# 刚开打或刚换档，先不算
+	# 刚开打，先不算
 	if _pt <= 0:
 		return
 	_pn += 1
-	if _pt < (2.0 if _from < 0 else 1.4):
+	if _pt < 6.0:
 		return
-	var ms := _pt / _pn * 1000
-	_pt = -0.5
+	var c: int = Save.d.cap
+	var slow := _pn / _pt < 0.75 * minf(float(c) if c else 60.0, 60.0)
+	_pt = 0.0
 	_pn = 0
-	var want := goal()
-	var slow := ms > 1140.0 / want
-	var deep := 3 if want <= 60 else 2
-	if _from < 0:
-		if slow and tier < deep:
-			_from = tier
-			_was = ms
-			tier = deep
-			apply_lite()
-		return
-	if tier == deep and ms > _was * 0.93:
-		tier = _from
-		_tries = 3
-	elif not slow and tier > _from + 1:
-		tier -= 1
-		apply_lite()
-		return
-	elif slow and tier < deep:
-		tier += 1
-	apply_lite()
-	Save.d.tier = tier
-	Save.put()
-	_from = -1
-	# 手机打久了发烫会变慢，所以定下来以后还接着看，但一次开机最多找三回
-	_tries += 1
-	_set = _tries >= 3
+	if slow and Save.d.pic > 0 and not Save.d.slow:
+		Save.d.slow = true
+		Save.put()
+		toast("", Lang.t("set.slow"))
 
 
 # most 是最多能占多宽，不给就是整屏
@@ -1095,7 +1055,7 @@ func _process(dt: float) -> void:
 		study.tick(dt)
 	if screen == "story":
 		story.tick(dt)
-	_pace(dt)
+	_watch(dt)
 	_count(dt)
 	_toasts()
 	_pad_nav(dt)
@@ -2093,6 +2053,8 @@ func _esc() -> void:
 		story.skip()
 	elif screen == "closet":
 		pages.book()
+	elif screen == "place":
+		pages.options()
 	elif screen == "move":
 		pages.code = ""
 		pages.options()

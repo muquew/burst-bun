@@ -54,6 +54,7 @@ const check = (ok, name, more = '') => {
   const cx = await browser.newContext({
     viewport: { width: W, height: H },
     hasTouch: !pc,
+    ...(flow === 'pic' ? { deviceScaleFactor: 3 } : {}),
     isMobile: !pc,
     locale: { zh: 'zh-CN', en: 'en-US' }[lang] || lang,
     permissions: ['clipboard-read', 'clipboard-write'],
@@ -371,6 +372,148 @@ const check = (ok, name, more = '') => {
       await on('title', '换好回标题');
       check(await p.evaluate(() => document.activeElement.id === 'canvas'), '焦点回到画布');
     },
+    async pic() {
+      // 画质三档；帧率怎么选都不动清晰度
+      const size = () => p.evaluate(() => document.getElementById('canvas').width);
+      await press('gear');
+      const pics = [];
+      for (const i of [0, 1, 2]) {
+        await cell(T('set.pic'), i, 3, 158);
+        await wait(400);
+        pics.push(await size());
+      }
+      const real = await p.evaluate(() => innerWidth * 3);
+      check(pics[0] < pics[1] && pics[1] < pics[2], '画质三档画的点数不同', pics + '');
+      check(Math.abs(pics[2] - real) < 4, '高清画满整块屏', `${pics[2]} / ${real}`);
+      await cell(T('set.cap'), 1, 6, 146);
+      await wait(500);
+      check((await size()) === pics[2], '换帧率不动清晰度', (await size()) + '');
+      await cell(T('set.cap'), 0, 6, 146);
+      await cell(T('set.pic'), 1, 3, 158);
+      check((await size()) === pics[1], '调回标准', (await size()) + '');
+      await open(true);
+      check((await size()) === pics[1], '刷新后还是这一档', (await size()) + '');
+    },
+    async stick() {
+      // 摇杆三种：固定、随手、跟随
+      const near = (a, b) => Math.hypot((a[0] - b[0]) * W, (a[1] - b[1]) * H) < 4;
+      const rest = async (from, to) => {
+        // 按下、拖到、量底座和走的方向，再松手
+        const a = await st();
+        await touch('touchStart', [[...from, 1]]);
+        await wait(150);
+        const first = await st();
+        for (let k = 1; k < 7; k++) {
+          await touch('touchMove', [
+            [from[0] + ((to[0] - from[0]) * k) / 6, from[1] + ((to[1] - from[1]) * k) / 6, 1],
+          ]);
+          await wait(16);
+        }
+        await wait(420);
+        const b = await st();
+        await touch('touchEnd', []);
+        await wait(250);
+        return { a, first: first.base, last: b.base, b };
+      };
+      const set = async (i) => {
+        await press('gear');
+        await cell(T('set.stick'), i, 3, 158);
+      };
+      const play = async () => {
+        await press(T('title.market'));
+        await until((s) => s.screen === 'market', '夜市');
+        await go();
+        await fighting();
+      };
+      const home = async () => {
+        await leave();
+        await until((s) => s.screen === 'market', '回夜市');
+        await press('back');
+        await until((s) => s.screen === 'title', '回标题');
+      };
+
+      await set(0);
+      await on('place', '选固定，先摆位置');
+      const old = (await st()).spot,
+        want = [swap ? 0.7 : 0.3, 0.7];
+      await touch('touchStart', [[old[0] * W, old[1] * H, 1]]);
+      for (let k = 1; k < 7; k++) {
+        await touch('touchMove', [
+          [
+            (old[0] + ((want[0] - old[0]) * k) / 6) * W,
+            (old[1] + ((want[1] - old[1]) * k) / 6) * H,
+            1,
+          ],
+        ]);
+        await wait(30);
+      }
+      await touch('touchEnd', []);
+      await wait(200);
+      check(near((await st()).spot, want), '拖到哪就是哪', (await st()).spot + '');
+      await press(T('place.done'));
+      await on('options', '摆好回设置');
+
+      await press('back');
+
+      await play();
+      const C = [want[0] * W, want[1] * H];
+      let r = await rest([C[0] + 6, C[1]], [C[0] + 60, C[1]]);
+      check(near(r.first, want) && near(r.last, want), '固定：底座不动', r.last + '');
+      went(r.a, r.b, 0, [1, 0], '固定：往右');
+      // 按在离底座老远的地方，也按“手指在底座哪一边”来走
+      r = await rest([C[0] - 50, C[1] + 2], [C[0] - 55, C[1]]);
+      went(r.a, r.b, 0, [-1, 0], '固定：直接按左边就往左');
+      await home();
+
+      await set(1);
+      check((await st()).screen === 'options', '随手不用摆');
+      await press('back');
+      await play();
+      const A = [C[0] - 20, C[1] - 30],
+        B = [A[0] + 70, A[1]],
+        at = [A[0] / W, A[1] / H];
+      r = await rest(A, B);
+      check(near(r.first, at) && near(r.last, at), '随手：按哪在哪，不跟着走', r.last + '');
+      went(r.a, r.b, 0, [1, 0], '随手：往右');
+      await home();
+
+      await set(2);
+      await press('back');
+      await play();
+      r = await rest(A, B);
+      check(near(r.first, at) && r.last[0] > at[0] + 0.02, '跟随：拖远了底座跟上', r.last + '');
+      went(r.a, r.b, 0, [1, 0], '跟随：往右');
+      await home();
+
+      // 双人：一边一个固定的，各管各的
+      await set(0);
+      await press(T('place.reset'));
+      await press(T('place.done'));
+      await press('back');
+      await press(T('title.versus'));
+      await press(T('versus.duel'));
+      await press(T('market.fight'));
+      await fighting();
+      const [x, y] = (await st()).spot,
+        up = port ? -1 : 0,
+        side = port ? 0 : 1,
+        near1 = [x * W, y * H],
+        near2 = port ? [x * W, H - y * H] : [W - x * W, y * H];
+      const from = await st();
+      await touch('touchStart', [
+        [near1[0] + side * 40, near1[1] + up * 40, 1],
+        [near2[0] - side * 40, near2[1] - up * 40, 2],
+      ]);
+      await wait(500);
+      const to = await st();
+      await touch('touchEnd', []);
+      went(from, to, 0, [side, up], '双人固定：一号往中间');
+      went(from, to, 1, [-side, -up], '双人固定：二号往中间');
+      await open(true);
+      await press('gear');
+      const now = (await st()).buttons.find((b) => same(b[0], T('set.stick')));
+      check(now[5] === 0, '刷新后还记得', now[5] + '');
+    },
     async lang() {
       // 头一回跟浏览器走；换了就记住，刷新后连加载页都是新的
       const now = async (l, how) => {
@@ -408,19 +551,16 @@ const check = (ok, name, more = '') => {
       await now(other, '刷新后');
     },
   };
-  const tapLang = async (l) => {
-    // 语言那一行是自己画的，没有字可找：它是设置页最宽的一行，按格子算位置
-    const s = await st(),
-      b = s.buttons.reduce((a, b) => (b[0] === '' && b[2] < a[2] ? b : a), ['', 0.5, 1]),
-      n = table[0].length - 1,
-      i = table[0].indexOf(l) - 1;
-    const unit = Math.max(1600 / W, 900 / H) < 1600 / W ? H / 900 : W / 1600,
-      scale = port ? W / 900 : unit,
-      w = Math.min(W / scale > 940 ? 900 : Math.min(860, W / scale - 30), 1e4),
-      x0 = 330,
+  // 几选一的那种长条是自己画的，按格子算位置。x0 是第一格从哪开始，和 scripts/pages 里的一致
+  const cell = async (name, i, n, x0) => {
+    const b = (await st()).buttons.find((b) => same(b[0], name));
+    if (!b) throw new Error('找不到选项“' + name + '”');
+    const [, x, y, w, all] = b,
       g = (w - x0 - 16) / n;
-    await tap(b[1] * W + (x0 + (i + 0.5) * g - w / 2) * scale, b[2] * H);
+    await tap((x + (x0 + (i + 0.5) * g - w / 2) / all) * W, y * H);
+    await wait(450);
   };
+  const tapLang = (l) => cell('语言 Language', table[0].indexOf(l) - 1, table[0].length - 1, 330);
 
   try {
     await flows[flow]();

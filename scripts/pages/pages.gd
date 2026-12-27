@@ -1048,11 +1048,6 @@ func knobs(c: Vector2, w: float) -> float:
 		Save.d.shake = o
 		Save.put()
 	knob.append(UI.toggle(Lang.t("set.shake"), 42, Save.d.shake, set_shake))
-	var set_lite := func(o: bool):
-		Save.d.lite = o
-		Save.put()
-		m.apply_lite()
-	knob.append(UI.toggle(Lang.t("set.lite"), 42, Save.d.lite, set_lite))
 	var set_fps := func(o: bool):
 		Save.d.fps = o
 		Save.put()
@@ -1072,13 +1067,43 @@ func knobs(c: Vector2, w: float) -> float:
 			m.ctl.swap = o
 		knob.append(UI.toggle(Lang.t("set.swap"), 42, Save.d.swap, set_swap))
 	var cols := 2 if w > 940 else 1
-	var rows := ceili(knob.size() / float(cols)) + 1
-	var gap := 104.0 if cols == 1 else 95.0
-	for i in knob.size():
-		m.put(
-			knob[i],
-			c + Vector2((i % cols - (cols - 1) * 0.5) * 470, (i / cols - (rows - 1) * 0.5) * gap)
+	var wide := 900.0 if cols == 2 else minf(860, w - 30)
+	var never := func(_i: int): return false
+	var set_pic := func(i: int):
+		Save.d.pic = i
+		Save.put()
+		m.apply_pic()
+	var set_stick := func(i: int):
+		Save.d.stick = i
+		Save.put()
+		m.ctl.stick_mode = i
+		if i != Controls.FIXED:
+			m.toast("", Lang.t("set.stick.%s.how" % ("here" if i == Controls.HERE else "follow")))
+		elif m.paused:
+			m.toast("", Lang.t("set.stick.fixed.how"))
+		else:  # 钉在哪，自己摆
+			place()
+	var words := func(k: String, ids: Array) -> Array:
+		return ids.map(func(id: String): return Lang.t("set.%s.%s" % [k, id]))
+	# 两组三选一：横屏并排，竖屏各占一行
+	var trio := []
+	var pics: Array = words.call("pic", ["low", "mid", "high"])
+	var half := 430.0 if cols == 2 and touch else wide
+	trio.append(UI.pick(Lang.t("set.pic"), 42, half, pics, Save.d.pic, never, set_pic, 158.0))
+	if touch:
+		var ways: Array = words.call("stick", ["fixed", "here", "follow"])
+		trio.append(
+			UI.pick(Lang.t("set.stick"), 42, half, ways, Save.d.stick, never, set_stick, 158.0)
 		)
+	var top := ceili(knob.size() / float(cols))
+	var rows := top + (trio.size() if cols == 1 else 1) + 1
+	var gap := 104.0 if cols == 1 else 95.0
+	var spot := func(i: int, row: int, n: int) -> Vector2:
+		return c + Vector2((i % n - (n - 1) * 0.5) * 470, (row - (rows - 1) * 0.5) * gap)
+	for i in knob.size():
+		m.put(knob[i], spot.call(i, i / cols, cols))
+	for i in trio.size():
+		m.put(trio[i], spot.call(i, top + i / cols, mini(cols, trio.size())))
 	var hz: float = m.screen_hz()
 	var caps: Array = m.CAPS
 	var end := c + Vector2(0, (rows - 1) * 0.5 * gap)
@@ -1086,7 +1111,7 @@ func knobs(c: Vector2, w: float) -> float:
 		UI.pick(
 			Lang.t("set.cap"),
 			42,
-			900 if cols == 2 else minf(860, w - 30),
+			wide,
 			caps.map(func(n: int): return str(n) if n else Lang.t("set.cap.auto")),
 			maxi(0, caps.find(int(Save.d.cap))),
 			func(i: int): return caps[i] > hz * 1.05,
@@ -1096,6 +1121,67 @@ func knobs(c: Vector2, w: float) -> float:
 	)
 	m.put(UI.label(Lang.t("set.cap.top", roundi(hz)), 28, SUB), end + Vector2(0, 64))
 	return rows * gap + 40
+
+
+# 摇杆钉在哪：在真会出现的地方拖着摆，横屏竖屏各记各的
+func place() -> void:
+	m.page("place")
+	var view: Vector2 = m.view
+	var p: bool = m.port()
+	_head(Lang.t("place.title"), options)
+	var how := UI.label(Lang.t("place.how"), 42, SUB)
+	m.put(how, Vector2(view.x / 2, view.y * (0.24 if p else 0.2)), m.root, view.x - 40)
+	var pad := Control.new()
+	pad.set_anchors_preset(Control.PRESET_FULL_RECT)
+	m.root.add_child(pad)
+	m.root.move_child(pad, 0)
+	var k := 2 if p else 0
+	var full: Vector2 = m.full
+	m.ctl.duo = false
+	m.ctl.spot = Save.d.spot
+	pad.draw.connect(
+		func():
+			var at: Vector2 = m.ctl.home(0) - pad.global_position
+			pad.draw_circle(at, Controls.STICK, Color(1, 1, 1, 0.3), true, -1, true)
+			pad.draw_arc(at, Controls.STICK, 0, TAU, 64, Color(1, 1, 1, 0.8), 5, true)
+			pad.draw_circle(at, 34, Color(1, 1, 1, 0.9), true, -1, true)
+	)
+	pad.gui_input.connect(
+		func(e: InputEvent):
+			if e is InputEventMouseButton and not e.pressed:
+				Save.put()
+				return
+			if e is InputEventMouseMotion and not e.button_mask & MOUSE_BUTTON_MASK_LEFT:
+				return
+			if not e is InputEventMouse:
+				return
+			var at: Vector2 = pad.global_position + e.position
+			if m.ctl.swap:
+				at.x = full.x - at.x
+			var edge := Controls.STICK + 12.0
+			# 对调后横着是从右边量的，留边也看右边
+			var rim: float = m.inset.z if m.ctl.swap else m.inset.x
+			at.x = clampf(at.x, edge + rim, full.x * 0.5 - edge)
+			at.y = clampf(at.y, full.y * 0.4, full.y - edge - m.inset.w)
+			Save.d.spot[k] = at.x / full.x
+			Save.d.spot[k + 1] = at.y / full.y
+			pad.queue_redraw()
+	)
+	var again := UI.btn(
+		Lang.t("place.reset"),
+		46,
+		UI.PAPER,
+		func():
+			for i in [k, k + 1]:
+				Save.d.spot[i] = Controls.SPOT[i]
+			Save.put()
+			pad.queue_redraw()
+	)
+	var done := UI.btn(Lang.t("place.done"), 46, UI.YOLK, options)
+	var y := view.y * (0.34 if p else 0.36)
+	for a in [[again, -150], [done, 150]]:
+		a[0].custom_minimum_size = Vector2(270, 104)
+		m.put(a[0], Vector2(view.x / 2 + a[1], y))
 
 
 func options() -> void:
