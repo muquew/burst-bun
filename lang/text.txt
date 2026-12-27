@@ -775,7 +775,6 @@ set.move|存档备份|Back Up Save
 set.wipe|清空存档|Erase Save
 set.wipe.sure|真的清空？|Erase it all?
 set.wiped|清空了。想反悔，去“存档备份”里换回来|Erased. Changed your mind? Undo it in Back Up Save
-set.credit|字体：站酷快乐体、Lilita One\n引擎：Godot（godotengine.org/license）|Fonts: ZCOOL KuaiLe, Lilita One\nEngine: Godot (godotengine.org/license)
 move.how|进度只存在这台设备上。备份一份，\n换手机、清了数据都能贴回来|Your progress lives only on this device.\nBack it up, and you can load it anywhere
 move.copy|复制存档码|Copy Save Code
 move.file|存成文件|Save to a File
@@ -796,6 +795,16 @@ move.no|不换了|Keep Mine
 move.yes|换成那份|Switch
 move.done|换好了|Save switched
 move.bad|这份存档认不出来，重新复制一次试试|Couldn't read that save. Try copying it again
+
+# 作者页
+about.title|作者|About
+about.by|《撑爆》的作者|made Burst Bun
+about.scan|扫一扫，马上玩|Scan to play
+about.share|分享给朋友|Share
+about.say|提意见|Feedback
+about.text|《撑爆》：子弹是自己身上的肉，喂胖他，撑爆他！点开就能玩|Burst Bun: your ammo is your own dough. Stuff them till they burst! Plays right in your browser
+about.shut|打不开新窗口，网址复制好了|Couldn't open a new window. Link copied
+about.credit|字体：站酷快乐体、Lilita One\n引擎：Godot（godotengine.org/license）\n© 2026 muquew 保留所有权利|Fonts: ZCOOL KuaiLe, Lilita One\nEngine: Godot (godotengine.org/license)\n© 2026 muquew. All rights reserved
 
 # 网页外壳：游戏还没加载好时，页面自己要说的话。tools/build_web.sh 会把它们填进 tools/shell.html
 web.load|正在发面 %d%%|Dough rising %d%%

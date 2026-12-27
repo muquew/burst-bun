@@ -40,6 +40,7 @@ Comments in the code are in Chinese.
 | What a burst looks like | `scripts/stage/fx.gd` |
 | Story | `scripts/pages/story.gd` (who speaks, what happens); the lines are under `story.` in `lang/text.txt` |
 | The night market street | `scripts/pages/street.gd` |
+| The About page, its QR code and the credits | `scripts/pages/about.gd` |
 | Tutorial | `scripts/pages/lesson.gd` |
 | Sound effects and music | `tools/make_audio.py` (needs `numpy` and `ffmpeg`) |
 | Icon | `tools/icon.gd`, which makes every size and margin the platforms ask for |

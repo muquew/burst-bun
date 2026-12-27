@@ -56,6 +56,7 @@ var dial := Label.new()
 var after := Callable()
 var story := Story.new(self)
 var wall := Wall.new(self)
+var about := About.new(self)
 var skip := false  # 亮相时按一下就跳过
 var idle := false
 var tally := [0, 0]  # 今天和朋友打成几比几
@@ -240,6 +241,8 @@ func _resize() -> void:
 			pages.place()
 		"wall":
 			wall.show()
+		"about":
+			about.show()
 		"move":
 			pages.move()
 		"fight":
@@ -594,7 +597,9 @@ func title(keep := false) -> void:
 	var side := [UI.icon("gear", 92, pages.options), cup]
 	if _can_full():
 		side.append(UI.icon("full", 92, _full))
+	var info := UI.icon("info", 92, about.show)
 	if port():
+		side.append(info)
 		l.position = Vector2(view.x / 2, view.y * 0.15)
 		put(s, Vector2(view.x / 2, view.y * 0.15 + 205))
 		put(a, Vector2(view.x / 2, view.y - 440))
@@ -604,7 +609,14 @@ func title(keep := false) -> void:
 		for i in side.size():
 			put(
 				side[i],
-				Vector2(view.x / 2 + 210 + (i - (side.size() - 1) * 0.5) * 120, view.y - 132)
+				Vector2(
+					(
+						view.x / 2
+						+ 210
+						+ (i - (side.size() - 1) * 0.5) * (120 if side.size() < 4 else 104)
+					),
+					view.y - 132
+				)
 			)
 	else:
 		l.position = Vector2(view.x / 2, view.y * 0.22)
@@ -615,6 +627,7 @@ func title(keep := false) -> void:
 			x += 340.0 if q == a else 315.0
 		for i in side.size():
 			put(side[i], Vector2(80 + i * 112, 80))
+		put(info, Vector2(view.x - 80, 80))
 	root.set_meta("main", a)
 	if Save.loose and not warned:
 		warned = true

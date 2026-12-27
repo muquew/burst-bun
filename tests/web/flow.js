@@ -289,6 +289,32 @@ const check = (ok, name, more = '') => {
           check(same2(mine, (await st()).base), '过界的占着时，我一按就拿回来');
           await touch('touchEnd', []);
           await wait(300);
+          // 我抬手开炮了，过界那根还按着、还在抖，也轮不到它
+          await finger('touchstart', 1, ...A);
+          await finger('touchstart', 2, ...over);
+          await wait(200);
+          await finger('touchend', 1, ...A);
+          await finger('touchmove', 2, over[0] + 3, over[1] + 3);
+          await wait(200);
+          check(!(await st()).base.length, '我抬手后，过界的也不会接着按');
+          await finger('touchend', 2, ...over);
+          await wait(200);
+          // 换手：另一根按在靠中线一点的地方，抬起原来那根，新的不动也得接上
+          const next = port ? [W * 0.7, H * 0.7] : [W * 0.3, H * 0.5];
+          await finger('touchstart', 1, ...A);
+          await finger('touchstart', 2, ...next);
+          await wait(200);
+          await finger('touchend', 1, ...A);
+          await wait(200);
+          const now = await st();
+          check(
+            now.base.length && Math.hypot(now.base[0] * W - next[0], now.base[1] * H - next[1]) < 3,
+            '换一根手指，不动也接得上',
+            now.base + '',
+          );
+          check(now.blobs[0][3] > 0, '换手时蓄的力不丢', now.blobs[0][3]);
+          await finger('touchend', 2, ...next);
+          await wait(300);
         }
         await leave();
         await until((s) => s.screen !== 'fight', '回去');
@@ -404,6 +430,34 @@ const check = (ok, name, more = '') => {
       await press(T('wall.feats'));
       await press('back');
       await on('title', '回标题');
+      // 作者页：手机弹系统的分享面板，没弹出来就复制；仓库开在新窗口，不让开就复制网址
+      await press('info');
+      await on('about', '作者页');
+      const clip = () => p.evaluate(() => navigator.clipboard.readText());
+      await p.evaluate(() => {
+        navigator.share = async (o) => void (window.__sent = o);
+      });
+      await press(T('about.share'));
+      const sent = await p.evaluate(() => window.__sent);
+      check(sent && /^https:/.test(sent.url) && sent.text === T('about.text'), '弹出分享面板');
+      await p.evaluate(() => {
+        navigator.share = () => Promise.reject(new Error('没弹出来'));
+      });
+      await press(T('about.share'));
+      await wait(700);
+      check((await clip()).includes(sent.url) && (await has(T('word.copied'))), '没弹出来就复制');
+      await p.evaluate(() => (window.open = (u) => ((window.__went = u), {})));
+      await press('GitHub');
+      check(
+        (await p.evaluate(() => window.__went)) === 'https://github.com/muquew/burst-bun',
+        '开仓库',
+      );
+      await p.evaluate(() => (window.open = () => null));
+      await press(T('about.say'));
+      await wait(700);
+      check((await clip()).endsWith('/issues'), '新窗口打不开就复制网址', await clip());
+      await press('back');
+      await on('title', '作者页回标题');
       await press(T('title.feast'));
       await on('feast', '流水席');
       await press(T('feast.start'));

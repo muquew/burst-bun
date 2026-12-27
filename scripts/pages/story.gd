@@ -534,7 +534,7 @@ func _card() -> void:
 		)
 		a = UI.btn(Lang.t("story.bye" if not again else "word.back"), 56, UI.YOLK, _done)
 		m.put(
-			UI.label(Lang.t("story.thanks") + "    " + m.pages.credit(p), 28, UI.PAPER),
+			UI.label(Lang.t("story.thanks") + "    © " + About.AUTHOR, 28, UI.PAPER),
 			Vector2(c.x, view.y - (26 if not p else 42))
 		)
 	else:

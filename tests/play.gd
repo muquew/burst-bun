@@ -307,6 +307,9 @@ func go() -> void:
 			ok.append(["奖牌进成就", m.screen == "wall"])
 			await go.call([KEY_ESCAPE])
 			ok.append(["成就返回", m.screen == "title"])
+			m.about.show()
+			await go.call([KEY_ESCAPE])
+			ok.append(["作者页返回", m.screen == "title"])
 			m.pages.move()
 			await go.call([KEY_ESCAPE])
 			ok.append(["搬家退回设置", m.screen == "options"])
@@ -314,6 +317,7 @@ func go() -> void:
 				"title",
 				"wall",
 				"nums",
+				"about",
 				"options",
 				"move",
 				"versus",
@@ -331,6 +335,8 @@ func go() -> void:
 						m._cup()
 						m.wall.nums = true
 						m.wall.show()
+					"about":
+						m.about.show()
 					"options":
 						m.pages.options()
 					"move":
@@ -461,6 +467,8 @@ func go() -> void:
 					m.wall.nums = true
 					m.wall.show()
 					await look.call("战绩")
+					m.about.show()
+					await look.call("作者")
 					m.wall.nums = false
 					for id in load("res://scripts/pages/story.gd").S:
 						m.story.play(id, m.market, true)

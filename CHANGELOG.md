@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Two players on one screen can use two fingers each: left hand moves, right hand fires, so walking no longer fires by itself.
 - Back Up Save: besides copying a code, you can save to a file. The game reminds you once in a while when a lot of new stars have no backup.
 - After erasing or switching saves, you can bring the previous one back.
+- An About page behind the "i" on the title screen: a QR code to play, one-tap sharing, and links to the GitHub repository and to feedback. The font and engine credits moved there from Settings.
 
 ### Changed
 
@@ -26,7 +27,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Closing the web page right after a win lost that win.
 - With the game open in two tabs, the older one wrote over newer progress. Now the older tab steps aside.
 - A damaged save file meant starting over. The previous copy is now kept and used instead.
-- With two players on one screen, a finger straying over the line took the other player's stick, and fired their shot when it lifted.
+- With two players on one screen, a finger straying over the line took the other player's stick, and fired their shot when it lifted. After swapping fingers, the new one did nothing until it moved.
 - In the tutorial, Skip sat right where the right thumb fires, so firing quit the lesson. It moved to the top.
 - Switching to another app and back did not pause the fight, and keys held when leaving stayed held. Leaving now pauses at once.
 - Losing the connection while loading left the page stuck on the progress line. It now says that loading failed.

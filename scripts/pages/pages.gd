@@ -1248,15 +1248,6 @@ func options() -> void:
 		m.put(l[k], Vector2(view.x / 2 + (k - 1) * 288, y))
 	if m._can_full():
 		m.put(UI.icon("full", 92, m._full), Vector2(view.x - 80, 80))
-	m.put(
-		UI.label(credit(p), 28, Color("c49a80")),
-		Vector2(view.x / 2, view.y - (34 if not p else 56))
-	)
-
-
-# 横屏够宽，摆成一行，免得压到按钮
-static func credit(tall: bool) -> String:
-	return Lang.t("set.credit") if tall else Lang.t("set.credit").replace("\n", "    ")
 
 
 # ---------------- 存档搬家：换手机、换浏览器，进度带着走 ----------------

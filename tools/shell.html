@@ -716,6 +716,24 @@
         const ios =
           /iP(hone|ad|od)/.test(navigator.userAgent) ||
           (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        // 有系统分享面板的手机才用它：1 发出去了，2 自己关掉的，3 没弹出来
+        window.burstShare = (text, url) => {
+          if (!navigator.share || !matchMedia('(pointer: coarse)').matches) return 0;
+          window.burstShared = 0;
+          navigator
+            .share({ title: document.title, text, url })
+            .then(
+              () => 1,
+              (e) => (e.name === 'AbortError' ? 2 : 3),
+            )
+            .then((v) => (window.burstShared = v));
+          return 1;
+        };
+        window.burstOpen = (url) => {
+          const o = window.open(url, '_blank');
+          if (o) o.opener = null;
+          return o ? 1 : 0;
+        };
         window.burstFile = async (name, s) => {
           window.burstSaved = 0;
           const f = new File([s], name, { type: 'text/plain' });

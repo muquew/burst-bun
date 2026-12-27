@@ -38,6 +38,7 @@ engine/              瘦身过的网页版引擎，重编它的脚本，Godot �
 | 爆开的样子 | `scripts/stage/fx.gd` |
 | 故事 | `scripts/pages/story.gd`（谁说、发生什么），台词在 `lang/text.txt` 的 `story.` |
 | 夜市的街景 | `scripts/pages/street.gd` |
+| 作者页、二维码、署名 | `scripts/pages/about.gd` |
 | 教学 | `scripts/pages/lesson.gd` |
 | 音效和音乐 | `tools/make_audio.py`（要 `numpy` 和 `ffmpeg`） |
 | 图标 | `tools/icon.gd`，各个平台要的大小和留边都从这里出 |

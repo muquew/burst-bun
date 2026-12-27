@@ -372,6 +372,11 @@ static func _icon(n: CanvasItem, k: String, c: Vector2, r: float) -> void:
 				w * 1.5,
 				true
 			)
+		"info":
+			n.draw_circle(c + Vector2(0, -0.34) * r, r * 0.13, a, true, -1, true)
+			n.draw_line(c + Vector2(0, -0.08) * r, c + Vector2(0, 0.44) * r, a, r * 0.2)
+			n.draw_line(c + Vector2(-0.17, -0.08) * r, c + Vector2(0.08, -0.08) * r, a, r * 0.14)
+			n.draw_line(c + Vector2(-0.22, 0.44) * r, c + Vector2(0.22, 0.44) * r, a, r * 0.14)
 		"gear":
 			for i in 8:
 				var q := Vector2.from_angle(TAU * i / 8)

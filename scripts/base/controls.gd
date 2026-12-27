@@ -29,6 +29,7 @@ var auto_aim := false  # 只用键盘或手柄时自动瞄准
 
 var _nth := 0
 var _touch_ms := -9999  # 上一次碰屏幕的时间
+var _spare := {}  # 同屏双人时，按着但没在管事的手指：编号 → 位置
 var _last_aim := [Vector2.ZERO, Vector2.ZERO]
 
 
@@ -43,6 +44,7 @@ func _ready() -> void:
 # 键盘不清：换局、转屏时手还按着，接着走
 func reset() -> void:
 	touches.clear()
+	_spare.clear()
 	mouse_down = false
 
 
@@ -81,6 +83,8 @@ func _input(e: InputEvent) -> void:
 			down[k] = _nth
 	if e is InputEventScreenTouch and not e.pressed:
 		touches.erase(e.index)
+		_spare.erase(e.index)
+		_pass_on()
 		_touch_ms = Time.get_ticks_msec()
 
 
@@ -102,6 +106,10 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventScreenDrag:
 		_touch_ms = Time.get_ticks_msec()
 		touch_used = true
+		if _spare.has(e.index):
+			_spare[e.index] = e.position
+			_pass_on()
+			return
 		if not touches.has(e.index):  # 倒计时时就按着、或者中途换过屏幕方向：手指一动就接上
 			if stick(side_of(e.position)) == null:
 				_press(e.index, e.position)
@@ -127,12 +135,30 @@ func _press(id: int, at: Vector2) -> void:
 	# 同屏两个人时，同一边有两根手指，靠中线的那根多半是对方按过界的，不理它
 	var t: Variant = stick(s)
 	if duo and t != null and _deep(at) < _deep(t.pos):
+		_spare[id] = at
 		return
 	# 同一边以新按下的为准
 	for k in touches.keys():
 		if touches[k].side == s:
+			if duo:
+				_spare[k] = touches[k].pos
 			touches.erase(k)
+	_spare.erase(id)
 	touches[id] = {side = s, start = home(s) if pinned(s) else at, pos = at}
+
+
+# 换手：原来那根抬起来了，同一边还按着的另一根马上接上，不用等它动。
+# 对面自己那边没有手指、这根又紧挨着中线，那就是对方按过界的，不接
+func _pass_on() -> void:
+	var v := get_viewport().get_visible_rect().size
+	for id in _spare.keys():
+		var at: Vector2 = _spare[id]
+		var s := side_of(at)
+		if stick(s) != null:
+			continue
+		var busy := touches.values().any(func(t): return t.side % 2 != s % 2)
+		if busy or _deep(at) > (v.y if portrait else v.x) * 0.15:
+			_press(id, at)
 
 
 # 离两人之间那条中线多远

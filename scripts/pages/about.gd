@@ -1,0 +1,99 @@
+class_name About
+extends RefCounted
+
+# 作者页：谁做的、去哪玩、怎么转给朋友，还有字体和引擎的署名。
+
+const AUTHOR := "muquew"
+const REPO := "https://github.com/muquew/burst-bun"
+# Data.SITE 的二维码，一行一个十六进制数，从左往右是高位到低位。网址变了要重新生成：
+# python3 -c "import segno; print(*('%x' % int(''.join(map(str, r)), 2)
+#   for r in segno.make('网址', error='m', micro=False).matrix))"
+const CODE := (
+	"1fdcaf7f 10528941 1744155d 175d6a5d 1741435d 10478e41 1fd5557f 103f00 16edba4b 5b9cff1 "
+	+ "5dc8486 12227e1 1d6492c cad7ac7 1eda8ae7 1c0d7452 1af7571a eb7652e 15d4e074 419ec44 "
+	+ "feddffc 15131f 1fd5535a 105ec11a 174409f6 175baf99 1753db25 1047313a 1fdcd7d2"
+)
+const SUB := Color("ffd9a0")
+
+var m: Node
+var pg: Pages
+
+
+func _init(main: Node) -> void:
+	m = main
+	pg = main.pages
+
+
+func show() -> void:
+	m.page("about")
+	var view: Vector2 = m.view
+	var p: bool = m.port()
+	pg._head(Lang.t("about.title"), func(): m.title(true))
+	# 高屏幕上整块往下挪一点，别都挤在顶上
+	var low := clampf((view.y - 1200) * 0.35, 0, 260)
+	var at := Vector2(view.x / 2, 540 + low) if p else Vector2(view.x / 2 - 300, 400)
+	var c := Vector2(view.x / 2, 200 + low) if p else Vector2(view.x / 2 + 230, 210)
+	m.put(UI.label(AUTHOR, 110, UI.YOLK), c)
+	m.put(UI.label(Lang.t("about.by"), 42, SUB), c + Vector2(0, 82))
+	_card(at)
+	pg._face(Save.d.who, at + Vector2(-206, 178), 62, Save.d.hat)
+	var share := UI.btn(Lang.t("about.share"), 62, UI.YOLK, func(): pass)
+	share.pressed.connect(func(): _share(share))
+	share.custom_minimum_size = Vector2(500, 136)
+	var repo := UI.btn("GitHub", 46, UI.PAPER, func(): _open(REPO))
+	var say := UI.btn(Lang.t("about.say"), 46, UI.PAPER, func(): _open(REPO + "/issues"))
+	var y := at.y + 312 if p else 402.0
+	m.put(share, Vector2(c.x, y))
+	for q in [[repo, -1], [say, 1]]:
+		q[0].custom_minimum_size = Vector2(240, 104)
+		m.put(q[0], Vector2(c.x + q[1] * 130, y + 136))
+	var s := Lang.t("about.credit")
+	m.put(
+		UI.label(s if p else s.replace("\n", "    "), 28, Color("c49a80")),
+		Vector2(view.x / 2, view.y - (70 if p else 40))
+	)
+	m.root.set_meta("main", share)
+
+
+func _card(at: Vector2) -> void:
+	var sz := Vector2(400, 440)
+	pg._draw(
+		at,
+		sz,
+		func(n: Control):
+			n.draw_style_box(UI.box(Color.WHITE, 40, 8), Rect2(Vector2.ZERO, sz))
+			var rows := CODE.split(" ")
+			var u := 10.0
+			var o := Vector2((sz.x - rows.size() * u) * 0.5, 44)
+			for i in rows.size():
+				var bits := rows[i].hex_to_int()
+				for k in rows.size():
+					if (bits >> (rows.size() - 1 - k)) & 1:
+						n.draw_rect(Rect2(o + Vector2(k, i) * u, Vector2(u, u)), UI.INK)
+			UI.text(n, Vector2(sz.x * 0.5, 396), Lang.t("about.scan"), 40, UI.INK, 0, 0, 360)
+	)
+
+
+# 手机上弹出系统的分享面板，发给谁自己挑；电脑上复制一段话，贴到哪都行
+func _share(b: Button) -> void:
+	var s := Lang.t("about.text")
+	if OS.has_feature("web"):
+		var a := "%s,%s" % [JSON.stringify(s), JSON.stringify(Data.SITE)]
+		if JavaScriptBridge.eval("burstShare(%s)" % a):
+			while m.screen == "about" and not JavaScriptBridge.eval("window.burstShared||0"):
+				await m.get_tree().create_timer(0.15).timeout
+			if int(JavaScriptBridge.eval("window.burstShared||0")) != 3:
+				return
+	var ok: bool = await pg._copy(s + "\n" + Data.SITE)
+	if is_instance_valid(b):
+		b.text = Lang.t("word.copied" if ok else "feast.nocopy")
+		UI.snug(b, 0)
+
+
+# 浏览器不让开新窗口，就把网址复制下来
+func _open(url: String) -> void:
+	if not OS.has_feature("web"):
+		OS.shell_open(url)
+	elif not JavaScriptBridge.eval("burstOpen(%s)" % JSON.stringify(url)):
+		if await pg._copy(url):
+			m.toast("", Lang.t("about.shut"))
