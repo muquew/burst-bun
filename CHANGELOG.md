@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-28
+
+### Added
+
+- Versions for itch.io and CrazyGames: the same game without links that lead away, and with the full licences inside. On CrazyGames the first tap goes straight into the lesson, and the story comes after it.
+
 ## [1.4.0] - 2026-12-27
 
 ### Added
@@ -149,7 +155,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - First version: duels against the CPU or a friend, eight snacks, eight arenas, on the web, Windows and Android.
 
-[Unreleased]: https://github.com/muquew/burst-bun/compare/fdb5773...main
+[Unreleased]: https://github.com/muquew/burst-bun/compare/@@@...main
+[1.4.1]: https://github.com/muquew/burst-bun/compare/fdb5773...@@@
 [1.4.0]: https://github.com/muquew/burst-bun/compare/11d3232...fdb5773
 [1.3.0]: https://github.com/muquew/burst-bun/compare/79237bb...11d3232
 [1.2.1]: https://github.com/muquew/burst-bun/compare/becaedf...79237bb

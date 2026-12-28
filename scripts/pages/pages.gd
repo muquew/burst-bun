@@ -196,7 +196,9 @@ func brag() -> String:
 	var s: String = daily.get("trace", "")
 	return (
 		Lang.t("feast.brag", [date(t), Data.chars[int(daily.get("who", 0))].name, daily.best])
-		+ "\n%s\n%s" % [s.replace("o", "🥟").replace("x", "💥"), Data.SITE]
+		+ "\n"
+		+ s.replace("o", "🥟").replace("x", "💥")
+		+ ("" if m.host else "\n" + Data.SITE)
 	)
 
 

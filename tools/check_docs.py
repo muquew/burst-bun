@@ -130,6 +130,23 @@ for p, want in {
     for w in want:
         if w.lower() not in docs[p].lower():
             bad.append(f"{p}：照代码该写“{w}”，没找到")
+
+# 上架填的字：数字对得上，几家的简介和操作一字不差
+told = {}
+for p in sorted(glob.glob("submission/*/*/README.md")):
+    told[p] = re.findall(r"^```\n(.*?)^```", read(p), re.S | re.M)
+    for w in [
+        f"{word(n['snacks'])} dim sum snacks",
+        f"{n['stages']} stages, {word(n['stalls'])} bosses",
+        f"{n['feats']} feats, {n['hats']} hats",
+    ]:
+        if w.lower() not in read(p).lower():
+            bad.append(f"{p}：照代码该写“{w}”，没找到")
+first = next(iter(told))
+for p, parts in told.items():
+    for a, b in zip(told[first], parts):
+        if a.strip() not in b and b.strip() not in a:
+            bad.append(f"{p} 和 {first} 的简介或操作不一样")
 v, day = (re.search(rf'config/{k}="(.*?)"', read("project.godot"))[1] for k in ("version", "date"))
 for p in ["CHANGELOG.md", "CHANGELOG.zh.md"]:
     if f"## [{v}] - {day}" not in docs[p]:

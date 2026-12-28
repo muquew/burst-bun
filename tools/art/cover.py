@@ -17,9 +17,9 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../..")
 CREAM = "#fff9ec"
 
 
-def rays(d, c, n, half, far=1700):
+def rays(d, c, n, half, far=1700, tall=1200):
     """底：两种红，从包子头顶射出去"""
-    d.fill(rrect(-50, -50, 1500, 1200, 2), "#c9331f", 1.0, gap=34)
+    d.fill(rrect(-50, -50, 1500, tall, 2), "#c9331f", 1.0, gap=34)
     for i in range(n):
         a = TAU * i / n + 0.08
         d.fill(

@@ -6,6 +6,12 @@
 
 ## [未发布]
 
+## [1.4.1] - 2026-12-28
+
+### 新增
+
+- 给 itch.io 和 CrazyGames 准备的版本：同一个游戏，没有往外带的链接，附上许可全文。CrazyGames 那份头一次打开，点一下就开始学打，故事放到学完再讲。
+
 ## [1.4.0] - 2026-12-27
 
 ### 新增
@@ -149,7 +155,8 @@
 
 - 第一版：和电脑打、和朋友打，八个角色，八个场地，网页、Windows 和安卓都能玩。
 
-[未发布]: https://github.com/muquew/burst-bun/compare/fdb5773...main
+[未发布]: https://github.com/muquew/burst-bun/compare/@@@...main
+[1.4.1]: https://github.com/muquew/burst-bun/compare/fdb5773...@@@
 [1.4.0]: https://github.com/muquew/burst-bun/compare/11d3232...fdb5773
 [1.3.0]: https://github.com/muquew/burst-bun/compare/79237bb...11d3232
 [1.2.1]: https://github.com/muquew/burst-bun/compare/becaedf...79237bb

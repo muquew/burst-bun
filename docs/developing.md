@@ -17,6 +17,7 @@ shaders/             shaders for the snacks, the floor and small shapes
 assets/              fonts, icons, sound effects, music; art/ holds the doodle pictures
 tools/               building, publishing, screenshots, text and docs checks, asset generators
 tests/               automated tests and balancing
+submission/          covers, screenshots, texts and steps for the stores, one folder each
 engine/              the slimmed-down web engine, the script that builds it, Godot's license
 ```
 
@@ -50,7 +51,7 @@ Comments in the code are in Chinese.
 | Pictures in the game: stalls, tables, mobs, hats, ingredients, icons | The scripts in `tools/art/`, see "Changing a picture" below |
 | App icon, share image and the banner of the README | `tools/art/cover.py`, which makes every size and margin the platforms ask for |
 | The frames of buttons and panels | `scripts/base/doodle.gd` |
-| Screenshots in the README | `tools/docs_images.sh`, which retakes them in both languages |
+| Screenshots in the README and on itch.io | `tools/docs_images.sh`, which retakes them in both languages |
 | FPS choices | `CAPS`, `cap_to()` and `pace_to()` in `scripts/main.gd`. The web limiter is `burstRaf` in `tools/shell.html` |
 | Quality choices | `apply_pic()` and `_sharp()` in `scripts/main.gd`. How many pixels the web version draws is `burstPic` in `tools/shell.html`; when Auto eases off is `gauge` in the same file |
 | The three joystick styles | `FIXED`, `HERE` and `FOLLOW` in `scripts/base/controls.gd`; the page for placing the stick is `place()` in `scripts/pages/pages.gd`. The dead zone and the push for full speed are the numbers at the top of `controls.gd` |
@@ -92,6 +93,7 @@ pip install skia-python numpy Pillow
 | `logo.py` | The big words of the title | `logo` |
 | `arenas.py` | The nine small table pictures on the Versus page, cropped from the `tops` shots of `tools/capture.gd` | `arenas` |
 | `cover.py` | App icon, share image | `assets/icon`, `docs/images` |
+| `store.py` | Covers for itch.io and CrazyGames | `submission/web` |
 
 Run them inside `tools/art/`. After changing a mob, for example:
 
@@ -123,6 +125,18 @@ Windows and Android versions. Android needs the paths of the Android SDK and Jav
 tools/build_apps.sh
 ```
 
+The zips for itch.io and CrazyGames. Run `tools/build_web.sh` first, then this; they land in `build/portal`. It is the same game without the links that lead away from the site, with the big files already compressed and the full licences inside. The CrazyGames one has no full-screen button either, because the site forbids them. How to submit is in `submission/README.md` (in Chinese):
+
+```bash
+python3 tools/portal.py
+```
+
+The trailers for the stores, upright and sideways, two of each, in `build/trailer`. `tools/film.gd` stages and films the shots; `tools/trailer.py` cuts them on the beat of the music and puts every sound back where it was heard during filming. It needs `ffmpeg`, `numpy` and `Pillow`, and takes about ten minutes on four cores without a graphics card:
+
+```bash
+tools/trailer.sh
+```
+
 Rebuilding the slim engine. It carries four changes of ours: `engine/direct.patch` draws straight to the screen, and with the official engine the web version is upside down; `engine/members.patch` saves lookups when scripts read and write variables; `engine/start.patch` skips a batch of unneeded shaders at start; `engine/letters.patch` sends new letters to the graphics chip in one go. Rebuilding is only needed for a new Godot version, or to use a class that `engine/profile.json` switches off. Compiling takes about five minutes on four cores, and the first run also downloads the source and the compiler:
 
 ```bash
@@ -149,7 +163,7 @@ The style check, the text check, the docs check and all scenes in one go, about 
 tests/run.sh
 ```
 
-A walk through the phone and computer flows in a real browser, in both languages, about five minutes on four cores. Install [Playwright](https://playwright.dev) first:
+A walk through the phone and computer flows in a real browser, in both languages, plus both store zips embedded in another page, about five minutes on four cores. Install [Playwright](https://playwright.dev) first:
 
 ```bash
 tests/web/run.sh

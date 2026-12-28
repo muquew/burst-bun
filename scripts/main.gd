@@ -52,6 +52,7 @@ var last_result := {}
 var mercy := 0  # 同一关连输几场，对手就悄悄放点水
 var mercy_at := Vector2i(-1, 0)
 var run := 0  # 每开一局或离开对局加一，作废还在等的倒计时
+var host := ""  # 放在哪家游戏平台上：itch、crazy，空的是自己的网站。那边不许带人离开
 var warned := false  # 这个浏览器存不住进度，说过一次了
 var hid: JavaScriptObject  # 网页切到后台时会喊的那一声，得留着，不然就没了
 var flip: JavaScriptObject  # 手机横着掉头时，网页从这里告诉一声
@@ -147,6 +148,7 @@ func _ready() -> void:
 		JavaScriptBridge.get_interface("window").burstLeft = hid
 		flip = JavaScriptBridge.create_callback(func(_a): _resize())
 		JavaScriptBridge.get_interface("window").burstFlip = flip
+		host = str(JavaScriptBridge.eval("window.burstHost||''"))
 	_measure()
 	at = Save.at()
 	if OS.has_feature("web"):
@@ -617,7 +619,7 @@ func shade_bg(a: float) -> void:
 
 # 手机 App 本来就全屏；有的页面框架不许全屏。这两种都不放按钮
 func _can_full() -> bool:
-	if OS.has_feature("mobile"):
+	if OS.has_feature("mobile") or host == "crazy":  # CrazyGames 自己有全屏按钮
 		return false
 	if not OS.has_feature("web"):
 		return true
@@ -797,6 +799,10 @@ func _cup() -> void:
 func _first(go: Callable) -> void:
 	var to := go
 	if not Save.d.seen.has("learn") and Save.reached() == 0:
+		if host == "crazy":  # CrazyGames 要点一下就能玩上：先学打，学完再讲故事
+			after = _first.bind(go)
+			lesson()
+			return
 		after = go
 		to = lesson
 	# 先去吃过流水席、先学过的，进夜市照样从头看起

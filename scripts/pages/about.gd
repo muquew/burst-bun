@@ -33,8 +33,18 @@ func show() -> void:
 	var low := clampf((view.y - 1200) * 0.35, 0, 260)
 	var at := Vector2(view.x / 2, 540 + low) if p else Vector2(view.x / 2 - 300, 400)
 	var c := Vector2(view.x / 2, 200 + low) if p else Vector2(view.x / 2 + 230, 210)
+	if m.host:
+		c.x = view.x / 2
 	m.put(UI.label(AUTHOR, 110, UI.YOLK), c)
 	m.put(UI.label(Lang.t("about.by"), 42, SUB), c + Vector2(0, 82))
+	_sign()
+	if m.host:  # 游戏平台上不放二维码和外链，请八个点心出来站一排
+		var row := 4 if p else 8
+		for i in Data.chars.size():
+			var x := (i % row - (row - 1) * 0.5) * (206 if p else 176)
+			var y := 620 + low + i / row * 230 if p else 510.0
+			pg._face(i, Vector2(view.x / 2 + x, y), 80 if p else 68)
+		return
 	_card(at)
 	pg._face(Save.d.who, at + Vector2(-206, 178), 62, Save.d.hat)
 	var share := UI.btn(Lang.t("about.share"), 62, UI.YOLK, func(): pass)
@@ -47,6 +57,13 @@ func show() -> void:
 	for q in [[repo, -1], [say, 1]]:
 		q[0].custom_minimum_size = Vector2(240, 104)
 		m.put(q[0], Vector2(c.x + q[1] * 130, y + 136))
+	m.root.set_meta("main", share)
+
+
+# 最底下两行：哪一版、用了谁的字体和引擎
+func _sign() -> void:
+	var view: Vector2 = m.view
+	var p: bool = m.port()
 	# 版本号和发布日期写在 project.godot。朋友报毛病时，靠它知道玩的是哪一版
 	var made := "v%s  ·  %s"
 	made %= ["version", "date"].map(
@@ -58,7 +75,6 @@ func show() -> void:
 		UI.label(s if p else s.replace("\n", "    "), 28, Color("c49a80")),
 		Vector2(view.x / 2, view.y - (70 if p else 40))
 	)
-	m.root.set_meta("main", share)
 
 
 func _card(at: Vector2) -> void:

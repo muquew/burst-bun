@@ -7,6 +7,7 @@ import os
 import re
 import sys
 
+import licenses
 from PIL import Image
 
 d = sys.argv[1]
@@ -85,19 +86,7 @@ for to, src, z in [
     pic(f"assets/icon/{src}.png").convert("RGB" if src != "icon" else "RGBA").resize(
         (z, z), Image.LANCZOS
     ).save(f(to + ".png"), optimize=True)
-here = os.path.join(os.path.dirname(__file__), "..")
-open(f("licenses.txt"), "w", encoding="utf8").write(
-    "\n\n".join(
-        open(os.path.join(here, p), encoding="utf8").read()
-        for p in [
-            "LICENSE",
-            "engine/GODOT_LICENSE.txt",
-            "engine/GODOT_COPYRIGHT.txt",
-            "assets/fonts/OFL-kuaile.txt",
-            "assets/fonts/OFL-lilita.txt",
-        ]
-    )
-)  # 游戏自己的许可，加上引擎和字体的
+licenses.write(f("licenses.txt"))
 pic("docs/images/share.png").convert("RGB").save(f("cover.jpg"), quality=90)  # 发链接时的预览图
 for i, c in enumerate(codes):  # 每种语言一份“装到桌面”的说明，页面按正在用的语言挑
     json.dump(

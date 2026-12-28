@@ -869,6 +869,10 @@ func go() -> void:
 					await look.call("战绩")
 					m.about.show()
 					await look.call("作者")
+					m.host = "itch"
+					m.about.show()
+					await look.call("作者，平台版")
+					m.host = ""
 					m.wall.nums = false
 					for id in load("res://scripts/pages/story.gd").S:
 						m.story.play(id, m.market, true)
@@ -1728,9 +1732,13 @@ func go() -> void:
 						m.pages.brag().contains(Data.chars[3].name)
 						and m.pages.brag().contains("7")
 						and m.pages.brag().contains("🥟🥟💥🥟")
+						and m.pages.brag().contains(Data.SITE)
 					)
 				]
 			)
+			m.host = "crazy"
+			ok.append(["放在游戏平台上，战绩不带网址", not "http" in m.pages.brag()])
+			m.host = ""
 			m.at = Vector2i(4, 1)
 			save.d.spicy = false
 			m._go_solo()
@@ -1762,6 +1770,16 @@ func go() -> void:
 			m.story.skip()
 			m.story._done()
 			ok.append(["看完接着进夜市", m.screen == "market"])
+			save.d.seen = {}
+			m.host = "crazy"
+			m._first(m.market)
+			ok.append(["CrazyGames 上点一下就学打", m.mode == "learn" and m.screen == "fight"])
+			m._leave_lesson()
+			ok.append(["学完再看开场", m.screen == "story"])
+			m.story.skip()
+			m.story._done()
+			ok.append(["看完也进夜市", m.screen == "market"])
+			m.host = ""
 			var died := 0
 			for k in 6:  # 接完炮就撒手：保命那一步不能被上一步的炮打死
 				m.lesson()

@@ -2,6 +2,7 @@
 # 打一份带探头的网页包，在真浏览器里把手机、电脑、两种语言的流程都走一遍。要先装好 playwright
 #   tests/web/run.sh           全部
 #   tests/web/run.sh lang en   只跑一个流程：流程名 [语言] [宽] [高]
+#   tests/web/run.sh portal itch phone   只看平台版：哪一家 pc 还是 phone [语言]
 set -e
 export LC_ALL=C.UTF-8 # 不然浏览器不认中文文件名
 cd "$(dirname "$0")/../.."
@@ -14,8 +15,15 @@ git ls-files -co --exclude-standard | while read -r f; do [ -f "$f" ] && printf 
 [ -d .godot ] && cp -r .godot "$box/"
 python3 tests/web/probe.py "$box"
 bash "$box/tools/build_web.sh" >/dev/null
+python3 "$box/tools/portal.py" >/dev/null
 site=$box/build/site
 run() { NODE_PATH=${NODE_PATH:-$(npm root -g)} timeout 110 node "$repo/tests/web/flow.js" "$site" "$@"; }
+# 平台版：哪一家 电脑还是手机 [语言]
+port() { NODE_PATH=${NODE_PATH:-$(npm root -g)} timeout 110 node "$repo/tests/web/portal.js" "$box/build/portal/$1" $([ "$1" = itch ] && echo itch || echo crazy) "${@:2}"; }
+if [ "$1" = portal ]; then
+  port "${2:-crazygames}" "${3:-pc}" "${4:-en}"
+  exit
+fi
 if [ -n "$1" ]; then
   run "${3:-390}" "${4:-844}" "$1" "${2:-zh}" "${5:-old}"
   exit
@@ -41,5 +49,11 @@ wave "390 664 auto zh old" "360 640 duo zh old" "390 844 late zh old" "844 390 l
 wave "390 844 trip zh old" "844 390 trip en old"
 wave "390 844 tuck zh old" "844 390 tuck en old" "390 844 tuck en old,swap" "1280 720 pctuck zh old"
 wave "390 844 stick zh old" "844 390 stick en old,swap" "390 844 stick en old,swap" "844 390 stick zh old"
+ids=()
+for a in "itch pc en" "itch phone zh" "crazygames pc zh" "crazygames phone en"; do
+  port $a &
+  ids+=($!)
+done
+for i in "${ids[@]}"; do wait "$i" || code=1; done
 [ $code = 0 ] && echo "网页全过" || echo "网页有没过的"
 exit $code

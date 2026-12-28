@@ -17,6 +17,7 @@ shaders/             团子、地面和小图形的着色器
 assets/              字体、图标、音效、音乐，art/ 里是涂鸦图
 tools/               打包、发布、截图、查词条和文档、生成素材
 tests/               自动测试和调平衡
+submission/          上架用的封面、截图、要填的字和步骤，一家平台一个文件夹
 engine/              瘦身过的网页版引擎，重编它的脚本，Godot 的许可
 ```
 
@@ -48,7 +49,7 @@ engine/              瘦身过的网页版引擎，重编它的脚本，Godot �
 | 画面里的图：摊子、台面、小怪、行头、配料、图标 | `tools/art/` 里的脚本，见下面“怎么改图” |
 | 应用图标、分享图、README 最上面那张图 | `tools/art/cover.py`，各个平台要的大小和留边都从这里出 |
 | 按钮和面板的框 | `scripts/base/doodle.gd` |
-| README 里的截图 | `tools/docs_images.sh`，两种语言一起重拍 |
+| README 里的截图，itch.io 的截图 | `tools/docs_images.sh`，两种语言一起重拍 |
 | 帧率档位 | `scripts/main.gd` 的 `CAPS`、`cap_to()` 和 `pace_to()`。网页的限帧在 `tools/shell.html` 的 `burstRaf` |
 | 画质档位 | `scripts/main.gd` 的 `apply_pic()` 和 `_sharp()`。网页画多少像素在 `tools/shell.html` 的 `burstPic`，“自动”什么时候少画在同一处的 `gauge` |
 | 摇杆的三种方式 | `scripts/base/controls.gd` 的 `FIXED`、`HERE`、`FOLLOW`，摆位置的页面是 `scripts/pages/pages.gd` 的 `place()`。死区、满速要推多远，是 `controls.gd` 开头那几个数 |
@@ -90,6 +91,7 @@ pip install skia-python numpy Pillow
 | `logo.py` | 标题的大字 | `logo` |
 | `arenas.py` | 切磋页里九张场地小图，从 `tools/capture.gd` 的 `tops` 截图裁出来 | `arenas` |
 | `cover.py` | 应用图标、分享图 | `assets/icon`、`docs/images` |
+| `store.py` | itch.io 和 CrazyGames 的封面 | `submission/web` |
 
 在 `tools/art/` 里跑，比如改了小怪：
 
@@ -121,6 +123,18 @@ Windows 和安卓版。安卓要在 Godot 的编辑器设置里填好 Android SD
 tools/build_apps.sh
 ```
 
+itch.io 和 CrazyGames 的压缩包。先跑上面的 `tools/build_web.sh`，再跑这条，出在 `build/portal`。游戏是同一个，只是去掉往外带的链接，大文件先压好，附上许可全文；CrazyGames 那份还没有全屏按钮，它不许。怎么上架见 `submission/README.md`：
+
+```bash
+python3 tools/portal.py
+```
+
+上架和宣传用的短片，横竖各两份，出在 `build/trailer`。镜头由 `tools/film.gd` 摆好再录，`tools/trailer.py` 照曲子的拍子剪，音效按录像时记下的位置放回去。要 `ffmpeg`，还要 `numpy` 和 `Pillow`；没有显卡的四核电脑约十分钟：
+
+```bash
+tools/trailer.sh
+```
+
 重编瘦身引擎。它比官方的多四处改动：`engine/direct.patch` 让画面直接画到屏幕上，网页版换回官方引擎，画面会是倒的；`engine/members.patch` 让脚本读写变量时少查表；`engine/start.patch` 让开机时少编一批用不着的着色器；`engine/letters.patch` 让新冒出来的字攒到一起传给显卡。换 Godot 版本，或者要用 `engine/profile.json` 里关掉的类时才需要。四核电脑编译约五分钟，第一次还要下载源码和编译工具：
 
 ```bash
@@ -147,7 +161,7 @@ tools/format.sh
 tests/run.sh
 ```
 
-在真浏览器里把手机、电脑、两种语言的流程走一遍，四核电脑大约五分钟，要先装好 [Playwright](https://playwright.dev)：
+在真浏览器里把手机、电脑、两种语言的流程走一遍，也把两家平台的压缩包嵌在别的网页里试一遍，四核电脑大约五分钟，要先装好 [Playwright](https://playwright.dev)：
 
 ```bash
 tests/web/run.sh

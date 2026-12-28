@@ -267,6 +267,9 @@
             localStorage.burstLang = l;
           } catch (e) {}
         };
+        // 放在哪家游戏平台上：空的是自己的网站，itch、crazy 由 tools/portal.py 填上。那边不许带人离开，游戏里照它收起外链
+        const HOST = '';
+        window.burstHost = HOST;
         const conf = $GODOT_CONFIG,
           load = document.getElementById('load'),
           say = document.getElementById('say'),
@@ -840,7 +843,8 @@
           broke = true;
           const cut = new AbortController();
           setTimeout(() => cut.abort(), 8000);
-          const ok = await fetch('./', { cache: 'no-cache', signal: cut.signal }).then(
+          // 有的平台只认网页的全名，问 ./ 会说没有
+          const ok = await fetch(location.href, { cache: 'no-cache', signal: cut.signal }).then(
             (r) => r.ok,
             () => false,
           );
@@ -1029,8 +1033,11 @@
         // Q 是版本号，发布时由 tools/pages_site.py 填上，别处留空
         // 游戏包以文本形式存放（有的网页托管不给二进制包放行），这里解回来
         // 分成两份：pack.txt 够看标题、学打、打第一摊；more.txt 等开了门再接着下（见 tools/split_pack.py）
+        // UNZIP 只有平台版才有（见 tools/portal.py）：大文件先压好了，名字是 .bin，收到再解开，那边压不压都一样快
         const Q = '',
-          PACK = 'pack.txt' + Q,
+          UNZIP = null,
+          PACK = UNZIP ? 'pack.bin' : 'pack.txt' + Q,
+          MORE = UNZIP ? 'more.bin' : 'more.txt' + Q,
           sizes = conf.fileSizes || {},
           wasm = sizes['index.wasm'] || 32e6,
           pck = sizes['index.pck'],
@@ -1057,8 +1064,15 @@
           if (sessionStorage.burstAgain) how = { cache: 'no-cache' };
         } catch (e) {}
         const f = window.fetch;
-        window.fetch = (u, o) =>
-          typeof u === 'string' && /index\.wasm$/.test(u) ? f(u + Q, { ...o, ...how }) : f(u, o);
+        window.fetch = (u, o) => {
+          if (typeof u !== 'string' || !/index\.wasm$/.test(u)) return f(u, o);
+          if (!UNZIP) return f(u + Q, { ...o, ...how });
+          return f('wasm.bin', { ...o, ...how }).then((r) =>
+            r.ok
+              ? new Response(UNZIP(r.body), { headers: { 'content-type': 'application/wasm' } })
+              : r,
+          );
+        };
         conf.canvas = document.getElementById('canvas');
         conf.onProgress = (n) => {
           a = n;
@@ -1067,7 +1081,7 @@
         const engine = new Engine(conf);
         // 请浏览器别随便清掉存档（火狐会弹窗问人，等点了备份再问）；在自己的网址上再装个后台脚本，下回秒开，断网也能玩
         // burstFirm：1 答应了，2 苹果手机上没添加到主屏幕，0 没答应
-        window.burstFirm = ios && !navigator.standalone ? 2 : 0;
+        window.burstFirm = ios && !navigator.standalone && !HOST ? 2 : 0;
         window.burstHold = () => {
           try {
             navigator.storage.persist().then(
@@ -1086,14 +1100,17 @@
         const haul = async (url, size, seen, how) => {
           const r = await fetch(url, how);
           if (!r.ok) throw new Error(url + ' ' + r.status);
-          const rd = r.body.getReader(),
+          const rd = (UNZIP ? UNZIP(r.body) : r.body).getReader(),
             dec = new TextDecoder(),
             u = new Uint8Array(size);
           let n = 0,
             t = '';
           for (;;) {
             const { done, value } = await rd.read();
-            if (value) t += dec.decode(value, { stream: true });
+            if (UNZIP && value) {
+              if (n + value.length <= size) u.set(value, n);
+              n += value.length;
+            } else if (value) t += dec.decode(value, { stream: true });
             const k = done ? t.length : t.length & ~3,
               s = atob(t.slice(0, k));
             t = t.slice(k);
@@ -1126,7 +1143,7 @@
             const watch = setInterval(() => ++idle > (keen ? 8 : 20) && cut.abort(), 1000);
             try {
               const u = await haul(
-                'more.txt' + Q,
+                MORE,
                 rest,
                 (n) => {
                   part = n / rest;
