@@ -35,7 +35,10 @@ const check = (ok, name, more = '') => {
       const f = path.join(root, u);
       if (!u || !fs.existsSync(f)) return (r.writeHead(403), r.end());
       const d = fs.readFileSync(f);
-      r.writeHead(200, { 'content-type': types[path.extname(u)] || 'application/octet-stream' });
+      const head = { 'content-type': types[path.extname(u)] || 'application/octet-stream' };
+      // itch.io 认得出压好的文件，会告诉浏览器先解开；CrazyGames 那份照原样给
+      if (host === 'itch' && d[0] === 31 && d[1] === 139) head['content-encoding'] = 'gzip';
+      r.writeHead(200, head);
       if (trick && u === 'pack.bin') {
         trick = false;
         return void r.write(d.subarray(0, d.length * 0.3));

@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-28
+
+### Fixed
+
+- The game failed to load on itch.io. The site has the browser unpack compressed files first, and the game then tried to unpack them again.
+
 ## [1.4.1] - 2026-12-28
 
 ### Added
@@ -155,7 +161,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - First version: duels against the CPU or a friend, eight snacks, eight arenas, on the web, Windows and Android.
 
-[Unreleased]: https://github.com/muquew/burst-bun/compare/ba14fc6...main
+[Unreleased]: https://github.com/muquew/burst-bun/compare/@@@...main
+[1.4.2]: https://github.com/muquew/burst-bun/compare/ba14fc6...@@@
 [1.4.1]: https://github.com/muquew/burst-bun/compare/fdb5773...ba14fc6
 [1.4.0]: https://github.com/muquew/burst-bun/compare/11d3232...fdb5773
 [1.3.0]: https://github.com/muquew/burst-bun/compare/79237bb...11d3232

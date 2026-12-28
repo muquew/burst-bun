@@ -10,6 +10,8 @@
 4. 在草稿页点 **Run game** 玩一局，手机上也打开试一下。
 5. 没问题，回编辑页把 **Visibility & access** 改成 **Public**，再存一次。
 
+以后换新包：回编辑页，在 Uploads 里删掉旧的，传新的，再勾一次 **This file will be played in the browser**，存。
+
 刚公开的页面不会马上被搜到，itch.io 要先收录，快的几小时，慢的几周。这段时间用链接直接发给别人就能玩。
 
 ## 填什么

@@ -6,6 +6,12 @@
 
 ## [未发布]
 
+## [1.4.2] - 2026-12-28
+
+### 修复
+
+- itch.io 上打不开，停在“加载失败”。它会让浏览器先把压好的文件解开，游戏又解了一遍。
+
 ## [1.4.1] - 2026-12-28
 
 ### 新增
@@ -155,7 +161,8 @@
 
 - 第一版：和电脑打、和朋友打，八个角色，八个场地，网页、Windows 和安卓都能玩。
 
-[未发布]: https://github.com/muquew/burst-bun/compare/ba14fc6...main
+[未发布]: https://github.com/muquew/burst-bun/compare/@@@...main
+[1.4.2]: https://github.com/muquew/burst-bun/compare/ba14fc6...@@@
 [1.4.1]: https://github.com/muquew/burst-bun/compare/fdb5773...ba14fc6
 [1.4.0]: https://github.com/muquew/burst-bun/compare/11d3232...fdb5773
 [1.3.0]: https://github.com/muquew/burst-bun/compare/79237bb...11d3232

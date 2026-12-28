@@ -1033,7 +1033,7 @@
         // Q 是版本号，发布时由 tools/pages_site.py 填上，别处留空
         // 游戏包以文本形式存放（有的网页托管不给二进制包放行），这里解回来
         // 分成两份：pack.txt 够看标题、学打、打第一摊；more.txt 等开了门再接着下（见 tools/split_pack.py）
-        // UNZIP 只有平台版才有（见 tools/portal.py）：大文件先压好了，名字是 .bin，收到再解开，那边压不压都一样快
+        // UNZIP 只有平台版才有（见 tools/portal.py）：大文件先压好了，名字是 .bin，收到时还压着就解开，那边压不压都一样快
         const Q = '',
           UNZIP = null,
           PACK = UNZIP ? 'pack.bin' : 'pack.txt' + Q,

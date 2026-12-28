@@ -1,7 +1,7 @@
 # 游戏平台用的包，一家一个压缩包，传上去就能玩：先跑 tools/build_web.sh，再跑 python3 tools/portal.py
 # 跟自己网站上的是同一个游戏，不一样的有三处：
 #   作者页不放二维码、分享和 GitHub，复制的战绩不带网址（平台不许带人离开），见 scripts/main.gd 的 host
-#   大文件先压好，不管平台给不给压缩，都是九兆就能开玩
+#   大文件先压好，不管平台给不给压缩，都是九兆就能开玩。itch.io 会让浏览器先解一遍，见 tools/unzip.js
 #   带上许可全文，不装后台脚本
 import gzip
 import os
