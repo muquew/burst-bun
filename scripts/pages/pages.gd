@@ -1354,7 +1354,8 @@ func move() -> void:
 			m.put(q[0], Vector2(view.x / 2 + q[1] * 170, y + 330))
 		m.root.set_meta("main", no)
 		return
-	m.put(UI.label(Lang.t("move.how"), 42 if not p else 38, SUB), Vector2(view.x / 2, y))
+	var how := Lang.t("move.cloud" if Save.cloud else "move.how")
+	m.put(UI.label(how, 42 if not p else 38, SUB), Vector2(view.x / 2, y))
 	var web := OS.has_feature("web")
 	var a := UI.btn(Lang.t("move.copy"), 50, UI.YOLK, func(): pass)
 	var f := UI.btn(Lang.t("move.file"), 50, UI.YOLK, func(): pass)
@@ -1382,7 +1383,7 @@ func move() -> void:
 			at = Vector2(view.x / 2 + (0 if last else k % 2 * 500 - 250), y + 180 + k / 2 * 146)
 		m.put(all[k], at)
 	m.root.set_meta("main", a)
-	if web:
+	if web and not Save.cloud:
 		var firm := int(JavaScriptBridge.eval("window.burstFirm||0"))
 		m.put(
 			UI.label(

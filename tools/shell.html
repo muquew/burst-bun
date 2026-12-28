@@ -255,11 +255,16 @@
           const m = document.getElementById('app');
           if (m) m.href = `app.${tongue}.webmanifest`;
         };
+        // 放在哪家游戏平台上：空的是自己的网站，itch、crazy 由 tools/portal.py 填上。那边不许带人离开，游戏里照它收起外链
+        const HOST = '';
+        window.burstHost = HOST;
+        // CrazyGames 要求一打开是英文，想换在设置里换
+        window.burstTongue = HOST === 'crazy' ? 'en' : '';
         let old = '';
         try {
           old = localStorage.burstLang || '';
         } catch (e) {}
-        talk(old || (navigator.language || '').slice(0, 2).toLowerCase());
+        talk(old || burstTongue || (navigator.language || '').slice(0, 2).toLowerCase());
         window.burstLang = (l, title) => {
           talk(l);
           document.title = title;
@@ -267,9 +272,6 @@
             localStorage.burstLang = l;
           } catch (e) {}
         };
-        // 放在哪家游戏平台上：空的是自己的网站，itch、crazy 由 tools/portal.py 填上。那边不许带人离开，游戏里照它收起外链
-        const HOST = '';
-        window.burstHost = HOST;
         const conf = $GODOT_CONFIG,
           load = document.getElementById('load'),
           say = document.getElementById('say'),
@@ -908,13 +910,15 @@
         // 号对不上，说明另一个页面里已经存过新的，这一页就停下来，不能拿旧的去盖
         let mine = '',
           gone = false;
-        const slot = () => {
-          try {
-            return localStorage.burstSave || '';
-          } catch (e) {
-            return '';
-          }
-        };
+        // 平常存在浏览器里；burstBag 是平台给的，跟着玩家的账号走（见 tools/crazy.js）
+        const bag = () => window.burstBag || localStorage,
+          slot = () => {
+            try {
+              return bag().getItem('burstSave') || '';
+            } catch (e) {
+              return '';
+            }
+          };
         window.burstLoad = () => {
           const s = slot();
           mine = s.split('|')[0];
@@ -927,7 +931,7 @@
             return 0;
           }
           try {
-            localStorage.burstSave = `${no + 1}|${s}`;
+            bag().setItem('burstSave', `${no + 1}|${s}`);
             mine = String(no + 1);
           } catch (e) {
             mine = now; // 满了或者不让写，就只靠引擎的文件
@@ -1036,6 +1040,7 @@
         // UNZIP 只有平台版才有（见 tools/portal.py）：大文件先压好了，名字是 .bin，收到时还压着就解开，那边压不压都一样快
         const Q = '',
           UNZIP = null,
+          HELLO = null, // 平台版才有：开门之前先跟平台打个招呼
           PACK = UNZIP ? 'pack.bin' : 'pack.txt' + Q,
           MORE = UNZIP ? 'more.bin' : 'more.txt' + Q,
           sizes = conf.fileSizes || {},
@@ -1174,6 +1179,7 @@
           }
         };
         if (rest) window.burstCame = 0;
+        const hello = HELLO && HELLO().catch((e) => console.warn(e));
         Promise.all([
           engine.init(conf.executable),
           haul(
@@ -1187,6 +1193,7 @@
           ),
         ])
           .then(([, buf]) => engine.preloadFile(buf, 'index.pck'))
+          .then(() => hello)
           .then(() => {
             if (gone) return new Promise(() => {}); // 已经让位了，不用再开
             if (tabs) tabs.postMessage(born);

@@ -53,6 +53,8 @@ var mercy := 0  # 同一关连输几场，对手就悄悄放点水
 var mercy_at := Vector2i(-1, 0)
 var run := 0  # 每开一局或离开对局加一，作废还在等的倒计时
 var host := ""  # 放在哪家游戏平台上：itch、crazy，空的是自己的网站。那边不许带人离开
+var told := false  # 跟平台说过正在打了
+var quiet: JavaScriptObject  # 平台网页上的静音从这里传进来
 var warned := false  # 这个浏览器存不住进度，说过一次了
 var hid: JavaScriptObject  # 网页切到后台时会喊的那一声，得留着，不然就没了
 var flip: JavaScriptObject  # 手机横着掉头时，网页从这里告诉一声
@@ -149,6 +151,10 @@ func _ready() -> void:
 		flip = JavaScriptBridge.create_callback(func(_a): _resize())
 		JavaScriptBridge.get_interface("window").burstFlip = flip
 		host = str(JavaScriptBridge.eval("window.burstHost||''"))
+		if host == "crazy":
+			quiet = JavaScriptBridge.create_callback(func(a): Snd.hush = bool(a[0]))
+			JavaScriptBridge.get_interface("window").burstQuiet = quiet
+			Snd.hush = bool(JavaScriptBridge.eval("!!window.burstMute"))
 	_measure()
 	at = Save.at()
 	if OS.has_feature("web"):
@@ -395,6 +401,15 @@ func _steam() -> void:
 				u * 1.05 * clampf(e * (1.2 + k * 0.5) - 0.12, 0, 1),
 				Color(1, 0.97, 0.9, minf(1, puff * 1.8))
 			)
+
+
+# CrazyGames 要知道什么时候在打、什么时候停下了
+func _tell() -> void:
+	var on := screen == "fight" and not paused
+	if host != "crazy" or on == told:
+		return
+	told = on
+	JavaScriptBridge.eval("window.burstPlay&&burstPlay(%s)" % on)
 
 
 # 一条一条排队落下来。打着的时候先攒着，别挡住体重条
@@ -777,7 +792,7 @@ func title(keep := false) -> void:
 	if Save.loose and not warned:
 		warned = true
 		toast("", Lang.t("move.none"))
-	elif OS.has_feature("web") and Save.nag():
+	elif OS.has_feature("web") and not Save.cloud and Save.nag():
 		toast("", Lang.t("move.nag"))
 	if not keep:
 		pop_in(a, 0.15)
@@ -1204,6 +1219,7 @@ func _process(dt: float) -> void:
 	_watch(dt)
 	_count(dt)
 	_toasts()
+	_tell()
 	_pad_nav(dt)
 	if nav or _framed:  # 收起来时也要重画一次，把框擦掉
 		_framed = nav

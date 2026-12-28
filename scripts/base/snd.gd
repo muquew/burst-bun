@@ -58,6 +58,7 @@ var cur := ""
 var heat := 0.0  # 要多热闹，0~1，由对局来定
 var duck := 0.0  # 炸开那一下音乐先让一让
 
+var hush := false  # 游戏平台的网页上点了静音，比游戏里的开关管用
 var _heat := 0.0
 var _mv := -1.0  # 上次真正设下去的音量
 var _hv := -1.0
@@ -92,7 +93,7 @@ func _ready() -> void:
 func _process(dt: float) -> void:
 	_heat = move_toward(_heat, heat, dt * 1.4)
 	duck = maxf(0, duck - dt * 0.8)
-	var v: float = Save.d.mvol * (1.0 - 0.75 * duck)
+	var v: float = 0.0 if hush else Save.d.mvol * (1.0 - 0.75 * duck)
 	var h := v * _heat
 	# 变了才设，每设一次都要惊动浏览器
 	if absf(v - _mv) > 0.004:
@@ -104,7 +105,7 @@ func _process(dt: float) -> void:
 
 
 func play(n: String, pitch := 1.0, vol := 0.0) -> void:
-	if not Save.d.sfx or Save.d.svol <= 0:
+	if hush or not Save.d.sfx or Save.d.svol <= 0:
 		return
 	var t := Time.get_ticks_msec()
 	if t - last.get(n, -999) < 35:

@@ -58,6 +58,8 @@ func _physics_process(d: float) -> void:
 		tuck = [ctl.tuck_spot().x / k.x, ctl.tuck_spot().y / k.y] if ctl.stick(1) and not ctl.duo else [],
 		coin = Save.d.coin,
 		loose = Save.loose,
+		cloud = Save.cloud,
+		hush = Snd.hush,
 		trace = Save.d.get("daily", {}).get("run", {}).get("trace", ""),
 	}
 	JavaScriptBridge.eval("window.__st=%s" % JSON.stringify(now))

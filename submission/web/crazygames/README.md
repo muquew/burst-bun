@@ -1,15 +1,16 @@
 # CrazyGames
 
-要传的：`build/portal/` 里的 `burst-bun-<版本号>-crazygames.zip`、这里的三张封面、`build/trailer/` 里名字带 `-silent` 的两段短片（横的和竖的都要，它不收带声音的）。
+要传的：`build/portal/` 里的 `burst-bun-<版本号>-crazygames.zip`（先解压，它不收压缩包）、这里的三张封面、`build/trailer/` 里名字带 `-silent` 的两段短片（横的和竖的都要，它不收带声音的）。
 
 ## 步骤
 
 1. 在 <https://developer.crazygames.com> 注册开发者账号。
-2. 点 **Submit a game**，传压缩包，照下面的表填。
-3. 用它的预览页玩一局，手机上也试一下，再提交。
-4. 等邮件。每个游戏都有人亲自玩过再决定，没过会写明哪里不行，改好能再交。连着三次没过，要等 14 天。
+2. 点 **Submit a game**，先过一张清单，见下面“提交前的清单”。
+3. 把压缩包解压，进到文件夹里，全选里面的 9 个文件，一起拖进上传的框里。拖文件，别拖文件夹，也别拖压缩包。
+4. 照下面的表填，点 **Preview** 在它的预览页玩一局，手机上也试一下，再提交。
+5. 等邮件。每个游戏都有人亲自玩过再决定，没过会写明哪里不行，改好能再交。连着三次没过，要等 14 天。
 
-过了先进 **Basic Launch**：给一小部分玩家玩，不放广告，也不用接它的 SDK。至少满 7 天、500 次游玩，最多 21 天。它看这几个数：
+过了先进 **Basic Launch**：给一小部分玩家玩，不放广告。至少满 7 天、500 次游玩，最多 21 天。它看这几个数：
 
 | 看什么 | 多少算好 |
 |---|---|
@@ -18,9 +19,22 @@
 | 打开网页后真玩上一分钟的 | 80% 以上 |
 | 加载 | 10 秒以内 |
 
-数字好才进 **Full Launch**，那时要接它的 SDK，才有广告收入。试运营头 7 天里，修好大毛病可以从头再来一次，只有一次机会。
+数字好才进 **Full Launch**，那时才有广告收入，广告要另外接。试运营头 7 天里，修好大毛病可以从头再来一次，只有一次机会。
 
 新开发者同时只能交一个游戏。
+
+## 提交前的清单
+
+它要六条都打勾才让往下走：
+
+| 它问的 | 现在怎么样 |
+|---|---|
+| 电脑 Chrome 上 20 秒内打开，没有报错 | 做到了 |
+| 手机上试过，能玩 | 做到了 |
+| 默认英文 | 做到了，1.4.3 起 |
+| 头一分钟就知道要干什么 | 做到了，点一下就开始学打 |
+| 除了你，还有别人从头玩到尾 | 要真找人玩过再勾 |
+| 不是套模板、不是照抄，代码、画、声音都有权用 | 做到了，用到的字体和引擎许可都附在包里 |
 
 ## 填什么
 
@@ -29,12 +43,15 @@
 | 栏目 | 填什么 |
 |---|---|
 | Game name | `Burst Bun` |
-| Engine | Godot |
+| Engine | Godot。拖进去要是说文件不对，改选 HTML5 |
+| Does your game save progress? | Yes, using the Data Module from the CrazyGames SDK |
+| The game supports mobile devices | 勾上 |
+| The game is an online multiplayer game | 不勾 |
+| The game supports CrazyGames muting audio through SDK | 勾上 |
 | Category | Action |
 | Tags | `2 Player`、`Boss`、`Cute`、`Food`、`Shooting`、`Mobile`，没有的就跳过 |
 | Orientation | 横屏、竖屏都支持 |
 | Devices | 电脑、手机、平板 |
-| SDK | 没接 |
 | Landscape cover | `cover-landscape.png` |
 | Portrait cover | `cover-portrait.png` |
 | Square cover | `cover-square.png` |
@@ -97,4 +114,6 @@ Dough that misses stays on the floor. Eat it.
 - [总的要求](https://docs.crazygames.com/requirements/intro/)
 - [封面和短片](https://docs.crazygames.com/requirements/game-covers/)
 - [试运营看哪几个数](https://docs.crazygames.com/resources/basic-launch-metrics/)
+- [玩法和语言](https://docs.crazygames.com/requirements/gameplay/)
+- [存档怎么接](https://docs.crazygames.com/sdk/data/)
 - [常见问题](https://docs.crazygames.com/faq/)

@@ -1,8 +1,9 @@
 # 游戏平台用的包，一家一个压缩包，传上去就能玩：先跑 tools/build_web.sh，再跑 python3 tools/portal.py
-# 跟自己网站上的是同一个游戏，不一样的有三处：
+# 跟自己网站上的是同一个游戏，不一样的有四处：
 #   作者页不放二维码、分享和 GitHub，复制的战绩不带网址（平台不许带人离开），见 scripts/main.gd 的 host
 #   大文件先压好，不管平台给不给压缩，都是九兆就能开玩。itch.io 会让浏览器先解一遍，见 tools/unzip.js
 #   带上许可全文，不装后台脚本
+#   CrazyGames 那份接了它的 SDK：进度跟着账号走，见 tools/crazy.js
 import gzip
 import os
 import re
@@ -20,8 +21,6 @@ version = re.search(
     r'config/version="(.+?)"',
     open(os.path.join(ROOT, "project.godot"), encoding="utf8").read(),
 )[1]
-unzip = open(os.path.join(ROOT, "tools/unzip.js"), encoding="utf8").read()
-unzip = unzip.split("const UNZIP = ", 1)[1].rstrip().rstrip(";")
 page = open(os.path.join(SITE, "index.html"), encoding="utf8").read()
 
 
@@ -31,7 +30,12 @@ def swap(s, a, b):
     return s.replace(a, b)
 
 
-page = swap(page, "UNZIP = null", "UNZIP = " + unzip)
+def code(f, name):  # 工具脚本里等号后面那一段
+    s = open(os.path.join(ROOT, "tools", f), encoding="utf8").read()
+    return s.split(f"const {name} = ", 1)[1].rstrip().rstrip(";")
+
+
+page = swap(page, "UNZIP = null", "UNZIP = " + code("unzip.js", "UNZIP"))
 page = re.sub(r'\s*<meta\s+name="claude:search".*?/>', "", page, flags=re.S)
 
 shutil.rmtree(OUT, ignore_errors=True)
@@ -48,6 +52,8 @@ for name, host in HOSTS.items():
     d = os.path.join(OUT, name)
     shutil.copytree(base, d)
     s = swap(page, "const HOST = ''", f"const HOST = '{host}'")
+    if host == "crazy":
+        s = swap(s, "HELLO = null", "HELLO = " + code("crazy.js", "HELLO"))
     open(os.path.join(d, "index.html"), "w", encoding="utf8").write(s)
     z = os.path.join(OUT, f"burst-bun-{version}-{name}.zip")
     with zipfile.ZipFile(z, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as f:

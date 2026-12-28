@@ -123,7 +123,7 @@ Windows 和安卓版。安卓要在 Godot 的编辑器设置里填好 Android SD
 tools/build_apps.sh
 ```
 
-itch.io 和 CrazyGames 的压缩包。先跑上面的 `tools/build_web.sh`，再跑这条，出在 `build/portal`。游戏是同一个，只是去掉往外带的链接，大文件先压好，附上许可全文；CrazyGames 那份还没有全屏按钮，它不许。怎么上架见 `submission/README.md`：
+itch.io 和 CrazyGames 的压缩包。先跑上面的 `tools/build_web.sh`，再跑这条，出在 `build/portal`。游戏是同一个，只是去掉往外带的链接，大文件先压好，附上许可全文；CrazyGames 那份还没有全屏按钮，它不许；存档、静音走它的 SDK（`tools/crazy.js`），一打开是英文。怎么上架见 `submission/README.md`：
 
 ```bash
 python3 tools/portal.py

@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.4.3] - 2026-12-28
+
+### Changed
+
+- The CrazyGames version now uses their SDK. Progress follows the player's CrazyGames account, the mute button on their page works, and the game opens in English, with Chinese in Settings. The other versions are unchanged.
+
 ## [1.4.2] - 2026-12-28
 
 ### Fixed
@@ -162,6 +168,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - First version: duels against the CPU or a friend, eight snacks, eight arenas, on the web, Windows and Android.
 
 [Unreleased]: https://github.com/muquew/burst-bun/compare/4fa7162...main
+[1.4.3]: https://github.com/muquew/burst-bun/compare/4fa7162...@@@
 [1.4.2]: https://github.com/muquew/burst-bun/compare/ba14fc6...4fa7162
 [1.4.1]: https://github.com/muquew/burst-bun/compare/fdb5773...ba14fc6
 [1.4.0]: https://github.com/muquew/burst-bun/compare/11d3232...fdb5773

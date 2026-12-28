@@ -20,4 +20,6 @@ submission/
 | 封面 | `tools/art/store.py` | 直接写回这里 |
 | itch.io 的截图 | 1、3、4 跟着 `tools/trailer.sh` 出，2、5 跑 `tools/docs_images.sh en` | 直接写回这里 |
 
+CrazyGames 不收压缩包，要先解压，再把里面的文件拖上去。
+
 改了游戏要更新平台上的，先照 `docs/developing.zh.md` 的“打包”换版本号，再重打压缩包传上去。

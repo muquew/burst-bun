@@ -125,7 +125,7 @@ Windows and Android versions. Android needs the paths of the Android SDK and Jav
 tools/build_apps.sh
 ```
 
-The zips for itch.io and CrazyGames. Run `tools/build_web.sh` first, then this; they land in `build/portal`. It is the same game without the links that lead away from the site, with the big files already compressed and the full licences inside. The CrazyGames one has no full-screen button either, because the site forbids them. How to submit is in `submission/README.md` (in Chinese):
+The zips for itch.io and CrazyGames. Run `tools/build_web.sh` first, then this; they land in `build/portal`. It is the same game without the links that lead away from the site, with the big files already compressed and the full licences inside. The CrazyGames one has no full-screen button either, because the site forbids them; it saves and mutes through their SDK (`tools/crazy.js`) and opens in English. How to submit is in `submission/README.md` (in Chinese):
 
 ```bash
 python3 tools/portal.py

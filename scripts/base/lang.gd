@@ -37,7 +37,11 @@ static func cjk() -> bool:
 
 # 没挑过就跟着系统走；系统是别的语言，给英文。只有 UI.speak() 该叫它
 static func use(want := "") -> void:
-	var i := codes.find(want if want != "" else OS.get_locale_language())
+	var own := OS.get_locale_language()
+	if OS.has_feature("web"):  # 有的游戏平台规定一打开是哪种
+		var said := str(JavaScriptBridge.eval("window.burstTongue||''"))
+		own = said if said != "" else own
+	var i := codes.find(want if want != "" else own)
 	now = i if i >= 0 else maxi(0, codes.find("en"))
 
 

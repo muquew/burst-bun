@@ -27,6 +27,7 @@ var path := "user://save.cfg"
 var disk := true  # 测试时关掉，不碰玩家的存档
 var no := 0  # 第几次存。同一份存档有好几处，读的时候认最新的
 var loose := false  # 这个浏览器哪儿都不让存，关掉就没了
+var cloud := false  # 进度存在游戏平台的账号里，见 tools/crazy.js
 var d := fresh()
 
 
@@ -82,8 +83,9 @@ static func fresh() -> Dictionary:
 
 
 func _ready() -> void:
+	cloud = OS.has_feature("web") and JavaScriptBridge.eval("!!window.burstBag")
 	load_all()
-	if OS.has_feature("web"):
+	if OS.has_feature("web") and not cloud:
 		loose = not OS.is_userfs_persistent() and not JavaScriptBridge.eval("burstRoom()")
 
 
@@ -92,7 +94,9 @@ func load_all() -> void:
 	d = fresh()
 	no = 0
 	var best := {}
-	for o in [_file(path), _file(path + ".new"), _file(path + ".old"), _web()]:
+	var from := [_file(path), _file(path + ".new"), _file(path + ".old"), _web()]
+	# 换了个账号登录，这台设备上留着的就是别人的进度，不能认
+	for o in from.slice(3) if cloud else from:
 		if not o.is_empty() and (best.is_empty() or o.no > best.no):
 			best = o
 	if not best.is_empty():
@@ -102,6 +106,10 @@ func load_all() -> void:
 			if best.has(k) and typeof(best[k]) == typeof(d[k]):
 				d[k] = best[k]
 		_old(best)
+	if cloud:  # 设置还是跟着这台设备
+		for k in KEEP:
+			if not k in ["kept", "was"] and typeof(from[0].get(k)) == typeof(d[k]):
+				d[k] = from[0][k]
 	mend()
 
 

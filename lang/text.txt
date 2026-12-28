@@ -883,6 +883,7 @@ set.wipe|清空存档|Erase Save
 set.wipe.sure|真的清空？|Erase it all?
 set.wiped|清空了。想反悔，去“存档备份”里换回来|Erased. Changed your mind? Undo it in Back Up Save
 move.how|进度只存在这台设备上。备份一份，\n换手机、清了数据都能贴回来|Your progress lives only on this device.\nBack it up, and you can load it anywhere
+move.cloud|登录了 CrazyGames，进度跟着账号走。\n没登录就只存在这个浏览器里|Sign in to CrazyGames and your progress follows your account.\nWithout an account it stays in this browser
 move.copy|复制存档码|Copy Save Code
 move.file|存成文件|Save to a File
 move.name|撑爆存档-%s|burst-bun-save-%s

@@ -6,6 +6,12 @@
 
 ## [未发布]
 
+## [1.4.3] - 2026-12-28
+
+### 变更
+
+- CrazyGames 那份接上了它的 SDK：登录了它的账号，进度跟着账号走；它网页上的静音管用；一打开是英文，中文在设置里换。别处的版本没有变。
+
 ## [1.4.2] - 2026-12-28
 
 ### 修复
@@ -162,6 +168,7 @@
 - 第一版：和电脑打、和朋友打，八个角色，八个场地，网页、Windows 和安卓都能玩。
 
 [未发布]: https://github.com/muquew/burst-bun/compare/4fa7162...main
+[1.4.3]: https://github.com/muquew/burst-bun/compare/4fa7162...@@@
 [1.4.2]: https://github.com/muquew/burst-bun/compare/ba14fc6...4fa7162
 [1.4.1]: https://github.com/muquew/burst-bun/compare/fdb5773...ba14fc6
 [1.4.0]: https://github.com/muquew/burst-bun/compare/11d3232...fdb5773
