@@ -41,6 +41,7 @@ Comments in the code are in Chinese.
 | How the CPU plays | `scripts/rules/brain.gd` |
 | How a round of Endless Feast is laid out, how it gets harder, raising | `scripts/rules/feast.gd` |
 | Feats | `scripts/rules/feats.gd` (list), `scripts/pages/wall.gd` (page) |
+| The four tabs at the top of Collection | `tabs()` in `scripts/pages/pages.gd`, which also holds the Snack Book and Hats |
 | What a burst looks like | `scripts/stage/fx.gd` |
 | Story | `scripts/pages/story.gd` (who speaks, what happens); the lines are under `story.` in `lang/text.txt` |
 | The night market street | `scripts/pages/street.gd` |
