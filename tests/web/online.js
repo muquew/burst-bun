@@ -24,21 +24,28 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const rooms = new Rooms();
   let broken = false; // 牵线的出毛病：回一张网页，和 Cloudflare 超出额度时一样
   const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
-  const srv = http
+  // 牵线的单独开一处，和线上一样，跟游戏不是同一个网址
+  const link = http
     .createServer(async (q, r) => {
+      if (broken)
+        return r.writeHead(429, { 'content-type': 'text/html' }).end('<title>1027</title>');
+      let text = '';
+      for await (const c of q) text += c;
+      const o = await serve(rooms, q.method, q.url.slice(1), text, 'me');
+      r.writeHead(o.status, HEAD).end(JSON.stringify(o.body));
+    })
+    .listen(0);
+  const srv = http
+    .createServer((q, r) => {
       const u = q.url.split('?')[0];
-      if (u.startsWith('/link/')) {
-        if (broken)
-          return r.writeHead(429, { 'content-type': 'text/html' }).end('<title>1027</title>');
-        let text = '';
-        for await (const c of q) text += c;
-        const o = await serve(rooms, q.method, u.slice(6), text, 'me');
-        return r.writeHead(o.status, HEAD).end(JSON.stringify(o.body));
-      }
       const f = u === '/' ? '/index.html' : u;
       fs.readFile(path.join(root, f), (e, d) => {
         // 联机照样连自己人：只把牵线的网址换成本机的
-        if (f === '/index.html' && !e) d = String(d).replace('https://link.muquew.com', '/link');
+        if (f === '/index.html' && !e)
+          d = String(d).replace(
+            'https://link.muquew.com',
+            `http://localhost:${link.address().port}`,
+          );
         r.writeHead(e ? 404 : 200, {
           'content-type': types[path.extname(f)] || 'application/octet-stream',
         }).end(d);
@@ -67,7 +74,10 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     p.on('pageerror', (e) => check(false, name + '报错', e.message));
     p.on('console', (m) => {
       // 故意弄坏时浏览器自己会记一笔，不算
-      if (m.type() === 'error' && !/Failed to load resource/.test(m.text()))
+      if (
+        m.type() === 'error' &&
+        !(/Failed to load resource/.test(m.text()) || (broken && /CORS/.test(m.text())))
+      )
         check(false, name + '报错', m.text().slice(0, 300));
     });
     await p.addInitScript(() => {
@@ -295,6 +305,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   } finally {
     await b.close();
     srv.close();
+    link.close();
     srv.closeAllConnections?.();
     console.log(`== 联机 ${part} ${lang} ${bad ? '没过' : '过了'}`);
     process.exit(bad ? 1 : 0);
