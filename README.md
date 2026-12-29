@@ -51,7 +51,7 @@ Then press F5. Building the web, Windows and Android versions is covered in the 
 | Phone, two players | One thumb each: hold to move | Let go to fire | Not available |
 | Gamepad | Left stick | Right stick to aim, RT or A | B or LB |
 
-Menus work with a keyboard or a gamepad too. Forgot a button? Open Controls in Settings or on the pause screen.
+Menus work with a keyboard or a gamepad too. Forgot a button? Open How to Play from the question mark on the title screen or from the pause screen.
 
 ### Modes
 
@@ -61,8 +61,7 @@ Menus work with a keyboard or a gamepad too. Forgot a button? Open Controls in S
 | Endless Feast | Win a table and pick a topping. Lose one and they eat a topping. Every table plays differently, with a boss every fifth. Feeling bold? Raise the table, and a win earns an extra topping |
 | Daily Feast | One feast a day with the same snack, the same rivals and the same luck for everyone. Copy your result and compare |
 | Versus | Duel, Rally, Meatball, Heavyweight, Firecracker, Hot Pot or Co-op, for two on one screen or one keyboard, or with a CPU on Easy, Medium, Hard or Brutal |
-| Snack Book | Skills, specials, flavors and stories of all eight snacks, plus 19 hats to earn |
-| Feats | 72 feats in nine groups. They pay coins, unlock hats and change what a burst looks like. Your records are on the next tab |
+| Collection | Snack Book: skills, specials, flavors and stories of all eight snacks. Hats: 23 hats to earn. Feats: 80 feats in ten groups that pay coins, unlock hats and change what a burst looks like. Your records are on the last tab |
 
 ### Settings
 

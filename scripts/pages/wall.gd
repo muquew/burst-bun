@@ -19,27 +19,25 @@ func _init(main: Node) -> void:
 
 func show() -> void:
 	m.page("wall")
-	var view: Vector2 = m.view
-	var p: bool = m.port()
-	m.put(UI.icon("back", 92, func(): m.title(true)), Vector2(80, 80))
-	var right := pg.top_right(true)
-	var bw := minf(196, (right - 160) / 2) if p else 196.0
-	var bx := (140 + right) / 2 if p else view.x / 2
-	for k in 2:
-		var b := UI.btn(
-			Lang.t(["wall.feats", "wall.stats"][k]),
-			50,
-			UI.YOLK if nums == (k == 1) else UI.PAPER,
-			func():
-				nums = k == 1
-				show()
-		)
-		b.custom_minimum_size = Vector2(bw, 100)
-		m.put(b, Vector2(bx + (k * 2 - 1) * (bw / 2 + 6), 80))
+	pg.tabs(3 if nums else 2)
 	if nums:
 		_nums()
 	else:
 		_feats()
+
+
+# 点“成就”进来：有能领的，就直接翻到那一组
+func open() -> void:
+	nums = false
+	var l := Save.due()
+	if l.size() and not l.any(func(f): return f.g == group):
+		group = l[0].g
+	show()
+
+
+func stats() -> void:
+	nums = true
+	show()
 
 
 # ---------------- 成就 ----------------
@@ -48,12 +46,14 @@ func _feats() -> void:
 	var p: bool = m.port()
 	var have: int = Save.d.feats.size()
 	var due := Save.due()
-	var c := Vector2(view.x / 2, 214 if not p else 226)
-	_track(c, minf(view.x - 176, 1240), have)
-	var gz := 38  # 九个组名一样大
-	for g in 9:
-		gz = mini(gz, UI.fit(Lang.t("group.%d" % g), 38, 74 if not p else 160))
-	for g in 9:
+	var dy := 122.0 if p else 0.0  # 竖屏多一排页签
+	var c := Vector2(view.x / 2, 350) if p else Vector2(view.x / 2 + 90, 214)
+	_track(c, minf(view.x - 176, 1240) if p else minf(view.x - 430, 1150), have)
+	var tw := minf(190, (view.x - 30) / 10) if not p else (view.x - 36) / 5  # 横屏一排十个，竖屏两排
+	var gz := 38  # 十个组名一样大
+	for g in 10:
+		gz = mini(gz, UI.fit(Lang.t("group.%d" % g), 38, tw - 24))
+	for g in 10:
 		var of := Feats.list.filter(func(f): return f.g == g)
 		var got := of.filter(func(f): return Save.d.feats.has(f.id)).size()
 		var hot := due.any(func(f): return f.g == g)
@@ -65,31 +65,24 @@ func _feats() -> void:
 				group = g
 				show()
 		)
-		b.custom_minimum_size = (
-			Vector2(minf(188, (view.x - 30) / 9 - 6), 86) if not p else Vector2(272, 78)
-		)
+		b.custom_minimum_size = Vector2(tw - 6, 90 if not p else 96)
 		b.draw.connect(
 			func():
-				var y := b.size.y * 0.5 + 8
-				UI.text(b, Vector2(20, y), Lang.t("group.%d" % g), gz, UI.INK, -1, 0)
-				UI.text(
-					b,
-					Vector2(b.size.x - 22, y - 1),
-					"%d/8" % got,
-					28,
-					Color("8a5a3a") if g != group else UI.INK,
-					1,
-					0
-				)
+				var name := Lang.t("group.%d" % g)
+				var cx := b.size.x * 0.5
+				var up := 0.0 if p else 3.0
+				var c8 := Color("8a5a3a") if g != group else UI.INK
+				UI.text(b, Vector2(cx, 43 - up), name, gz, UI.INK, 0, 0)
+				UI.text(b, Vector2(cx, 71 - up), "%d/8" % got, 26, c8, 0, 0)
 				if hot:
 					Bits.put(b, "things_pip3", Vector2(b.size.x - 10, 8), 0.32)
 		)
 		m.put(
 			b,
 			(
-				Vector2(view.x / 2 + (g - 4) * minf(195, (view.x - 30) / 9), 356)
+				Vector2(view.x / 2 + (g - 4.5) * tw, 356)
 				if not p
-				else Vector2(view.x / 2 + (g % 3 - 1) * 284, 366 + (g / 3) * 90)
+				else Vector2(view.x / 2 + (g % 5 - 2) * tw, 378 + dy + (g / 5) * 102)
 			)
 		)
 		if g == group:
@@ -97,8 +90,8 @@ func _feats() -> void:
 	var list := Feats.list.filter(func(f): return f.g == group)
 	var x0 := 24.0 if not p else 20.0
 	var w := (view.x - 36) * 0.5 if not p else view.x - 40.0
-	var top := 410.0 if not p else 602.0
-	var h := (view.y - top - 12) / 4 if not p else minf((view.y - top - 16) / 8, 150)
+	var top := 410.0 if not p else 544.0 + dy
+	var h := (view.y - top - 12) / 4 if not p else minf((view.y - top - 16) / 8, 164)
 	for i in list.size():
 		_card(
 			list[i],
@@ -245,7 +238,7 @@ func _track(c: Vector2, w: float, have: int) -> void:
 		)
 	m.put(
 		UI.label("%d/%d" % [have, Feats.list.size()], 40, UI.YOLK),
-		Vector2(214, 80) if not m.port() else Vector2(m.view.x / 2, 156)
+		c - Vector2(w * 0.5 + 134, 0) if not m.port() else c - Vector2(0, 66)
 	)
 
 
@@ -312,22 +305,22 @@ func _nums() -> void:
 		if Save.d.by[w][0] > most:
 			most = Save.d.by[w][0]
 			mine = w
-	var c := Vector2(view.x * 0.19, 336) if not p else Vector2(212, 372)
+	var c := Vector2(view.x * 0.19, 336) if not p else Vector2(212, 462)
 	pg._draw(
 		c + Vector2(0, 12), Vector2(380, 380), func(n: Control): m._basket(n, 160, true, false)
 	)
 	pg._face(mine, c, 108, Save.d.hat)
 	m.put(
 		UI.label(Data.chars[mine].name, 58, UI.YOLK),
-		c + Vector2(0, 206) if not p else Vector2(640, 280)
+		c + Vector2(0, 206) if not p else Vector2(640, 380)
 	)
 	var my: Array = Save.d.by.get(mine, [0, 0, 0])
 	m.put(
 		UI.label(Lang.t("wall.used", [my[0], my[1]]) if most else Lang.t("wall.none"), 38, SUB),
-		c + Vector2(0, 290) if not p else Vector2(640, 378)
+		c + Vector2(0, 290) if not p else Vector2(640, 478)
 	)
 	# 八个角色各打了多少
-	var bar := Vector2(60, 790) if not p else Vector2(40, 610)
+	var bar := Vector2(60, 790) if not p else Vector2(40, 700)
 	var bw := view.x * 0.33 if not p else view.x - 80
 	pg._draw(
 		Vector2.ZERO,
@@ -377,16 +370,16 @@ func _nums() -> void:
 		["heavy", Save.num("heavy"), "gram"],
 		["run", Save.d.best, "table"],
 		["coop", Save.d.coop, "wave"],
-		["catchs", Save.num("catchs"), "shot"],
+		["volley", Save.num("volley"), "catch"],
 	]
 	var right := bests.map(
 		func(a): return [Lang.t("stat." + a[0]), Lang.t("unit." + a[2], a[1]) if a[1] else "—"]
 	)
 	var x0 := view.x * 0.4 if not p else 30.0
 	var w0 := view.x - x0 - 40 if not p else view.x - 60.0
-	var y0 := 170.0 if not p else 720.0
+	var y0 := 170.0 if not p else 800.0
 	var u := w0 / 3
-	var ch := 100.0 if not p else 122.0
+	var ch := 100.0 if not p else minf(122, (view.y - 890) / 6)
 	pg._draw(
 		Vector2.ZERO,
 		Vector2.ZERO,

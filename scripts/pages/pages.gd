@@ -1,15 +1,16 @@
 class_name Pages
 extends RefCounted
 
-# 流水席、行头、设置、对阵亮相。都往 main 的 root 上摆控件。
+# 流水席、点心谱、行头、设置、对阵亮相。都往 main 的 root 上摆控件。
 
 const SUB := Color("ffd9a0")
+const TABS := ["title.book", "book.hats", "wall.feats", "wall.stats"]
 
 var m: Node
 var day := ""  # 正在吃哪一席："" 是流水席，不然是日期
 var look := ""  # 行头页正看着哪件
 var see := -1  # 点心谱翻到谁
-var from := ""  # 从哪页翻进点心谱的
+var from := ""  # 从哪页翻进收藏的
 var note := ""  # 流水席那页临时要说的一句
 var sure := 0  # 清空记录要点两次
 var code := ""  # 贴进来、等着确认的那串
@@ -19,21 +20,55 @@ func _init(main: Node) -> void:
 	m = main
 
 
-# 顶上一排：返回、标题、铜板、全屏
-func _head(s: String, back: Callable, coin := false) -> void:
+# 顶上一排：返回、标题、铜板、全屏。返回右边还剩到哪
+func _head(s: String, back: Callable) -> float:
 	m.put(UI.icon("back", 92, back), Vector2(80, 80))
-	var right := top_right(coin)
+	var right := top_right(false)
 	var c: float = m.view.x / 2
 	var room := right - 170
 	if c + minf(UI.wide(s, 76), room) * 0.5 + 26 > right:  # 右上角占得多，标题往左让一让
 		c = (140 + right) / 2
 	m.put(UI.label(s, 76, UI.YOLK), Vector2(c, 86 if m.port() else 76), m.root, room)
+	return right
 
 
 # 右上角的全屏和铜板，返回左边还剩到哪
 func top_right(coin: bool) -> float:
 	var x: float = m.corner(false, coin)
 	return x - m.chip(Vector2(x, 80), str(Save.d.coin), "coin") if coin else x
+
+
+# 收藏：点心谱、行头、成就、战绩，顶上一排页签来回翻。on 是正看着的那页
+func tabs(on: int) -> void:
+	m.put(UI.icon("back", 92, _back), Vector2(80, 80))
+	var p: bool = m.port()
+	var right := top_right(true)
+	var w: float = (m.view.x - 28.0) / 4 if p else minf(222, (right - 146) / 4)
+	var c := Vector2(m.view.x / 2, 206) if p else Vector2(minf(m.view.x / 2, right - w * 2), 80)
+	if p:
+		var room := right - 146
+		m.put(
+			UI.label(Lang.t("title.shelf.bare"), 70, UI.YOLK),
+			Vector2(140 + room / 2, 86),
+			m.root,
+			room
+		)
+	var go := [book, closet, m.wall.open, m.wall.stats]
+	var all := []
+	for i in 4:
+		var b := UI.btn(Lang.t(TABS[i]), 46, UI.YOLK if i == on else UI.PAPER, go[i])
+		b.custom_minimum_size = Vector2(w - 12, 98)
+		all.append(b)
+		if i == 2:
+			b.draw.connect(
+				func():
+					if Save.due().size():
+						Bits.put(b, "things_pip3", Vector2(b.size.x - 8, 10), 0.36)
+			)
+	UI.even(all)
+	for i in 4:
+		m.put(all[i], c + Vector2((i - 1.5) * w, 0))
+	m.root.set_meta("main", all[on])
 
 
 func _draw(c: Vector2, sz: Vector2, f: Callable) -> Control:
@@ -417,6 +452,7 @@ func done(w: int) -> void:
 	var r := run()
 	var res: Dictionary = m.last_result
 	r.fight = false
+	Save.top("adds", r.adds.size())
 	r.trace = r.get("trace", "") + ("o" if w == 0 else "x")
 	if w == 0:
 		# 吃下一桌才算来过
@@ -704,9 +740,10 @@ func book() -> void:
 		from = m.screen
 		see = Save.d.who
 	m.page("book")
-	_head(Lang.t("title.book"), _back, true)
+	tabs(0)
 	var view: Vector2 = m.view
 	var p: bool = m.port()
+	var dy := 104.0 if p else 0.0  # 竖屏多一排页签
 	see = clampi(see, 0, 7)
 	# 屏幕比书大，就把书摆在当中
 	var off := Vector2(view.x - (900 if p else 1700), 0 if p else view.y - 900)
@@ -759,7 +796,7 @@ func book() -> void:
 			(
 				off + Vector2(120 + (i % 2) * 182, 236 + (i / 2) * 172)
 				if not p
-				else Vector2(view.x / 2 + (i % 4 - 1.5) * 210, 246 + (i / 4) * 172)
+				else Vector2(view.x / 2 + (i % 4 - 1.5) * 210, 246 + dy + (i / 4) * 172)
 			)
 		)
 		if ok:
@@ -771,7 +808,7 @@ func book() -> void:
 			)
 		if i == see:
 			m.root.set_meta("main", b)
-	var c := off + Vector2(612, 370) if not p else Vector2(off.x + 236, 760)
+	var c := off + Vector2(612, 370) if not p else Vector2(off.x + 236, 760 + dy)
 	var radius := 118.0
 	_draw(
 		c + Vector2(0, 12),
@@ -782,7 +819,7 @@ func book() -> void:
 	if not own:
 		big.tint(Color(0.13, 0.06, 0.08))
 	var x := off.x + (860 if not p else 440)
-	var y := off.y + 190.0 if not p else 590.0
+	var y := off.y + 190.0 if not p else 590.0 + dy
 	var info := _draw(
 		Vector2.ZERO,
 		Vector2.ZERO,
@@ -858,7 +895,7 @@ func book() -> void:
 			UI.icon("tale", 88, func(): m.story.play(tale, book, true)),
 			c + Vector2(-radius, radius) * 1.12
 		)
-		var uy := y + 372 if not p else 1010.0
+		var uy := y + 372 if not p else 1010.0 + dy
 		var ux := x if not p else off.x + 60
 		_draw(
 			Vector2.ZERO,
@@ -931,19 +968,9 @@ func book() -> void:
 			Snd.play("gift")
 			book()
 	)
-	use.custom_minimum_size = Vector2(212 if not p else 280, 112)
-	var hat := UI.btn(
-		Lang.t("book.hats"),
-		50,
-		UI.PAPER,
-		func():
-			look = ""
-			closet()
-	)
-	hat.custom_minimum_size = Vector2(166 if not p else 220, 112)
+	use.custom_minimum_size = Vector2(280, 112)
 	if own:
-		m.put(use, Vector2(c.x - 90 if not p else view.x / 2 - 120, by))
-		m.put(hat, Vector2(c.x + 111 if not p else view.x / 2 + 150, by))
+		m.put(use, Vector2(c.x if not p else view.x / 2, by))
 
 
 func _back() -> void:
@@ -975,17 +1002,21 @@ func _skin(who: int, k: int) -> void:
 
 # ---------------- 行头 ----------------
 func closet() -> void:
+	if m.screen != "closet":
+		look = ""
 	m.page("closet")
-	_head(Lang.t("book.hats"), book)
+	tabs(1)
 	var view: Vector2 = m.view
 	var p: bool = m.port()
 	if look == "":
 		look = Save.d.hat
-	var cols := 5
-	var cw := 160.0 if p else 158.0
+	var cols := 6
+	var cw := minf(150, (view.x - 30) / cols) if p else 138.0
+	var side := cw - 14
 	# 横屏：左边一个人、右边一柜子，两样合起来摆在当中
-	var x0 := view.x / 2 - (cw * (cols - 1) * 0.5 if p else 66.0)
-	var y0 := view.y * 0.5 if p else 214.0 + maxf(0, view.y - 900) * 0.4
+	var x0 := view.x / 2 - (cw * (cols - 1) * 0.5 if p else 88.0)
+	var top := maxf(view.y * 0.27, 470)
+	var y0 := maxf(view.y * 0.54, top + 440) if p else 236.0 + maxf(0, view.y - 900) * 0.4
 	var list := [""]
 	for f in Data.feats:
 		list.append(f.hat)
@@ -993,7 +1024,7 @@ func closet() -> void:
 		var id: String = list[i]
 		var own: bool = id == "" or Save.d.hats.has(id)
 		var b := Button.new()
-		b.custom_minimum_size = Vector2(142, 142)
+		b.custom_minimum_size = Vector2(side, side)
 		for k in ["normal", "hover", "pressed"]:
 			b.add_theme_stylebox_override(
 				k,
@@ -1005,32 +1036,35 @@ func closet() -> void:
 				)
 			)
 		var h := Node2D.new()
-		h.position = Vector2(71, 90)
+		h.position = Vector2(side * 0.5, side * 0.63)
 		b.add_child(h)
 		h.draw.connect(
 			func():
 				if not own:
 					var e: Dictionary = Data.feats[i - 1]
 					var v := mini(Save.num(e.key), e.need)
-					UI.text(h, Vector2(0, -6), "?", 58, Color("c49a80"), 0, 0)
+					if Feats.hidden(e.hat):
+						UI.text(h, Vector2(0, 6), "?", 58, Color("c49a80"), 0, 0)
+					else:
+						Art.ghost(h, e.hat, Vector2(0, -side * 0.2), side * 0.6)
 					if e.need > 1:
-						UI.gauge(h, Rect2(-47, 12, 94, 20), float(v) / e.need)
+						UI.gauge(h, Rect2(-42, side * 0.12, 84, 18), float(v) / e.need)
 					return
 		)
 		if own:  # 自己的角色戴给你看
 			var v := BlobView.new().init(Save.look(Save.d.who))
 			v.hat = id
-			v.rd = 34
+			v.rd = side * 0.235
 			v.aim = Vector2(0, 0.3)
 			b.add_child(v)
-			v.position = Vector2(71, 88)
-			v.animate(0, 34)
+			v.position = Vector2(side * 0.5, side * 0.62)
+			v.animate(0, v.rd)
 		UI.press(b)
 		b.pressed.connect(_try_hat.bind(id, own))
 		m.put(b, Vector2(x0 + cw * (i % cols), y0 + cw * (i / cols)))
 		if id == Save.d.hat:
 			m.root.set_meta("main", b)
-	var c := Vector2(view.x / 2, view.y * 0.235) if p else Vector2(view.x / 2 - 450, y0 + 170)
+	var c := Vector2(view.x / 2, top) if p else Vector2(view.x / 2 - 450, y0 + 170)
 	var radius := 130.0
 	var see: bool = look == "" or Save.d.hats.has(look)
 	_draw(
@@ -1038,7 +1072,7 @@ func closet() -> void:
 		Vector2(radius * 3.2, radius * 3.2),
 		func(n: Control): m._basket(n, radius * 1.42, true, false)
 	)
-	_face(Save.d.who, c, radius * 0.86, look if see else Save.d.hat)
+	_face(Save.d.who, c, radius * 0.86, look if see or not Feats.hidden(look) else Save.d.hat)
 	var f := {}
 	for e in Data.feats:
 		if e.hat == look:
@@ -1053,9 +1087,13 @@ func closet() -> void:
 			""
 			if see
 			else (
-				Lang.t("hat.progress", [f.tip, mini(Save.num(f.key), f.need), f.need])
-				if f.need > 1
-				else f.tip
+				Feats.hint_of(look)
+				if Feats.hidden(look)
+				else (
+					Lang.t("hat.progress", [f.tip, mini(Save.num(f.key), f.need), f.need])
+					if f.need > 1
+					else f.tip
+				)
 			)
 		)
 	)
@@ -1067,11 +1105,6 @@ func closet() -> void:
 			m.root,
 			560.0 if not p else 0.0
 		)
-	var line := Lang.t("closet.line", [Save.num("wins"), Save.num("catch"), Save.num("rounds")])
-	m.put(
-		UI.label(line, 36),
-		Vector2(view.x / 2 if p else x0 + cw * 2, view.y - 70.0 if p else view.y - 62.0)
-	)
 
 
 func _try_hat(id: String, own: bool) -> void:
@@ -1278,7 +1311,6 @@ func options() -> void:
 		),
 		Vector2(view.x / 2, c0 - h * 0.5 - 34)
 	)
-	var a := UI.btn(Lang.t("set.learn"), 46, UI.PAPER, func(): m.lesson())
 	var c := UI.btn(Lang.t("set.move"), 46, UI.PAPER, move)
 	var b := UI.btn(
 		Lang.t("set.wipe" if sure == 0 else "set.wipe.sure"),
@@ -1295,13 +1327,10 @@ func options() -> void:
 				m.toast("", Lang.t("set.wiped"))
 			options()
 	)
-	var d := UI.btn(Lang.t("keys.title"), 46, UI.PAPER, func(): m.show_keys())
-	var l := [d, a, c, b]
-	var cols := 2 if p else 4
-	for k in 4:
-		l[k].custom_minimum_size = Vector2(400 if p else 270, 104)
-		var at := Vector2(k % cols - (cols - 1) * 0.5, k / cols)
-		m.put(l[k], Vector2(view.x / 2, y) + at * Vector2(418 if p else 288, 122))
+	for k in 2:
+		var d: Button = [c, b][k]
+		d.custom_minimum_size = Vector2(400 if p else 330, 104)
+		m.put(d, Vector2(view.x / 2 + (k - 0.5) * (d.custom_minimum_size.x + 18), y))
 
 
 # ---------------- 存档搬家：换手机、换浏览器，进度带着走 ----------------

@@ -98,7 +98,7 @@ static func table(run: Dictionary) -> Dictionary:
 				o.rule = ["fat", "glass", "big", "rain", "hot"][g.randi() % 5]
 		1, 3:
 			o.mode = _games(run, n / 5)[turn / 2]
-			o.goals = 3
+			o.goals = Rally.WIN if o.mode == "rally" else 3  # 和说明上写的几分对得上
 		2:
 			o.merge(_crowd(_g(run, 4000 + n), n, bet), true)
 		4:
@@ -127,11 +127,11 @@ static func table(run: Dictionary) -> Dictionary:
 	}
 
 
-# 这一轮玩哪两样：四样洗一遍，两轮正好各来一回
+# 这一轮玩哪两样：五样洗一遍，两轮里挑四样，不重样
 static func _games(run: Dictionary, lap: int) -> Array:
 	var g := _g(run, 5000 + lap / 2)
-	var l := ["scale", "bomb", "ring", "ball"]
-	for i in range(3, 0, -1):
+	var l := ["scale", "bomb", "ring", "ball", "rally"]
+	for i in range(4, 0, -1):
 		var k := g.randi() % (i + 1)
 		var was: String = l[i]
 		l[i] = l[k]

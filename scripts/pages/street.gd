@@ -697,7 +697,11 @@ func _front(n: Node2D, i: int) -> void:
 	UI.text(
 		n,
 		Vector2(0, -58),
-		Data.chars[stall.who].name if stall.who >= 0 else "?",
+		(
+			Data.chars[stall.who].name
+			if stall.who >= 0
+			else Lang.t("word.shadow") if Save.got(i, Data.BOSS) else "?"
+		),
 		40,
 		UI.PAPER,
 		0,

@@ -206,7 +206,7 @@ func go() -> void:
 			m.title(true)
 			await wait(0.6)
 			await snap(tag + "_title")
-			for g in 9:
+			for g in 10:
 				m.wall.group = g
 				m.wall.show()
 				await wait(0.7)
@@ -453,13 +453,14 @@ func go() -> void:
 			c.add_child(bg)
 			var i := 0
 			for f in Data.feats:
-				var v := BlobView.new().init(Data.chars[i % 8])
-				v.rd = 80
-				v.hat = f.hat
-				v.aim = Vector2(0.2, 0.2)
-				c.add_child(v)
-				v.position = Vector2(130 + (i % 7) * 222, 260 + (i / 7) * 340)
-				v.animate(0.01, 80)
+				for k in 8:
+					var v := BlobView.new().init(Data.chars[k])
+					v.rd = 31
+					v.hat = f.hat
+					v.aim = Vector2(0.2, 0.2)
+					c.add_child(v)
+					v.position = Vector2(48 + i * 69, 110 + k * 160)
+					v.animate(0.01, 31)
 				i += 1
 			i = 0
 			for k in Data.adds:

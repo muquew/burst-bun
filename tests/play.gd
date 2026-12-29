@@ -737,15 +737,15 @@ func go() -> void:
 			m.pages.book()
 			m.pages.closet()
 			await go.call([KEY_ESCAPE])
-			ok.append(["行头退回点心谱", m.screen == "book"])
+			ok.append(["行头退回标题", m.screen == "title"])
 			m.story.play("join1", m.market)
 			for k in 12:
 				if m.screen == "story":
 					await key.call(KEY_ENTER)
 			ok.append(["剧情完了回到地图", m.screen == "market"])
 			m.title()
-			m._cup()
-			ok.append(["奖牌进成就", m.screen == "wall"])
+			m.wall.open()
+			ok.append(["翻到成就", m.screen == "wall"])
 			await go.call([KEY_ESCAPE])
 			ok.append(["成就返回", m.screen == "title"])
 			m.about.show()
@@ -771,9 +771,9 @@ func go() -> void:
 				await process_frame
 				match pg:
 					"wall":
-						m._cup()
+						m.wall.open()
 					"nums":
-						m._cup()
+						m.wall.open()
 						m.wall.nums = true
 						m.wall.show()
 					"about":
@@ -904,7 +904,7 @@ func go() -> void:
 					m.pages.pick()
 					await look.call("挑配料")
 					save.d.run = {}
-					for g in 9:
+					for g in 10:
 						m.wall.nums = false
 						m.wall.group = g
 						m.wall.show()
@@ -1040,10 +1040,10 @@ func go() -> void:
 				)
 			ok.append(
 				[
-					"七十二个，九组各八个，名字不重",
+					"八十个，十组各八个，名字不重",
 					(
-						Feats.list.size() == 72
-						and range(9).all(
+						Feats.list.size() == 80
+						and range(10).all(
 							func(g): return Feats.list.filter(func(f): return f.g == g).size() == 8
 						)
 						and Feats.list.all(alone)
@@ -1052,7 +1052,7 @@ func go() -> void:
 			)
 			ok.append(
 				[
-					"十九件行头都有成就",
+					"二十三件行头都有成就",
 					Data.feats.all(func(h): return Feats.list.any(func(f): return f.hat == h.hat)),
 				]
 			)
@@ -1217,15 +1217,15 @@ func go() -> void:
 						save.top(f.key, f.need)
 			save.feats()
 			save.feats()
-			ok.append(["七十二个都拿得到", save.d.feats.size() == 72])
+			ok.append(["八十个都拿得到", save.d.feats.size() == 80])
 			ok.append(["七种爆法全开", Feats.booms(save.d.feats.size()) == Feats.BOOMS.size()])
-			ok.append(["行头十九件", save.d.hats.size() == 19])
+			ok.append(["行头二十三件", save.d.hats.size() == 23])
 			var c0: int = save.d.coin
-			m._cup()
+			m.wall.open()
 			var sum := 0
 			for f in save.due():
 				sum += f.pay
-			for g in 9:
+			for g in 10:
 				m.wall.group = g
 				m.wall._take()
 			ok.append(["一共能领 %d，领完就空了" % sum, save.d.coin == c0 + sum and save.due().is_empty()])
@@ -1240,7 +1240,7 @@ func go() -> void:
 			ok.append(
 				[
 					"先看后换",
-					save.peek(code) == {stars = save.count(7) * 80, feats = 72, coin = c0 + sum}
+					save.peek(code) == {stars = save.count(7) * 80, feats = 80, coin = c0 + sum}
 				]
 			)
 			ok.append(
@@ -1469,7 +1469,7 @@ func go() -> void:
 					if kinds[n] == kinds[n + 1]:
 						ok.append(["第 %d 桌和下一桌玩的一样：%s" % [n + 1, kinds[n]], false])
 				ok.append(["十桌里有 %d 种" % sd, kinds.count("ball") <= 2 and kinds.count("boss") == 2])
-			ok.append(["流水席八种玩法都轮得到", seen.size() == 8])
+			ok.append(["流水席九种玩法都轮得到", seen.size() == 9])
 			for sd in 8:  # 加了注，没有对手的那两样也得更难
 				var run := Feast.open(sd, sd * 31 + 2)
 				run.n = 2

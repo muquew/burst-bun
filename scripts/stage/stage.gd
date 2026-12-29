@@ -343,7 +343,11 @@ func start(c: Dictionary) -> void:
 		ult_t = -9.0,
 		own = 0,
 		taken = 0,
-		tucks = 0,
+		tucks = 0,  # 按过几回收炮
+		tucked = 0,  # 收炮接住几炮
+		golds = 0,
+		dazes = 0,
+		backs = 0,  # 还中几炮
 	}
 
 
@@ -847,6 +851,7 @@ func _events() -> void:
 				if e.by >= 0 and e.by != e.b and e.vol != 0 and e.vol != vol[e.by]:
 					stats.hits[e.by] += 1
 					vol[e.by] = e.vol
+					stats.backs += int(e.by == 0 and e.back and not sim.coop)
 				if e.b == 0 and e.by != 0 and e.m > 1:
 					stats.hurt = sim.t
 					stats.taken += int(e.by == 1)
@@ -919,6 +924,9 @@ func _events() -> void:
 				var n: int = sim.rally.get("n", 0)
 				if n == 0:  # 打来回时接一下是家常便饭，不算接炮，也不用慢下来看
 					stats.catch[e.b] += 1
+					if e.b == 0:
+						stats.tucked += int(e.tuck)
+						stats.golds += int(e.gold)
 					ts = minf(ts, 0.35)
 					zoom = maxf(zoom, 0.08)
 					focus = e.pos
@@ -1316,6 +1324,7 @@ func _events() -> void:
 			"deal", "burn", "hiss":
 				GamesArt.play(self, e)
 			"gild", "golden", "daze":
+				stats.dazes += int(e.k == "daze")
 				_gold_fx(e)
 			"eat":
 				stats.eat[e.b] += 1

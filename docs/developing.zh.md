@@ -45,7 +45,7 @@ engine/              瘦身过的网页版引擎，重编它的脚本，Godot �
 | 作者页、二维码、署名 | `scripts/pages/about.gd` |
 | 对外的网址 | `scripts/rules/data.gd` 的 `SITE`。换了要重新生成二维码，做法写在 `about.gd` 开头 |
 | 教学 | `scripts/pages/lesson.gd`。每一步按电脑、手机、手柄各有一套说法和按键图 |
-| “操作”那一页，炮弹的规则 | `scripts/pages/keys.gd`，哪种设备有哪几行在 `ROWS`。改了炮弹的规矩，“规则”那张和 `tests/play.gd` 的 `rules` 一起改 |
+| “怎么玩”那一页，炮弹的规则 | `scripts/pages/keys.gd`，哪种设备有哪几行在 `ROWS`。改了炮弹的规矩，“规则”那张和 `tests/play.gd` 的 `rules` 一起改 |
 | 绝杀定格、集中线、顿一下 | `scripts/stage/stage.gd` 的 `_kill`、`_pop`、`_comic` |
 | 老秘技和“后厨” | `scripts/pages/secret.gd`。开着开关玩的是存档的草稿，见 `save.gd` 的 `trick()` |
 | 切磋页 | `scripts/pages/versus.gd` |

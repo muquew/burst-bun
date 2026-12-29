@@ -54,7 +54,7 @@ FEATURES
 - Endless Feast: win a table and pick a topping, lose one and they eat it
 - Daily Feast: the same feast for everyone, once a day
 - Versus: seven modes for two on one screen, or against the CPU
-- 72 feats, 19 hats, and plenty of ways to burst
+- 80 feats, 23 hats, and plenty of ways to burst
 
 Plays on phones and computers, upright or sideways. English and Chinese.
 ```

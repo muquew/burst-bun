@@ -13,6 +13,8 @@ title.sub|子弹是你身上的肉。喂胖他，撑爆他。|Your ammo is your 
 title.market|夜  市|Night Market
 title.feast|流水席|Endless Feast
 title.versus|切  磋|Versus
+title.shelf|收  藏|Collection
+title.shelf.bare|收藏|Collection
 title.book|点心谱|Snack Book
 
 # 通用
@@ -26,7 +28,7 @@ word.copied|复制好了|Copied
 word.quote|“%s”|“%s”
 word.unknown|？？？|???
 wait.more|正在备料 %d%%|Prepping %d%%
-wait.tip|别的场地还在下，下好自己会出来|Other tables are still loading. They'll pop in soon
+wait.tip|别的场地还在下，下好自己会出来|Other arenas are still loading. They'll pop in soon
 
 # 八个角色：名字、馅、本事、亮相时说的话、绝活、绝活说明
 char.tuanzi|白团子|Bun
@@ -147,7 +149,7 @@ stall.7|寿宴|Banquet
 stall.joined|已入伙|Joined
 stall.friends|已和好|Friends
 
-# 五种玩法
+# 九种玩法
 kind.duel|对打|Duel
 kind.wave|群殴|Swarm
 kind.serve|上菜|Serving
@@ -261,6 +263,14 @@ hat.cracker|鞭炮|Firecrackers
 hat.cracker.tip|切磋 5 场|Play 5 Versus matches
 hat.scallion|一根葱|Scallion
 hat.scallion.tip|八个角色都赢过一局|Win a round with every snack
+hat.bow|蝴蝶结|Bow
+hat.bow.tip|一共收炮接炮 20 次|Make 20 gulp catches
+hat.paddle|球拍|Paddle
+hat.paddle.tip|打来回连着接 10 下没断|Keep a Rally going for 10 catches
+hat.cat|猫耳朵|Cat Ears
+hat.cat.tip|一共端上 100 盘菜|Serve 100 plates
+hat.patch|创可贴|Bandage
+hat.patch.tip|一关连输五场，还是打过了|Lose a stage five times running, then win it
 hat.tanghulu|糖葫芦|Candied Haws
 hat.tanghulu.tip|夜市拿到 30 颗星|Get 30 stars in the Night Market
 hat.mill|风车|Pinwheel
@@ -323,11 +333,11 @@ tip.fury_dash|看到红道往旁边闪，他撞了墙会晕|Step out of the red 
 tip.fury_shed|别踩刺，开炮能把刺顶回他身上|Don't touch the spikes. Shoot them back
 tip.fury_twins|头上冒青筋的那个才是真的|The real one has the angry red mark
 tip.fury_noodle|面条扫过来了，从缺口钻过去|Here come the noodles. Slip through the gap
-tip.revive|他还有一条命，更凶了|They've got one more life, and now they're angry
+tip.revive|他又起来了，还更凶。几颗心就是几条命|They're back up, and angrier. Each heart is one life
 tip.touch|手指按住拖着走，松手就打|Hold and drag to move, let go to fire
 tip.touch2|左手拖着走，右手按住再松开就打|Left hand drags to move. Right hand holds, then lets go to fire
-tip.keys_l|WASD 走，按住空格松开就打，不想打了按 E|WASD to move. Hold Space, let go to fire. E takes it back
-tip.keys_r|方向键走，按住回车松开就打，不想打了按句号|Arrows to move. Hold Enter, let go to fire. Period takes it back
+tip.keys_l|WASD 走，按住空格松开就打，不想打了按 E|WASD to move. Hold Space, let go to fire. E to gulp
+tip.keys_r|方向键走，按住回车松开就打，不想打了按句号|Arrows to move. Hold Enter, let go to fire. Period to gulp
 
 # 对局里蹦出来的字
 say.empty|没肉了|Empty!
@@ -452,10 +462,10 @@ learn.tuck.late|光圈贴到身上，马上收|Gulp the moment the ring touches 
 learn.tuck.again|松开手，再按住|Let go, then hold again
 learn.tuck.later|没事，以后慢慢练|No worries. You'll get the hang of it
 learn.full|蓄到底再松！|Charge all the way!
-learn.done|忘了怎么按，暂停里点“操作”|Forgot a button? Pause and open Controls
+learn.done|忘了怎么按，暂停里点“怎么玩”|Forgot a button? Pause and open How to Play
 
-# 操作一览：暂停和设置里都能翻开
-keys.title|操作|Controls
+# 怎么玩：标题和暂停里都能翻开
+keys.title|怎么玩|How to Play
 keys.key|电脑|Computer
 keys.hand|手机|Touch
 keys.pad|手柄|Gamepad
@@ -641,16 +651,17 @@ story.shadow.skin|白团子多了一样花色：影子|New flavor for Bun: Shado
 story.shadow.where|去点心谱里换上|Put it on in the Snack Book
 story.go|走，下一摊|Next Stall
 
-# 成就：八组
+# 成就：十组
 group.0|学徒|Rookie
 group.1|手艺|Skills
 group.2|高招|Tricks
-group.3|夜市|Stalls
-group.4|宴席|Feast
-group.5|切磋|Versus
-group.6|家当|Loot
-group.7|花样|Games
-group.8|怪事|Quirks
+group.3|反击|Counter
+group.4|夜市|Stalls
+group.5|宴席|Feast
+group.6|切磋|Versus
+group.7|家当|Loot
+group.8|花样|Games
+group.9|怪事|Quirks
 boom.0|原汁|Classic
 boom.1|撒花|Petals
 boom.2|铜钱雨|Coin Rain
@@ -701,6 +712,18 @@ feat.brink|命悬一线|On the Brink
 feat.brink.tip|自己正憋着，先把对手撑爆|Burst a rival while you're overfull
 feat.catch5|来者不拒|All You Can Eat
 feat.catch5.tip|一局接住 5 炮|Catch 5 shots in one round
+feat.back3|加倍奉还|With Interest
+feat.back3.tip|一局里还中对手 3 炮|Hit a rival with 3 returned shots in one round
+feat.tuck1|收放自如|Change of Mind
+feat.tuck1.tip|收炮接炮成功一次|Make a gulp catch
+feat.tuck20|以退为进|Patience Pays
+feat.gold1|金口一开|Golden Gulp
+feat.gold1.tip|接住掌柜的金炮|Catch a boss's golden shot
+feat.daze8|眼冒金星|Seeing Stars
+feat.daze8.tip|一共打晕掌柜 8 次|Stun bosses 8 times
+feat.volley10|你来我往|Long Rally
+feat.rallykeep|寸土不让|Hold the Line
+feat.rallykeep.tip|打来回一分没丢，赢下来|Win Rally without losing a point
 feat.star24|尝到甜头|Sweet Taste
 feat.star48|顺风顺水|Fair Wind
 feat.star72|龙抬头|Dragon Rising
@@ -715,13 +738,14 @@ feat.run5|垫垫肚子|Appetizer
 feat.run12|金玉满堂|Golden Table
 feat.run20|吃到打烊|Closing Time
 feat.run20.tip|“随便吃”一席吃下 20 桌|Clear 20 tables in one Free Feast
+feat.adds8|五味俱全|The Works
+feat.adds8.tip|一席里攒下 8 份配料|Hold 8 toppings in one feast
 feat.day3|又来了|Back Again
 feat.day10|老主顾|Loyal Customer
 feat.day10.tip|有 10 天在今日席赢过一桌|Win a Daily Feast table on 10 days
 feat.day8|今日有口福|Lucky Day
 feat.day8.tip|今日席一席吃下 8 桌|Clear 8 tables in one Daily Feast
 feat.serve100|跑堂的|Head Waiter
-feat.serve100.tip|一共端上 100 盘菜|Serve 100 plates
 feat.nomiss|宾至如归|Five-Star Service
 feat.nomiss.tip|上菜时一位客人都没气走|Win Serving without losing a guest
 feat.duo5|凑热闹|Join the Fun
@@ -748,7 +772,7 @@ feat.skin24.tip|24 种花色全买下|Buy all 24 flavors
 feat.hat10|帽子戏法|Hat Trick
 feat.hat10.tip|攒到 10 件行头|Collect 10 hats
 feat.hat19|满满一柜子|Full Wardrobe
-feat.hat19.tip|19 件行头全到手|Collect all 19 hats
+feat.hat19.tip|23 件行头全到手|Collect all 23 hats
 feat.rich|攒钱罐|Piggy Bank
 feat.rich.tip|一共挣到 1000 个铜板|Earn 1000 coins in total
 feat.heavy|大肚能容|Heavyweight
@@ -782,7 +806,6 @@ feat.shade|输给自己|Beaten by Yourself
 feat.shade.tip|被影子撑爆了|Got burst by your Shadow
 feat.shade.hint|有个家伙长得和你一样|Someone out there looks just like you
 feat.grit|越挫越勇|Never Say Die
-feat.grit.tip|一关连输五场，还是打过了|Lost a stage five times running, then won
 feat.grit.hint|输得够多，才拿得到|You have to lose a lot to earn this
 feat.peace|动口不动手|Pacifist
 feat.peace.tip|一炮没开，赢下一局|Won a round without firing
@@ -798,6 +821,7 @@ feat.own.hint|看清楚哪边是自己的碗|Check which bowl is yours
 wall.feats|成就|Feats
 wall.stats|战绩|Stats
 wall.got|成就  %s|Feat:  %s
+wall.gift|成就  %s，送%s|Feat:  %s + %s
 wall.more|还有 %d 个成就，去看看|%d more feats to see
 wall.need|%d 个|%d
 wall.boom|拿到 %d 个成就，解锁爆法“%s”|Get %d feats to unlock the “%s” burst
@@ -820,11 +844,12 @@ stat.combo|最长连爆|Best chain
 stat.heavy|最胖还赢|Heaviest win
 stat.run|随便吃|Free Feast
 stat.coop|一起扛|Co-op
-stat.catchs|一局接住|Caught in a round
+stat.volley|打来回|Best rally
 unit.round|%d 局|%d
 unit.time|%d 次|%d
 unit.piece|%d 个|%d
 unit.shot|%d 炮|%d
+unit.catch|%d 下|%d
 unit.plate|%d 盘|%d
 unit.coin|%d 铜板|%d coin{s}
 unit.min|%d 分钟|%d min
@@ -847,8 +872,8 @@ market.open|开  张|Serve!
 versus.tab.mode|玩法|Mode
 versus.tab.rival|对手|Rival
 versus.tab.mate|搭档|Partner
-versus.tab.bun|点心|Buns
-versus.tab.table|场地|Table
+versus.tab.bun|点心|Snacks
+versus.tab.table|场地|Arena
 versus.0|朋友|Friend
 versus.0.note|同一块屏幕，一人一边|Same screen, one side each
 versus.1|电脑（易）|CPU Easy
@@ -871,8 +896,8 @@ versus.bomb|传炮仗|Firecracker
 versus.ring|滚锅|Hot Pot
 versus.rally|打来回|Rally
 versus.pot|滚锅只在汤锅上打|Hot Pot is always played on the pot
-versus.keys_l|WASD 走，空格打|WASD to move, Space to fire
-versus.keys_r|方向键走，回车打|Arrows to move, Enter to fire
+versus.keys_l|WASD 走，空格打，E 收|WASD to move, Space to fire, E to gulp
+versus.keys_r|方向键走，回车打，句号收|Arrows to move, Enter to fire, Period to gulp
 versus.one|每人一根手指|One Finger Each
 versus.two|每人两根手指|Two Fingers Each
 versus.touch1|拖着走，松手打|Drag to move, let go to fire
@@ -925,7 +950,7 @@ date.10|10 月 %d 日|Oct %d
 date.11|11 月 %d 日|Nov %d
 date.12|12 月 %d 日|Dec %d
 
-# 点心谱、行头
+# 点心谱
 book.stall|第 %d 摊|Stall %d
 book.using|用着|In use
 book.owner|%s的掌柜|Stall boss: %s
@@ -937,7 +962,6 @@ book.use|用他|Choose
 book.used|就用他|Chosen
 book.hats|行头|Hats
 book.short|还差 %d 个铜板|%d more coin{s} to go
-closet.line|撑爆 %d 个    接住 %d 炮    打了 %d 局|Burst %d    Caught %d    Rounds %d
 
 # 设置
 set.title|设置|Settings
@@ -997,7 +1021,7 @@ move.bad|这份存档认不出来，重新复制一次试试|Couldn't read that 
 about.title|作者|About
 cook.title|后厨|Back Kitchen
 cook.note|开着开关时怎么玩都不算数，全关掉就回到原来的进度|Nothing counts while a switch is on. Turn them all off to get your real progress back
-cook.open|摊子和点心全开|Open Every Stall and Bun
+cook.open|摊子和点心全开|Open Every Stall and Snack
 cook.rich|铜板管够|Endless Coins
 cook.iron|撑不爆|Can't Burst
 cook.heat|火候常满|Heat Always Full

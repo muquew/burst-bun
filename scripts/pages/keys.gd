@@ -1,7 +1,7 @@
 class_name Keys
 extends RefCounted
 
-# 操作一览：电脑、手机、手柄各一张，再加一张炮弹的规矩，从设置和暂停里都能翻开。教学里提示按哪个键的小图也从这儿出。
+# 怎么玩：电脑、手机、手柄各一张，再加一张炮弹的规矩，从标题和暂停里都能翻开。教学里提示按哪个键的小图也从这儿出。
 
 const DEVS := ["key", "hand", "pad"]
 const TABS := ["key", "hand", "pad", "rule"]
@@ -69,7 +69,7 @@ func show(back: Callable) -> void:
 	var p: bool = m.port()
 	if dev == "":
 		dev = m.ctl.way()
-	m.pages._head(Lang.t("keys.title"), back)
+	var right: float = m.pages._head(Lang.t("keys.title"), back)
 	var top := 206.0 if p else 190.0
 	var w := minf(264.0, (view.x - 40) / 4 - 12)
 	for i in TABS.size():
@@ -86,6 +86,12 @@ func show(back: Callable) -> void:
 	var cols := 1 if p else 2
 	var n := ceili(rows.size() / float(cols))
 	var foot := 96.0 if dev == "key" else 40.0
+	if not m.paused:  # 正打着就不能再学一遍
+		var b := UI.btn(Lang.t("set.learn"), 46, UI.LEAF, func(): m.lesson())
+		b.custom_minimum_size = Vector2(300 if p else 224, 98)
+		if p:
+			foot += 112
+		m.put(b, Vector2(view.x / 2, view.y - foot + 52) if p else Vector2(right - 126, 80))
 	var room := view.y - top - 74 - foot
 	var gap := minf(room / n, 172.0)
 	var sz := Vector2(minf(view.x - 44, 840) if p else minf((view.x - 80) / 2, 930), gap - 14)

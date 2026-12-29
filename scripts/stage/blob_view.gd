@@ -13,6 +13,8 @@ const PAT := {
 	liulian = 6,
 	shoutao = 7,
 }
+# 不扣在头顶上的行头。别的一戴，章鱼烧那根触手就得收起来，不然从帽子后头戳出来
+const LOW := ["", "flower", "shades", "band", "scarf", "cracker", "patch", "paddle", "cat"]
 # 平常那张脸。底子都一样：圆眼睛、小嘴、红脸蛋，一人只差一两笔。没写的就照底子画
 const LOOK := {
 	tuanzi = {},
@@ -174,7 +176,7 @@ func _feet() -> void:
 # 头上长的和戴的，都是现成的图
 func _cap() -> void:
 	var sw := sin(time * 2.4)
-	if Art.HEADS.has(ch.id) and not bare:
+	if Art.HEADS.has(ch.id) and not bare and (ch.id != "takoyaki" or hat in LOW):
 		Art.hat(cap, ch.id, rd, sw * 0.03 if ch.id == "takoyaki" else 0.0)
 	if hat != "":
 		Art.hat(
@@ -183,7 +185,7 @@ func _cap() -> void:
 			rd,
 			(
 				0.0
-				if hat in ["shades", "band", "scarf", "tiger"]
+				if hat in ["shades", "band", "scarf", "tiger", "patch", "cat"]
 				else sw * (0.05 if hat in ["balloon", "tanghulu"] else 0.02)
 			),
 			Vector2(aim.x * 0.30, aim.y * 0.22 - 0.03) * rd if hat == "shades" else Vector2.ZERO
@@ -253,7 +255,7 @@ func _face() -> void:
 			Ink.line(n, bp - bd, bp + bd, maxf(2.5, 0.05 * rad), ink)
 		elif ouch <= 0.45 and joy <= 0:
 			_brow(e, k, rad, ink)
-	if ch.id == "tuanzi" and hat in ["", "shades", "scarf"]:  # 头顶点个红点，戴帽子就盖住了
+	if ch.id == "tuanzi" and hat in ["", "shades", "scarf", "patch", "paddle"]:  # 头顶点个红点，戴帽子就盖住了
 		Ink.ell(
 			n, Vector2(0.02 + aim.x * 0.08, -0.76) * rd, Vector2(0.14, 0.08) * rd, Color("e0503a")
 		)

@@ -462,7 +462,7 @@ const check = (ok, name, more = '') => {
     },
     async pages() {
       // 每一页都进得去、退得出
-      await press(T('title.book'));
+      await press(T('title.shelf'));
       await on('book', '点心谱');
       await press('tale');
       await on('story', '重看故事');
@@ -471,15 +471,16 @@ const check = (ok, name, more = '') => {
       await on('book', '看完回点心谱');
       await press(T('book.hats'));
       await on('closet', '行头');
-      await press('back');
-      await press('back');
-      await press('gear');
-      await on('options', '设置');
-      await press('back');
-      await press('medal');
+      await press(T('wall.feats'));
       await on('wall', '成就');
       await press(T('wall.stats'));
-      await press(T('wall.feats'));
+      await press(T('title.book'));
+      await on('book', '页签来回翻');
+      await press(T('wall.stats'));
+      await press('back');
+      await on('title', '哪一页退回去都是标题');
+      await press('gear');
+      await on('options', '设置');
       await press('back');
       await on('title', '回标题');
       // 作者页：手机弹系统的分享面板，没弹出来就复制；仓库开在新窗口，不让开就复制网址
@@ -827,21 +828,21 @@ const check = (ok, name, more = '') => {
       check(!(await full()), '再点一下退出来');
     },
     async keys() {
-      // “操作”那一页：设置里和暂停时都翻得开，看完回到原来的地方
-      await press('gear');
-      await press(T('keys.title'));
-      await on('keys', '设置里翻开操作');
+      // “怎么玩”那一页：标题上和暂停时都翻得开，看完回到原来的地方
+      await press('help');
+      await on('keys', '标题上翻开怎么玩');
+      check(await has(T('set.learn')), '再学一遍在这儿');
       for (const d of ['key', 'hand', 'pad', 'rule']) await press(T('keys.' + d));
       await press('back');
-      await on('options', '回设置');
-      await press('back');
+      await on('title', '回标题');
       await press(T('title.versus'));
       await press(T('market.fight'));
       await fighting();
       await press('pause');
       await until((s) => s.paused, '暂停');
       await press(T('keys.title'));
-      check(await has(T('keys.pad')), '暂停时翻开操作');
+      check(await has(T('keys.pad')), '暂停时翻开怎么玩');
+      check(!(await has(T('set.learn'))), '打着的时候不能再学一遍');
       await press('back');
       check((await has(T('word.go_on'))) && (await st()).paused, '看完还停着');
       await press(T('word.go_on'));
@@ -1310,7 +1311,7 @@ const check = (ok, name, more = '') => {
       const s = await st();
       check(s.lang === other, '在设置里换', s.lang);
       col = table[0].indexOf(other);
-      check(await has(T('set.learn')), '这一页当场就换');
+      check(await has(T('set.wipe')), '这一页当场就换');
       await press('back');
       check(await has(T('title.market')), '回标题也是');
       await wait(1500);

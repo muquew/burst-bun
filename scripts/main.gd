@@ -520,7 +520,15 @@ func gifts() -> void:
 			toast("", Lang.t("wall.more", l.size() - i), "medal")
 			break
 		var f: Dictionary = l[i]
-		toast(f.hat, Lang.t("wall.got", f.name), f.art)
+		toast(
+			f.hat,
+			(
+				Lang.t("wall.got", f.name)
+				if f.hat == ""
+				else Lang.t("wall.gift", [f.name, Lang.t("hat." + f.hat)])
+			),
+			f.art
+		)
 
 
 # 画质：0 流畅（少放粒子，不画看热闹的，少画点像素）、1 自动（照屏幕最清楚的画，显卡跟不上才降，见 tools/shell.html）、
@@ -832,18 +840,21 @@ func title(keep := false) -> void:
 	var a := UI.btn(Lang.t("title.market"), 68, UI.YOLK, func(): _first(market))
 	var c := UI.btn(Lang.t("title.feast"), 60, UI.LEAF, func(): _first(pages.feast))
 	var b := UI.btn(Lang.t("title.versus"), 60, UI.RED, func(): versus())
-	var d := UI.btn(Lang.t("title.book"), 60, UI.PAPER, func(): pages.book())
+	var d := UI.btn(Lang.t("title.shelf"), 60, UI.PAPER, func(): pages.book())
 	for k in [b, c, d]:
 		k.custom_minimum_size = Vector2(396 if port() else 300, 132)
 	UI.even([b, c, d])
 	a.custom_minimum_size = Vector2(816 if port() else 380, 156)
-	var cup := UI.icon("medal", 92, _cup)
-	cup.draw.connect(
+	d.draw.connect(  # 有成就的铜板没领
 		func():
 			if Save.due().size():
-				Bits.put(cup, "things_pip3", Vector2(84, 10), 0.4)
+				Bits.put(d, "things_pip3", Vector2(d.size.x - 10, 12), 0.45)
 	)
-	var side := [UI.icon("gear", 92, pages.options), cup, UI.icon("info", 92, about.show)]
+	var side := [
+		UI.icon("gear", 92, pages.options),
+		UI.icon("help", 92, show_keys),
+		UI.icon("info", 92, about.show),
+	]
 	corner()
 	if Save.d.seen.has("cook"):  # 按出过一回秘技，后厨的门就留着
 		put(UI.icon("cook", 92, secret.show), Vector2(80 if port() else 80 + 3 * 112, 80))
@@ -877,15 +888,6 @@ func title(keep := false) -> void:
 		pop_in(c, 0.22)
 		pop_in(b, 0.29)
 		pop_in(d, 0.36)
-
-
-# 有能领的，就直接翻到那一组
-func _cup() -> void:
-	var l := Save.due()
-	wall.nums = false
-	if l.size():
-		wall.group = l[0].g
-	wall.show()
 
 
 # 头一回玩：先看看怎么回事，再学两分钟
@@ -1688,7 +1690,7 @@ func _round_over(w: int) -> void:
 
 
 # 这一局有没有做成什么了不起的事，成就要用
-# 压秤、传炮仗、滚锅各记各的
+# 压秤、传炮仗、滚锅、打来回各记各的
 func _games(s: Sim, w: int, st: Dictionary) -> void:
 	if s.scale.size() and w == 0:
 		Save.add("sunk")
@@ -1696,6 +1698,9 @@ func _games(s: Sim, w: int, st: Dictionary) -> void:
 	if s.lid > 0:
 		Save.add("dunks", s.slips[1])
 	var kind := "bombkeep" if s.bomb.size() else "ringkeep" if s.lid > 0 else ""
+	if s.rally.size():
+		Save.top("volley", st.combo)
+		kind = "rallykeep"
 	if kind != "" and w == 0 and s.slips[0] == 0:
 		Save.top(kind, 1)
 
@@ -1709,6 +1714,10 @@ func _deeds(w: int, st: Dictionary) -> void:
 	if st.ult[0] > 0:
 		Save.used(who, 2)
 	Save.top("catchs", st.catch[0])
+	Save.add("tucks", st.tucked)
+	Save.add("golds", st.golds)
+	Save.add("dazes", st.dazes)
+	Save.top("backs", st.backs)
 	if Time.get_time_dict_from_system().hour < 5:
 		Save.top("night", 1)
 	if s.serve.size():
@@ -2249,11 +2258,11 @@ func _pause_ui() -> void:
 	hand = null
 
 
-# 操作一览。暂停时翻开，看完回暂停；从设置里翻开，看完回设置
+# 怎么玩。暂停时翻开，看完回暂停；从标题翻开，看完回标题
 func show_keys() -> void:
 	if not paused:
 		page("keys")
-		keys.show(pages.options)
+		keys.show(func(): title(true))
 		return
 	var keep := root
 	pause_box.queue_free()
@@ -2310,17 +2319,15 @@ func _esc() -> void:
 		pages.feast()
 	elif screen == "story":
 		story.skip()
-	elif screen == "closet":
-		pages.book()
-	elif screen in ["place", "keys"]:
+	elif screen in ["book", "closet", "wall"]:
+		pages._back()
+	elif screen == "place":
 		pages.options()
 	elif screen == "wait":
 		_unhold()
 	elif screen == "move":
 		pages.code = ""
 		pages.options()
-	elif screen == "book" and pages.from == "market":
-		market()
 	elif screen == "result":
 		_home()
 	elif screen != "title":

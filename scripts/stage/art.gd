@@ -15,6 +15,14 @@ static func hat(
 		Bits.spin(n, "things_hat_" + id, at, rot, rad / 96, c)
 
 
+# 柜子里还没到手的，画个影子摆在格子当中
+static func ghost(n: CanvasItem, id: String, at: Vector2, side: float) -> void:
+	var b: Array = BitsMap.AT["things_hat_" + id]
+	var sz: Vector2 = b[1].size / b[3]
+	var k := minf(1.0, side / maxf(sz.x, sz.y))
+	Bits.put(n, "things_hat_" + id, at + (b[2] - sz * 0.5) * k, k, Color(0.5, 0.34, 0.28))
+
+
 # 一颗光溜溜的团子，要什么色染什么色
 static func bun(n: CanvasItem, at: Vector2, rad: float, skin: Color, face := true) -> void:
 	Bits.put(n, "things_bun", at, rad / 60, skin)

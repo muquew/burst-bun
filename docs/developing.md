@@ -47,7 +47,7 @@ Comments in the code are in Chinese.
 | The About page, its QR code and the credits | `scripts/pages/about.gd` |
 | The public address | `SITE` in `scripts/rules/data.gd`. After changing it, make a new QR code as described at the top of `about.gd` |
 | Tutorial | `scripts/pages/lesson.gd`. Every step has its own words and button pictures for computers, phones and gamepads |
-| The Controls page and the rules for shots | `scripts/pages/keys.gd`; `ROWS` lists the lines for each device. If you change how shots work, change its Rules tab and `rules` in `tests/play.gd` too |
+| The How to Play page and the rules for shots | `scripts/pages/keys.gd`; `ROWS` lists the lines for each device. If you change how shots work, change its Rules tab and `rules` in `tests/play.gd` too |
 | The freeze on the finishing blow, speed lines, hit stops | `_kill`, `_pop` and `_comic` in `scripts/stage/stage.gd` |
 | The secret code and the Back Kitchen | `scripts/pages/secret.gd`. While a switch is on, play happens on a draft of the save; see `trick()` in `save.gd` |
 | Versus page | `scripts/pages/versus.gd` |

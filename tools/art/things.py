@@ -559,6 +559,97 @@ HATS = dict(
 )
 
 
+def h_bow(d):
+    """蝴蝶结"""
+    y = TOP - 12
+    for s in (-1, 1):
+        t = np.array([(s * 5, y + 4), (s * 34, y + 38), (s * 25, y + 40), (s * 15, y + 47)], float)
+        d.draw(np.vstack([t, [(0, y + 10)]]), "#d92f45", 4.2, None)
+    for s in (-1, 1):
+        q = bez(
+            (0, y - 5), (s * 26, y - 40), (s * 66, y - 38), (s * 66, y + 2), (s * 62, y + 34),
+            (s * 26, y + 28), (0, y + 6), n=60,
+        )  # fmt: skip
+        d.draw(q, "#ff5468", 5, (5, 6), hg=6)
+        for a, b in ((34, -20), (52, -6), (36, 8)):
+            d.dot(s * a, y + b, 4, "#ffe9dc")
+        d.ink(bez((s * 9, y - 2), (s * 18, y - 8), (s * 26, y - 9)), 3.2, taper=0.4)
+    d.draw(rrect(-11, y - 14, 22, 28, 9), "#ff5468", 4.6, (3, 4), hg=5)
+
+
+def h_paddle(d):
+    """球拍，别在脑袋边上"""
+    x, y = P((0.4, 0.13))[0]
+
+    def at(q):
+        return turn(np.array(q, float), 0.42) + (x, y)
+
+    d.draw(at(rrect(-6.5, -34, 13, 44, 4)), "#e0a25c", 4.4, (3, 3), hg=4)
+    d.draw(at(circle(0, -62, 34, 36)), "#e23b2e", 5.2, (8, 8), True, hg=6.5)
+    d.draw(
+        at(bez((-27, -40), (0, -25), (27, -40), (12, -25), (0, -23), (-12, -25), (-27, -40))),
+        "#f0c07a",
+        3.8,
+        None,
+    )
+    d.ink(at(bez((-20, -70), (-15, -84), (-2, -88))), 5, color="#ff9c8a", taper=0.35)
+
+
+def h_cat(d):
+    """猫耳朵"""
+    for s in (-1, 1):
+        o = bez(
+            (s * 80, -48),
+            (s * 82, -96),
+            (s * 72, -134),
+            (s * 58, -128),
+            (s * 34, -108),
+            (s * 15, -87),
+            n=50,
+        )
+        o = np.vstack([o, bez((s * 15, -87), (s * 46, -78), (s * 80, -48), n=20)])
+        d.draw(o, "#5a4e62", 5, (4, 5), hg=6)
+        d.fill(
+            bez(
+                (s * 68, -68),
+                (s * 70, -96),
+                (s * 64, -114),
+                (s * 50, -106),
+                (s * 38, -92),
+                (s * 54, -84),
+                (s * 68, -68),
+            ),
+            "#ffb0c0",
+            0.2,
+            off=(0, 0),
+        )
+        for k in range(2):
+            d.ink(
+                poly((s * (22 + k * 9), -86 + k * 3), (s * (31 + k * 8), -97 + k * 2)),
+                2.6,
+                color="#8a7c94",
+                taper=0.4,
+            )
+
+
+def h_patch(d):
+    """创可贴"""
+
+    def at(q):
+        return turn(np.array(q, float), -0.42) + (-0.4 * U, -0.56 * U)
+
+    d.draw(at(rrect(-30, -10.5, 60, 21, 10)), "#f7b27e", 4, (3, 3), hg=5)
+    d.draw(at(rrect(-10.5, -10, 21, 20, 2)), "#ffe6cc", 2.6, None)
+    for k in (-1, 1):
+        for j in (-1, 1):
+            d.dot(*at([(k * 20, j * 3.6)])[0], 1.7, "#b8703e")
+            d.dot(*at([(k * 4, j * 3.6)])[0], 1.5, "#d8a47c")
+
+
+# 后加的行头，排在最后，免得前头那些跟着重画
+HATS2 = dict(bow=h_bow, paddle=h_paddle, cat=h_cat, patch=h_patch)
+
+
 # ---- 小怪：身子半径 60，三张脸 ----
 def mface(d, x, y, f, k=1.0):
     for s in (-1, 1):
@@ -1206,6 +1297,11 @@ def k_info(d):
     L(d, (-21, 43), (23, 42), w=13)
 
 
+def k_help(d):
+    L(d, (-24, -20), (-26, -46), (0, -52), (28, -46), (26, -18), (2, -8), (0, 14), w=17)
+    d.draw(circle(0, 38, 11), INK, 2, None, tex=0)
+
+
 def k_gear(d):
     p = []
     for i in range(8):
@@ -1816,6 +1912,10 @@ def kd_7(d):
     i_ring(Shift(d, 0.72, (0, 0)))
 
 
+def kd_8(d):
+    i_rally(Shift(d, 0.74, (0, 4)))
+
+
 def spiky(r, k, n, seed, lean=0.0):
     """漫画里“砰”的那种尖角：长短不齐"""
     g = np.random.default_rng(seed)
@@ -1925,4 +2025,8 @@ if __name__ == "__main__":
     item("saucer", -76, -76, 76, 80, 1, saucer)
     for n, f in ADDS.items():
         item(f"add_{n}", -56, -56, 56, 56, 1.25, f)
+    item("kind8", -64, -64, 64, 64, 1, kd_8)
+    item("icon_help", -64, -64, 64, 64, 1, k_help)
+    for n, f in HATS2.items():
+        item(f"hat_{n}", -150, -262, 150, 130, 1, f)
     print(sheet.save(f"{sys.argv[1]}/things.webp", "things", ITEMS, 88, 1536))
