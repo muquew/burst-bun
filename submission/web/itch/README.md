@@ -47,7 +47,7 @@
 | Frame options | 只勾 **Mobile friendly**，方向选 Default。别勾 Fullscreen button，游戏里自己有 |
 | Description | 下面“简介”和“操作”两段 |
 | Genre | Action |
-| Tags | `2d, casual, cute, fighting, food, godot, hand-drawn, local-multiplayer, touch-friendly, versus` |
+| Tags | `2d, casual, cute, fighting, food, hand-drawn, local-multiplayer, multiplayer, touch-friendly, versus` |
 | AI generation disclosure | **Yes**，图、声音、文字、代码四样都勾 |
 | Cover image | `cover.png` |
 | Gameplay video or trailer | 只收 YouTube 或 Vimeo 的链接：先把带声音的横版短片传上去，再把链接贴过来。没有可以空着 |
@@ -68,7 +68,7 @@ FEATURES
 - Night Market: 40 stages, eight bosses with their own rage moves, and a story with an ending
 - Endless Feast: win a table and pick a topping, lose one and they eat it
 - Daily Feast: the same feast for everyone, once a day
-- Versus: seven modes for two on one screen, or against the CPU
+- Versus: seven modes for two on one screen, online with a friend, or against the CPU
 - Dozens of feats, hats to collect, and plenty of ways to burst
 
 Plays on phones and computers, upright or sideways. English and Chinese.

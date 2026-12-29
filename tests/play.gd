@@ -829,10 +829,10 @@ func go() -> void:
 			var wrong := [0]  # 换一种瞄法那步，用老办法打的不算
 			var calm := [0]
 			var burst := [false]
-			var bite := [0]  # 上一回挨打、接炮、吃东西是第几帧，那时胖一截是应该的
+			var bite := [0]  # 上一回挨打、接炮、吃东西、开炮是第几帧，那时胖瘦变一截是应该的
 			m.stage.event.connect(
 				func(e: Dictionary):
-					if e.k in ["hit", "catch", "eat"]:
+					if e.k in ["hit", "catch", "eat", "shoot"]:
 						bite[0] = Engine.get_process_frames()
 			)
 			var coach := func():

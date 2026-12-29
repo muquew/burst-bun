@@ -131,10 +131,14 @@ for p, want in {
         if w.lower() not in docs[p].lower():
             bad.append(f"{p}：照代码该写“{w}”，没找到")
 
-# 上架填的字：数字对得上，几家的简介和操作一字不差
+# 上架填的字：数字对得上，几家的简介和操作一字不差。只有联机例外：CrazyGames 版没放，不许写
+ONLINE = "online with a friend, "
 told = {}
 for p in sorted(glob.glob("submission/*/*/README.md")):
     told[p] = re.findall(r"^```\n(.*?)^```", read(p), re.S | re.M)
+    if (ONLINE in read(p)) == ("crazygames" in p):
+        bad.append(f"{p}：联机这句该有的没有，或者不该有的有了")
+    told[p] = [t.replace(ONLINE, "") for t in told[p]]
     for w in [
         f"{word(n['snacks'])} dim sum snacks",
         f"{n['stages']} stages, {word(n['stalls'])} bosses",

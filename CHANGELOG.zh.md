@@ -6,6 +6,8 @@
 
 ## [未发布]
 
+## [1.6.0] - 2026-12-29
+
 ### 新增
 
 - 联机。在“切磋”的“对手”里点“联机”，开房拿到四位房号，把链接或二维码发给朋友，朋友点开就进来。七种玩法都能打，手机和电脑也能互相打。
@@ -262,7 +264,8 @@
 
 - 第一版：和电脑打、和朋友打，八个角色，八个场地，网页、Windows 和安卓都能玩。
 
-[未发布]: https://github.com/muquew/burst-bun/compare/fe1bf85...main
+[未发布]: https://github.com/muquew/burst-bun/compare/@@@...main
+[1.6.0]: https://github.com/muquew/burst-bun/compare/fe1bf85...@@@
 [1.5.4]: https://github.com/muquew/burst-bun/compare/6d32eb6...fe1bf85
 [1.5.3]: https://github.com/muquew/burst-bun/compare/dc5a009...6d32eb6
 [1.5.2]: https://github.com/muquew/burst-bun/compare/fef1bcd...dc5a009
