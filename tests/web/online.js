@@ -1,4 +1,5 @@
 // 联机：两个真浏览器，一个开房一个进房，直连着打完一场。node tests/web/online.js <网站目录> <哪一段> [语言]
+//   door 点链接进房的几种情形
 //   play 手机开房、电脑点链接进来，换点心、换玩法、打完、再来一场   type 输房号进来，打到一半走人   shut 各种进不去
 const { chromium } = require('playwright'),
   http = require('http'),
@@ -123,10 +124,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     return me;
   };
   const go = async (m) => {
-    // 从标题走到联机页
-    await m.hit('title.versus');
-    await m.hit('rival');
-    await m.hit('cpu9');
+    // 首页点一下就到联机页
+    await m.hit('title.online');
     await m.till((s) => s.screen === 'room', '联机页');
   };
   const same = (x, y) => {
@@ -161,7 +160,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       await wait(400);
       check(true, '退房', JSON.stringify(live));
       await a.hit('back');
-      await a.till((s) => s.screen === 'versus', '切磋页');
+      await a.till((s) => s.screen === 'title', '首页');
       return;
     }
     const a = await seat('手机', 390, 844, true),
@@ -174,12 +173,45 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       await a.hit('room.send');
       await wait(500);
       const text = await a.p.evaluate(() => navigator.clipboard.readText()).catch(() => '');
-      check(text.includes('/#' + code), '发给朋友的话里带着链接', JSON.stringify(text));
+      check(text.includes('/?room=' + code), '发给朋友的话里带着链接', JSON.stringify(text));
       // 朋友点开链接：直接进房
       await c.p.goto('about:blank');
-      await c.p.goto(base + '#' + code);
+      await c.p.goto(base + '?room=' + code);
       await c.p.waitForSelector('#load', { state: 'detached', timeout: 60000 });
-      check(!(await c.p.evaluate(() => location.hash)), '房号从网址上抹掉了');
+      check(!(await c.p.evaluate(() => location.search + location.hash)), '房号从网址上抹掉了');
+    } else if (part === 'door') {
+      // 朋友那边游戏已经开着，又点了链接：只有网址后半截变了，网页不会重开
+      await c.till((s) => s.screen === 'title', '首页');
+      await c.p.evaluate((x) => (location.hash = x), code);
+      await Promise.all([a, c].map((m) => m.till((s) => s.net[0] === 4, '连上')));
+      check(true, '游戏开着时点链接，直接进房');
+      await c.hit('back');
+      await a.till((s) => s.net[0] === 0, '散了');
+      await a.hit('room.open');
+      s = await a.till((s) => s.net[0] === 2, '第二间房');
+      // 点开链接时正巧在发新版，网页自己刷新了一次
+      await c.p.goto(base + '?room=' + s.net[1], { waitUntil: 'commit' });
+      await c.p.waitForFunction(() => window.burstFresh);
+      await Promise.all([c.p.waitForNavigation(), c.p.evaluate(() => burstFresh())]);
+      await c.p.waitForSelector('#load', { state: 'detached', timeout: 60000 });
+      await Promise.all([a, c].map((m) => m.till((s) => s.net[0] === 4, '连上')));
+      check(true, '进门前刷新过一次，还是进得了那间房');
+      // 开房的切去别的应用，进房的那边看得见一句，不会干等
+      const hide = (on) =>
+        a.p.evaluate((on) => {
+          Object.defineProperty(document, 'hidden', { value: on, configurable: true });
+          document.dispatchEvent(new Event('visibilitychange'));
+        }, on);
+      await hide(true);
+      await c.till((s) => s.net[8] === true, '知道他切出去了');
+      await hide(false);
+      await c.till((s) => s.net[8] === false, '知道他回来了');
+      check(true, '一边切出去、切回来，另一边都知道');
+      await c.p.reload();
+      await c.p.waitForSelector('#load', { state: 'detached', timeout: 60000 });
+      await wait(1500);
+      check((await c.st()).screen === 'title', '进过以后自己再刷新，就回首页，不会一直去敲门');
+      return;
     } else {
       await go(c);
       await c.hit('room.enter');
@@ -221,6 +253,35 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         '电脑上按 W，手机上看见他往上走',
         [from[1], s[0].blobs[1][1]].map(Math.round).join(' → '),
       );
+      // 开着中文输入法：有的浏览器 code 空着，有的只给一个 229
+      const kb = await c.p.context().newCDPSession(c.p);
+      const key = (type, more) => kb.send('Input.dispatchKeyEvent', { type, ...more });
+      let y0 = s[0].blobs[1][1];
+      const S = { windowsVirtualKeyCode: 83, key: 's' };
+      await key('rawKeyDown', S);
+      await wait(500);
+      await key('keyUp', S);
+      await wait(300);
+      s = [await a.st(), await c.st()];
+      check(
+        s[0].blobs[1][1] > y0 + 40,
+        '键码空着的 S 也走得动',
+        [y0, s[0].blobs[1][1]].map(Math.round).join(' → '),
+      );
+      y0 = s[0].blobs[1][1];
+      await key('rawKeyDown', { windowsVirtualKeyCode: 229, key: 'Process' });
+      await wait(400);
+      const hint = (await c.st()).hint;
+      check(hint === T('tip.ime'), '认不出来的键，提醒切成英文', hint);
+      await key('keyUp', { windowsVirtualKeyCode: 87, key: 'w' });
+      await wait(400);
+      s = [await a.st(), await c.st()];
+      check(
+        s[0].blobs[1][1] < y0 - 5,
+        '松开时才认得出的，补走一步',
+        [y0, s[0].blobs[1][1]].map(Math.round).join(' → '),
+      );
+      check(/\d/.test(s[1].dial), '延迟写在角上', s[1].dial);
       // 真手指按住蓄力
       const cdp = await a.p.context().newCDPSession(a.p);
       const m0 = s[1].blobs[0][3];

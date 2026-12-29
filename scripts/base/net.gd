@@ -13,6 +13,7 @@ enum { OFF, OPENING, WAITING, JOINING, LINKED }
 const QUIET := 2.5  # 这么久没听见对面，就说一声
 const DEAD := 20.0  # 这么久还没有，就当他走了
 const IDLE := 60.0  # 没在打的时候可以多等等
+const GONE := 300.0  # 对面说了是切出去的，房间里等久一点：多半在转链接
 const SEND := 1.0 / 65  # 一秒最多发几回
 
 static var sham := false  # 测试和截图用：装作能联机
@@ -28,6 +29,7 @@ var ready := [false, false]
 var rtt := 0.0  # 来回几秒
 var rough := 0.0  # 忽快忽慢多少
 var heard := 0.0  # 多久没听见对面了
+var away := false  # 对面切到别的应用去了，网页那头替他说的
 var game := 0  # 第几场
 var pairs := {}  # 这一场第几局 -> Pair
 
@@ -74,6 +76,7 @@ func _fresh(s: int) -> void:
 	rtt = 0.0
 	rough = 0.0
 	heard = 0.0
+	away = false
 	game = 0
 	pairs = {}
 	_trips = []
@@ -120,6 +123,13 @@ func _start(go: Dictionary) -> void:
 	begin.emit(go)
 
 
+# 对面没动静，最多等他多久
+func patience() -> float:
+	if pairs.values().any(func(p: Pair) -> bool: return not p.over):
+		return IDLE if away else DEAD
+	return GONE if away else IDLE
+
+
 # 操作晚几拍生效：够走完单程，再留一点给忽快忽慢
 func late() -> int:
 	return clampi(ceili((rtt * 0.5 + rough * 1.5 + 0.006) / Pair.BEAT) + 1, 3, 14)
@@ -147,7 +157,7 @@ func tick(dt: float) -> void:
 		return
 	# 自己切走了一阵刚回来：先听一会儿再说对面在不在
 	heard = heard + dt if dt < 1 else minf(heard, QUIET)
-	if heard > (DEAD if pairs.values().any(func(p): return not p.over) else IDLE):
+	if heard > patience():
 		_lost("left")
 		return
 	_ping -= dt
@@ -222,6 +232,8 @@ func _told(d: Dictionary) -> void:
 			duo = _num(d.pick.get("duo"), 0, 6),
 			arena = _num(d.pick.get("arena"), -1, 7),
 		}
+	if d.has("away"):
+		away = d.away == true
 	if d.has("ready"):
 		ready[1 - seat] = d.ready == true
 		_go()

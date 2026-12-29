@@ -187,7 +187,7 @@ static func play(st: Stage, e: Dictionary) -> void:
 			st._snd("drum", 1.0 + 0.35 * clampf(1 - e.left / 9.0, 0, 1), -2)
 		"pass":
 			var mine: bool = st.hand(e.b)
-			if e.b == 1:
+			if e.b == 1 - st.me:
 				st.stats.passed += 1
 			st._snd("angry" if mine else "back", 1.3)
 			st._snd("fuse", 1.2)

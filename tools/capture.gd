@@ -522,6 +522,40 @@ func go() -> void:
 			await snap("spare")
 			var dir := OS.get_cmdline_user_args()[1]
 			glass.get_texture().get_image().save_png("%s/glass_%s.png" % [dir, Lang.code()])
+		"net":  # 联机对局：我是进房的那位，两边都让电脑替手。net 目录 尺寸 第几种玩法（main.gd 的 DUO）
+			Net.sham = true
+			var n: Net = m.net
+			n.wire = Wire.new()
+			m.room._hello()
+			n.join("K7Q3")
+			n._hear("o", "1")
+			n._told({me = {v = n.me.v, who = 1, wear = 0, hat = ""}})
+			n.rtt = 0.034
+			m.room.show()
+			var pick := int(a[3])
+			n._told({go = {game = 1, seed = 77, duo = pick, arena = [5, 2, 0, 3, 6, 1, 4][pick]}})
+			var br := [Brain.new(0, 0.5, 3), Brain.new(1, 0.75, 9)]
+			var drive := func() -> void:  # 替两边把接下来几拍的操作填好
+				n.heard = 0.0
+				var pair: Pair = m.stage.pair
+				if pair == null or m.stage.state != "fight" or m.stage.sim.over:
+					return
+				while pair._mine.size() / Pair.EACH < pair.beat + 6:
+					var me: Dictionary = br[1].act(m.stage.sim, Pair.BEAT)
+					pair._mine.append_array(Pair.press(me))
+				while pair._theirs.size() / Pair.EACH < pair.beat + 6:
+					var he: Dictionary = br[0].act(m.stage.sim, Pair.BEAT)
+					pair._theirs.append_array(Pair.press(he))
+			process_frame.connect(drive)
+			await until(func(): return m.stage.state == "fight", 900)
+			for k in 3:
+				await wait([1.2, 5.0, 9.0][k])
+				await snap("%s_%d_%d" % [tag, pick, k])
+				if m.screen == "result":
+					break
+			await until(func(): return m.screen == "result", 60 * 75)
+			await wait(1.8)
+			await snap("%s_%d_end" % [tag, pick])
 		"room":  # 联机的每一页，对面是假的。room 目录 尺寸
 			Net.sham = true
 			var n: Net = m.net
@@ -531,7 +565,10 @@ func go() -> void:
 			m.versus()
 			await wait(0.6)
 			await snap(tag + "_rival")
-			m.room.enter()
+			m.title()
+			await wait(1.4)
+			await snap(tag + "_title")
+			m.room.enter(m.title.bind(true))
 			await wait(0.6)
 			await snap(tag + "_doors")
 			m.room.why = "server"

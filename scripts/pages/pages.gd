@@ -589,7 +589,7 @@ func vs(host: Control) -> void:
 		)
 		var over: bool = i == 1 and m.facing()
 		var half := view.x * 0.42 if not p else view.x - 60
-		var nl := UI.label(m.hud.names[i], 92, UI.YOLK if i == 0 else UI.PAPER)
+		var nl := UI.label(m.hud.names[i], 92, UI.YOLK if i == m.stage.me else UI.PAPER)
 		m.put(nl, c + Vector2(0, radius + 84) * (-1 if over else 1), g, half)
 		if over:
 			nl.pivot_offset = nl.size / 2

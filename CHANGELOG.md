@@ -6,6 +6,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-30
+
+### Changed
+
+- The title page has an Online button. One tap and you can create or join a room, without going through Versus.
+- The ping moved to the bottom left corner, clear of the wave counter.
+- When you switch to another app to pass the link on, your friend sees that you stepped out and waits longer. The phone also stays awake while a room is open.
+- Online results say which side is yours and put your score first.
+
+### Fixed
+
+- Opening a friend's room link takes you straight into the room. It used to stop at the title page right after an update, or when the game was already open.
+- In Co-op, players who burst and came back often burst again on landing: their skin was still worn thin and they landed among the crowd. They now come back with fresh skin, in a clear spot, push the crowd away, and can't be fattened for the first two seconds or so.
+- WASD did nothing on some computers with a Chinese input method on. Keys that can be worked out now count, and for the rest the game suggests switching to English.
+- For the player who joins a room: the shout for how you won was missing, the yellow bowl in Meatball belonged to the rival, and a Co-op partner was called the rival.
+- Tips no longer cover the wave counter.
+
 ## [1.6.0] - 2026-12-29
 
 ### Added
@@ -264,7 +281,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - First version: duels against the CPU or a friend, eight snacks, eight arenas, on the web, Windows and Android.
 
-[Unreleased]: https://github.com/muquew/burst-bun/compare/219561a...main
+[Unreleased]: https://github.com/muquew/burst-bun/compare/@@@...main
+[1.6.1]: https://github.com/muquew/burst-bun/compare/219561a...@@@
 [1.6.0]: https://github.com/muquew/burst-bun/compare/fe1bf85...219561a
 [1.5.4]: https://github.com/muquew/burst-bun/compare/6d32eb6...fe1bf85
 [1.5.3]: https://github.com/muquew/burst-bun/compare/dc5a009...6d32eb6

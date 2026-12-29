@@ -87,6 +87,8 @@ var told := false  # 跟平台说过正在打了
 var quiet: JavaScriptObject  # 平台网页上的静音从这里传进来
 var warned := false  # 这个浏览器存不住进度，说过一次了
 var hid: JavaScriptObject  # 网页切到后台时会喊的那一声，得留着，不然就没了
+var knock: JavaScriptObject
+var deaf: JavaScriptObject
 var flip: JavaScriptObject  # 手机横着掉头时，网页从这里告诉一声
 var came: JavaScriptObject  # 第二份游戏包下好了，网页从这里告诉一声
 var held := Callable()  # 等第二份包的那一局
@@ -200,10 +202,33 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		_late()
 	title()
-	if OS.has_feature("web"):  # 从朋友发的链接进来的，网址后面带着房号
-		var code: Variant = JavaScriptBridge.eval("window.burstDoor")
-		if code is String and code.length() == 4 and Net.can(host):
-			room.arrive(code)
+	if OS.has_feature("web"):
+		knock = JavaScriptBridge.create_callback(func(_a): _knock())
+		JavaScriptBridge.get_interface("window").burstKnock = knock
+		deaf = JavaScriptBridge.create_callback(func(_a): _deaf())
+		JavaScriptBridge.get_interface("window").burstDeaf = deaf
+		_knock()
+
+
+# 浏览器说有人按了键，可认不出是哪个：多半开着中文输入法
+func _deaf() -> void:
+	if screen == "fight":
+		_say(Lang.t("tip.ime"), 5.0)
+	else:
+		toast("", Lang.t("tip.ime"))
+
+
+# 点朋友发的链接来的：直接去那间房。游戏开着的时候又点了一条，也走这儿
+func _knock() -> void:
+	var code: Variant = JavaScriptBridge.eval("window.burstGuest()") if Net.can(host) else ""
+	if not code is String or code.length() != 4:
+		return
+	while _next.is_valid():
+		await get_tree().process_frame
+	if paused:
+		_resume()
+	stage.state = "off"
+	room.arrive(code)
 
 
 # 网页版分两份下。第二份在后台下，台面和摊子先到，曲子后到；到了就接上，等着开打的接着开
@@ -665,13 +690,22 @@ func meter() -> void:
 
 
 func _count(real: float) -> void:
+	var ping: int = hud.ping if hud.visible else -1
+	dial.visible = Save.d.fps or ping >= 0
 	if not dial.visible:
 		return
 	_dt += real
 	_dn += 1
 	if _dt < 0.5:
 		return
-	dial.text = " FPS %d " % roundi(_dn / _dt)
+	var said := PackedStringArray()
+	if ping >= 0:
+		said.append(Lang.t("hud.ping", ping))
+	if Save.d.fps:
+		said.append("FPS %d" % roundi(_dn / _dt))
+	dial.text = " %s " % "  ".join(said)
+	var tone := Color("d8ffb0") if ping < 120 else UI.YOLK if ping < 220 else Color("ff8a5a")
+	dial.add_theme_color_override("font_color", tone)
 	dial.position = Vector2(inset.x + 8, full.y - inset.w - 44)
 	_dt = 0.0
 	_dn = 0
@@ -921,10 +955,15 @@ func title(keep := false) -> void:
 	var c := UI.btn(Lang.t("title.feast"), 60, UI.LEAF, func(): _first(pages.feast))
 	var b := UI.btn(Lang.t("title.versus"), 60, UI.RED, func(): versus())
 	var d := UI.btn(Lang.t("title.shelf"), 60, UI.PAPER, func(): pages.book())
-	for k in [b, c, d]:
-		k.custom_minimum_size = Vector2(396 if port() else 300, 132)
-	UI.even([b, c, d])
-	a.custom_minimum_size = Vector2(816 if port() else 380, 156)
+	var row := [a, c, b, d]
+	var web := Net.can(host)
+	if web:  # 好友联机摆在首页，点一下就能开房、进房
+		var e := UI.btn(Lang.t("title.online"), 60, UI.SEA, room.enter.bind(title.bind(true)))
+		row.insert(3, e)
+	for k in row.slice(1):
+		k.custom_minimum_size = Vector2(396 if port() else 262 if web else 300, 132)
+	UI.even(row.slice(1))
+	a.custom_minimum_size = Vector2(816 if port() else 352 if web else 380, 156)
 	d.draw.connect(  # 有成就的铜板没领
 		func():
 			if Save.due().size():
@@ -937,24 +976,33 @@ func title(keep := false) -> void:
 	]
 	corner()
 	if Save.d.seen.has("cook"):  # 按出过一回秘技，后厨的门就留着
-		put(UI.icon("cook", 92, secret.show), Vector2(80 if port() else 80 + 3 * 112, 80))
+		put(
+			UI.icon("cook", 92, secret.show),
+			Vector2(80 if port() and not web else 80 + 3 * 112, 80)
+		)
 	if port():
 		l.position = Vector2(view.x / 2, maxf(view.y * 0.15, 256))
 		put(s, Vector2(view.x / 2, maxf(view.y * 0.15, 256) + 212), root, view.x - 100)
 		put(a, Vector2(view.x / 2, view.y - 440))
 		put(c, Vector2(view.x / 2 - 210, view.y - 280))
 		put(b, Vector2(view.x / 2 + 210, view.y - 280))
-		put(d, Vector2(view.x / 2 - 210, view.y - 132))
+		put(row[3], Vector2(view.x / 2 - 210, view.y - 132))
+		if web:  # 五个按钮占满了，小图标挪到左上角
+			put(d, Vector2(view.x / 2 + 210, view.y - 132))
 		for i in side.size():
-			put(side[i], Vector2(view.x / 2 + 210 + (i - 1) * 120, view.y - 132))
+			var at_side := Vector2(view.x / 2 + 210 + (i - 1) * 120, view.y - 132)
+			put(side[i], at_side if not web else Vector2(80 + i * 112, 80))
 	else:
 		l.position = Vector2(view.x / 2, view.y * 0.205)
 		put(s, Vector2(view.x / 2, view.y * 0.205 + 194))
-		var x := view.x / 2 - 662.0
-		for q in [a, c, b, d]:
+		var gap := 18.0 if web else 20.0
+		var x := view.x / 2 + gap / 2
+		for q in row:
+			x -= (q.custom_minimum_size.x + gap) / 2
+		for q in row:
 			var w: float = q.custom_minimum_size.x
 			put(q, Vector2(x + w / 2, view.y - 112))
-			x += w + 20
+			x += w + gap
 		for i in side.size():
 			put(side[i], Vector2(80 + i * 112, 80))
 	root.set_meta("main", a)
@@ -1454,11 +1502,11 @@ func _go_net(go: Dictionary) -> void:
 	if paused:
 		_resume()
 	mode = "net"
-	if port() and _can_turn():  # 两边都横着打，看到的才一样多。趁黑着转，转好了再往下走
-		if not room.spun:
-			room.spun = true
-			_late_turn = 30
-			JavaScriptBridge.eval("window.burstTurn&&burstTurn('land')")
+	if not room.spun and _can_turn():  # 两边都横着打，看到的才一样多。打着打着手机竖过来，画面也还是横的
+		room.spun = true
+		_late_turn = 30
+		JavaScriptBridge.eval("window.burstTurn&&burstTurn('land')")
+	if port() and _can_turn():  # 趁黑着转，转好了再往下走
 		_late_turn -= 1
 		if _late_turn > 0:
 			_next = _go_net.bind(go)
@@ -1615,7 +1663,7 @@ func _match(c: Array, a: int, q := {}) -> void:
 		hud.names.append("")
 	if mode == "net":
 		hud.names[net.seat] = Lang.t("hud.me")
-		hud.names[1 - net.seat] = Lang.t("hud.them")
+		hud.names[1 - net.seat] = Lang.t("hud.pal" if opt.o.get("coop", false) else "hud.them")
 	elif mode != "duo":
 		hud.names[0] = Lang.t("hud.me")
 		if c.size() > 1:
@@ -2131,22 +2179,16 @@ func _result_ui(anim := false) -> void:
 		if idle:
 			put(UI.label(Lang.t("end.idle"), 40, UI.YOLK), Vector2(cx, cy + 180))
 	else:
-		put(
-			UI.label(
-				(
-					"%d : %d"
-					% (
-						[stage.sim.score[0], stage.sim.score[1]]
-						if Games.scored(stage.sim)
-						else [wins[0], wins[1]]
-					)
-				),
-				90
-			),
-			Vector2(cx, cy + 120)
-		)
+		var got: Array = stage.sim.score if Games.scored(stage.sim) else wins
+		var said := "%d : %d" % [got[0], got[1]]
+		var sum := [tally[0], tally[1]]
+		if mode == "net":  # 自己的写在前头，说清楚哪边是谁
+			said = "%s  %d : %d  %s"
+			said %= [Lang.t("hud.me"), got[net.seat], got[1 - net.seat], Lang.t("hud.them")]
+			sum = [tally[net.seat], tally[1 - net.seat]]
+		put(UI.label(said, 90 if mode != "net" else 72), Vector2(cx, cy + 120))
 		if tally[0] + tally[1] > 1:
-			put(UI.label(Lang.t("end.sum", tally), 46, Color("ffd9a0")), Vector2(cx, cy + 204))
+			put(UI.label(Lang.t("end.sum", sum), 46, Color("ffd9a0")), Vector2(cx, cy + 204))
 	if res.coin > 0:
 		var c := Control.new()
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -890,18 +890,18 @@ func _events() -> void:
 				if e.by >= 0 and e.by != e.b and e.vol != 0 and e.vol != vol[e.by]:
 					stats.hits[e.by] += 1
 					vol[e.by] = e.vol
-					stats.backs += int(e.by == 0 and e.back and not sim.coop)
-				if e.b == 0 and e.by != 0 and e.m > 1:
+					stats.backs += int(e.by == me and e.back and not sim.coop)
+				if e.b == me and e.by != me and e.m > 1:
 					stats.hurt = sim.t
-					stats.taken += int(e.by == 1)
-				if e.b == 1:
+					stats.taken += int(e.by == 1 - me)
+				if e.b == 1 - me:
 					stats.last = (
 						(
 							"ult"
 							if e.vol == 0 and sim.t - stats.ult_t < 5.0
 							else "back" if e.back else "bank" if e.bounced > 0 else "shot"
 						)
-						if e.by == 0
+						if e.by == me
 						else ""
 					)
 				if Ult.rolling(b):
@@ -963,7 +963,7 @@ func _events() -> void:
 				var n: int = sim.rally.get("n", 0)
 				if n == 0:  # 打来回时接一下是家常便饭，不算接炮，也不用慢下来看
 					stats.catch[e.b] += 1
-					if e.b == 0:
+					if e.b == me:
 						stats.tucked += int(e.tuck)
 						stats.golds += int(e.gold)
 					ts = minf(ts, 0.35)
@@ -1009,7 +1009,7 @@ func _events() -> void:
 					_buzz(25, 0.4)
 			"ult":
 				stats.ult[e.b] += 1
-				if e.b == 0:
+				if e.b == me:
 					stats.ult_t = sim.t
 				var v := views[e.b]
 				v.kick(Vector2.DOWN, 5)
@@ -1214,9 +1214,9 @@ func _events() -> void:
 						1,
 						300
 					)
-				if e.by == 1:
+				if e.by == 1 - me:
 					stats.against += 1
-					if sim.ball.by == 0:
+					if sim.ball.by == me:
 						stats.own += 1
 			"dish":
 				hint.emit("dish")
@@ -1298,7 +1298,8 @@ func _events() -> void:
 						b.ch.fillc
 					)
 			"clear", "fail":
-				if e.k == "clear" and sim.winner == 0:
+				var mine: bool = sim.winner == (me if not sim.coop else 0)
+				if e.k == "clear" and (mine or _shared()):
 					_snd("cheer")
 					_snd("go")
 					crowd.cheer(1.6)
@@ -1306,17 +1307,14 @@ func _events() -> void:
 				state = "ko"
 				st = 0.5
 				acc = 0
-				if e.k == "clear" and mode == "wave" and sim.winner == 0:  # 最后一只：也定一下
+				if e.k == "clear" and mode == "wave" and mine:  # 最后一只：也定一下
 					st = 0.2
 					stop = 0.26
 					zoom = 0.24
 					focus = popped
 					_rays(popped, Color("ffe9a8"), 0.42, 0.5 if Save.d.shake else 0.0)
 				stats.combo = sim.top
-				var good := (
-					sim.winner == (me if not sim.coop else 0)
-					or _shared() and sim.blobs.size() > 1 and not sim.coop
-				)
+				var good := mine or _shared() and sim.blobs.size() > 1 and not sim.coop
 				var won := {wave = "clear", serve = "served", scale = "tipped"}
 				var bad := {serve = "gone", scale = "outweighed"}
 				var word: String = won.get(mode, "win") if good else bad.get(mode, "lose")
@@ -1364,7 +1362,7 @@ func _events() -> void:
 				_gold_fx(e)
 			"eat":
 				stats.eat[e.b] += 1
-				if e.b == 0 and e.m > 1:
+				if e.b == me and e.m > 1:
 					stats.ate_t = sim.t
 				views[e.b].gulp = 1
 				views[e.b].kick(Vector2.UP, 0.5)
@@ -1476,7 +1474,7 @@ func _kill(e: Dictionary) -> void:
 	var b := sim.blobs[e.b]
 	var sad := _sad(e.b)
 	Snd.duck = 1.0 if not quiet else Snd.duck
-	if e.b == 1 and (sim.t - stats.ult_t < 2.5 or sim.t - b.stunk < 1.4):
+	if e.b == 1 - me and (sim.t - stats.ult_t < 2.5 or sim.t - b.stunk < 1.4):
 		stats.last = "ult"
 	ko.emit()
 	acc = 0
@@ -1502,7 +1500,7 @@ func _kill(e: Dictionary) -> void:
 # 怎么赢的，喊一声
 func _by(p: Vector2, sz: int) -> void:
 	var how := "say.by." + str(stats.last)
-	if last.b != 1 or sim.coop or not Lang.has(how):
+	if last.b != 1 - me or sim.coop or not Lang.has(how):
 		return
 	# 镜头推近以后只看得见中间一截，字别伸到外头去
 	var vp := get_viewport_rect().size
@@ -2046,7 +2044,9 @@ func _pegs() -> void:
 		return
 	if sim.ball:  # 两边的碗，黄的是我的
 		for i in 2:
-			Bits.put(pegs, "goal%d" % i, sim.gate(-34 if i == 0 else 1634, 450))
+			Bits.put(
+				pegs, "goal%d" % (i if me == 0 else 1 - i), sim.gate(-34 if i == 0 else 1634, 450)
+			)
 	for p in sim.posts:
 		if p.k <= 1 and not p.has("leg"):  # 木桩
 			Bits.put(pegs, "post", p.pos, p.r / 60)
@@ -2101,7 +2101,7 @@ func _high() -> void:
 			n.draw_set_transform(q, -PI / 2)
 			Ink.put(n, Rect2(-32, -38, 60, 76), Ink.TRI, Color("3a1712"))
 			Ink.put(
-				n, Rect2(-20, -26, 40, 52), Ink.TRI, Color("ffb52e") if i == 0 else Color("ff6a3d")
+				n, Rect2(-20, -26, 40, 52), Ink.TRI, Color("ffb52e") if i == me else Color("ff6a3d")
 			)
 			n.draw_set_transform(Vector2.ZERO)
 	for i in sim.blobs.size():
@@ -2147,6 +2147,8 @@ func _high() -> void:
 		if b.shell:
 			Ink.ring(n, b.pos, v.rd + 5, 7, Color(1, 0.78, 0.9, 0.75))
 			Ink.arc(n, b.pos, v.rd + 5, -2.6, -1.9, 6, Color.WHITE)
+		if b.fresh > 0 and (b.fresh > 0.8 or fmod(b.fresh * 6, 1.0) > 0.4):  # 刚揉回来，撑不着他，快没了就闪
+			Ink.ring(n, b.pos, v.rd + 16, 9, Color(0.61, 0.89, 0.48, 0.85))
 		if b.numb > 0:
 			for k in 3:
 				var z := (

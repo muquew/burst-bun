@@ -12,6 +12,7 @@ var net: Net
 var typing := false  # 正在输房号
 var word := ""  # 输了几个了
 var why := ""  # 上回是怎么断的
+var from := Callable()  # 从哪来的
 var spun := false  # 为了横着打，替他转过屏幕
 
 var _shown := 0  # 屏幕上写着的延迟
@@ -27,8 +28,9 @@ func _init(main: Node) -> void:
 	net.gone.connect(_gone)
 
 
-# 从切磋页进来
-func enter() -> void:
+# 从首页或者切磋页进来，回去也回到那儿
+func enter(back_to: Callable) -> void:
+	from = back_to
 	typing = false
 	why = ""
 	show()
@@ -36,6 +38,7 @@ func enter() -> void:
 
 # 点朋友发来的链接进来
 func arrive(code: String) -> void:
+	from = m.title.bind(true)
 	why = ""
 	typing = false
 	_hello()
@@ -75,6 +78,8 @@ func back() -> void:
 	elif typing:
 		typing = false
 		show()
+	elif from.is_valid():
+		from.call()
 	else:
 		m.versus()
 
@@ -253,7 +258,7 @@ func _waiting() -> void:
 
 
 func _url() -> String:
-	return Data.SITE + "#" + net.code
+	return Data.SITE + "?room=" + net.code
 
 
 func _send(b: Button, bare: bool) -> void:
@@ -333,6 +338,8 @@ func _inside() -> void:
 	var tip := ""
 	if net.rtt > SLOW:
 		tip = Lang.t("room.slow")
+	elif net.away:
+		tip = Lang.t("room.away")
 	elif theirs and not mine:
 		tip = Lang.t("room.they")
 	elif not host:
@@ -455,6 +462,7 @@ func tick(dt: float) -> void:
 	if pair and pair.torn:
 		net._lost("torn")
 	elif net.heard > Net.QUIET:
-		m._say(Lang.t("net.quiet", ceili(Net.DEAD - net.heard)), 0.3)
+		var left := ceili(net.patience() - net.heard)
+		m._say(Lang.t("net.away" if net.away else "net.quiet", left), 0.3)
 	elif pair and m.stage.state == "fight" and pair.wait > 0.5:
 		m._say(Lang.t("net.wait"), 0.3)

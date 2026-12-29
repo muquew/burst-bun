@@ -5,7 +5,7 @@ extends SceneTree
 #       hands 手指怎么翻译成走和打，松手停不停得住
 #       versus 切磋页和流水席  games 三种新玩法的死角
 #       street 水平 从 到 [hot] 夜市  run 水平 次数 [种子 最多几桌] 流水席  combo 角色 双人组合  spar 次数 切磋打电脑
-#       net 联机的房间  pair 联机两边走得一不一样
+#       wake 一起扛揉回来以后  net 联机的房间  pair 联机两边走得一不一样
 #       cut 换场的圈  secret 秘技和后厨  rules 八个角色的炮弹规矩  gold 金炮、对打、滚锅的蒸汽、没子弹了怎么办
 # 每条结果“过”或“没过”开头；有一条没过，退出码就是 1
 const PER := 5  # 一摊几关
@@ -372,6 +372,47 @@ func hands(port: bool) -> Array:
 	return ok
 
 
+# 皮磨到最薄、怪围了一圈时爆掉，揉回来得站得住：皮是新的，落在空处，头两秒谁也撑不着他
+func coop_wake() -> Array:
+	var ok := []
+	var thin := []
+	var soon := 0
+	var near := 0
+	var times := 0
+	for n in 12:
+		var s := Sim.new()
+		var o := {mode = "wave", coop = true, endless = true, dishes = true}
+		s.setup(n % 8, [n % 8, (n + 3) % 8], false, 70 + n, [{}, {}], o)
+		var skin := s.blobs[0].limit
+		var brains := [Brain.new(0, 0.4, n), Brain.new(1, 0.7, 40 + n)]
+		var inp := [{}, {}]
+		var up := -1.0
+		for t in 120 * 90:
+			if s.over:
+				break
+			if t % (120 * 28) == 120 * 27 and not s.blobs[0].dead:
+				s.blobs[0].limit = 116.0
+				s.blobs[0].m = 180.0
+			if t % 2 == 0:
+				for i in 2:
+					inp[i] = brains[i].act(s, Pair.BEAT)
+			s.step(1.0 / 120, inp)
+			for e in s.events:
+				if e.k == "back" and e.b == 0:
+					up = s.t
+					times += 1
+					thin.append(s.blobs[0].limit < skin)
+					for q in s.mobs:
+						near += int(not q.dead and q.pos.distance_to(e.pos) < q.r() + 70)
+				elif e.k == "bust" and e.b == 0 and up >= 0:
+					soon += int(s.t - up < 3.5)
+			s.events.clear()
+	ok.append(["揉回来 %d 回，皮都是新的" % times, times > 15 and not true in thin])
+	ok.append(["落地时没踩在怪身上", near == 0])
+	ok.append(["三秒半之内没再爆", soon == 0])
+	return ok
+
+
 # 一条假的线，两头各一个 Wire，这头说的那头收
 class Wire:
 	var far: Wire
@@ -492,6 +533,13 @@ func net_room() -> Array:
 	b.wire.shut = false
 	net_go(two, 0.3)
 	ok.append(["又有动静了，接着打", a.state == Net.LINKED and a.heard < 0.1])
+	a._told({away = true})
+	b.wire.shut = true
+	net_go([a], Net.DEAD + 5)
+	ok.append(["说了是切出去的，多等他一会儿", a.state == Net.LINKED and a.away])
+	a._told({away = false})
+	b.wire.shut = false
+	net_go(two, 0.3)
 	b.wire.shut = true
 	net_go([a], Net.DEAD + 1)
 	ok.append(["一直没动静，就散了", a.state == Net.OFF and str(la[-1]) == "left"])
@@ -1593,6 +1641,8 @@ func go() -> void:
 			show(ok)
 		"pair":  # 联机的两边走得一不一样：模拟各种烂网络，画面快慢也不一样
 			show(net_duel())
+		"wake":  # 一起扛：揉回来以后不许马上又爆
+			show(coop_wake())
 		"net":  # 联机的房间：两边说的话都对得上，乱来的不认
 			show(net_room())
 		"cut":  # 换场的圈：该放的地方放，页签和菜单之间不放；合着的时候乱点乱按都不出岔子

@@ -232,7 +232,7 @@ func _rivals(room: Rect2) -> void:
 				c = Vector2(sz.x / 2 + (i - 1) * 19, sz.y * 0.535)
 			for j in i % NET:  # 几根辣椒，就有多难打
 				Bits.put(b, "things_add_chili", c - Vector2(j * 38, 0), 0.36)
-		var tap: Callable = _rival.bind(i) if i != NET else m.room.enter
+		var tap: Callable = _rival.bind(i) if i != NET else m.room.enter.bind(show)
 		_card("cpu%d" % i, _cell(room, k, cols, sz, gap, n), sz, Save.d.versus == i, tap, draw)
 
 

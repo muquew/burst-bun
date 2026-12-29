@@ -71,7 +71,7 @@ var count: int:
 	get:
 		return stage.sim.blobs.size() if stage.sim else 0
 var lives := 0  # 掌柜还剩几条命
-var ping := -1  # 联机时来回要多少毫秒，写在暂停键底下
+var ping := -1  # 联机时来回要多少毫秒，由 main.gd 写在左下角，别的地方都有玩法要用
 var show_h := [0.0, 0.0]  # 火候
 
 var _owe := 0.0
@@ -138,7 +138,6 @@ func _process(dt: float) -> void:
 		lives = bs[1].lives if not bs[1].dead else 0
 	if clock > 0:
 		key.append(mini(ceili(stage.stats.t), 999))
-	key.append(ping)
 	if size.x > size.y:
 		var lo := 0.0
 		var hi := 1.0
@@ -635,10 +634,6 @@ func _nums() -> void:
 			30,
 			Color("b59a88") if late else Color("ff8a5a") if clock - t < 6 else UI.PAPER
 		)
-	if ping >= 0:
-		nums.draw_style_box(UI.plate(20), Rect2(size.x / 2 - 74, 116, 148, 44))
-		var tone := UI.PAPER if ping < 120 else UI.YOLK if ping < 220 else Color("ff8a5a")
-		UI.text(nums, Vector2(size.x / 2, 149), Lang.t("hud.ping", ping), 30, tone)
 	if touch_help > 0 and ctl.touches.is_empty():
 		for s in _spots():
 			nums.draw_set_transform(s[0], PI if s[2] else 0.0)
@@ -662,6 +657,8 @@ func _tip() -> void:
 			else (v.y - 60 if not up else 226.0) if stage.mode != "serve" else v.y * 0.56
 		)
 	)
+	if y < 240 and _goal().size():  # 那儿写着第几波、还剩几位客人，往下让一让
+		y += 66
 	var sz := UI.fit(hint, 46, v.x - 110)
 	var w := UI.wide(hint, sz) + 80
 	if hint2.size():  # 两边各写各的：面对面坐的朝着自己，并排坐的分左右

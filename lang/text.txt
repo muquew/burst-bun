@@ -13,6 +13,7 @@ title.sub|子弹是你身上的肉。喂胖他，撑爆他。|Your ammo is your 
 title.market|夜  市|Night Market
 title.feast|流水席|Endless Feast
 title.versus|切  磋|Versus
+title.online|联  机|Online
 title.shelf|收  藏|Collection
 title.shelf.bare|收藏|Collection
 title.book|点心谱|Snack Book
@@ -288,6 +289,7 @@ hat.crown.tip|加辣打通整条夜市|Finish the Night Market on Extra Spicy
 
 # 对局：体重条、火候、右上角的进度
 hud.me|我|You
+hud.pal|搭档|Partner
 hud.them|对面|Rival
 hud.ping|%d 毫秒|%d ms
 hud.dummy|陪练|Dummy
@@ -338,6 +340,7 @@ tip.fury_noodle|面条扫过来了，从缺口钻过去|Here come the noodles. S
 tip.revive|他又起来了，还更凶。几颗心就是几条命|They're back up, and angrier. Each heart is one life
 tip.touch|手指按住拖着走，松手就打|Hold and drag to move, let go to fire
 tip.touch2|左手拖着走，右手按住再松开就打|Left hand drags to move. Right hand holds, then lets go to fire
+tip.ime|按键认不出来？多半是中文输入法，按一下 Shift 切成英文|Keys not working? Switch your input method to English
 tip.net|WASD 走，鼠标指着他，按住蓄力，松开就打|WASD to move. Point at them, hold to charge, let go to fire
 tip.keys_l|WASD 走，按住空格松开就打，不想打了按 E|WASD to move. Hold Space, let go to fire. E to gulp
 tip.keys_r|方向键走，按住回车松开就打，不想打了按句号|Arrows to move. Hold Enter, let go to fire. Period to gulp
@@ -1056,6 +1059,7 @@ room.dial|正在接上……|Connecting...
 room.dial.long|朋友可能切出去了，等他回到游戏就接上|Your friend may be in another app. You'll connect once they're back
 room.ready|等对面……|Waiting...
 room.again|对面想再来一场|Your rival wants a rematch
+room.away|朋友切出去了，等他回来|Your friend stepped out. Waiting for them
 room.they|对面准备好了|Your rival is ready
 room.host|玩法和场地由开房的选|The host picks the mode and arena
 room.ping|延迟 %d 毫秒|Ping %d ms
@@ -1068,6 +1072,7 @@ gone.left|对面走了|Your rival left
 gone.version|两边版本不一样，都刷新一下网页|Different versions. Both of you should refresh the page
 gone.torn|两边对不上了，这局不算，重开一间吧|The match went out of sync, so it doesn't count. Open a new room
 net.wait|等对面……|Waiting for your rival...
+net.away|对面切出去了，再等 %d 秒|Your rival stepped out. Waiting %d s
 net.quiet|对面没动静了，再等 %d 秒|No signal from your rival. Waiting %d s
 about.share|分享给朋友|Share
 about.say|提意见|Feedback

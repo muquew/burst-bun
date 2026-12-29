@@ -260,13 +260,29 @@
         window.burstHost = HOST;
         // CrazyGames 要求一打开是英文，想换在设置里换
         window.burstTongue = HOST === 'crazy' ? 'en' : '';
-        // 朋友发来的联机链接，# 后面是房号。记下来就从网址上抹掉，刷新时别又去敲那扇门
+        // 朋友发来的联机链接：?room=K7Q3，早先发的 #K7Q3 也认。先记在这个标签页里，再从网址上抹掉。
+        // 开门前可能要自己刷新一次（正巧在发新版），刷新以后还得认得去哪间；游戏真的去了才忘掉
         const door = () => {
-          const m = /^#([A-Za-z0-9]{4})$/.exec(location.hash);
+          const m =
+            /[?&]room=([A-Za-z0-9]{4})(?:&|$)/.exec(location.search) ||
+            /^#([A-Za-z0-9]{4})$/.exec(location.hash);
           if (!m || HOST) return;
-          window.burstDoor = m[1].toUpperCase();
-          history.replaceState(null, '', location.pathname + location.search);
-          return true;
+          guest = `${Date.now()} ${m[1].toUpperCase()}`;
+          try {
+            sessionStorage.burstGuest = guest;
+          } catch (e) {}
+          history.replaceState(null, '', location.pathname);
+          if (window.burstKnock) burstKnock(); // 游戏已经开着，告诉它有人敲门
+        };
+        let guest = '';
+        window.burstGuest = () => {
+          try {
+            guest = guest || sessionStorage.burstGuest || '';
+            delete sessionStorage.burstGuest;
+          } catch (e) {}
+          const [t, code] = guest.split(' ');
+          guest = '';
+          return Date.now() - t < 6e5 ? code : '';
         };
         door();
         addEventListener('hashchange', door);
@@ -891,24 +907,49 @@
             if (!asking && document.hasFocus() && document.activeElement !== cv)
               cv.focus({ preventScroll: true });
           };
+        // 开着中文输入法时，有的浏览器按字母键不说是哪个（code 空着），方向键倒是照说。从别处认得出来的替它补上；
+        // 只报一个 229 的，要到松开才认得出，那就补按一下，再告诉游戏提醒一句：切成英文
+        const NAMES = { 13: 'Enter', 16: 'ShiftLeft', 27: 'Escape', 32: 'Space', 190: 'Period' };
+        ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].forEach((x, i) => (NAMES[37 + i] = x));
+        const named = (e) => {
+          const c = /^[a-z0-9]$/i.test(e.key) ? e.key.toUpperCase().charCodeAt() : e.keyCode;
+          if (c > 64 && c < 91) return 'Key' + String.fromCharCode(c);
+          if (c > 47 && c < 58) return 'Digit' + String.fromCharCode(c);
+          return NAMES[c] || '';
+        };
+        let blind = 0;
         for (const t of ['keydown', 'keyup'])
           window.addEventListener(
             t,
             (e) => {
-              if (e.target === cv || !e.isTrusted || asking) return;
+              if ((e.target === cv && e.code) || !e.isTrusted || asking) return;
+              const code = e.code || named(e),
+                pass = (t) =>
+                  cv.dispatchEvent(
+                    new KeyboardEvent(t, {
+                      code,
+                      key:
+                        e.key.length === 1 || !code.startsWith('Key')
+                          ? e.key
+                          : code[3].toLowerCase(),
+                      repeat: e.repeat,
+                      shiftKey: e.shiftKey,
+                      ctrlKey: e.ctrlKey,
+                      altKey: e.altKey,
+                      metaKey: e.metaKey,
+                      cancelable: true,
+                    }),
+                  );
               e.preventDefault();
-              cv.dispatchEvent(
-                new KeyboardEvent(t, {
-                  code: e.code,
-                  key: e.key,
-                  repeat: e.repeat,
-                  shiftKey: e.shiftKey,
-                  ctrlKey: e.ctrlKey,
-                  altKey: e.altKey,
-                  metaKey: e.metaKey,
-                  cancelable: true,
-                }),
-              );
+              e.stopImmediatePropagation();
+              if (!code) {
+                if (t === 'keyup') blind = 0;
+                else if (!blind++ && window.burstDeaf) burstDeaf();
+              } else if (t === 'keyup' && blind) {
+                blind = 0;
+                pass('keydown');
+                setTimeout(pass, 90, 'keyup');
+              } else pass(t);
               back();
             },
             true,
@@ -1251,7 +1292,21 @@
           STUN = ['stun:stun.cloudflare.com:3478', 'stun:stun.miwifi.com:3478'];
         let link = null,
           got = [];
+        // 切去别的应用时游戏是停着的，由网页替他说一声，朋友那边才知道是切出去了，不是走了
+        const aside = () => link && link.say(JSON.stringify({ away: document.hidden }));
+        document.addEventListener('visibilitychange', aside);
+        // 开着房间就别让手机自己熄屏，一熄就断
+        let lamp = null;
+        const awake = async (on) => {
+          try {
+            if (on && !lamp && !document.hidden) lamp = await navigator.wakeLock.request('screen');
+            if (lamp && (!on || !link)) (lamp.release(), (lamp = null));
+            if (lamp) lamp.onrelease = () => (lamp = null);
+          } catch (e) {}
+        };
+        document.addEventListener('visibilitychange', () => link && awake(true));
         const make = () => {
+          awake(true);
           const l = (link = new Link({ url: URL, ice: [{ urls: STUN }] })),
             on = (kind, most) => (s) => {
               // 对面发来的不能全信：太长的、带换行想冒充别的，都不要
@@ -1264,7 +1319,10 @@
               if (kind === 't' && got.length > 1000) return;
               got.push(kind + s);
             };
-          l.onopen = (seat) => on('o', 9)(String(seat));
+          l.onopen = (seat) => {
+            on('o', 9)(String(seat));
+            if (document.hidden) aside();
+          };
           l.ontalk = on('t', 4000);
           l.ondata = on('p', 4000);
           l.onclose = (e) => on('x', 99)((e && e.why) || 'left');
@@ -1289,6 +1347,7 @@
             const l = link;
             link = null;
             got = [];
+            awake(false);
             if (l) l.close();
           },
         };

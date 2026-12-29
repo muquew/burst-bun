@@ -163,6 +163,8 @@ class Blob:
 	var buff := {}  # 小碟的效果：名字 -> 还剩几秒
 	var lives := 1
 	var back_t := 0.0  # 爆了以后还有多久揉回来
+	var fresh := 0.0  # 刚揉回来，这么久之内撑不着他
+	var skin := 0.0  # 皮原来有多厚，揉回来时照这个
 	var stuck := false  # 踩在黏的东西上
 	var was := Vector2.ZERO  # 见 Stage._ahead
 
@@ -287,6 +289,7 @@ func setup(a: int, c: Array, port := false, seed_v := 0, adds: Array = [{}, {}],
 	ghost.pos = size * 0.5
 	_rules(o)
 	for b in blobs:
+		b.skin = b.limit
 		b.pos = seat(b.id, blobs.size())
 		b.aim = (foe(b).pos - b.pos).normalized()
 		if b.perks.has("full") and rally.is_empty():  # 打来回吐不了肉，一开局就快爆的话没法玩
@@ -702,7 +705,31 @@ func _wake(b: Blob, dt: float) -> void:
 		b.pos = seat(b.id, blobs.size())
 		b.numb = 0.0
 		b.shell = lid <= 0 and bomb.is_empty()
+		b.limit = b.skin  # 重新揉的，皮也是新的。不然憋过几回再爆，回来差几克就又爆了
+		b.fresh = 2.5 if coop else 1.2
+		if coop:
+			_land(b)
 		events.append({k = "back", b = b.id, pos = b.pos})
+
+
+# 一起扛时别落在怪堆里：搭档身边挑个最空的地方，再把旁边的震开
+func _land(b: Blob) -> void:
+	var pal: Vector2 = blobs[1 - b.id].pos
+	var best := -1.0
+	for i in 9:
+		var p := b.pos if i == 0 else pal + Vector2.from_angle(TAU * i / 8) * 280
+		p = _wall(p, b.r() + 20)
+		var gap := 9999.0
+		for q in mobs:
+			if not q.dead:
+				gap = minf(gap, q.pos.distance_to(p) - q.r())
+		if gap > best + 1:
+			best = gap
+			b.pos = p
+	for q in mobs:
+		var d := q.pos - b.pos
+		if not q.dead and d.length() < 360:
+			q.vel += d.normalized() * 900
 
 
 func _blob(b: Blob, inp: Dictionary, dt: float) -> void:
@@ -710,6 +737,7 @@ func _blob(b: Blob, inp: Dictionary, dt: float) -> void:
 	b.flash = maxf(0, b.flash - dt * 4)
 	b.gape = maxf(0, b.gape - dt)
 	b.numb = maxf(0, b.numb - dt)
+	b.fresh = maxf(0, b.fresh - dt)
 	if b.charge < 0:
 		b.idle += dt
 	b.still = b.still + dt if inp.move.length_squared() < 0.06 else maxf(0, b.still - dt * 5)
@@ -1039,7 +1067,7 @@ func _doughs(dt: float) -> void:
 					events.append({k = "eat", b = b.id, m = d.m, pos = d.pos})
 				elif d.hot:
 					_hit(b, d, d.vel)
-				elif d.age > 0.3:
+				elif d.age > 0.3 and b.fresh <= 0:
 					if b.vacuum and b.charge > 0.15 and b.ammo < 40:
 						b.ammo += d.m
 					else:
@@ -1205,7 +1233,7 @@ func _gain(
 	if b.mob():
 		Horde.feed(self, b, g, dir)
 		return
-	if b.dead or over:
+	if b.dead or over or b.fresh > 0:
 		return
 	b.m += g * soft
 	b.flash = 1.0
@@ -1316,7 +1344,12 @@ func _stink(dt: float) -> void:
 			continue
 		var b: Blob = blobs[z.own]
 		for o in rivals(b):
-			if o.air <= 0 and z.t < 4.7 and o.pos.distance_to(z.pos) < z.r + o.r() * 0.3:
+			if (
+				o.air <= 0
+				and o.fresh <= 0
+				and z.t < 4.7
+				and o.pos.distance_to(z.pos) < z.r + o.r() * 0.3
+			):
 				o.numb = maxf(o.numb, 0.12)
 				if o.mob() and o.kind == "ke":
 					Horde.plate(self, o, 5.0 * dt)

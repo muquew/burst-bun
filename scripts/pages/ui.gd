@@ -7,6 +7,7 @@ const PAPER := Color("fff1d6")
 const YOLK := Color("ffb52e")
 const RED := Color("d8371f")
 const LEAF := Color("4f9d4a")
+const SEA := Color("2f7fb8")
 const WOOD := Color("4a231c")
 
 static var font := FontVariation.new()  # 里面的字体跟着语言换，拿着它的地方不用管
