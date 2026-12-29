@@ -8,6 +8,7 @@
 |---|---|
 | `rooms.js` | 规矩都在这儿：开房、进房、递纸条、什么时候收掉、什么人挡在外面 |
 | `worker.js` | 放在 Cloudflare 上的那一层，只管收发 |
+| `build.mjs` | 部署前把测试页并成一个文件。分开放的话，更新那几分钟里新旧会混着发出来，版面就散了 |
 | `wrangler.toml` | 怎么部署：叫什么、网址是哪个 |
 | `page/link.js` | 浏览器这一头：碰头、直连、说清楚是哪里出的错。游戏里联机用的也是它，打包时由 `tools/tune_web.py` 塞进网页 |
 | `page/index.html`、`style.css`、`early.js`、`test.js` | 连接测试页，两台设备打开，看能不能直连、有多快。中英文都有，字在 `text.js` |

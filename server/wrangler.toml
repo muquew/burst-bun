@@ -7,8 +7,12 @@ workers_dev = false
 preview_urls = false
 routes = [{ pattern = "link.muquew.com", custom_domain = true }]
 
+# 部署时先把测试页并成一个文件，见 build.mjs
+[build]
+command = "node build.mjs"
+
 [assets]
-directory = "page"
+directory = "dist"
 
 [[durable_objects.bindings]]
 name = "HUB"

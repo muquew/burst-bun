@@ -13,13 +13,14 @@ const check = (ok, what, more = '') => {
 
 // 线上由 Cloudflare 收发，这儿用同一套规矩在本机开一个
 async function serve() {
+  require('child_process').execFileSync('node', [DIR + 'build.mjs']); // 和线上部署的是同一份
   const { HEAD, Rooms, serve } = await import(DIR + 'rooms.js');
   const rooms = new Rooms();
   const s = http.createServer(async (q, a) => {
     const at = new URL(q.url, 'http://x').pathname;
     const file = at === '/' ? 'index.html' : /^\/(art\/)?\w+\.\w+$/.test(at) ? at.slice(1) : '';
     if (q.method === 'GET' && file) {
-      if (!fs.existsSync(DIR + 'page/' + file)) return a.writeHead(404).end();
+      if (!fs.existsSync(DIR + 'dist/' + file)) return a.writeHead(404).end();
       const type = {
         js: 'text/javascript',
         css: 'text/css',
@@ -28,11 +29,11 @@ async function serve() {
       }[file.split('.').pop()];
       // 安全头也照线上的来，免得把自己的脚本挡在外面还不知道
       const more = [
-        ...fs.readFileSync(DIR + 'page/_headers', 'utf8').matchAll(/^  ([\w-]+): (.+)$/gm),
+        ...fs.readFileSync(DIR + 'dist/_headers', 'utf8').matchAll(/^  ([\w-]+): (.+)$/gm),
       ];
       const head = Object.fromEntries(more.map((m) => [m[1], m[2]]));
       a.writeHead(200, { 'content-type': type || 'application/octet-stream', ...head });
-      return a.end(fs.readFileSync(DIR + 'page/' + file));
+      return a.end(fs.readFileSync(DIR + 'dist/' + file));
     }
     let text = '';
     for await (const c of q) text += c;
@@ -55,8 +56,10 @@ async function serve() {
   const b = await chromium.launch({
     args: ['--disable-features=WebRtcHideLocalIpsWithMdns'],
   });
-  const page = async () => {
-    const p = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  const page = async (more = {}) => {
+    const p = await (
+      await b.newContext({ viewport: { width: 390, height: 844 }, ...more })
+    ).newPage();
     p.on('pageerror', (e) => check(false, '网页报错', e.message));
     await p.goto(base);
     return p;
@@ -128,11 +131,12 @@ async function serve() {
       await p.context().close();
     }
 
-    // 岔子：直接用 link.js，不等那十秒
+    // 岔子：直接用 link.js，不等那十秒。安全头不许页面另外加载脚本，这两页绕开它
+    const [a2, c2] = [await page({ bypassCSP: true }), await page({ bypassCSP: true })];
     const run = (p, f, ...x) => p.evaluate(f, x);
     const host = (url) =>
       run(
-        a,
+        a2,
         async ([url]) => {
           const { Link } = await import('./link.js');
           window.l = new Link({ url, ice: [] });
@@ -145,7 +149,7 @@ async function serve() {
       );
     const join = (code) =>
       run(
-        c,
+        c2,
         async ([code, url]) => {
           const { Link } = await import('./link.js');
           const l = new Link({ url, ice: [] });
@@ -169,17 +173,17 @@ async function serve() {
         );
     let x = await host(base);
     check((await join(x.toLowerCase())) === 'in', '照房号进得去，小写也认');
-    check((await sees(a, 'open')) && (await sees(c, 'open')), '连上了');
+    check((await sees(a2, 'open')) && (await sees(c2, 'open')), '连上了');
     check(['taken', 'gone'].includes(await join(x)), '第三个人进不来');
-    await c.evaluate(() => l.close());
-    check(await sees(a, 'left'), '一边走了，另一边知道');
+    await c2.evaluate(() => l.close());
+    check(await sees(a2, 'left'), '一边走了，另一边知道');
 
     let ok = 0;
     const many = Number(process.env.MANY || 12);
     for (let i = 0; i < many; i++) {
       x = await host(base);
       await join(x);
-      const both = [await sees(a, 'open'), await sees(c, 'open')];
+      const both = [await sees(a2, 'open'), await sees(c2, 'open')];
       if (both.every(Boolean)) ok++;
       else
         console.log(
@@ -187,11 +191,11 @@ async function serve() {
           i + 1,
           '回',
           both,
-          await a.evaluate(() => seen),
-          await c.evaluate(() => seen),
+          await a2.evaluate(() => seen),
+          await c2.evaluate(() => seen),
         );
-      await c.evaluate(() => l.close());
-      await sees(a, 'left');
+      await c2.evaluate(() => l.close());
+      await sees(a2, 'left');
     }
     check(ok === many, `一连连 ${many} 回，回回连得上`, ok);
 
@@ -202,7 +206,7 @@ async function serve() {
     );
     check((await join('XXXX')) === 'gone', '房号不对');
     x = await host(base);
-    await a.evaluate(() => l.close());
+    await a2.evaluate(() => l.close());
     await new Promise((r) => setTimeout(r, 500));
     check((await join(x)) === 'gone', '开了又关的房进不去');
   } finally {
