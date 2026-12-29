@@ -60,7 +60,8 @@ Menus work with a keyboard or a gamepad too. Forgot a button? Open How to Play f
 | Night Market | Eight stalls, 40 stages, a story with an ending, and friends who join along the way. Nine kinds of stage: Duel, Rally, Swarm, Serving, Meatball, Heavyweight, Firecracker, Hot Pot and Boss. Each of the eight bosses has its own rage move, plus a golden shot you can't dodge: catch it, send it back, and the boss is stunned. The last stage at each stall is a bonus you can skip. Finish it and you can walk the street again, Extra Spicy, for another ending |
 | Endless Feast | Win a table and pick a topping. Lose one and they eat a topping. Every table plays differently, with a boss every fifth. Feeling bold? Raise the table, and a win earns an extra topping |
 | Daily Feast | One feast a day with the same snack, the same rivals and the same luck for everyone. Copy your result and compare |
-| Versus | Duel, Rally, Meatball, Heavyweight, Firecracker, Hot Pot or Co-op, for two on one screen or one keyboard, or with a CPU on Easy, Medium, Hard or Brutal |
+| Versus | Duel, Rally, Meatball, Heavyweight, Firecracker, Hot Pot or Co-op, for two on one screen or one keyboard, online, or with a CPU on Easy, Medium, Hard or Brutal |
+| Online | Under Rival on the Versus page. Create a room, get a four-character code and send your friend the link or QR code; opening it brings them straight in. The two devices link up directly, phone or computer, with no sign-up. Both need an internet connection and the latest version |
 | Collection | Snack Book: skills, specials, flavors and stories of all eight snacks. Hats: 23 hats to earn. Feats: 80 feats in ten groups that pay coins, unlock hats and change what a burst looks like. Your records are on the last tab |
 
 ### Settings
@@ -79,7 +80,7 @@ Menus work with a keyboard or a gamepad too. Forgot a button? Open How to Play f
 - [Developer notes](docs/developing.md): how the code is laid out, where to change things, building and testing
 - [Adding a language](docs/translating.md)
 - [Changelog](CHANGELOG.md)
-- [To do](TODO.md): online play, leaderboards and other things not made yet
+- [To do](TODO.md): leaderboards, cloud saves and other things not made yet
 
 ## Maintainers
 

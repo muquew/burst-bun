@@ -28,6 +28,8 @@ var sim: Sim
 var cfg := {}
 var views: Array[BlobView] = []
 var brains: Array = [null, null]
+var pair: Pair  # 联机时两边怎么走成一样，见 pair.gd。平时没有
+var me := 0  # 联机时我是哪个
 var vol := [0, 0]  # 上一次算过命中的是哪一炮
 var ctl: Controls
 var world := Node2D.new()
@@ -248,7 +250,11 @@ func start(c: Dictionary) -> void:
 	cfg = c
 	sim = Sim.new()
 	sim.calm = c.get("calm", false)
-	sim.setup(c.arena, c.chars, c.portrait, 0, c.get("adds", [{}, {}]), c.get("o", {}))
+	pair = c.get("pair")
+	me = c.get("me", 0)
+	sim.setup(
+		c.arena, c.chars, c.portrait, c.get("seed", 0), c.get("adds", [{}, {}]), c.get("o", {})
+	)
 	marks.clear()
 	mode = c.get("o", {}).get("mode", "duel")
 	cam = 0
@@ -361,6 +367,32 @@ func far() -> float:
 	return maxf(sim.blobs[0].fat, sim.blobs[1].fat if sim.blobs.size() > 1 else 0.0)
 
 
+# 这一个是坐在这台设备前面的人在打
+func hand(i: int) -> bool:
+	return brains[i] == null and (pair == null or i == me)
+
+
+# 联机：读一下手上的操作，再看这一拍对面的到了没有。没到就停在这儿等
+func _together(dt: float) -> bool:
+	while pair.hungry():
+		pair.feed(ctl.read(me, sim, world.transform))
+	if not pair.step():
+		pair.wait += dt
+		return false
+	inp = pair.now
+	return true
+
+
+# 同一块屏幕前坐着两个人
+func _shared() -> bool:
+	return brains[1] == null and pair == null
+
+
+# 爆的、输的是自己人，就别拿庆祝的样子对着他
+func _sad(b: int) -> bool:
+	return sim.coop or b == me and (sim.blobs.size() < 2 or not _shared())
+
+
 func fit(vp: Vector2) -> Transform2D:
 	if sim == null:
 		return Transform2D()
@@ -397,16 +429,23 @@ func _process(dt: float) -> void:
 	elif ts < 1:
 		ts = minf(1, ts + real * 1.7)
 	if state == "fight":
-		acc += dt
+		acc += dt if pair == null else dt * pair.pace
 		while acc >= 1.0 / 120 and state == "fight":
+			if pair and tick % 2 == 0 and not _together(real):
+				acc = 1.0 / 120
+				break
 			acc -= 1.0 / 120
 			tick += 1
-			for i in sim.blobs.size():
-				if not brains[i]:
+			for i in sim.blobs.size() if pair == null else 0:
+				if hand(i):
 					inp[i] = ctl.read(i, sim, world.transform)
 				elif tick % 2:  # 电脑隔步想一次，省一半力气
 					inp[i] = brains[i].act(sim, 1.0 / 60)
 			sim.step(1.0 / 120, inp)
+			if pair:
+				pair.over = sim.over
+				if tick % 2 == 0:
+					pair.check(sim)
 			_events()
 		stats.t = sim.t
 		stats.combo = sim.top
@@ -440,7 +479,7 @@ func _process(dt: float) -> void:
 		v.hop = b.air * 250
 		v.rest = spare == i % 2
 		v.sync(b, dt, b.r() * (1 + b.air * 0.35))
-		if b.heat >= 1 and not v.hot and state == "fight" and not brains[i]:
+		if b.heat >= 1 and not v.hot and state == "fight" and hand(i):
 			_snd("ready")
 			fx.ring(b.pos, 40, 220, Color("ffb52e"), 0.5, 16)
 			hint.emit("heat")
@@ -579,7 +618,7 @@ func _process(dt: float) -> void:
 	alarm.visible = false
 	# 自己快炸了，屏幕边上发红
 	for i in sim.blobs.size():
-		if not brains[i] and not sim.blobs[i].dead and sim.blobs[i].over > 0 and state == "fight":
+		if hand(i) and not sim.blobs[i].dead and sim.blobs[i].over > 0 and state == "fight":
 			alarm.visible = true
 			alarm.size = vp
 			alarm.modulate.a = 0.6 + 0.4 * sin(time * 24)
@@ -776,7 +815,7 @@ func _buzz(ms: int, amp: float) -> void:
 
 
 func facing() -> bool:
-	return sim.portrait and brains[1] == null and brains[0] == null and sim.blobs.size() > 1
+	return sim.portrait and _shared() and brains[0] == null and sim.blobs.size() > 1
 
 
 # 正中间的大字。面对面坐时对面那句倒过来写
@@ -806,7 +845,7 @@ func _events() -> void:
 				v.kick(Vector2.UP, 1.4)
 				fx.ring(e.pos, 40 + 60 * e.c, 12, Color("8fe3ff"), 0.2, 9)
 				_snd("tuck")
-				if not brains[e.b]:
+				if hand(e.b):
 					stats.tucks += 1
 					_buzz(15, 0.3)
 			"shoot":
@@ -832,14 +871,14 @@ func _events() -> void:
 				shake = maxf(shake, e.c * 7)
 				if e.c > 0.8:
 					stop = maxf(stop, 0.02)
-				if not brains[e.b]:
+				if hand(e.b):
 					hint.emit("shot")
 			"empty":
 				_snd("empty")
 				fx.say(
 					sim.blobs[e.b].pos + Vector2(0, -70), Lang.t("say.empty"), Color("fff3dc"), 34
 				)
-				if not brains[e.b]:
+				if hand(e.b):
 					hint.emit("empty")
 			"hit":
 				var b := sim.blobs[e.b]
@@ -906,15 +945,15 @@ func _events() -> void:
 				jolt = e.dir * (6 + 30 * big)
 				if big > 0.5:
 					_rays(e.pos, Color(1, 0.97, 0.88, 0.6 * big), 0.2, 0.0)
-				if e.by >= 0 and not brains[e.by] and mode == "duel":
+				if e.by >= 0 and hand(e.by) and mode == "duel":
 					hint.emit("hit")
-				if not brains[e.b]:
+				if hand(e.b):
 					_buzz(18 + int(big * 40), 0.3 + big * 0.6)
 					if b.m / b.limit > 0.8:
 						hint.emit("fat")
 					elif e.m > 6 and sim.can_tuck(b) and stats.tucks == 0:
 						hint.emit("tuck")
-				if e.by >= 0 and not brains[e.by] and sim.blobs[e.by].heat >= 1:
+				if e.by >= 0 and hand(e.by) and sim.blobs[e.by].heat >= 1:
 					hint.emit("heat")
 			"catch":
 				var v := views[e.b]
@@ -943,7 +982,7 @@ func _events() -> void:
 				)
 				fx.ring(e.pos, 20, 150, Color("8fe3ff"), 0.4, 18)
 				fx.burst_dots(e.pos, Vector2.UP, 12, 460, Color("d8f6ff"), 3, 6, 0.4)
-				if not brains[e.b]:
+				if hand(e.b):
 					_buzz(30, 0.5)
 					hint.emit("catch")
 			"shell":
@@ -958,7 +997,7 @@ func _events() -> void:
 					_snd("fire")
 					crowd.cheer(1)
 			"primed":
-				if not brains[e.b]:
+				if hand(e.b):
 					fx.say(
 						sim.blobs[e.b].pos - Vector2(0, sim.blobs[e.b].r() + 70),
 						Lang.t("say.primed"),
@@ -1159,11 +1198,7 @@ func _events() -> void:
 				stop = 0.08
 				crowd.cheer(1.5)
 				_call_out(
-					(
-						"say.goal"
-						if e.by == 0 or not facing() and brains[1] == null
-						else "say.conceded"
-					),
+					"say.goal" if e.by == me or not facing() and _shared() else "say.conceded",
 					"say.goal" if e.by == 1 else "say.conceded",
 					150,
 					1.3
@@ -1226,7 +1261,7 @@ func _events() -> void:
 					110,
 					1.2
 				)
-				if e.k == "bust" and not brains[e.b]:
+				if e.k == "bust" and hand(e.b):
 					_buzz(200, 1)
 			"back":
 				sink.erase(e.b)
@@ -1279,7 +1314,8 @@ func _events() -> void:
 					_rays(popped, Color("ffe9a8"), 0.42, 0.5 if Save.d.shake else 0.0)
 				stats.combo = sim.top
 				var good := (
-					sim.winner == 0 or brains[1] == null and sim.blobs.size() > 1 and not sim.coop
+					sim.winner == (me if not sim.coop else 0)
+					or _shared() and sim.blobs.size() > 1 and not sim.coop
 				)
 				var won := {wave = "clear", serve = "served", scale = "tipped"}
 				var bad := {serve = "gone", scale = "outweighed"}
@@ -1340,7 +1376,7 @@ func _events() -> void:
 				var b := sim.blobs[e.b]
 				fx.say(
 					b.pos + Vector2(0, -b.r() - 20),
-					Lang.t("say.hold" if not brains[e.b] else "say.bulge"),
+					Lang.t("say.hold" if hand(e.b) else "say.bulge"),
 					Color("ff5a3d"),
 					60,
 					1.0
@@ -1438,8 +1474,7 @@ func _comic() -> void:
 # 绝杀：先定住。底下压黑，四周的线往他身上冲，他越鼓越大、直打颤，憋满了才炸开
 func _kill(e: Dictionary) -> void:
 	var b := sim.blobs[e.b]
-	# 爆的是自己，就别拿庆祝的样子对着他
-	var sad: bool = sim.coop or e.b == 0 and (sim.blobs.size() < 2 or brains[1] != null)
+	var sad := _sad(e.b)
 	Snd.duck = 1.0 if not quiet else Snd.duck
 	if e.b == 1 and (sim.t - stats.ult_t < 2.5 or sim.t - b.stunk < 1.4):
 		stats.last = "ult"
@@ -1489,7 +1524,7 @@ func _near() -> float:
 
 
 func _pop(e: Dictionary) -> void:
-	var sad: bool = sim.coop or e.b == 0 and (sim.blobs.size() < 2 or brains[1] != null)
+	var sad := _sad(e.b)
 	crowd.cheer(1.6 if not sad else 0.5)
 	var b := sim.blobs[e.b]
 	fx.pop(b, Save.d.boom if not sad else 0)
@@ -1939,7 +1974,7 @@ func _low() -> void:
 			for k in 5:
 				var t := fposmod(time * 1.6 + k * 0.2, 1.0)
 				Ink.arc(n, b.pos, lerpf(400, b.r(), t), k, k + 4.6, 7, Color(1, 0.9, 0.45, t * 0.5))
-		if not brains[i] and state == "fight":  # 瞄准线
+		if hand(i) and state == "fight":  # 瞄准线
 			var c := maxf(b.charge, 0)
 			var g := b.aim
 			var l := 150 + c * 430
@@ -1967,8 +2002,8 @@ func _team(d: Sim.Dough) -> Color:
 		return Color("fff3dc")
 	return (
 		Color("ff3f22")
-		if d.own == 1 and not sim.coop
-		else Color("ffd84d") if brains[1] == null else Color.WHITE
+		if d.own == 1 - me and not sim.coop
+		else Color("ffd84d") if _shared() else Color.WHITE
 	)
 
 
@@ -2058,7 +2093,7 @@ func _high() -> void:
 	for i in sim.blobs.size():  # 开头指一下哪个是你
 		var b := sim.blobs[i]
 		if (
-			not brains[i]
+			hand(i)
 			and (state == "intro" or state == "fight" and sim.t < 2.5)
 			and not cfg.get("demo", false)
 		):
@@ -2091,7 +2126,7 @@ func _high() -> void:
 		var f := clampf(b.m / b.limit, 0, 1)
 		# 炮快到眼前了：圈一收拢就是该接的时候。蓄着力的话，是该收炮的时候
 		var tuck := sim.can_tuck(b) and not (ctl.duo and ctl.touch_used)  # 两人一个手机时没有“收”
-		if not brains[i] and (b.charge < 0 and b.idle >= Sim.REST or tuck):
+		if hand(i) and (b.charge < 0 and b.idle >= Sim.REST or tuck):
 			var d := Brain._incoming(sim, b, 0.6 if sim.rally.size() else 0.42)
 			if d and d.m > 3:
 				var e := Brain._eta(b, d)

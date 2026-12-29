@@ -495,6 +495,67 @@ func go() -> void:
 			m.show_keys()
 			await wait(0.3)
 			await snap(tag + "_over")
+		"room":  # 联机的每一页，对面是假的。room 目录 尺寸
+			Net.sham = true
+			var n: Net = m.net
+			n.wire = Wire.new()
+			save.d.versus = 0
+			m.spar.tab = 1
+			m.versus()
+			await wait(0.6)
+			await snap(tag + "_rival")
+			m.room.enter()
+			await wait(0.6)
+			await snap(tag + "_doors")
+			m.room.why = "server"
+			m.room.show()
+			await wait(0.5)
+			await snap(tag + "_fail")
+			m.room.why = ""
+			m.room.typing = true
+			m.room.word = "K7"
+			m.room.show()
+			await wait(0.5)
+			await snap(tag + "_type")
+			m.room._hello()
+			n.open()
+			m.room.show()
+			await wait(0.5)
+			await snap(tag + "_dial")
+			n._hear("r", "K7Q3")
+			await wait(0.5)
+			await snap(tag + "_wait")
+			n._hear("o", "0")
+			var pal := {v = n.me.v, who = 5, wear = 0, hat = "bow"}
+			n._told({me = pal})
+			n.rtt = 0.032
+			await wait(0.8)
+			await snap(tag + "_in")
+			n.rtt = 0.4
+			n._told({ready = true})
+			m.room.show()
+			await wait(0.5)
+			await snap(tag + "_in2")
+			n.agree(true)
+			await wait(2.4)
+			await snap(tag + "_fight")
+			n.pair(1).wait = 1.0
+			await wait(3.0)
+			await snap(tag + "_stuck")
+			m._pause()
+			await wait(0.4)
+			await snap(tag + "_pause")
+			m._resume()
+			m._result(0)
+			await wait(1.6)
+			await snap(tag + "_won")
+			n._told({ready = true})
+			m._result(1)
+			await wait(1.6)
+			await snap(tag + "_lost")
+			n._lost("left")
+			await wait(1.0)
+			await snap(tag + "_left")
 		"cut":  # 换场的圈和菜单变暗，一格一格拍。cut 目录 尺寸
 			await wait(1.0)
 			for go in [
@@ -742,3 +803,24 @@ func go() -> void:
 			await wait(0.8)
 			await snap(tag + "_runlose")
 	quit()
+
+
+# 假的线：发出去的都不管，也收不到什么
+class Wire:
+	func host() -> void:
+		pass
+
+	func join(_room: String) -> void:
+		pass
+
+	func say(_s: String) -> void:
+		pass
+
+	func put(_s: String) -> void:
+		pass
+
+	func leave() -> void:
+		pass
+
+	func take() -> String:
+		return ""

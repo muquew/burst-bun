@@ -260,6 +260,16 @@
         window.burstHost = HOST;
         // CrazyGames 要求一打开是英文，想换在设置里换
         window.burstTongue = HOST === 'crazy' ? 'en' : '';
+        // 朋友发来的联机链接，# 后面是房号。记下来就从网址上抹掉，刷新时别又去敲那扇门
+        const door = () => {
+          const m = /^#([A-Za-z0-9]{4})$/.exec(location.hash);
+          if (!m || HOST) return;
+          window.burstDoor = m[1].toUpperCase();
+          history.replaceState(null, '', location.pathname + location.search);
+          return true;
+        };
+        door();
+        addEventListener('hashchange', door);
         let old = '';
         try {
           old = localStorage.burstLang || '';
@@ -1230,6 +1240,56 @@
             console.error(e);
             trip();
           });
+      })();
+    </script>
+    <script>
+      // 联机。单独放一段：太老的浏览器读不懂这里的写法，只是没有联机，不耽误别的
+      window.burstNet = (() => {
+        /* LINK */
+        // 和 scripts/base/net.gd 说话：那边每帧来 take() 一次，拿走这会儿收到的，一条一行，头一个字母是哪种
+        const URL = 'https://link.muquew.com',
+          STUN = ['stun:stun.cloudflare.com:3478', 'stun:stun.miwifi.com:3478'];
+        let link = null,
+          got = [];
+        const make = () => {
+          const l = (link = new Link({ url: URL, ice: [{ urls: STUN }] })),
+            on = (kind, most) => (s) => {
+              // 对面发来的不能全信：太长的、带换行想冒充别的，都不要
+              if (l !== link || typeof s !== 'string' || s.length > most || s.includes('\n'))
+                return;
+              // 切走时没人来拿，操作只留最近的，反正每包都带着没确认的
+              if (kind === 'p' && got.length > 400)
+                got.splice(0, 200, ...got.slice(0, 200).filter((x) => x[0] !== 'p'));
+              got.push(kind + s);
+            };
+          l.onopen = (seat) => on('o', 9)(String(seat));
+          l.ontalk = on('t', 4000);
+          l.ondata = on('p', 4000);
+          l.onclose = (e) => on('x', 99)((e && e.why) || 'left');
+          return l;
+        };
+        const fail = (l) => (e) => {
+          if (l === link) got.push('x' + (e.why || 'server'));
+        };
+        return {
+          host() {
+            const l = make();
+            l.host().then((room) => l === link && got.push('r' + room), fail(l));
+          },
+          join(room) {
+            const l = make();
+            l.join(room).catch(fail(l));
+          },
+          say: (s) => link && link.say(s),
+          put: (s) => link && link.send(s),
+          take: () => (got.length ? got.splice(0).join('\n') : ''),
+          leave() {
+            const l = link;
+            link = null;
+            got = [];
+            if (l) l.close();
+          },
+        };
       })();
     </script>
   </body>

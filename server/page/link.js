@@ -1,4 +1,4 @@
-// 两台设备怎么接上：先到牵线的地方（worker.js）碰头，再直连。以后游戏里联机也用这一个文件。
+// 两台设备怎么接上：先到牵线的地方（worker.js）碰头，再直连。游戏里联机用的也是这一个文件（tools/tune_web.py 打包时塞进网页）。
 const SOON = 8000; // 牵线那边多久不理就算连不上
 const TRY = 20000; // 碰上头以后，这么久还没直连上就算不行
 
@@ -40,7 +40,7 @@ export class Link {
   constructor({ url, ice }) {
     this.url = url;
     this.ice = ice;
-    this.onopen = this.ondata = this.onclose = () => {};
+    this.onopen = this.ondata = this.ontalk = this.onclose = () => {};
     this.over = false;
   }
 
@@ -103,7 +103,8 @@ export class Link {
   }
 
   async #dial() {
-    this.timer = setTimeout(() => this.close(new Trouble('path')), TRY);
+    // 开房的可能还在别的应用里转链接，等他回来再开始掐表
+    if (this.at.seat === 0) this.#hurry();
     this.early = [];
     // 证书先做好再开工。边做边开，Chrome 偶尔会说“没有身份”
     const cert = await RTCPeerConnection.generateCertificate({
@@ -126,7 +127,11 @@ export class Link {
     ch.binaryType = 'arraybuffer';
     ch.onmessage = (e) => this.ondata(e.data);
     ch.onclose = () => this.close(new Trouble('left'));
-    ch.onopen = () => {
+    // 要紧的话走另一条：慢一点，但一句都不丢，先说的先到
+    const talk = (this.talk = pc.createDataChannel('talk', { negotiated: true, id: 1 }));
+    talk.onmessage = (e) => this.ontalk(e.data);
+    ch.onopen = talk.onopen = () => {
+      if (this.live || ch.readyState !== 'open' || talk.readyState !== 'open') return;
       clearTimeout(this.timer);
       this.live = true;
       this.hung?.abort();
@@ -139,9 +144,14 @@ export class Link {
     }
   }
 
+  #hurry() {
+    this.timer ||= setTimeout(() => this.close(new Trouble('path')), TRY);
+  }
+
   async #take(x) {
     await this.#start();
     if (this.over) return;
+    this.#hurry();
     if (x.sdp) {
       await this.pc.setRemoteDescription(x.sdp);
       if (x.sdp.type === 'offer') {
@@ -156,8 +166,13 @@ export class Link {
     }
   }
 
+  // 网慢时前面的还堆着没发走，就先不发：越堆越慢，反正下一条马上就来
   send(data) {
-    if (this.ch?.readyState === 'open') this.ch.send(data);
+    if (this.ch?.readyState === 'open' && this.ch.bufferedAmount < 3000) this.ch.send(data);
+  }
+
+  say(text) {
+    if (this.talk?.readyState === 'open') this.talk.send(text);
   }
 
   // 走的是哪种路：host 同一个网里直接到，srflx 穿过路由器，relay 中转

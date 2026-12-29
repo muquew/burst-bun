@@ -527,7 +527,7 @@ func _draw() -> void:
 		for q in [[48, words + Lang.glyphs("learn.")], [120, words]]:  # 教学的字只有小的
 			draw_string_outline(
 				font,
-				Vector2(0, -999),
+				Vector2(0, -9999),
 				q[1],
 				HORIZONTAL_ALIGNMENT_LEFT,
 				-1,
@@ -536,7 +536,7 @@ func _draw() -> void:
 				Color.WHITE
 			)
 			draw_string(
-				font, Vector2(0, -999), q[1], HORIZONTAL_ALIGNMENT_LEFT, -1, q[0], Color.WHITE
+				font, Vector2(0, -9999), q[1], HORIZONTAL_ALIGNMENT_LEFT, -1, q[0], Color.WHITE
 			)
 		# 绝活的招名，字号跟 cutin.gd 一致
 		draw_string_outline(
@@ -545,7 +545,7 @@ func _draw() -> void:
 		draw_string(font, Vector2(0, -1999), names, HORIZONTAL_ALIGNMENT_LEFT, -1, 170, Color.WHITE)
 		draw_string(
 			font,
-			Vector2(0, -999),
+			Vector2(0, -9999),
 			Lang.glyphs("tip."),
 			HORIZONTAL_ALIGNMENT_LEFT,
 			-1,

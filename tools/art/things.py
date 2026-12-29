@@ -879,6 +879,16 @@ def i_friend(d):
     bun(d, 27, 4, 33, "#a9d8f0")
 
 
+# 联机：两部手机，各住一个点心，中间一道电波
+def i_net(d):
+    for x, c, skin in ((-34, "#ff9a3c", "#fdf0dc"), (34, "#4a90c8", "#a9d8f0")):
+        d.draw(rrect(x - 25, -34, 50, 86, 11), c, 5.2, (5, 5), hg=5.5)
+        d.draw(rrect(x - 17, -24, 34, 60, 4), "#fff8e8", 3.6, None)
+        bun(d, x, 10, 15, skin)
+    for r in (9, 20):
+        d.ink(arc(0, -36, r, math.pi * 1.2, math.pi * 1.8, 16), 5, color="#e23b2e")
+
+
 def i_cpu(d):
     bun(d, 0, 6, 44, "#ffd27a")
     d.ink(poly((0, -40), (0, -56)), 5)
@@ -2018,6 +2028,7 @@ if __name__ == "__main__":
         coop=i_coop,
         rally=i_rally,
         friend=i_friend,
+        net=i_net,
         cpu=i_cpu,
     )
     for n, f in nodes.items():

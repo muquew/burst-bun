@@ -98,15 +98,19 @@ func _card(at: Vector2) -> void:
 
 # 手机上弹出系统的分享面板，发给谁自己挑；电脑上复制一段话，贴到哪都行
 func _share(b: Button) -> void:
-	var s := Lang.t("about.text")
+	await pass_on(Lang.t("about.text"), Data.SITE, b, "about")
+
+
+# 联机发房间链接也走这里。from 是在哪一页按的，换了页就不等了
+func pass_on(s: String, url: String, b: Button, from: String) -> void:
 	if OS.has_feature("web"):
-		var a := "%s,%s" % [JSON.stringify(s), JSON.stringify(Data.SITE)]
+		var a := "%s,%s" % [JSON.stringify(s), JSON.stringify(url)]
 		if JavaScriptBridge.eval("burstShare(%s)" % a):
-			while m.screen == "about" and not JavaScriptBridge.eval("window.burstShared||0"):
+			while m.screen == from and not JavaScriptBridge.eval("window.burstShared||0"):
 				await m.get_tree().create_timer(0.15).timeout
 			if int(JavaScriptBridge.eval("window.burstShared||0")) != 3:
 				return
-	var ok: bool = await pg._copy(s + "\n" + Data.SITE)
+	var ok: bool = await pg._copy(s + "\n" + url)
 	if is_instance_valid(b):
 		b.text = Lang.t("word.copied" if ok else "feast.nocopy")
 		UI.snug(b, 0)

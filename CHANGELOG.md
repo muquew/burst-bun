@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Online play. Pick Online under Rival on the Versus page, create a room, and send your friend the four-character code, the link or the QR code. All seven modes work, and phones can play against computers.
+- The two devices link up directly, with no sign-up. The ping shows in the room and during the match. You get a warning when the connection is slow, and a grace period when your rival drops out or switches away.
+- On a phone held upright, the picture turns sideways for an online match and turns back afterwards.
+
 ## [1.5.4] - 2026-12-29
 
 ### Changed

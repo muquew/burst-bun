@@ -288,6 +288,8 @@ hat.crown.tip|加辣打通整条夜市|Finish the Night Market on Extra Spicy
 
 # 对局：体重条、火候、右上角的进度
 hud.me|我|You
+hud.them|对面|Rival
+hud.ping|%d 毫秒|%d ms
 hud.dummy|陪练|Dummy
 hud.gram|%d 克|%d g
 hud.sec|%d/%d 秒|%d/%d s
@@ -336,6 +338,7 @@ tip.fury_noodle|面条扫过来了，从缺口钻过去|Here come the noodles. S
 tip.revive|他又起来了，还更凶。几颗心就是几条命|They're back up, and angrier. Each heart is one life
 tip.touch|手指按住拖着走，松手就打|Hold and drag to move, let go to fire
 tip.touch2|左手拖着走，右手按住再松开就打|Left hand drags to move. Right hand holds, then lets go to fire
+tip.net|WASD 走，鼠标指着他，按住蓄力，松开就打|WASD to move. Point at them, hold to charge, let go to fire
 tip.keys_l|WASD 走，按住空格松开就打，不想打了按 E|WASD to move. Hold Space, let go to fire. E to gulp
 tip.keys_r|方向键走，按住回车松开就打，不想打了按句号|Arrows to move. Hold Enter, let go to fire. Period to gulp
 
@@ -585,6 +588,7 @@ pause.title|歇会儿|Paused
 pause.quit|不打了|Quit
 pause.give|认输|Give Up
 pause.cost|这桌算输，会被吃掉一样配料|Counts as a loss. They'll eat one of your toppings
+pause.net|对面还在打，这里停不下来|The match goes on. Your friend is still playing
 
 # 故事：开场
 story.open.0|收摊了。蒸笼里又剩下最后一个。|Closing time. One last bun in the steamer, again.
@@ -884,6 +888,8 @@ versus.3|电脑（难）|CPU Hard
 versus.3.note|算准了才开炮|Leads its shots
 versus.4|电脑（狠）|CPU Brutal
 versus.4.note|一点都不让你|No mercy at all
+versus.9|联机|Online
+versus.9.note|各拿各的手机|Each on your own device
 versus.duel|对打|Duel
 versus.duel.how|互相喂，先撑爆对面两回|First to burst the other twice wins
 versus.ball|抢丸子|Meatball
@@ -1033,6 +1039,36 @@ cook.gone|入口收起来了，再按一遍秘技就回来|Hidden. Enter the cod
 cook.draft|后厨开着，这局不算数|The Back Kitchen is open, so this one doesn't count
 about.by|《撑爆》的作者|made Burst Bun
 about.scan|扫一扫，马上玩|Scan to play
+room.title|联机|Online
+room.note|两台设备直接连着打，不用注册|Two devices, linked directly. No sign-up
+room.open|开房|Create Room
+room.open.note|把房号发给朋友|Send the code to a friend
+room.enter|进房|Join Room
+room.enter.note|输入朋友的房号|Enter your friend's code
+room.type|朋友的房号|Room code
+room.code|房号|Room code
+room.wait|等朋友进来……|Waiting for your friend...
+room.send|发给朋友|Send Link
+room.send.code|复制房号|Copy Code
+room.scan|扫码进房|Scan to join
+room.text|来《撑爆》打一局，房号 %s|Fight me in Burst Bun! Room code: %s
+room.dial|正在接上……|Connecting...
+room.dial.long|朋友可能切出去了，等他回到游戏就接上|Your friend may be in another app. You'll connect once they're back
+room.ready|等对面……|Waiting...
+room.again|对面想再来一场|Your rival wants a rematch
+room.they|对面准备好了|Your rival is ready
+room.host|玩法和场地由开房的选|The host picks the mode and arena
+room.ping|延迟 %d 毫秒|Ping %d ms
+room.slow|网有点慢。开着代理或 VPN 的话，关掉会好很多|Slow connection. If a proxy or VPN is on, turn it off
+gone.server|这会儿连不上，过会儿再试，单机照样能玩|Can't connect right now. Try later. Everything else still works
+gone.gone|没有这间房，可能输错了，或者太久没人进|No such room. Check the code, or it may have expired
+gone.taken|这间房已经有两个人了|That room is full
+gone.path|两边的网直连不上。换成手机流量再试试|Couldn't link the two devices. Try mobile data
+gone.left|对面走了|Your rival left
+gone.version|两边版本不一样，都刷新一下网页|Different versions. Both of you should refresh the page
+gone.torn|两边对不上了，这局不算，重开一间吧|The match went out of sync, so it doesn't count. Open a new room
+net.wait|等对面……|Waiting for your rival...
+net.quiet|对面没动静了，再等 %d 秒|No signal from your rival. Waiting %d s
 about.share|分享给朋友|Share
 about.say|提意见|Feedback
 about.text|《撑爆》：子弹是自己身上的肉，喂胖他，撑爆他！点开就能玩|Burst Bun: your ammo is your own dough. Stuff them till they burst! Plays right in your browser

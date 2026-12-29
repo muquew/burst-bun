@@ -3,6 +3,7 @@ extends Node
 # 界面流程：标题、夜市地图、双人、对局、结算。每个界面都按当前屏幕大小现搭，转屏就重搭。
 
 const OPT := {
+	seed = 0,  # 联机时两边用同一个
 	ai = 0.5,
 	adds = [{}, {}],
 	hats = ["", ""],
@@ -101,6 +102,9 @@ var about := About.new(self)
 var spar := Versus.new(self)
 var keys := Keys.new(self)
 var secret := Secret.new(self)
+var net := Net.new()  # 联机：和对面的那条线
+var key_back := Callable()  # “怎么玩”看完回哪去
+var room := Room.new(self)  # 联机的房间页
 var skip := false  # 亮相时按一下就跳过
 var idle := false
 var tally := [0, 0]  # 今天和朋友打成几比几
@@ -112,6 +116,7 @@ var nav := false  # 用过方向键才显示框，一碰鼠标就收起来
 var shown_at := 0
 var drag := 0.0
 
+var _late_turn := 0  # 转屏要等几帧，最多再等这么多
 var _dt := 0.0
 var _dn := 0
 # 对打时数帧，见 _watch
@@ -195,6 +200,10 @@ func _ready() -> void:
 	if OS.has_feature("web"):
 		_late()
 	title()
+	if OS.has_feature("web"):  # 从朋友发的链接进来的，网址后面带着房号
+		var code: Variant = JavaScriptBridge.eval("window.burstDoor")
+		if code is String and code.length() == 4 and Net.can(host):
+			room.arrive(code)
 
 
 # 网页版分两份下。第二份在后台下，台面和摊子先到，曲子后到；到了就接上，等着开打的接着开
@@ -252,6 +261,8 @@ func _hold(go: Callable) -> void:
 
 
 func _unhold() -> void:
+	if mode == "net":  # 说好了又不打，就等于走了
+		net.leave()
 	_home()
 
 
@@ -342,7 +353,7 @@ func _resize() -> void:
 		return
 	ctl.reset()
 	ctl.portrait = port()
-	if stage.sim and stage.sim.portrait != port():
+	if stage.sim and stage.sim.portrait != port() and mode != "net":  # 联机一直横着打，两边才一样
 		stage.turn()
 	_margins()
 	match screen:
@@ -354,6 +365,8 @@ func _resize() -> void:
 			story.show()
 		"versus":
 			versus()
+		"room":
+			room.show()
 		"feast":
 			pages.feast()
 		"pick":
@@ -919,7 +932,7 @@ func title(keep := false) -> void:
 	)
 	var side := [
 		UI.icon("gear", 92, pages.options),
-		UI.icon("help", 92, show_keys),
+		UI.icon("help", 92, show_keys.bind(title.bind(true))),
 		UI.icon("info", 92, about.show),
 	]
 	corner()
@@ -1393,6 +1406,8 @@ func _process(dt: float) -> void:
 		puff = maxf(0, puff - minf(dt, 0.04) * 2.6)
 		steam.queue_redraw()
 	_change(dt)
+	net.tick(dt)
+	room.tick(dt)
 	if study and not paused and not _next.is_valid():
 		study.tick(dt)
 	if screen == "story":
@@ -1421,15 +1436,53 @@ func _next_hat(k: String) -> void:
 	Snd.play("eat")
 
 
+func _duo_rules(k: int) -> Dictionary:
+	if k == 2:
+		return {mode = "wave", coop = true, endless = true, dishes = true}
+	var o := {mode = DUO[k], dishes = true}
+	if k != 0:
+		o.goals = 3 if DUO[k] != "rally" else Rally.WIN
+	return o
+
+
+# 联机开一局。两边拿到的 go 一样，摆出来才一样；左边坐的总是开房的
+func _go_net(go: Dictionary) -> void:
+	while _next.is_valid() and not dark:  # 正换着页，等换完
+		await get_tree().process_frame
+	if net.state != Net.LINKED or later(_go_net.bind(go)):
+		return
+	if paused:
+		_resume()
+	mode = "net"
+	if port() and _can_turn():  # 两边都横着打，看到的才一样多。趁黑着转，转好了再往下走
+		if not room.spun:
+			room.spun = true
+			_late_turn = 30
+			JavaScriptBridge.eval("window.burstTurn&&burstTurn('land')")
+		_late_turn -= 1
+		if _late_turn > 0:
+			_next = _go_net.bind(go)
+			return
+	var o := _duo_rules(go.duo)
+	_match(
+		[go.who[0].who, go.who[1].who],
+		go.arena,
+		{
+			need = 2 if go.duo == 0 else 1,
+			o = o,
+			song = SONG.get(o.mode, ""),
+			hats = go.who.map(func(w: Dictionary) -> String: return w.hat),
+			looks = go.who.map(func(w: Dictionary) -> Dictionary: return Room.dress(w)),
+			seed = go.seed,
+		}
+	)
+
+
 func _go_duo() -> void:
 	var lv: int = Save.d.versus
 	mode = "duo" if lv == 0 else "spar"
 	var k: int = Save.d.duo
-	var o := {mode = DUO[k], dishes = true}
-	if k == 2:
-		o = {mode = "wave", coop = true, endless = true, dishes = true}
-	elif k != 0:
-		o.goals = 3 if DUO[k] != "rally" else Rally.WIN
+	var o := _duo_rules(k)
 	_match(
 		[Save.d.p1, Save.d.p2],
 		Save.d.arena if Save.d.arena >= 0 else randi() % 8,
@@ -1527,7 +1580,7 @@ func _match(c: Array, a: int, q := {}) -> void:
 	marks_off()
 	arena_on()
 	opt.o = opt.o.duplicate()
-	opt.o.perks = secret.perks(mode == "duo")
+	opt.o.perks = secret.perks(mode == "duo") if mode != "net" else [{}, {}]
 	chars = c
 	arena = a
 	wins = [0, 0]
@@ -1550,6 +1603,7 @@ func _match(c: Array, a: int, q := {}) -> void:
 	stage.quiet = false
 	hud.wins = wins
 	hud.clock = 0
+	hud.ping = -1
 	hud.hint2 = []
 	hud.need = opt.need if opt.need > 1 else 0
 	hud.adds = opt.adds
@@ -1559,7 +1613,10 @@ func _match(c: Array, a: int, q := {}) -> void:
 	hud.names = c.map(func(i): return Data.chars[i].name)
 	if c.size() < 2:
 		hud.names.append("")
-	if mode != "duo":
+	if mode == "net":
+		hud.names[net.seat] = Lang.t("hud.me")
+		hud.names[1 - net.seat] = Lang.t("hud.them")
+	elif mode != "duo":
 		hud.names[0] = Lang.t("hud.me")
 		if c.size() > 1:
 			hud.names[1] = Data.rival(c[1], c[0])
@@ -1588,9 +1645,12 @@ func _round() -> void:
 		{
 			arena = arena,
 			chars = chars,
-			ai = [-1.0, -1.0 if mode == "duo" else opt.ai],
-			portrait = port(),
+			ai = [-1.0, -1.0 if mode in ["duo", "net"] else opt.ai],
+			portrait = port() and mode != "net",
 			keep = round_no > 1,
+			me = net.seat if mode == "net" else 0,
+			pair = net.pair(round_no) if mode == "net" else null,
+			seed = opt.seed + round_no if mode == "net" else 0,
 			adds = opt.adds,
 			hats = opt.hats,
 			looks = opt.looks,
@@ -1622,7 +1682,7 @@ func _round() -> void:
 			await get_tree().process_frame
 			if f != run:
 				return
-			if not paused:
+			if not get_tree().paused:
 				left -= get_process_delta_time()
 			if not is_instance_valid(host):
 				break
@@ -1648,7 +1708,9 @@ func _round() -> void:
 	t.tween_interval(0.45)
 	t.tween_property(g, "modulate:a", 0.0, 0.25)
 	t.tween_callback(g.queue_free)
-	if mode == "duo" and round_no == 1 and Save.num("duo") < 2:
+	if mode == "net" and round_no == 1 and not touch and not Save.d.seen.has("learn"):
+		_say(Lang.t("tip.net"), 8.0)  # 点链接进来的，还没学过
+	elif mode == "duo" and round_no == 1 and Save.num("duo") < 2:
 		_say("", 7.0)
 		hud.hint2 = (
 			[Lang.t("tip.touch2" if ctl.both else "tip.touch")]
@@ -1729,17 +1791,19 @@ func _round_over(w: int) -> void:
 		if study.over(w):
 			_learned()
 		return
+	if mode == "net" and paused:
+		_resume()
 	wins[w] += 1
 	ctl.enabled = false
 	var st := stage.stats
 	for k in ["hits", "shots", "saves", "catch", "ult"]:
-		log[k] += st[k][0]
-	log.overs += stage.sim.blobs[0].overs
+		log[k] += st[k][stage.me]
+	log.overs += stage.sim.blobs[stage.me].overs
 	for k in ["miss", "against"]:
 		log[k] += st[k]
 	log.combo = maxi(log.combo, st.combo)
 	log.wave = st.wave
-	log.max = maxf(log.max, st.max[0])
+	log.max = maxf(log.max, st.max[stage.me])
 	log.t += st.t
 	Save.add("rounds")
 	Save.add("time", int(st.t))
@@ -1748,7 +1812,7 @@ func _round_over(w: int) -> void:
 		if stage.sim.rally.is_empty():
 			Save.top("combo", st.combo)
 		Save.add("pops", stage.sim.pops)
-	if mode != "duo":
+	if not mode in ["duo", "net"]:
 		for k in ["hits", "shots", "saves", "catch", "eat", "ult"]:
 			Save.add(k, st[k][0])
 		_deeds(w, st)
@@ -1848,7 +1912,7 @@ func _result(w: int) -> void:
 	last_result = {w = w, got = 0, was = 0, coin = 0, scene = "", eaten = ""}
 	var res := last_result
 	var coop: bool = opt.o.get("coop", false)
-	if mode in ["duo", "spar"] and not coop:
+	if mode in ["duo", "spar", "net"] and not coop:
 		tally[w] += 1
 	if mode == "solo":
 		if w == 0 and mercy >= 5:
@@ -1877,7 +1941,7 @@ func _result(w: int) -> void:
 				res.scene = ""
 			if Save.d.spicy and Save.d.map.has(key):
 				Save.d.map[key] = int(Save.d.map[key]) | got
-	if mode in ["duo", "spar"] and not idle:
+	if mode in ["duo", "spar", "net"] and not idle:
 		Save.add("duo")
 	if mode == "spar" and w == 0:
 		res.coin = 3 * int(Save.d.versus)
@@ -1895,11 +1959,16 @@ func _result(w: int) -> void:
 	hand = null
 	shown_at = Time.get_ticks_msec()
 	ctl.enabled = false
-	Snd.play("win" if w == 0 or mode == "duo" or coop else "lose")
+	Snd.play("win" if _won(w) or mode == "duo" or coop else "lose")
 	Snd.heat = 0
 	_result_ui(true)
 	gifts()
 	secret.remind()
+
+
+# 赢的是不是坐在这台设备前面的人
+func _won(w: int) -> bool:
+	return w == (net.seat if mode == "net" else 0)
 
 
 func _result_ui(anim := false) -> void:
@@ -1912,7 +1981,7 @@ func _result_ui(anim := false) -> void:
 	var res := last_result
 	var w: int = res.w
 	var coop: bool = opt.o.get("coop", false)
-	var win := w == 0 or mode == "duo" or coop
+	var win := _won(w) or mode == "duo" or coop
 	var cx := view.x / 2
 	var cy := view.y / 2 + (0 if port() else 10)
 	var o: Dictionary = opt.o
@@ -2095,6 +2164,9 @@ func _result_ui(anim := false) -> void:
 			t.tween_callback(func(): Snd.play("coin"))
 	var y := cy + (390 if port() else 364)
 	var bs := []
+	var waits: bool = mode == "net" and net.ready[net.seat]
+	if mode == "net" and net.ready[1 - net.seat] and not waits:
+		put(UI.label(Lang.t("room.again"), 40, UI.YOLK), Vector2(cx, y - 98))
 	bs.append(UI.btn(Lang.t("word.back"), 54, UI.PAPER, _home))
 	if mode == "run":
 		if win:
@@ -2110,9 +2182,9 @@ func _result_ui(anim := false) -> void:
 	else:
 		bs.append(
 			UI.btn(
-				Lang.t("word.again"),
-				54,
-				UI.YOLK if not (mode == "solo" and win) else UI.PAPER,
+				Lang.t("word.again" if not waits else "room.ready"),
+				54 if not waits else 44,
+				UI.LEAF if waits else UI.YOLK if not (mode == "solo" and win) else UI.PAPER,
 				_again
 			)
 		)
@@ -2230,12 +2302,18 @@ func _home() -> void:
 			pages.feast()
 		"duo", "spar":
 			versus()
+		"net":
+			room.unspin()
+			room.show()
 		_:
 			after = Callable()
 			title(true)
 
 
 func _again() -> void:
+	if mode == "net":
+		room.again()
+		return
 	(_go_solo if mode == "solo" else _go_duo).call()
 
 
@@ -2280,7 +2358,9 @@ func _pause() -> void:
 	if screen != "fight" or paused:
 		return
 	paused = true
-	get_tree().paused = true
+	get_tree().paused = mode != "net"  # 联机停不下来，对面还在打
+	if mode == "net":
+		ctl.enabled = false
 	ctl.reset()
 	_pause_ui()
 
@@ -2316,14 +2396,19 @@ func _pause_ui() -> void:
 		func():
 			_resume()
 			stage.state = "off"
+			if mode == "net":
+				net.leave()
 			if mode == "run":
 				run += 1
 				_result(1)
 			else:
 				_home()
 	)
-	if mode == "run":
-		put(UI.label(Lang.t("pause.cost"), 34, Color("ffd9a0")), Vector2(c.x, view.y * 0.84 + 92))
+	if mode in ["run", "net"]:
+		put(
+			UI.label(Lang.t("pause.cost" if mode == "run" else "pause.net"), 34, Color("ffd9a0")),
+			Vector2(c.x, view.y * 0.84 + 92)
+		)
 	for k in [a, b]:
 		k.custom_minimum_size = Vector2(320, 122)
 	put(b, Vector2(c.x - 180, view.y * 0.84))
@@ -2334,10 +2419,14 @@ func _pause_ui() -> void:
 
 
 # 怎么玩。暂停时翻开，看完回暂停；从标题翻开，看完回标题
-func show_keys() -> void:
+func show_keys(back := Callable()) -> void:
 	if not paused:
+		if back.is_valid():
+			key_back = back
+		elif not key_back.is_valid():
+			key_back = title.bind(true)
 		page("keys")
-		keys.show(func(): title(true))
+		keys.show(key_back)
 		return
 	var keep := root
 	pause_box.queue_free()
@@ -2360,6 +2449,8 @@ func _resume() -> void:
 	hud.visible = screen == "fight"
 	root.visible = true
 	ctl.reset()
+	if mode == "net" and screen == "fight":
+		ctl.enabled = stage.state == "fight"
 	if is_instance_valid(pause_box):
 		pause_box.queue_free()
 
@@ -2379,7 +2470,7 @@ func _notification(n: int) -> void:
 # 切走了：键全松开，正打着就暂停，免得回来时人已经没了
 func _away() -> void:
 	ctl.let_go()
-	if screen == "fight" and stage.state == "fight":
+	if screen == "fight" and stage.state == "fight" and mode != "net":
 		_pause()
 
 
@@ -2398,6 +2489,10 @@ func _esc() -> void:
 		story.skip()
 	elif screen in ["book", "closet", "wall"]:
 		pages._back()
+	elif screen == "room":
+		room.back()
+	elif screen == "keys":
+		key_back.call()
 	elif screen == "place":
 		pages.options()
 	elif screen == "wait":
@@ -2531,6 +2626,8 @@ func _input(e: InputEvent) -> void:
 
 func _unhandled_key_input(e: InputEvent) -> void:
 	if not e.pressed:
+		return
+	if screen == "room" and room.typed(e):
 		return
 	var busy := screen == "fight" and not paused
 	if CODE_KEYS.has(e.physical_keycode) and not e.is_echo():

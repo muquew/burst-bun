@@ -86,7 +86,7 @@ func show(back: Callable) -> void:
 	var cols := 1 if p else 2
 	var n := ceili(rows.size() / float(cols))
 	var foot := 96.0 if dev == "key" else 40.0
-	if not m.paused:  # 正打着就不能再学一遍
+	if not m.paused and m.net.state == Net.OFF:  # 正打着、正联着机，就不能再学一遍
 		var b := UI.btn(Lang.t("set.learn"), 46, UI.LEAF, func(): m.lesson())
 		b.custom_minimum_size = Vector2(300 if p else 224, 98)
 		if p:

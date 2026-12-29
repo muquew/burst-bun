@@ -596,7 +596,7 @@ func vs(host: Control) -> void:
 			nl.rotation = PI
 			v.rotation = PI
 			v.aim = Vector2(0, -0.4)
-		if i == 1 and m.mode != "duo":
+		if i == 1 and not m.mode in ["duo", "net"]:
 			m.put(
 				UI.label(
 					Lang.t(

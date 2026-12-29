@@ -186,7 +186,7 @@ static func play(st: Stage, e: Dictionary) -> void:
 		"drum":
 			st._snd("drum", 1.0 + 0.35 * clampf(1 - e.left / 9.0, 0, 1), -2)
 		"pass":
-			var mine: bool = not st.brains[e.b]
+			var mine: bool = st.hand(e.b)
 			if e.b == 1:
 				st.stats.passed += 1
 			st._snd("angry" if mine else "back", 1.3)
@@ -232,7 +232,7 @@ static func play(st: Stage, e: Dictionary) -> void:
 					1,
 					1100
 				)
-			if not st.brains[e.b]:
+			if st.hand(e.b):
 				st._buzz(160, 0.9)
 		"plop":
 			fx.ring(e.pos, 6, 50, Color("ffb06a"), 0.35, 7)
@@ -262,20 +262,20 @@ static func _burn(st: Stage, e: Dictionary) -> void:
 		60,
 		1.0
 	)
-	if not st.brains[e.b]:
+	if st.hand(e.b):
 		st._buzz(70, 0.8)
 
 
 static func _point(st: Stage, e: Dictionary) -> void:
 	st._snd("goal")
 	st.crowd.cheer(1.5)
-	if e.by == 1:
+	if e.by != st.me:
 		st.stats.against += 1
 	else:
 		st._snd("cheer")
-	var alone: bool = st.brains[1] == null and not st.facing()
+	var alone: bool = st._shared() and not st.facing()
 	st._call_out(
-		"say.point" if e.by == 0 or alone else "say.lost",
+		"say.point" if e.by == st.me or alone else "say.lost",
 		"say.point" if e.by == 1 else "say.lost",
 		130,
 		1.3

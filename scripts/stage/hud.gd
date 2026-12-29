@@ -71,6 +71,7 @@ var count: int:
 	get:
 		return stage.sim.blobs.size() if stage.sim else 0
 var lives := 0  # 掌柜还剩几条命
+var ping := -1  # 联机时来回要多少毫秒，写在暂停键底下
 var show_h := [0.0, 0.0]  # 火候
 
 var _owe := 0.0
@@ -137,11 +138,12 @@ func _process(dt: float) -> void:
 		lives = bs[1].lives if not bs[1].dead else 0
 	if clock > 0:
 		key.append(mini(ceili(stage.stats.t), 999))
+	key.append(ping)
 	if size.x > size.y:
 		var lo := 0.0
 		var hi := 1.0
 		for i in count:
-			if not bs[i].dead and (i == 0 or duo):
+			if not bs[i].dead and (i == stage.me or duo):
 				var y := bs[i].pos.y / s.size.y
 				lo = maxf(lo, y)
 				hi = minf(hi, y)
@@ -492,7 +494,7 @@ func _tuck_spot(n: Control) -> void:
 	var at := ctl.tuck_spot()
 	if at == Vector2.INF or stage.state != "fight":
 		return
-	var b := stage.sim.blobs[0]
+	var b := stage.sim.blobs[stage.me]
 	if not stage.sim.can_tuck(b):
 		return
 	var a := clampf((b.charge - Sim.TUCK) * 8, 0, 1)
@@ -520,8 +522,10 @@ func _word() -> void:
 # 这根手指管开炮，而且绝活已经满了：这一炮蓄到底就是绝活
 func _hot_hand(side: int) -> bool:
 	var who := side
-	if not duo or ctl.both:
-		who = side - (2 if duo else 1)
+	if not duo:
+		who = stage.me if side == 1 else -1
+	elif ctl.both:
+		who = side - 2
 	return who >= 0 and who < count and stage.sim.blobs[who].heat >= 1
 
 
@@ -631,6 +635,10 @@ func _nums() -> void:
 			30,
 			Color("b59a88") if late else Color("ff8a5a") if clock - t < 6 else UI.PAPER
 		)
+	if ping >= 0:
+		nums.draw_style_box(UI.plate(20), Rect2(size.x / 2 - 74, 116, 148, 44))
+		var tone := UI.PAPER if ping < 120 else UI.YOLK if ping < 220 else Color("ff8a5a")
+		UI.text(nums, Vector2(size.x / 2, 149), Lang.t("hud.ping", ping), 30, tone)
 	if touch_help > 0 and ctl.touches.is_empty():
 		for s in _spots():
 			nums.draw_set_transform(s[0], PI if s[2] else 0.0)

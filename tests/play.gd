@@ -5,6 +5,7 @@ extends SceneTree
 #       hands 手指怎么翻译成走和打，松手停不停得住
 #       versus 切磋页和流水席  games 三种新玩法的死角
 #       street 水平 从 到 [hot] 夜市  run 水平 次数 [种子 最多几桌] 流水席  combo 角色 双人组合  spar 次数 切磋打电脑
+#       net 联机的房间  pair 联机两边走得一不一样
 #       cut 换场的圈  secret 秘技和后厨  rules 八个角色的炮弹规矩  gold 金炮、对打、滚锅的蒸汽、没子弹了怎么办
 # 每条结果“过”或“没过”开头；有一条没过，退出码就是 1
 const PER := 5  # 一摊几关
@@ -368,6 +369,279 @@ func hands(port: bool) -> Array:
 	var fly: float = slide.call(900.0)
 	ok.append(["被打飞照样飞得远（%d）" % fly, fly > stop * 4])
 	c.queue_free()
+	return ok
+
+
+# 一条假的线，两头各一个 Wire，这头说的那头收
+class Wire:
+	var far: Wire
+	var got: Array = []
+	var shut := false
+
+	func host() -> void:
+		got.append("rK7Q3")
+
+	func join(_room: String) -> void:
+		got.append("o1")
+		far.got.append("o0")
+
+	func say(s: String) -> void:
+		if not shut:
+			far.got.append("t" + s)
+
+	func put(s: String) -> void:
+		if not shut:
+			far.got.append("p" + s)
+
+	func leave() -> void:
+		pass
+
+	func take() -> String:
+		var s := "\n".join(got)
+		got = []
+		return s
+
+
+func net_pals(v := "1") -> Array:
+	var two := []
+	for i in 2:
+		var n := Net.new()
+		n.wire = Wire.new()
+		n.me = {v = "1" if i == 0 else v, who = 2 + i, wear = i, hat = "bow"}
+		var log := []
+		n.set_meta("log", log)
+		n.begin.connect(func(go: Dictionary): log.append(go))
+		n.gone.connect(func(w: String): log.append(w))
+		two.append(n)
+	two[0].wire.far = two[1].wire
+	two[1].wire.far = two[0].wire
+	two[0].pick = {duo = 3, arena = -1}
+	two[0].open()
+	two[0].tick(0.02)
+	two[1].join("k7q3")
+	return two
+
+
+func net_go(two: Array, t: float) -> void:
+	for i in roundi(t * 60):
+		for n in two:
+			n.tick(1.0 / 60)
+
+
+func net_room() -> Array:
+	var ok := []
+	var two := net_pals()
+	var a: Net = two[0]
+	var b: Net = two[1]
+	ok.append(["开出房号", a.state == Net.WAITING and a.code == "K7Q3"])
+	net_go(two, 1)
+	var both := a.state == Net.LINKED and b.state == Net.LINKED
+	ok.append(["接上了，各有各的座位", both and a.seat == 0 and b.seat == 1])
+	ok.append(["知道对面是谁、穿什么", a.them == b.me and b.them == a.me])
+	ok.append(["玩法听开房的", b.pick.duo == 3 and b.pick.arena == -1])
+	ok.append(["量出延迟", a.rtt > 0 and a.rtt < 0.1])
+	a.agree(true)
+	net_go(two, 0.2)
+	ok.append(["只有一边按，开不了", a.get_meta("log").is_empty() and b.ready[0]])
+	a.agree(false)
+	b.agree(true)
+	a.agree(true)
+	net_go(two, 0.2)
+	var la: Array = a.get_meta("log")
+	var lb: Array = b.get_meta("log")
+	var one := la.size() == 1 and lb.size() == 1
+	ok.append(["两边都按才开", one])
+	ok.append(["拿到的一模一样", one and str(la[0]) == str(lb[0])])
+	ok.append(["随便挑的场地也说定了", la[0].arena >= 0 and la[0].arena < 8])
+	ok.append(["开打以后要重新按", a.ready == [false, false] and b.ready == [false, false]])
+	# 对面先开打，操作先到，等我这边开了还在
+	a.pair(1).feed({move = Vector2.RIGHT, aim = Vector2.ZERO, hold = true})
+	net_go(two, 0.2)
+	var mine := b.pair(1)
+	var got := []
+	for i in 9:
+		if mine.hungry():
+			mine.feed({move = Vector2.ZERO, aim = Vector2.ZERO, hold = false})
+		if mine.step():
+			got.append(mine.now[0].hold)
+	ok.append(["先到的操作留着", got.size() > 0 and got[-1] == true])
+	for s in [  # 乱来的
+		"t",
+		"t{",
+		"t[]",
+		't{"me":3}',
+		't{"me":{"v":"1","who":99,"wear":-4,"hat":7}}',
+		't{"pick":{"duo":99}}',
+		't{"go":{"duo":-3}}',
+		"p",
+		"p!!!",
+		"pAQ==",
+		"pAQEBAQEBAQEBAQEB",
+		"z",
+	]:
+		a.wire.got.append(s)
+	net_go(two, 0.2)
+	ok.append(["乱来的话弄不崩", a.state == Net.LINKED and a.them.who == 7 and a.them.wear == 0])
+	ok.append(["进房的改不了玩法，也喊不了开始", a.pick.duo == 3 and la.size() == 1])
+	ok.append(["认不得的行头不戴", a.them.hat == "" and b.them.hat == "bow"])
+	b.wire.shut = true
+	net_go([a], Net.QUIET + 0.5)
+	ok.append(["对面没动静，先等着", a.state == Net.LINKED and a.heard > Net.QUIET])
+	b.wire.shut = false
+	net_go(two, 0.3)
+	ok.append(["又有动静了，接着打", a.state == Net.LINKED and a.heard < 0.1])
+	b.wire.shut = true
+	net_go([a], Net.DEAD + 1)
+	ok.append(["一直没动静，就散了", a.state == Net.OFF and str(la[-1]) == "left"])
+	two = net_pals("2")
+	net_go(two, 0.5)
+	for n in two:
+		ok.append(["版本不一样，说清楚", n.get_meta("log") == ["version"] and n.state == Net.OFF])
+	# 这一张拿别的软件认过，认出来就是这个网址
+	ok.append(["二维码", hash(str(Qr.make("https://bun.muquew.com/#K7Q3"))) == 1023448010])
+	return ok
+
+
+# 两台假设备隔着一条假的网对打。delay 单程几毫秒，jitter 忽快忽慢多少，loss 丢几成，fps 两边各多少帧
+func net_run(
+	o: Dictionary, delay: float, jitter: float, loss: float, fps: Array, lag := 3, sour := false
+) -> Dictionary:
+	var g := RandomNumberGenerator.new()
+	g.seed = hash([o.mode, delay, loss])
+	var sims := []
+	var pairs := []
+	var brains := []
+	for i in 2:
+		var s := Sim.new()
+		s.setup(3, [o.get("a", 0), o.get("b", 4)], false, 99, [{}, {}], o.duplicate(true))
+		sims.append(s)
+		pairs.append(Pair.new(i, lag))
+		brains.append(Brain.new(i, 0.8, 7 + i))
+	var air := [[], []]  # 路上的包：[几时到, 内容]
+	var acc := [0.0, 0.0]
+	var due := [0.0, 0.0]
+	var t := 0.0
+	var held := [0.0, 0.0]
+	var ends := [0.0, 0.0]
+	var bytes := 0
+	var most: float = 40000 if o.has("coop") else 120000  # 一起扛没有尽头，扛一会儿就行
+	while t < most and not (sims[0].over and sims[1].over):
+		t += 1.0
+		for i in 2:
+			var p: Pair = pairs[i]
+			var s: Sim = sims[i]
+			for q in air[i].filter(func(q): return q[0] <= t):
+				p.unpack(q[1], delay / 1000 / Pair.BEAT)
+			air[i] = air[i].filter(func(q): return q[0] > t)
+			if t < due[i]:
+				continue
+			due[i] += 1000.0 / fps[i]
+			acc[i] += minf(1.0 / fps[i], 0.05) * p.pace
+			while acc[i] >= Pair.BEAT and not s.over:
+				if p.hungry():
+					p.feed(brains[i].act(s, Pair.BEAT))
+				if not p.step():
+					held[i] += 1000.0 / fps[i]
+					acc[i] = Pair.BEAT
+					break
+				acc[i] -= Pair.BEAT
+				for k in 2:
+					if not s.over:
+						s.step(1.0 / 120, p.now)
+						s.events.clear()
+				if sour and i == 1 and p.beat == 200:
+					s.blobs[0].m += 1
+				p.check(s)
+				if s.over:
+					ends[i] = t
+			var b := p.pack()
+			bytes += b.size()
+			if g.randf() >= loss:
+				air[1 - i].append([t + delay + g.randf() * jitter, b])
+	var both: Array = pairs[0]._sums.keys().filter(func(n): return pairs[1]._sums.has(n))
+	return {
+		same =
+		(
+			Pair.digest(sims[0]) == Pair.digest(sims[1])
+			if sims[0].over
+			else (
+				both.size() > 50
+				and both.all(func(n): return pairs[0]._sums[n] == pairs[1]._sums[n])
+			)
+		),
+		over = sims[0].over and sims[1].over,
+		torn = pairs[0].torn or pairs[1].torn,
+		held = maxf(held[0], held[1]) / maxf(1, t),
+		apart = absf(ends[0] - ends[1]),
+		rate = bytes / maxf(1, t) * 1000 / 2,
+		t = t / 1000,
+	}
+
+
+func net_duel() -> Array:
+	var ok := []
+	for o in [
+		{mode = "duel"},
+		{mode = "ball", goals = 3, a = 2, b = 5},
+		{mode = "scale", goals = 3, a = 3, b = 6},
+		{mode = "bomb", goals = 3, a = 1, b = 7},
+		{mode = "ring", goals = 3, a = 4, b = 4},
+		{mode = "rally", goals = 5},
+		{mode = "wave", coop = true, endless = true, a = 6, b = 2},
+	]:
+		o.dishes = true
+		var r := net_run(o, 16, 8, 0.02, [60, 60])
+		ok.append(
+			[
+				(
+					"%s：两边一样，打了 %d 秒，等了 %.1f%%"
+					% ["一起扛" if o.has("coop") else o.mode, r.t, r.held * 100]
+				),
+				r.same and not r.torn and r.held < 0.02
+			]
+		)
+	for q in [
+		["60 帧对 144 帧", 16, 8, 0.02, [60, 144], 3, 0.03],
+		["30 帧对 120 帧", 20, 8, 0.02, [30, 120], 4, 0.06],
+		["丢三成", 25, 10, 0.3, [60, 60], 4, 0.2],
+		["单程 80 毫秒", 80, 20, 0.05, [60, 60], 8, 0.05],
+		["单程 180 毫秒、忽快忽慢", 180, 80, 0.1, [60, 60], 14, 0.4],
+	]:
+		var r := net_run({mode = "duel", dishes = true}, q[1], q[2], q[3], q[4], q[5])
+		ok.append(
+			[
+				(
+					"%s：还是一样，等了 %.1f%%，差 %d 毫秒打完，一秒 %.1f KB"
+					% [q[0], r.held * 100, r.apart, r.rate / 1024]
+				),
+				r.same and not r.torn and r.held < q[6]
+			]
+		)
+	var bad := net_run({mode = "duel"}, 16, 8, 0.02, [60, 60], 3, true)
+	ok.append(["有一边算岔了，马上发现", bad.torn])
+	var odd := {move = Vector2(0.333, -0.777), aim = Vector2(-3, 0.01), hold = true, tuck = true}
+	var once := Pair._at(Pair.press(odd), 0)
+	ok.append(["压一回和压两回一个样", Pair.press(once) == Pair.press(odd)])
+	ok.append(
+		[
+			"压过还是那个意思",
+			(
+				once.move.distance_to(odd.move) < 0.01
+				and once.aim.distance_to(odd.aim.normalized()) < 0.001
+				and once.hold
+				and once.tuck
+			)
+		]
+	)
+	var p := Pair.new(0, 3)
+	for junk in [
+		PackedByteArray(),
+		PackedByteArray([1, 2, 3]),
+		PackedByteArray(range(18)),
+		PackedByteArray(range(200))
+	]:
+		p.unpack(junk)
+	ok.append(["乱七八糟的包不会弄崩它", not p.step()])
 	return ok
 
 
@@ -1315,6 +1589,10 @@ func go() -> void:
 			save.mend()
 			ok.append(["好的席面原样留着", save.d.run == good])
 			show(ok)
+		"pair":  # 联机的两边走得一不一样：模拟各种烂网络，画面快慢也不一样
+			show(net_duel())
+		"net":  # 联机的房间：两边说的话都对得上，乱来的不认
+			show(net_room())
 		"cut":  # 换场的圈：该放的地方放，页签和菜单之间不放；合着的时候乱点乱按都不出岔子
 			var ok := []
 			m.plain = false

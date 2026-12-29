@@ -6,6 +6,7 @@ extends RefCounted
 
 const TABS := ["mode", "rival", "bun", "table"]
 const ORDER := [0, 6, 1, 3, 4, 5, 2]  # 玩法摆出来的先后，数字是 main.DUO 里的第几个
+const NET := 9  # 联机
 const SUB := Color("ffd9a0")
 const SOFT := Color("7a4a38")
 
@@ -203,30 +204,36 @@ func _rivals(room: Rect2) -> void:
 		)
 		h.custom_minimum_size = Vector2(460, 96)
 		m.put(h, Vector2(room.get_center().x, room.end.y + 66))
-	var cols := 1 if p else 5
+	var l := [0, 1, 2, 3, 4]
+	if Net.can(m.host):  # 联机挨着“朋友”放，点了直接去开房
+		l.insert(1, NET)
+	var n := l.size()
+	var cols := 1 if p else n
 	var gap := 18.0
 	var sz := (
-		Vector2(room.size.x, minf((room.size.y - gap * 4) / 5, 180))
+		Vector2(room.size.x, minf((room.size.y - gap * (n - 1)) / n, 180))
 		if p
-		else Vector2((room.size.x - gap * 4) / 5, minf(room.size.y, 420))
+		else Vector2((room.size.x - gap * (n - 1)) / n, minf(room.size.y, 420))
 	)
-	for i in 5:
+	for k in n:
+		var i: int = l[k]
 		var name := Lang.t("versus.%d" % i)
 		var why := Lang.t("versus.%d.note" % i)
+		var icon: String = {0: "friend", NET: "net"}.get(i, "cpu")
 		var draw := func(b: Button):
 			var c := Vector2(sz.x / 2, sz.y * 0.3)
 			if p:
-				_line(b, sz, "friend" if i == 0 else "cpu", name, why)
+				_line(b, sz, icon, name, why)
 				c = Vector2(sz.x - 34, sz.y * 0.5 - 36)
 			else:
-				Bits.put(b, "things_node_" + ("friend" if i == 0 else "cpu"), c, 1.25)
+				Bits.put(b, "things_node_" + icon, c, 1.25)
 				UI.text(b, Vector2(c.x, sz.y * 0.71), name, 46, UI.INK, 0, 0, sz.x - 30)
 				UI.para(b, Vector2(c.x, sz.y * 0.83), why, 28, SOFT, 0, 0, sz.x - 36)
 				c = Vector2(sz.x / 2 + (i - 1) * 19, sz.y * 0.535)
-			for j in i:  # 几根辣椒，就有多难打
+			for j in i % NET:  # 几根辣椒，就有多难打
 				Bits.put(b, "things_add_chili", c - Vector2(j * 38, 0), 0.36)
-		var c0 := _cell(room, i, cols, sz, gap, 5)
-		_card("cpu%d" % i, c0, sz, Save.d.versus == i, _rival.bind(i), draw)
+		var tap: Callable = _rival.bind(i) if i != NET else m.room.enter
+		_card("cpu%d" % i, _cell(room, k, cols, sz, gap, n), sz, Save.d.versus == i, tap, draw)
 
 
 func _rival(i: int) -> void:

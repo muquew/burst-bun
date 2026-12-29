@@ -72,6 +72,17 @@ swap("function change_cb(evt){if(evt.target===canvas){", "function change_cb(evt
 swap('alert("WebGL context lost, please reload the page")', "window.burstLost()")
 open(p, "w").write(s)
 
+# 联机怎么直连，和测试页用的是同一份（server/page/link.js），后半截只有测试页用得着
+link = os.path.join(os.path.dirname(__file__), "../server/page/link.js")
+s = open(link, encoding="utf8").read()
+link = s.split("// 一个 STUN 问一问")[0].replace("export class", "class")
+if "export" in link:
+    sys.exit("tune_web: link.js 里还有没去掉的 export")
+p = os.path.join(d, "index.html")
+s = open(p, encoding="utf8").read()
+swap("/* LINK */", link)
+open(p, "w", encoding="utf8").write(s)
+
 # 放音乐时，声音脚本每秒要叫主线程三四百次。攒够四份再叫一次。project.godot 里的声音缓冲也跟着加长了，免得断
 p = os.path.join(d, "index.audio.worklet.js")
 s = open(p).read()

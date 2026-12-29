@@ -60,9 +60,19 @@ func _physics_process(d: float) -> void:
 		loose = Save.loose,
 		cloud = Save.cloud,
 		hush = Snd.hush,
+		net = [net.state, net.code, net.seat, net.rtt, net.ready, room.why, room.typing, net.pick.duo],
+		beat = stage.pair.beat if stage.pair else -1,
+		sum = stage.pair._sums if stage.pair else {},
+		round = round_no,
+		wins = wins,
+		tally = tally,
+		w = last_result.get("w", -1),
+		land = stage.sim.size.x > stage.sim.size.y if stage.sim else false,
 		trace = Save.d.get("daily", {}).get("run", {}).get("trace", ""),
 	}
 	JavaScriptBridge.eval("window.__st=%s" % JSON.stringify(now))
+	# window.__bot = 1 就让电脑替这边打，联机的一局才打得完
+	stage.bot = bool(JavaScriptBridge.eval("!!window.__bot"))
 	# window.__earn = 100 就是挣一百个铜板并存下，查存档用
 	var pay := int(JavaScriptBridge.eval("(()=>{const n=window.__earn||0;window.__earn=0;return n})()"))
 	if pay:
@@ -86,5 +96,16 @@ before(
 		for i in 40:
 			Save.d.map["%d-%d" % [i / 5, i % 5]] = 1
 """,
+)
+open(p, "w", encoding="utf8").write(s)
+
+p = sys.argv[1] + "/scripts/stage/stage.gd"
+s = open(p, encoding="utf8").read()
+before("var pair: Pair", "var bot := false\nvar brain: Brain\n")
+a = "pair.feed(ctl.read(me, sim, world.transform))"
+before(
+    a,
+    "if bot and (brain == null or brain.me != me):\n\t\t\tbrain = Brain.new(me, 0.9)\n"
+    "\t\tpair.feed(brain.act(sim, Pair.BEAT) if bot else ctl.read(me, sim, world.transform))\n\t\tcontinue\n\t\t",
 )
 open(p, "w", encoding="utf8").write(s)

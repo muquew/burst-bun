@@ -1,0 +1,302 @@
+// 联机：两个真浏览器，一个开房一个进房，直连着打完一场。node tests/web/online.js <网站目录> <哪一段> [语言]
+//   play 手机开房、电脑点链接进来，换点心、换玩法、打完、再来一场   type 输房号进来，打到一半走人   shut 各种进不去
+const { chromium } = require('playwright'),
+  http = require('http'),
+  fs = require('fs'),
+  path = require('path');
+const [, , root, part = 'play', lang = 'zh', mode = 0] = process.argv; // mode 是 main.gd 的 DUO 里第几种玩法
+const table = fs
+  .readFileSync(path.join(__dirname, '../../lang/text.txt'), 'utf8')
+  .split('\n')
+  .filter((l) => l && l[0] !== '#')
+  .map((l) => l.split('|'));
+const T = (k) => table.find((r) => r[0] === k)[table[0].indexOf(lang)];
+let bad = 0;
+const check = (ok, name, more = '') => {
+  console.log(ok ? '过  ' : '没过', name, more);
+  if (!ok) bad++;
+};
+const tidy = (s) => String(s).replace(/\s/g, '');
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+(async () => {
+  const { HEAD, Rooms, serve } = await import(path.join(__dirname, '../../server/rooms.js'));
+  const rooms = new Rooms();
+  let broken = false; // 牵线的出毛病：回一张网页，和 Cloudflare 超出额度时一样
+  const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
+  const srv = http
+    .createServer(async (q, r) => {
+      const u = q.url.split('?')[0];
+      if (u.startsWith('/link/')) {
+        if (broken)
+          return r.writeHead(429, { 'content-type': 'text/html' }).end('<title>1027</title>');
+        let text = '';
+        for await (const c of q) text += c;
+        const o = await serve(rooms, q.method, u.slice(6), text, 'me');
+        return r.writeHead(o.status, HEAD).end(JSON.stringify(o.body));
+      }
+      const f = u === '/' ? '/index.html' : u;
+      fs.readFile(path.join(root, f), (e, d) => {
+        // 联机照样连自己人：只把牵线的网址换成本机的
+        if (f === '/index.html' && !e) d = String(d).replace('https://link.muquew.com', '/link');
+        r.writeHead(e ? 404 : 200, {
+          'content-type': types[path.extname(f)] || 'application/octet-stream',
+        }).end(d);
+      });
+    })
+    .listen(0);
+  const base = `http://localhost:${srv.address().port}/`;
+  const b = await chromium.launch({
+    args: [
+      '--use-gl=angle',
+      '--use-angle=swiftshader',
+      '--enable-unsafe-swiftshader',
+      '--ignore-gpu-blocklist',
+      '--disable-features=WebRtcHideLocalIpsWithMdns',
+    ],
+  });
+  const seat = async (name, w, h, phone, hash = '') => {
+    const cx = await b.newContext({
+      viewport: { width: w, height: h },
+      hasTouch: phone,
+      isMobile: phone,
+      locale: { zh: 'zh-CN', en: 'en-US' }[lang],
+      permissions: ['clipboard-read', 'clipboard-write'],
+    });
+    const p = await cx.newPage();
+    p.on('pageerror', (e) => check(false, name + '报错', e.message));
+    p.on('console', (m) => {
+      // 故意弄坏时浏览器自己会记一笔，不算
+      if (m.type() === 'error' && !/Failed to load resource/.test(m.text()))
+        check(false, name + '报错', m.text().slice(0, 300));
+    });
+    await p.addInitScript(() => {
+      const P = WebGL2RenderingContext.prototype;
+      if (!window.__draw)
+        P.drawElementsInstanced = P.drawArraysInstanced = P.drawElements = P.drawArrays = () => {};
+    });
+    await p.goto(base + '#old');
+    await p.waitForSelector('#load', { state: 'detached', timeout: 60000 });
+    const me = {
+      p,
+      name,
+      st: () => p.evaluate(() => window.__st),
+      // 等到这样为止
+      till: async (f, what, ms = 20000) => {
+        const end = Date.now() + ms;
+        let s;
+        do {
+          s = await me.st();
+          if (s && f(s)) return s;
+          await wait(80);
+        } while (Date.now() < end);
+        check(false, `${name}：等不到${what}`, JSON.stringify([s.screen, s.net, s.state, s.beat]));
+        throw new Error('停');
+      },
+      // 同名的有几个时，nth 说点从上往下第几个
+      hit: async (key, nth = 1) => {
+        // 有字的按钮按字找，画着图的按它自己的代号找
+        const names = [key, table.some((r) => r[0] === key) ? T(key) : key].map(tidy),
+          is = (q) => names.includes(tidy(q[0]));
+        const s = await me.till((s) => s.buttons.some(is), '按钮 ' + key);
+        const q = s.buttons.filter(is).sort((x, y) => x[2] - y[2])[nth - 1];
+        // 手机上画面转过九十度，点的地方也得跟着转
+        const v = p.viewportSize(),
+          spun = await p.evaluate(() => burstSpun());
+        const [x, y] = spun
+          ? [v.width * (1 - q[2]), v.height * q[1]]
+          : [v.width * q[1], v.height * q[2]];
+        phone ? await p.touchscreen.tap(x, y) : await p.mouse.click(x, y);
+        await wait(250);
+      },
+    };
+    return me;
+  };
+  const go = async (m) => {
+    // 从标题走到联机页
+    await m.hit('title.versus');
+    await m.hit('rival');
+    await m.hit('cpu9');
+    await m.till((s) => s.screen === 'room', '联机页');
+  };
+  const same = (x, y) => {
+    const k = Object.keys(x.sum).filter((n) => n in y.sum);
+    return [k.length, k.every((n) => x.sum[n] === y.sum[n])];
+  };
+  try {
+    if (part === 'shut') {
+      const a = await seat('电脑', 1280, 720, false);
+      broken = true;
+      await go(a);
+      await a.hit('room.open');
+      let s = await a.till((s) => s.net[5] === 'server', '说连不上');
+      check(
+        s.buttons.some((q) => q[0] === 'room.open'),
+        '牵线的坏了：说一声，回到能重来的那页',
+      );
+      broken = false;
+      await a.hit('room.enter');
+      await a.till((s) => s.net[6], '输房号');
+      for (const k of 'K7Q') await a.p.keyboard.press(k);
+      await a.p.keyboard.press('Backspace');
+      for (const k of 'Q3') await a.p.keyboard.press(k);
+      s = await a.till((s) => s.net[5] === 'gone', '说没有这间房');
+      check(s.net[1] === 'K7Q3', '键盘敲房号，敲错能退', s.net[1]);
+      await a.hit('room.open');
+      s = await a.till((s) => s.net[0] === 2, '房号');
+      check(/^[A-Z346789]{4}$/.test(s.net[1]), '接着开房照样开得出', s.net[1]);
+      const live = rooms.all ? rooms.all.size : null;
+      await a.hit('back');
+      await a.till((s) => s.net[0] === 0, '退出来');
+      await wait(400);
+      check(true, '退房', JSON.stringify(live));
+      await a.hit('back');
+      await a.till((s) => s.screen === 'versus', '切磋页');
+      return;
+    }
+    const a = await seat('手机', 390, 844, true),
+      c = await seat('电脑', 1280, 720, false);
+    await go(a);
+    await a.hit('room.open');
+    let s = await a.till((s) => s.net[0] === 2, '房号');
+    const code = s.net[1];
+    if (part === 'play') {
+      await a.hit('room.send');
+      await wait(500);
+      const text = await a.p.evaluate(() => navigator.clipboard.readText()).catch(() => '');
+      check(text.includes('/#' + code), '发给朋友的话里带着链接', JSON.stringify(text));
+      // 朋友点开链接：直接进房
+      await c.p.goto('about:blank');
+      await c.p.goto(base + '#' + code);
+      await c.p.waitForSelector('#load', { state: 'detached', timeout: 60000 });
+      check(!(await c.p.evaluate(() => location.hash)), '房号从网址上抹掉了');
+    } else {
+      await go(c);
+      await c.hit('room.enter');
+      for (const k of code) await c.hit(k);
+    }
+    await Promise.all(
+      [a, c].map((m) => m.till((s) => s.net[0] === 4 && s.screen === 'room', '连上')),
+    );
+    check(true, '两边连上了，都在房间里');
+    await wait(1200);
+    s = [await a.st(), await c.st()];
+    check(s[0].net[2] === 0 && s[1].net[2] === 1, '开房的坐左边，进来的坐右边');
+    check(s[0].net[3] < 0.2, '量得出延迟', Math.round(s[0].net[3] * 1000) + ' 毫秒');
+    // 换点心、换场地
+    await c.hit('p13');
+    await a.hit('p15');
+    for (let i = 0; i < 9 && (await a.st()).net[7] !== +mode; i++) await a.hit('right', 1);
+    await c.till((s) => s.net[7] === +mode, '对面换好玩法');
+    await wait(400);
+    await a.hit('market.fight');
+    await wait(300);
+    check((await c.st()).net[4][0] === true, '一边按了开打，另一边看得见');
+    await c.hit('market.fight');
+    await Promise.all([a, c].map((m) => m.till((s) => s.state === 'fight', '开打', 30000)));
+    await wait(1500);
+    s = [await a.st(), await c.st()];
+    check(s[0].land && s[1].land, '两边都是横的台面');
+    check(await a.p.evaluate(() => burstSpun()), '手机竖着拿，画面自己横过来');
+    if (+mode === 0) {
+      // 真键盘走两步，两块屏幕上都要动
+      const from = s[0].blobs[1];
+      await c.p.keyboard.down('w');
+      await wait(900);
+      await c.p.keyboard.up('w');
+      await wait(500);
+      s = [await a.st(), await c.st()];
+      check(
+        s[0].blobs[1][1] < from[1] - 40,
+        '电脑上按 W，手机上看见他往上走',
+        [from[1], s[0].blobs[1][1]].map(Math.round).join(' → '),
+      );
+      // 真手指按住蓄力
+      const cdp = await a.p.context().newCDPSession(a.p);
+      const m0 = s[1].blobs[0][3];
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: 120, y: 700, id: 1 }],
+      });
+      await wait(500);
+      s = await c.st();
+      check(
+        m0 < 0 && s.blobs[0][3] > 0,
+        '手机上按住蓄力，电脑上看得见',
+        JSON.stringify([m0, s.blobs[0][3]]),
+      );
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      // 点开暂停也停不下来
+      await c.p.keyboard.press('Escape');
+      await wait(700);
+      const t0 = (await a.st()).beat;
+      await wait(700);
+      check((await a.st()).beat > t0 + 15, '一边点开暂停，另一边照样在打');
+      await c.p.keyboard.press('Escape');
+    }
+    if (part === 'type') {
+      // 切走四秒再回来：网页整个停住，对面等着，回来接着打
+      const freeze = c.p.evaluate(() => {
+        const e = Date.now() + 4000;
+        while (Date.now() < e);
+      });
+      await wait(3000);
+      const t1 = (await a.st()).beat;
+      await wait(500);
+      s = await a.st();
+      check(s.state === 'fight' && s.beat === t1, '一边卡住不动，另一边停下来等');
+      await freeze;
+      await wait(1500);
+      s = [await a.st(), await c.st()];
+      check(s[0].beat > t1 + 30 && same(...s)[1], '回来以后接着打，还是对得上', s[0].beat - t1);
+      // 打到一半关掉网页
+      await c.p.close();
+      s = await a.till((s) => s.screen === 'room' && s.net[0] === 0, '说对面走了', 40000);
+      check(s.net[5] === 'left', '对面关了网页，这边收场并说明', s.net[5]);
+      check(!(await a.p.evaluate(() => burstSpun())), '回到房间页，屏幕转回来');
+      return;
+    }
+    for (const m of [a, c]) await m.p.evaluate(() => (window.__bot = 1));
+    let most = 0;
+    const end = Date.now() + 55000;
+    for (;;) {
+      s = [await a.st(), await c.st()];
+      const [n, ok] = s[0].round === s[1].round ? same(...s) : [0, true];
+      if (!ok) {
+        check(false, '两边算出来不一样');
+        break;
+      }
+      most = Math.max(most, n);
+      if ((s[0].screen === 'result' && s[1].screen === 'result') || Date.now() > end) break;
+      await wait(150);
+    }
+    check(most > 3, '一路对账都对得上', most + ' 回');
+    if (+mode === 2 && s[0].screen === 'fight') return; // 一起扛没个完
+    check(
+      s[0].screen === 'result' && s[1].screen === 'result',
+      '两边都打完了',
+      JSON.stringify([s[0].wins, s[0].round, s[0].beat]),
+    );
+    check(
+      s[0].w === s[1].w && String(s[0].wins) === String(s[1].wins),
+      '谁赢了，两边说的一样',
+      JSON.stringify([s[0].w, s[0].wins, s[1].wins]),
+    );
+    // 再来一场
+    await a.hit('word.again');
+    await c.hit('word.again');
+    await Promise.all(
+      [a, c].map((m) => m.till((s) => s.state === 'fight' && s.beat > 60, '再来一场', 30000)),
+    );
+    s = [await a.st(), await c.st()];
+    check(same(...s)[1], '再来一场，还是对得上');
+  } catch (e) {
+    if (e.message !== '停') throw e;
+  } finally {
+    await b.close();
+    srv.close();
+    srv.closeAllConnections?.();
+    console.log(`== 联机 ${part} ${lang} ${bad ? '没过' : '过了'}`);
+    process.exit(bad ? 1 : 0);
+  }
+})();
