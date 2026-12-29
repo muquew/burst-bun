@@ -87,6 +87,7 @@ var told := false  # 跟平台说过正在打了
 var quiet: JavaScriptObject  # 平台网页上的静音从这里传进来
 var warned := false  # 这个浏览器存不住进度，说过一次了
 var hid: JavaScriptObject  # 网页切到后台时会喊的那一声，得留着，不然就没了
+var note: Control  # 盖在页面上的一张说明
 var knock: JavaScriptObject
 var deaf: JavaScriptObject
 var flip: JavaScriptObject  # 手机横着掉头时，网页从这里告诉一声
@@ -279,7 +280,11 @@ func _hold(go: Callable) -> void:
 	put(l, c + Vector2(0, 130))
 	var f := run
 	while f == run:
-		l.text = Lang.t("wait.more", int(JavaScriptBridge.eval("Math.floor(burstPart()*100)")))
+		var part := int(JavaScriptBridge.eval("Math.floor(burstPart()*100)"))
+		l.text = Lang.t("wait.more", part)
+		if mode == "net" and part != net.mine:  # 告诉对面我在下东西，免得他干等
+			net.mine = part
+			net.say({part = part})
 		l.position.x = c.x - l.get_minimum_size().x / 2
 		await get_tree().create_timer(0.2).timeout
 	JavaScriptBridge.eval("burstHurry(0)")
@@ -367,6 +372,8 @@ func port() -> bool:
 
 
 func _resize() -> void:
+	if is_instance_valid(note):
+		note.queue_free()
 	var was := full
 	var edge := inset
 	_sharp()
@@ -808,6 +815,43 @@ func _is_full() -> bool:
 	return DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 
 
+# 浏览器不让网页全屏：说一声为什么、怎么绕过去
+func _no_full(why: String) -> void:
+	if is_instance_valid(note):
+		note.queue_free()
+	note = Control.new()
+	note.position = Vector2(inset.x, inset.y)
+	note.size = view
+	note.mouse_filter = Control.MOUSE_FILTER_STOP
+	layer.add_child(note)
+	var keep := root
+	root = note
+	shade_bg(0.8)
+	var z := 44 if port() else 48
+	var wide := minf(view.x - 60, 1080)
+	var l := PackedStringArray()
+	var first := 0  # 头一句说的是为什么，用红字
+	for s in Lang.t("full." + why).split("\n"):
+		l.append_array(UI.lines(s, z, wide - 110))
+		first = first if first else l.size()
+	for s in l:  # 折行会多让几个字挤在一行，挤不下就整体缩一点
+		z = mini(z, UI.fit(s, z, wide - 110))
+	var sz := Vector2(wide, l.size() * z * 1.5 + 230)
+	pages._draw(
+		view / 2,
+		sz,
+		func(n: Control):
+			n.draw_style_box(UI.box(UI.PAPER, 44, 9), Rect2(Vector2.ZERO, sz))
+			for i in l.size():
+				var tone := UI.RED if i < first else UI.INK
+				UI.text(n, Vector2(55, 92 + i * z * 1.5), l[i], z, tone, -1, 0)
+	)
+	var ok := UI.btn(Lang.t("word.ok"), 54, UI.YOLK, func(): note.queue_free())
+	ok.custom_minimum_size = Vector2(320, 118)
+	put(ok, view / 2 + Vector2(0, sz.y / 2 - 86))
+	root = keep
+
+
 # 电脑上转屏没意义，只给手机和平板
 func _can_turn() -> bool:
 	if OS.has_feature("web"):
@@ -819,8 +863,13 @@ func _can_turn() -> bool:
 # 竖着又窄的页面，down 是把转屏排到底下，lone 是只留一个
 func corner(down := false, lone := false) -> float:
 	var l := []
+	var why := ""
+	if OS.has_feature("web") and not _can_full():
+		why = str(JavaScriptBridge.eval("window.burstNoFull?burstNoFull():'-'"))
 	if _can_full():
 		l.append(UI.icon("unfull" if _is_full() else "full", 92, _full))
+	elif why in ["ios", "app"]:  # 浏览器不给全屏，也放着按钮，点了说清楚怎么办
+		l.append(UI.icon("full", 92, _no_full.bind(why)))
 	if _can_turn() and not (lone and port() and l.size()):
 		l.append(UI.icon("turn", 92, _turn))
 	if Bits.late:
@@ -1685,6 +1734,9 @@ func _match(c: Array, a: int, q := {}) -> void:
 
 func _round() -> void:
 	round_no += 1
+	if mode == "net" and net.mine >= 0:
+		net.mine = -1
+		net.say({part = -1})
 	screen = "fight"
 	ctl.portrait = port()
 	ctl.reset()

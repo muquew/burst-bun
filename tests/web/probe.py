@@ -107,7 +107,7 @@ before("var pair: Pair", "var bot := false\nvar brain: Brain\n")
 a = "pair.feed(ctl.read(me, sim, world.transform))"
 before(
     a,
-    "if bot and (brain == null or brain.me != me):\n\t\t\tbrain = Brain.new(me, 0.9)\n"
+    "if bot and (brain == null or brain.me != me):\n\t\t\tbrain = Brain.new(me, 0.95 if me == 0 else 0.15)\n"
     "\t\tpair.feed(brain.act(sim, Pair.BEAT) if bot else ctl.read(me, sim, world.transform))\n\t\tcontinue\n\t\t",
 )
 open(p, "w", encoding="utf8").write(s)

@@ -179,6 +179,21 @@ async function serve() {
     check(await sees(a2, 'left'), '一边走了，另一边知道');
 
     let ok = 0;
+    // 装作 Chrome 头两回说“身份还没备好”，也得连上
+    x = await host(base);
+    for (const p of [a2, c2])
+      await p.evaluate(() => {
+        const f = RTCPeerConnection.prototype.setLocalDescription;
+        let n = 0;
+        RTCPeerConnection.prototype.setLocalDescription = function (...x) {
+          return ++n < 3 ? Promise.reject(new Error('no identity available')) : f.apply(this, x);
+        };
+      });
+    await join(x);
+    check((await sees(a2, 'open')) && (await sees(c2, 'open')), '头两下没备好，再试就连上了');
+    await c2.evaluate(() => l.close());
+    await sees(a2, 'left');
+
     const many = Number(process.env.MANY || 12);
     for (let i = 0; i < many; i++) {
       x = await host(base);

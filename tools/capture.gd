@@ -556,6 +556,11 @@ func go() -> void:
 			await until(func(): return m.screen == "result", 60 * 75)
 			await wait(1.8)
 			await snap("%s_%d_end" % [tag, pick])
+		"nofull":  # 浏览器不让全屏时的说明
+			for w in ["ios", "app"]:
+				m._no_full(w)
+				await wait(0.4)
+				await snap(tag + "_" + w)
 		"room":  # 联机的每一页，对面是假的。room 目录 尺寸
 			Net.sham = true
 			var n: Net = m.net

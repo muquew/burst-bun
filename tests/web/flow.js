@@ -112,6 +112,10 @@ const check = (ok, name, more = '') => {
         return raf(c && c.width * c.height > __cut ? () => raf(cb) : cb);
       };
     });
+  if (flow === 'nofull')
+    await p.addInitScript(() => {
+      Object.defineProperty(Document.prototype, 'fullscreenEnabled', { get: () => false });
+    });
   // 加载时页面说过的话都记下来
   await p.addInitScript(() => {
     window.__said = [];
@@ -618,6 +622,13 @@ const check = (ok, name, more = '') => {
       await hold('二号往左', 1, 'ArrowLeft', [-1, 0]);
       await hold('一号往下', 0, 'KeyS', [0, 1]);
       await hold('二号往上', 1, 'ArrowUp', [0, -1]);
+    },
+    // 浏览器不让网页全屏：按钮照样在，点了说清楚怎么办
+    async nofull() {
+      await press('full');
+      check(await has(T('word.ok')), '说了为什么不能全屏');
+      await press(T('word.ok'));
+      check(!(await has(T('word.ok'))) && (await st()).screen === 'title', '点了就收起来');
     },
     async pcfull() {
       // 全屏时弹框还能用；复制不上时把码亮出来

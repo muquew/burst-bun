@@ -27,6 +27,7 @@ word.you|你|You
 word.shadow|影子|Shadow
 word.copied|复制好了|Copied
 word.quote|“%s”|“%s”
+word.ok|知道了|Got It
 word.unknown|？？？|???
 wait.more|正在备料 %d%%|Prepping %d%%
 wait.tip|别的场地还在下，下好自己会出来|Other arenas are still loading. They'll pop in soon
@@ -1015,6 +1016,8 @@ move.was|换回上一份|Undo Last Switch
 move.last|上一份：%d 颗星，%d 个成就，%d 个铜板|Previous save: %d star{s}, %d feat{s}, %d coin{s}
 move.firm|浏览器答应不会随便清掉它|This browser has agreed to keep it
 move.loose|清理浏览器数据时，它会一起被清掉|Clearing browser data will erase it too
+full.ios|苹果手机不让网页全屏，得绕一下：\n1. 用 Safari 打开这个网址\n2. 点“分享”，选“添加到主屏幕”\n3. 从桌面图标打开，就是全屏\n存档不会自己跟过去，要的话先在设置里备份|iPhone doesn't let web pages go full screen. Try this:\n1. Open this page in Safari\n2. Tap Share, then Add to Home Screen\n3. Open it from the Home Screen icon\nYour save won't move over by itself. Back it up in Settings first
+full.app|这个浏览器不让网页全屏\n点它的菜单，选“在浏览器打开”，换 Chrome、Edge 这些就能全屏|This browser doesn't allow full screen\nOpen its menu and choose to open the page in Chrome, Edge or another browser
 move.ios|太久不玩，Safari 可能会清掉它。\n添加到主屏幕更稳，记得把存档贴过去|Safari may erase it if you stay away too long.\nA Home Screen icon is safer: load your backup there
 move.none|这个浏览器存不住进度，走之前复制一份存档码|This browser can't keep saves. Copy your code before you leave
 move.nag|进度只存在这台设备上，去设置里备份一份吧|Your progress lives only on this device. Back it up in Settings
@@ -1071,6 +1074,7 @@ gone.path|两边的网直连不上。换成手机流量再试试|Couldn't link t
 gone.left|对面走了|Your rival left
 gone.version|两边版本不一样，都刷新一下网页|Different versions. Both of you should refresh the page
 gone.torn|两边对不上了，这局不算，重开一间吧|The match went out of sync, so it doesn't count. Open a new room
+net.part|对面还在下载台面，%d%%|Your rival is still downloading the table: %d%%
 net.wait|等对面……|Waiting for your rival...
 net.away|对面切出去了，再等 %d 秒|Your rival stepped out. Waiting %d s
 net.quiet|对面没动静了，再等 %d 秒|No signal from your rival. Waiting %d s

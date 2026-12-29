@@ -29,6 +29,8 @@ var ready := [false, false]
 var rtt := 0.0  # 来回几秒
 var rough := 0.0  # 忽快忽慢多少
 var heard := 0.0  # 多久没听见对面了
+var part := -1  # 对面还在下载台面，下到百分之几；-1 是没在下
+var mine := -1  # 我自己的，上回告诉他的是几
 var away := false  # 对面切到别的应用去了，网页那头替他说的
 var game := 0  # 第几场
 var pairs := {}  # 这一场第几局 -> Pair
@@ -77,6 +79,8 @@ func _fresh(s: int) -> void:
 	rough = 0.0
 	heard = 0.0
 	away = false
+	part = -1
+	mine = -1
 	game = 0
 	pairs = {}
 	_trips = []
@@ -232,6 +236,9 @@ func _told(d: Dictionary) -> void:
 			duo = _num(d.pick.get("duo"), 0, 6),
 			arena = _num(d.pick.get("arena"), -1, 7),
 		}
+	if d.has("part"):
+		part = _num(d.part, -1, 100)
+		return
 	if d.has("away"):
 		away = d.away == true
 	if d.has("ready"):

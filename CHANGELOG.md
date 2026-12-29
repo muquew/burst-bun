@@ -13,12 +13,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - The title page has an Online button. One tap and you can create or join a room, without going through Versus.
 - The ping moved to the bottom left corner, clear of the wave counter.
 - When you switch to another app to pass the link on, your friend sees that you stepped out and waits longer. The phone also stays awake while a room is open.
+- If your friend is new and still downloading the table, you see how far along they are.
+- iPhones and the browsers built into chat apps don't let web pages go full screen, and the button used to be missing there. It now explains why and what to do instead.
 - Online results say which side is yours and put your score first.
 
 ### Fixed
 
 - Opening a friend's room link takes you straight into the room. It used to stop at the title page right after an update, or when the game was already open.
 - In Co-op, players who burst and came back often burst again on landing: their skin was still worn thin and they landed among the crowd. They now come back with fresh skin, in a clear spot, push the crowd away, and can't be fattened for the first two seconds or so.
+- Now and then a link that would have worked was reported as impossible right away. It now retries by itself.
 - WASD did nothing on some computers with a Chinese input method on. Keys that can be worked out now count, and for the rest the game suggests switching to English.
 - For the player who joins a room: the shout for how you won was missing, the yellow bowl in Meatball belonged to the rival, and a Co-op partner was called the rival.
 - Tips no longer cover the wave counter.

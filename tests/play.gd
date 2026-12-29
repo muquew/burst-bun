@@ -537,6 +537,9 @@ func net_room() -> Array:
 	b.wire.shut = true
 	net_go([a], Net.DEAD + 5)
 	ok.append(["说了是切出去的，多等他一会儿", a.state == Net.LINKED and a.away])
+	a._told({part = 40})
+	ok.append(["知道他还在下载", a.part == 40])
+	a._told({part = -1})
 	a._told({away = false})
 	b.wire.shut = false
 	net_go(two, 0.3)

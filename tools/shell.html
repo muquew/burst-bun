@@ -1139,6 +1139,13 @@
         // 请浏览器别随便清掉存档（火狐会弹窗问人，等点了备份再问）；在自己的网址上再装个后台脚本，下回秒开，断网也能玩
         // burstFirm：1 答应了，2 苹果手机上没添加到主屏幕，0 没答应
         window.burstFirm = ios && !navigator.standalone && !HOST ? 2 : 0;
+        // 全屏不了是为什么：ios 苹果手机，一概不给；app 多半是聊天软件自带的浏览器。空着是能全屏，或者用不着
+        window.burstNoFull = () => {
+          const at = (m) => matchMedia(`(display-mode: ${m})`).matches;
+          if (document.fullscreenEnabled || HOST || window !== window.top) return '-';
+          if (navigator.standalone || at('standalone') || at('fullscreen')) return '-';
+          return ios ? 'ios' : 'app';
+        };
         window.burstHold = () => {
           try {
             navigator.storage.persist().then(

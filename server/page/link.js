@@ -109,7 +109,7 @@ export class Link {
     // 开房的可能还在别的应用里转链接，等他回来再开始掐表
     if (this.at.seat === 0) this.#hurry();
     this.early = [];
-    // 证书先做好再开工。边做边开，Chrome 偶尔会说“没有身份”
+    // 证书先做好再开工，见 #settle
     const cert = await RTCPeerConnection.generateCertificate({
       name: 'ECDSA',
       namedCurve: 'P-256',
@@ -142,8 +142,20 @@ export class Link {
       this.onopen(this.at.seat);
     };
     if (this.at.seat === 0) {
-      await pc.setLocalDescription();
+      await this.#settle();
       this.#say({ sdp: pc.localDescription.toJSON() });
+    }
+  }
+
+  // Chrome 偶尔会说“身份还没备好”，等一小会儿再来就行，别当成连不上
+  async #settle() {
+    for (let i = 1; ; i++) {
+      try {
+        return await this.pc.setLocalDescription();
+      } catch (e) {
+        if (this.over || i > 6) throw e;
+        await new Promise((r) => setTimeout(r, 60 * i));
+      }
     }
   }
 
@@ -158,7 +170,7 @@ export class Link {
     if (x.sdp) {
       await this.pc.setRemoteDescription(x.sdp);
       if (x.sdp.type === 'offer') {
-        await this.pc.setLocalDescription();
+        await this.#settle();
         this.#say({ sdp: this.pc.localDescription.toJSON() });
       }
       for (const c of this.early.splice(0)) await this.pc.addIceCandidate(c).catch(() => {});

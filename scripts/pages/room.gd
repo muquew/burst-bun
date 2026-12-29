@@ -465,4 +465,4 @@ func tick(dt: float) -> void:
 		var left := ceili(net.patience() - net.heard)
 		m._say(Lang.t("net.away" if net.away else "net.quiet", left), 0.3)
 	elif pair and m.stage.state == "fight" and pair.wait > 0.5:
-		m._say(Lang.t("net.wait"), 0.3)
+		m._say(Lang.t("net.wait") if net.part < 0 else Lang.t("net.part", net.part), 0.3)

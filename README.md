@@ -72,6 +72,7 @@ Menus work with a keyboard or a gamepad too. Forgot a button? Open How to Play f
 - **Stick** on phones: fixed where you put it, wherever your thumb lands, or following your thumb. With two players face to face, a fixed stick sits in front of each.
 - **Two on one screen** (chosen on the Versus page): one finger each, drag to move and let go to fire; or two fingers each, left hand moves and right hand fires.
 - **Back Up Save**: progress lives only on your own device. Copy it as a code or save it to a file, and you can load it on a new phone or after clearing the browser. If you erase or switch saves, the previous one can be brought back.
+- **Full screen**: the square icon in the top right corner. iPhones don't let web pages do this; add the page to the Home Screen from Safari and open it from there instead.
 - **Rotate** on phones: the tilted phone in the top right corner turns the picture sideways or upright, even when the phone's own rotation is locked.
 - Music and sound volume, vibration, screen shake, and swapped hands.
 
