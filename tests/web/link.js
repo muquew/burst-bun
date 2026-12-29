@@ -17,15 +17,21 @@ async function serve() {
   const rooms = new Rooms();
   const s = http.createServer(async (q, a) => {
     const at = new URL(q.url, 'http://x').pathname;
-    const file = { '/': 'index.html', '/link.js': 'link.js', '/test.js': 'test.js' }[at];
+    const file = at === '/' ? 'index.html' : /^\/(art\/)?\w+\.\w+$/.test(at) ? at.slice(1) : '';
     if (q.method === 'GET' && file) {
-      const type = file.endsWith('js') ? 'text/javascript' : 'text/html';
+      if (!fs.existsSync(DIR + 'page/' + file)) return a.writeHead(404).end();
+      const type = {
+        js: 'text/javascript',
+        css: 'text/css',
+        html: 'text/html',
+        webp: 'image/webp',
+      }[file.split('.').pop()];
       // 安全头也照线上的来，免得把自己的脚本挡在外面还不知道
       const more = [
         ...fs.readFileSync(DIR + 'page/_headers', 'utf8').matchAll(/^  ([\w-]+): (.+)$/gm),
       ];
       const head = Object.fromEntries(more.map((m) => [m[1], m[2]]));
-      a.writeHead(200, { 'content-type': type + '; charset=utf-8', ...head });
+      a.writeHead(200, { 'content-type': type || 'application/octet-stream', ...head });
       return a.end(fs.readFileSync(DIR + 'page/' + file));
     }
     let text = '';
@@ -67,7 +73,7 @@ async function serve() {
     await c.reload();
     await Promise.all(
       [a, c].map((p) =>
-        p.waitForFunction(() => /直连成功|连不了|走了|出错/.test(now.textContent), null, {
+        p.waitForFunction(() => /done|fail/.test(document.body.dataset.state), null, {
           timeout: 45000,
         }),
       ),

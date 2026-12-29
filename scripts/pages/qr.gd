@@ -95,13 +95,12 @@ static func _lay(words: Array) -> Array:
 	# 内容从右下角起，两列两列地蛇形往上往下填，隔一种花纹翻一下黑白
 	var i := 0
 	var x := N - 1
+	var up := true
 	while x > 0:
 		if x == 6:
 			x -= 1
 		for k in N:
-			var y: int = N - 1 - k if (x + 1) & 2 == 0 else k
-			if x < 6:
-				y = N - 1 - k if x & 2 == 0 else k
+			var y: int = N - 1 - k if up else k
 			for c in [x, x - 1]:
 				if not used[y][c]:
 					var v := false
@@ -109,6 +108,7 @@ static func _lay(words: Array) -> Array:
 						v = words[i >> 3] >> (7 - (i & 7)) & 1 == 1
 					on[y][c] = v != ((c + y) % 2 == 0)
 					i += 1
+		up = not up
 		x -= 2
 	# 规格：纠错 M、花纹 0，算好的十五位
 	var form := 0b101010000010010

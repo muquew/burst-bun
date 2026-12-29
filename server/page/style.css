@@ -1,0 +1,445 @@
+/* 联机测试页的样子。框是 doodle.js 画的，这里只管摆放 */
+@font-face {
+  font-family: kuaile;
+  src: url('art/kuaile.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: lilita;
+  src: url('art/lilita.woff2') format('woff2');
+  font-display: swap;
+}
+:root {
+  color-scheme: dark;
+  --ink: #3a1712;
+  --paper: #fff1d6;
+  --yolk: #ffb52e;
+  --soft: #ffd9a0;
+  --face: kuaile, 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+}
+html[lang='en'] {
+  --face: lilita, system-ui, sans-serif;
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+[hidden] {
+  display: none !important;
+}
+html {
+  background: #1c0f24;
+}
+body {
+  position: relative;
+  min-height: 100dvh;
+  padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+    max(28px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  color: var(--paper);
+  font: 18px/1.5 var(--face);
+  -webkit-tap-highlight-color: transparent;
+}
+#sky {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: #1c0f24 center top / cover no-repeat;
+}
+#sky::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#1c0f2466, #1c0f2499 38%, #1c0f24d9);
+}
+
+header {
+  display: grid;
+  justify-items: center;
+}
+#logo {
+  width: auto;
+  max-width: 56vw;
+  height: 76px;
+  object-fit: contain;
+}
+h1 {
+  margin-top: -4px;
+  font-size: 25px;
+  line-height: 1.3;
+  font-weight: 400;
+  color: var(--yolk);
+  -webkit-text-stroke: 7px var(--ink);
+  paint-order: stroke fill;
+}
+#lang {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(10px, env(safe-area-inset-right));
+  z-index: 1;
+  min-height: 44px;
+  padding: 0 14px 5px;
+  font: 15px/1 system-ui, sans-serif;
+  font-weight: 700;
+}
+#scene {
+  display: block;
+  width: 100%;
+  max-width: 560px;
+  height: clamp(150px, 28dvh, 280px);
+  margin: 6px auto 12px;
+}
+
+main {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 24px 22px 26px;
+}
+section > * + * {
+  margin-top: 16px;
+}
+[data-box] {
+  background: center / 100% 100% no-repeat;
+}
+button,
+input {
+  min-width: 0;
+  min-height: 60px;
+  padding: 4px 18px 10px;
+  border: 0;
+  border-radius: 20px;
+  color: var(--ink);
+  font: 24px/1.15 var(--face);
+  text-align: center;
+  white-space: nowrap;
+}
+html[lang='en'] main :is(button, input) {
+  font-size: 21px;
+}
+html[lang='en'] main #share {
+  font-size: 19px;
+}
+button {
+  cursor: pointer;
+  transition: transform 0.08s;
+  touch-action: manipulation;
+}
+button:active {
+  transform: translateY(3px) scale(0.985);
+}
+@media (hover: hover) {
+  button:hover {
+    filter: brightness(1.06);
+  }
+}
+:focus-visible {
+  outline: 3px solid #8fe3ff;
+  outline-offset: 3px;
+}
+#start .big {
+  width: 100%;
+  min-height: 78px;
+  font-size: 34px;
+}
+.row {
+  display: flex;
+  gap: 10px;
+}
+.row > * {
+  flex: 1;
+}
+.or {
+  margin-top: 20px;
+  color: var(--soft);
+  font-size: 17px;
+  text-align: center;
+}
+section > .or + .row {
+  margin-top: 8px;
+}
+#code {
+  flex: 1.4;
+  letter-spacing: 6px;
+  text-indent: 6px;
+  text-transform: uppercase;
+}
+#code::placeholder {
+  color: #cdb8a4;
+}
+
+#steps {
+  display: flex;
+  padding: 0;
+  list-style: none;
+}
+#steps li {
+  position: relative;
+  flex: 1;
+  padding-top: 32px;
+  color: #b08d78;
+  font-size: 15px;
+  line-height: 1.2;
+  text-align: center;
+}
+#steps li::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 1;
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  border: 4px solid #2a100c;
+  border-radius: 50%;
+  background: #7a4a38;
+}
+#steps li + li::after {
+  content: '';
+  position: absolute;
+  top: 9px;
+  right: calc(50% + 12px);
+  left: calc(-50% + 12px);
+  height: 6px;
+  background: #2a100c;
+}
+#steps .ok,
+#steps .at {
+  color: var(--paper);
+}
+#steps .ok::before {
+  background: #7cc768;
+}
+#steps .at::before {
+  background: var(--yolk);
+  animation: beat 0.9s ease-in-out infinite alternate;
+}
+#steps li.ok + li::after {
+  background: #7cc768;
+}
+@keyframes beat {
+  to {
+    transform: scale(1.28);
+  }
+}
+#now {
+  color: var(--soft);
+  text-align: center;
+}
+
+#room {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+}
+#qr {
+  flex: none;
+  padding: 13px 13px 17px;
+}
+#qr canvas {
+  display: block;
+  width: 145px;
+  height: 145px;
+  image-rendering: pixelated;
+}
+.side {
+  display: grid;
+  flex: 1;
+  justify-items: center;
+}
+.soft {
+  color: var(--soft);
+  font-size: 16px;
+}
+#name {
+  margin: 0 0 10px;
+  color: var(--yolk);
+  font-size: 46px;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: 5px;
+  text-indent: 5px;
+}
+#share {
+  width: 100%;
+  padding-inline: 8px;
+  font-size: 21px;
+}
+
+.live {
+  text-align: center;
+}
+.live b {
+  color: var(--yolk);
+  font-size: 62px;
+  font-weight: 400;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+#line,
+#line2 {
+  display: block;
+  width: 100%;
+  height: 96px;
+  margin-top: 10px;
+  border: 4px solid #2a100c;
+  border-radius: 14px;
+  background: #2f1410;
+}
+#line2 {
+  height: 74px;
+}
+#bar {
+  height: 16px;
+  margin-top: 12px;
+  overflow: hidden;
+  border: 4px solid #2a100c;
+  border-radius: 8px;
+  background: #2f1410;
+}
+#bar i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--yolk);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.verdict {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+h2 {
+  font-size: 38px;
+  font-weight: 400;
+  line-height: 1.1;
+}
+.good h2 {
+  color: #9fe08a;
+}
+.fine h2 {
+  color: var(--yolk);
+}
+.slow h2,
+.bad h2,
+.fail h2 {
+  color: #ff9c7a;
+}
+.fail #stars,
+.fail #line2 {
+  display: none;
+}
+#stars {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+#stars svg {
+  width: 42px;
+  overflow: visible;
+}
+#stars path {
+  fill: #6b3a2c;
+  stroke: #2a100c;
+  stroke-width: 5;
+  stroke-linejoin: round;
+  paint-order: stroke;
+}
+#stars .on path {
+  fill: #ffd24a;
+  transform-origin: center;
+  animation: pop 0.5s cubic-bezier(0.3, 1.8, 0.5, 1) backwards;
+}
+#stars .on:nth-child(2) path {
+  animation-delay: 0.16s;
+}
+#stars .on:nth-child(3) path {
+  animation-delay: 0.32s;
+}
+@keyframes pop {
+  from {
+    transform: scale(0);
+  }
+}
+#why {
+  margin-top: 8px;
+}
+#facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 16px;
+}
+#facts dt {
+  color: var(--soft);
+}
+#facts dd {
+  text-align: right;
+}
+#tip {
+  padding: 13px 20px 19px;
+  color: var(--ink);
+}
+#play {
+  display: block;
+  padding: 6px;
+  color: var(--soft);
+  text-align: center;
+  text-underline-offset: 5px;
+}
+
+@media (max-width: 380px) {
+  body {
+    font-size: 17px;
+  }
+  main {
+    padding-inline: 16px;
+  }
+  #room {
+    gap: 12px;
+  }
+  #qr canvas {
+    width: 116px;
+    height: 116px;
+  }
+}
+/* 横着拿的手机和电脑：左边看戏，右边操作，不用上下翻 */
+@media (min-width: 760px) and (max-height: 620px), (min-width: 980px) {
+  body {
+    display: grid;
+    grid-template: auto 1fr / minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 4vw;
+    max-width: 1120px;
+    margin: 0 auto;
+    align-content: center;
+  }
+  #logo {
+    max-width: 88%;
+    height: clamp(70px, 20dvh, 150px);
+  }
+  h1 {
+    font-size: clamp(24px, 4.4dvh, 34px);
+  }
+  #scene {
+    align-self: start;
+    max-width: none;
+    height: clamp(180px, 44dvh, 380px);
+    margin: 14px 0 0;
+  }
+  main {
+    grid-row: 1 / 3;
+    grid-column: 2;
+    align-self: center;
+    width: 100%;
+    max-width: none;
+    margin: 56px 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

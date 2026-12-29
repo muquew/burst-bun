@@ -53,7 +53,7 @@ Comments in the code are in Chinese.
 | The How to Play page and the rules for shots | `scripts/pages/keys.gd`; `ROWS` lists the lines for each device. If you change how shots work, change its Rules tab and `rules` in `tests/play.gd` too |
 | The freeze on the finishing blow, speed lines, hit stops | `_kill`, `_pop` and `_comic` in `scripts/stage/stage.gd` |
 | The secret code and the Back Kitchen | `scripts/pages/secret.gd`. While a switch is on, play happens on a draft of the save; see `trick()` in `save.gd` |
-| Matchmaking for online play: how two devices meet and connect | `server/`. `rooms.js` holds the rules, `worker.js` runs on Cloudflare and `page/` is a connection test page. `server/README.md` (in Chinese) says how to deploy it |
+| Matchmaking for online play: how two devices meet and connect | `server/`. `rooms.js` holds the rules, `worker.js` runs on Cloudflare and `page/` is a connection test page. `server/README.md` (in Chinese) says how to deploy it. The test page gets its pictures and fonts from the game through `tools/link_art.sh` |
 | Online room page | `scripts/pages/room.gd`; the QR code is drawn on the spot by `scripts/pages/qr.gd` |
 | What the two sides tell each other online: who is there, who they play, when to start, how long a silence means they left | `scripts/base/net.gd`; the browser half is `burstNet`, the last part of `tools/shell.html` |
 | How an online match stays the same on both sides | `scripts/rules/pair.gd`. Only inputs are sent, and each beat waits for both. Your own inputs take effect a few beats late; how many depends on the ping |

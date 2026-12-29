@@ -495,6 +495,33 @@ func go() -> void:
 			m.show_keys()
 			await wait(0.3)
 			await snap(tag + "_over")
+		"link":  # 联机测试页用的图：街景、标题字、八个点心的三种表情。见 tools/link_art.sh
+			await wait(1.5)
+			for n in m.root.get_children():
+				n.visible = false
+			await snap("back_%d" % root.size.x)
+			var glass := SubViewport.new()
+			glass.transparent_bg = true
+			glass.size = Vector2i(1920, 1200)
+			root.add_child(glass)
+			for i in 8:
+				for j in 3:
+					var v := BlobView.new().init(Data.chars[i])
+					v.rd = 74.0
+					v.aim = Vector2(0, 0.3)
+					v.joy = 1.0 if j == 1 else 0.0
+					v.ouch = 1.0 if j == 2 else 0.0
+					glass.add_child(v)
+					v.position = Vector2(120 + i * 240, 130 + j * 240)
+					v.animate(0.001, v.rd)
+			var l: Control = load("res://scripts/pages/logo.gd").new()  # 直接写类名，这个脚本就编不过
+			l.sz = 260.0
+			glass.add_child(l)
+			l.position = Vector2(480, 960)
+			glass.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+			await snap("spare")
+			var dir := OS.get_cmdline_user_args()[1]
+			glass.get_texture().get_image().save_png("%s/glass_%s.png" % [dir, Lang.code()])
 		"room":  # 联机的每一页，对面是假的。room 目录 尺寸
 			Net.sham = true
 			var n: Net = m.net

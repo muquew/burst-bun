@@ -10,7 +10,9 @@
 | `worker.js` | 放在 Cloudflare 上的那一层，只管收发 |
 | `wrangler.toml` | 怎么部署：叫什么、网址是哪个 |
 | `page/link.js` | 浏览器这一头：碰头、直连、说清楚是哪里出的错。游戏里联机用的也是它，打包时由 `tools/tune_web.py` 塞进网页 |
-| `page/index.html`、`page/test.js` | 连接测试页，两台设备打开，看能不能直连、有多快 |
+| `page/index.html`、`style.css`、`test.js` | 连接测试页，两台设备打开，看能不能直连、有多快。中英文都有，字在 `text.js` |
+| `page/scene.js`、`doodle.js`、`qr.js` | 测试页上头那两台手机、手画的框、二维码 |
+| `page/art/` | 测试页的图和字体，由 `tools/link_art.sh` 从游戏里导出来。改了 `text.js` 里的字要跑一次 `tools/link_art.sh font` |
 | `page/_headers` | 网页的安全头：只跑自己的脚本，不许别的网站把它嵌进去 |
 
 ## 部署
@@ -34,7 +36,7 @@
 
 - 只有自家网址的网页能用，名单是 `rooms.js` 里的 `OURS`。游戏放到新的网址，要先把网址加进去，不然那边联不了机。
 - 一个请求最多两万字节，一个地址十分钟里最多开房、试房号六十回，房间数和占的内存都有上限。
-- 防不住的只有一样：有人写脚本一直敲，把一天十万次的免费额度敲光。后果是那天联不了机，到北京时间早上八点恢复，不会扣钱，已经连上的对局也不受影响。真碰上了，在 Cloudflare 的 **Security** 里给这几个路径加一条限流规则，免费版可以加一条。
+- 防不住的只有一样：有人写脚本一直敲，把一天十万次的免费额度敲光。后果是那天联不了机，到北京时间早上八点恢复，不会扣钱，已经连上的对局也不受影响。所以在 Cloudflare 后台 `muquew.com` 的 **Security → Security rules** 里加了一条限流：路径是 `/open`、`/join`、`/say`、`/hear` 的，同一个 IP 十秒超过一百次就拦十秒。免费版只能有这一条。它能让捣乱的人慢下来，挡不死。
 
 不想要了：在后台把 `burst-link` 删掉，什么都不会留下，游戏里点联机会说“这会儿连不上”，别的照玩。换网址要改三处：`wrangler.toml` 的 `routes`、`tools/shell.html` 里的 `URL`、`tests/web/online.js` 里换网址的那一句。
 

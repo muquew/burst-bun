@@ -40,7 +40,7 @@ export class Link {
   constructor({ url, ice }) {
     this.url = url;
     this.ice = ice;
-    this.onopen = this.ondata = this.ontalk = this.onclose = () => {};
+    this.onmeet = this.onopen = this.ondata = this.ontalk = this.onclose = () => {};
     this.over = false;
   }
 
@@ -73,7 +73,10 @@ export class Link {
         since = next;
         lost = 0;
         for (const x of list) {
-          if (x.hi) this.#start();
+          if (x.hi) {
+            this.onmeet();
+            this.#start();
+          }
           if (x.bye) return this.close(new Trouble('left'));
           if (x.note) await this.#take(JSON.parse(x.note));
         }
@@ -209,7 +212,7 @@ export async function look(url) {
   pc.createDataChannel('x');
   const t = performance.now();
   const out = await new Promise((done) => {
-    setTimeout(() => done(null), 6000);
+    setTimeout(() => done(null), 3000);
     pc.onicecandidate = (e) => {
       if (e.candidate?.type === 'srflx') done({ ms: Math.round(performance.now() - t) });
     };
@@ -225,7 +228,7 @@ export async function strict(urls) {
   pc.createDataChannel('x');
   const seen = new Map();
   await new Promise((done) => {
-    setTimeout(done, 6000);
+    setTimeout(done, 3000);
     pc.onicecandidate = (e) => {
       const c = e.candidate;
       if (!c) return done();

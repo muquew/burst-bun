@@ -2,103 +2,84 @@
 <html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="robots" content="noindex" />
-    <title>撑爆 联机测试</title>
-    <style>
-      :root {
-        color-scheme: dark;
-      }
-      body {
-        margin: 0 auto;
-        padding: 20px 16px 60px;
-        max-width: 560px;
-        background: #210a14;
-        color: #fff3dc;
-        font:
-          17px/1.6 system-ui,
-          'PingFang SC',
-          'Microsoft YaHei',
-          sans-serif;
-      }
-      h1 {
-        margin: 0 0 4px;
-        font-size: 26px;
-        color: #ffb52e;
-      }
-      p {
-        margin: 6px 0 14px;
-        color: #e8c9a8;
-      }
-      button,
-      input {
-        box-sizing: border-box;
-        width: 100%;
-        min-height: 54px;
-        margin: 6px 0;
-        border: 3px solid #3a1712;
-        border-radius: 16px;
-        font: inherit;
-        font-weight: 700;
-        text-align: center;
-      }
-      button {
-        background: #ffb52e;
-        color: #3a1712;
-      }
-      button.soft,
-      input {
-        background: #fff3dc;
-        color: #3a1712;
-      }
-      .big {
-        margin: 10px 0;
-        font-size: 46px;
-        font-weight: 800;
-        letter-spacing: 8px;
-        text-align: center;
-        color: #ffb52e;
-      }
-      .box {
-        margin: 14px 0;
-        padding: 12px 16px;
-        border-radius: 16px;
-        background: #3a1a24;
-        overflow-wrap: anywhere;
-      }
-      .good {
-        color: #9fe08a;
-      }
-      .bad {
-        color: #ff9c8a;
-      }
-      [hidden] {
-        display: none;
-      }
-    </style>
+    <meta name="theme-color" content="#1c0f24" />
+    <title>撑爆 · 联机测试</title>
+    <link rel="icon" href="art/icon.png" />
+    <link rel="preload" href="art/kuaile.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="style.css" />
   </head>
-  <body>
-    <h1>撑爆 联机测试</h1>
-    <p>看两台手机能不能直接连上、有多快。两边都打开这一页，全程不到一分钟。</p>
-    <div id="start">
-      <button id="host">我来开房</button>
-      <input
-        id="code"
-        placeholder="对面的房号"
-        maxlength="4"
-        autocomplete="off"
-        autocapitalize="characters"
-      />
-      <button id="join" class="soft">进房</button>
-    </div>
-    <div id="room" hidden>
-      <div class="big" id="name"></div>
-      <button id="share" class="soft">复制链接，发给另一台</button>
-    </div>
-    <div class="box" id="now" role="status">准备好了</div>
-    <div class="box" id="out" hidden></div>
-    <button id="copy" hidden>复制结果</button>
-    <button id="again" class="soft" hidden>再测一次</button>
-    <script type="module" src="./test.js"></script>
+  <body data-state="start">
+    <div id="sky" aria-hidden="true"></div>
+    <button id="lang" data-box="paper" data-rad="18" data-drop="5"></button>
+    <header>
+      <img id="logo" width="640" height="358" alt="" />
+      <h1 data-t="title"></h1>
+    </header>
+    <canvas id="scene" aria-hidden="true"></canvas>
+    <main id="panel" data-box="wood" data-rad="28" data-drop="0">
+      <section id="start">
+        <p data-t="about"></p>
+        <button id="host" class="big" data-box="yolk" data-t="host"></button>
+        <p class="or" data-t="or"></p>
+        <div class="row">
+          <input
+            id="code"
+            data-box="white"
+            maxlength="4"
+            autocomplete="off"
+            autocapitalize="characters"
+            spellcheck="false"
+            placeholder="K7Q3"
+          />
+          <button id="join" data-box="paper" data-t="join"></button>
+        </div>
+      </section>
+
+      <section id="going" hidden>
+        <ol id="steps">
+          <li data-t="step1"></li>
+          <li data-t="step2"></li>
+          <li data-t="step3"></li>
+          <li data-t="step4"></li>
+        </ol>
+        <p id="now" role="status"></p>
+        <div id="room" hidden>
+          <div id="qr" data-box="white" data-rad="20"><canvas width="290" height="290"></canvas></div>
+          <div class="side">
+            <span class="soft" data-t="open"></span>
+            <strong id="name"></strong>
+            <button id="share" data-box="yolk" data-t="share"></button>
+          </div>
+        </div>
+        <div id="speed" hidden>
+          <div class="live"><b id="ms">–</b> <span data-t="ms"></span></div>
+          <canvas id="line"></canvas>
+          <div id="bar"><i></i></div>
+        </div>
+      </section>
+
+      <section id="out" hidden>
+        <div class="verdict">
+          <h2 id="word"></h2>
+          <div id="stars" aria-hidden="true">
+            <svg viewBox="0 0 48 46"><path d="M24 3l6.4 13.2 14.4 2-10.5 10 2.6 14.4L24 35.700l-12.900 6.900 2.600-14.400L3.200 18.200l14.400-2z" /></svg>
+            <svg viewBox="0 0 48 46"><path d="M24 3l6.4 13.2 14.4 2-10.5 10 2.6 14.4L24 35.700l-12.900 6.900 2.600-14.400L3.200 18.200l14.400-2z" /></svg>
+            <svg viewBox="0 0 48 46"><path d="M24 3l6.4 13.2 14.4 2-10.5 10 2.6 14.4L24 35.700l-12.900 6.900 2.600-14.400L3.200 18.200l14.400-2z" /></svg>
+          </div>
+        </div>
+        <p id="why"></p>
+        <canvas id="line2"></canvas>
+        <dl id="facts"></dl>
+        <p id="tip" data-box="paper" data-rad="18" hidden></p>
+        <div class="row">
+          <button id="again" data-box="yolk" data-t="again"></button>
+          <button id="copy" data-box="paper" data-t="copy"></button>
+        </div>
+        <a id="play" href="https://bun.muquew.com/" data-t="play"></a>
+      </section>
+    </main>
+    <script type="module" src="test.js"></script>
   </body>
 </html>

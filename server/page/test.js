@@ -1,29 +1,67 @@
-// 连接测试页（index.html）做的事
+// 连接测试页（index.html）做的事。字在 text.js，上头那一幕在 scene.js，怎么连在 link.js
+import { dress } from './doodle.js';
 import { Link, look, strict } from './link.js';
+import { N, make } from './qr.js';
+import { Scene, graph } from './scene.js';
+import { TEXT } from './text.js';
 
 const $ = (id) => document.getElementById(id);
 const here = location.origin;
 const STUN = ['stun:stun.cloudflare.com:3478', 'stun:stun.miwifi.com:3478'];
-const WHY = {
-  server: '这会儿连不上牵线的地方，过会儿再试',
-  gone: '没有这间房。房号对一对，或者让对面重新开一间',
-  taken: '这间房已经有两个人了',
-  path: '碰上头了，但是两边的网络直连不了',
-  left: '对面走了',
-};
-const WAY = {
-  host: '同一个网里直接到',
-  srflx: '穿过路由器直连',
-  prflx: '穿过路由器直连',
-  relay: '中转',
-};
+const LONG = 10000; // 测多久
 const report = { time: new Date().toISOString(), server: here, ua: navigator.userAgent };
-const say = (s, k = '') => {
-  $('now').textContent = s;
-  $('now').className = 'box ' + k;
-};
+const list = []; // 每一下：第几毫秒回来的、来回多久
+let T;
 let link;
 let done = false;
+let scene;
+
+// ---- 语言：跟着系统走，也能自己换 ----
+function speak(l) {
+  T = TEXT[l];
+  document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
+  for (const n of document.querySelectorAll('[data-t]')) n.textContent = T[n.dataset.t];
+  document.title = (l === 'zh' ? '撑爆 · ' : 'Burst Bun · ') + T.title;
+  $('logo').src = `art/logo_${l}.webp`;
+  $('logo').alt = l === 'zh' ? '撑爆' : 'Burst Bun';
+  const shape = innerWidth > innerHeight ? 'wide' : 'tall';
+  $('sky').style.backgroundImage = `url("art/${shape}_${l}.webp")`;
+  $('lang').textContent = T.lang;
+  $('lang').lang = l === 'zh' ? 'en' : 'zh-CN';
+  $('code').setAttribute('aria-label', T.code);
+  if (scene) scene.names = [T.me, T.you];
+}
+let old = '';
+try {
+  old = localStorage.lang || '';
+} catch {}
+let tongue = TEXT[old] ? old : /^zh/i.test(navigator.language) ? 'zh' : 'en';
+speak(tongue);
+$('lang').onclick = () => {
+  tongue = tongue === 'zh' ? 'en' : 'zh';
+  try {
+    localStorage.lang = tongue;
+  } catch {}
+  speak(tongue);
+  fresh();
+};
+scene = new Scene($('scene'), [T.me, T.you]);
+dress(document.body);
+
+// ---- 走到哪一步 ----
+let fresh = () => {}; // 换了语言，正显示着的那句也要换
+const say = (key) => {
+  fresh = () => ($('now').textContent = T[key]);
+  fresh();
+};
+function step(n, mode) {
+  $('start').hidden = true;
+  $('going').hidden = false;
+  [...$('steps').children].forEach((li, i) => {
+    li.className = i < n ? 'ok' : i === n ? 'at' : '';
+  });
+  scene.set(mode);
+}
 
 async function scout() {
   const all = await Promise.all(STUN.map(look));
@@ -33,35 +71,87 @@ async function scout() {
   return ok;
 }
 
-function show(lines) {
-  $('out').hidden = $('copy').hidden = $('again').hidden = false;
-  $('out').innerHTML = '';
-  for (const [s, k] of lines) {
-    const d = document.createElement('div');
-    d.textContent = s;
-    d.className = k || '';
-    $('out').append(d);
-  }
+// ---- 结果 ----
+function finish(kind, paint) {
+  done = true;
+  document.body.dataset.state = kind === 'fail' ? 'fail' : 'done';
+  $('going').hidden = true;
+  $('out').hidden = false;
+  $('out').className = kind;
+  scene.set({ good: 'good', fine: 'good', slow: 'bad', bad: 'bad' }[kind] || 'fail');
+  fresh = paint;
+  paint();
+}
+function facts(rows) {
+  $('facts').replaceChildren(
+    ...rows.flatMap(([a, b]) => {
+      const [dt, dd] = [document.createElement('dt'), document.createElement('dd')];
+      dt.textContent = a;
+      dd.textContent = b;
+      return [dt, dd];
+    }),
+  );
+}
+function tip(s) {
+  $('tip').hidden = !s;
+  $('tip').textContent = s;
 }
 
 function fail(e) {
   if (done) return;
-  done = true;
   report.fail = e?.why || String(e);
   report.more = e?.message;
-  say(WHY[e?.why] || '出错了：' + e, 'bad');
-  const net = report.strict ? '这台的网络可能是最难直连的那种' : '';
-  show([[net || '点下面复制结果，发回来看看是哪一步', '']]);
+  finish('fail', () => {
+    $('word').textContent = T.fail;
+    $('why').textContent =
+      T[['server', 'gone', 'taken', 'path', 'left'].find((k) => k === e?.why)] || T.odd;
+    facts([]);
+    tip((report.strict && e?.why === 'path' ? T.hard + ' ' : '') + T.tell);
+  });
 }
 
-// 一秒六十来回，打十秒：和真对战时差不多密
+function pass(way, sent) {
+  const { mid, slow } = report.ms;
+  const lost = Math.max(0, 100 - (100 * list.length) / Math.max(1, sent));
+  if (!list.length)
+    return finish('fail', () => {
+      $('word').textContent = T.fail;
+      $('why').textContent = T.empty;
+      facts([]);
+      tip(T.tell);
+    });
+  let k = [60, 120, 200].findIndex((n) => mid < n);
+  if (k < 0) k = 3;
+  if (lost > 15) k = Math.max(k, 2);
+  const kind = ['good', 'fine', 'slow', 'bad'][k];
+  finish(kind, () => {
+    const put = (key, ...x) => x.reduce((s, v) => s.replace('%s', v), T[key]);
+    $('word').textContent = T[kind];
+    $('why').textContent = T[kind + '_'];
+    facts([
+      [T.ping, put('ping_', mid, slow)],
+      [T.lost, put('lost_', lost < 0.05 ? 0 : lost.toFixed(1))],
+      [T.jam, put('jam_', report.jam)],
+      [T.way, T[{ host: 'host_', srflx: 'srflx_', prflx: 'srflx_' }[way?.mine] || 'none_']],
+    ]);
+    tip(mid > 200 ? T.vpn : lost > 5 ? T.drop : '');
+  });
+  [...$('stars').children].forEach((s, i) => s.classList.toggle('on', i < 3 - k));
+  graph($('line2'), list, LONG);
+}
+
+// ---- 测速：一秒六十来回，打十秒，和真对战时差不多密 ----
 function race(seat) {
-  say('连上了，正在测十秒……', 'good');
-  const back = [];
+  step(3, 'race');
+  say('race');
+  $('room').hidden = true;
+  $('speed').hidden = false;
+  const from = performance.now();
   let sent = 0;
   let heard = 0;
-  let last = performance.now();
+  let last = from;
   let jam = 0;
+  let shown = 0;
   link.ondata = (d) => {
     // 对面发来的不能全信：样子不对的、多得离谱的，都不理
     if (!(d instanceof ArrayBuffer) || d.byteLength !== 24 || ++heard > 5000) return;
@@ -69,11 +159,17 @@ function race(seat) {
     if (v.getUint8(0) === 1) {
       v.setUint8(0, 2);
       link.send(d);
-    } else if (v.getUint8(0) === 2) {
+    } else if (v.getUint8(0) === 2 && !done) {
       const t = performance.now();
-      back.push(t - v.getFloat64(4));
+      const ms = t - v.getFloat64(4);
+      list.push([t - from, ms]);
       jam = Math.max(jam, t - last);
       last = t;
+      if (t - shown > 240) {
+        shown = t;
+        scene.toss(ms);
+        $('ms').textContent = Math.round(ms);
+      }
     }
   };
   const beat = setInterval(() => {
@@ -83,10 +179,19 @@ function race(seat) {
     link.send(v.buffer);
     sent++;
   }, 1000 / 60);
-  setTimeout(() => clearInterval(beat), 10000);
+  const draw = () => {
+    if (done) return;
+    const t = performance.now() - from;
+    graph($('line'), list, LONG);
+    $('bar').firstChild.style.transform = `scaleX(${Math.min(1, t / LONG)})`;
+    requestAnimationFrame(draw);
+  };
+  draw();
+  setTimeout(() => clearInterval(beat), LONG);
   setTimeout(async () => {
     const way = await link.path().catch(() => null);
-    back.sort((a, b) => a - b);
+    if (done) return;
+    const back = list.map((p) => p[1]).sort((a, b) => a - b);
     const at = (k) => Math.round(back[Math.floor((back.length - 1) * k)] ?? -1);
     Object.assign(report, {
       seat,
@@ -96,33 +201,23 @@ function race(seat) {
       ms: { least: at(0), mid: at(0.5), slow: at(0.95), most: at(1) },
       jam: Math.round(jam),
     });
-    done = true;
+    pass(way, sent);
     setTimeout(() => link.close(), 3000); // 测完就断开。对面可能慢一点，等他也测完
-    const lost = Math.max(0, 100 - (100 * back.length) / Math.max(1, sent));
-    const mid = report.ms.mid;
-    const word = mid < 60 ? '很顺' : mid < 120 ? '能玩' : mid < 200 ? '有点拖' : '太慢';
-    say(
-      back.length ? '直连成功，' + word : '连上了，但是什么都没收到',
-      back.length ? 'good' : 'bad',
-    );
-    show([
-      [`来回一趟 ${mid} 毫秒，慢的时候 ${report.ms.slow} 毫秒`],
-      [`丢了 ${lost.toFixed(1)}%，最长断了 ${report.jam} 毫秒`],
-      ...(mid > 250 ? [['很慢，多半是有一边开着代理或 VPN，关掉再测一回']] : []),
-      [`走法：${WAY[way?.mine] || '不清楚'}`],
-    ]);
-  }, 11500);
+  }, LONG + 1500);
 }
 
 async function go(what) {
-  $('start').hidden = true;
-  say('先看看这台的网络……');
+  step(0, 'look');
+  say('look');
   const ice = (await scout()).map((urls) => ({ urls }));
   link = new Link({ url: here, ice });
-  link.onopen = (seat) => {
+  link.onmeet = () => {
+    if (done) return;
+    step(2, 'dial');
+    say('dial');
     $('room').hidden = true;
-    race(seat);
   };
+  link.onopen = race;
   link.onclose = fail;
   try {
     await what(link);
@@ -131,30 +226,48 @@ async function go(what) {
   }
 }
 
-const copy = async (s, b, text) => {
+// ---- 按钮 ----
+async function hand(s, b, key) {
   try {
     await navigator.clipboard.writeText(s);
-    b.textContent = '复制好了';
-    setTimeout(() => (b.textContent = text), 1500);
+    b.textContent = T.copied;
+    setTimeout(() => (b.textContent = T[key]), 1500);
   } catch {
-    prompt('长按复制', s);
+    prompt(T.hold, s);
   }
-};
+}
 $('host').onclick = () =>
   go(async (l) => {
-    $('name').textContent = await l.host();
+    const code = await l.host();
+    step(1, 'wait');
+    say('wait');
+    $('name').textContent = code;
     $('room').hidden = false;
-    say('等另一台进来');
+    const url = here + '/#' + code;
+    const grid = make(url);
+    $('qr').hidden = !grid;
+    const g = $('qr').firstElementChild.getContext('2d');
+    g.fillStyle = '#3a1712';
+    grid?.forEach((row, y) =>
+      row.forEach((on, x) => on && g.fillRect(x * (290 / N), y * (290 / N), 10, 10)),
+    );
+    // 手机上弹出系统的分享，电脑上复制
+    $('share').onclick = () =>
+      navigator.share && matchMedia('(pointer: coarse)').matches
+        ? navigator.share({ title: document.title, text: T.said, url }).catch((e) => {
+            if (e.name !== 'AbortError') hand(url, $('share'), 'share');
+          })
+        : hand(url, $('share'), 'share');
   });
-const enter = (code) => {
-  say('正在进房……');
-  go((l) => l.join(code));
-};
-$('join').onclick = () => $('code').value.trim() && enter($('code').value);
+const enter = (code) =>
+  go((l) => {
+    step(2, 'dial');
+    say('going');
+    return l.join(code);
+  });
+$('join').onclick = () => ($('code').value.trim() ? enter($('code').value) : $('code').focus());
 $('code').onkeydown = (e) => e.key === 'Enter' && $('join').click();
-$('share').onclick = () =>
-  copy(here + '/#' + $('name').textContent, $('share'), '复制链接，发给另一台');
-$('copy').onclick = () => copy(JSON.stringify(report, null, 1), $('copy'), '复制结果');
+$('copy').onclick = () => hand(JSON.stringify(report, null, 1), $('copy'), 'copy');
 $('again').onclick = () => {
   history.replaceState(null, '', location.pathname);
   location.reload();

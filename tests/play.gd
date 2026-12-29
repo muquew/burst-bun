@@ -500,7 +500,7 @@ func net_room() -> Array:
 	for n in two:
 		ok.append(["版本不一样，说清楚", n.get_meta("log") == ["version"] and n.state == Net.OFF])
 	# 这一张拿别的软件认过，认出来就是这个网址
-	ok.append(["二维码", hash(str(Qr.make("https://bun.muquew.com/#K7Q3"))) == 1023448010])
+	ok.append(["二维码", hash(str(Qr.make("https://bun.muquew.com/#K7Q3"))) == 3692145246])
 	return ok
 
 

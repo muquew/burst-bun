@@ -51,7 +51,7 @@ engine/              瘦身过的网页版引擎，重编它的脚本，Godot �
 | “怎么玩”那一页，炮弹的规则 | `scripts/pages/keys.gd`，哪种设备有哪几行在 `ROWS`。改了炮弹的规矩，“规则”那张和 `tests/play.gd` 的 `rules` 一起改 |
 | 绝杀定格、集中线、顿一下 | `scripts/stage/stage.gd` 的 `_kill`、`_pop`、`_comic` |
 | 老秘技和“后厨” | `scripts/pages/secret.gd`。开着开关玩的是存档的草稿，见 `save.gd` 的 `trick()` |
-| 联机的牵线：两台设备怎么碰头、直连 | `server/`。`rooms.js` 是规矩，`worker.js` 放在 Cloudflare 上，`page/` 是连接测试页。怎么部署写在 `server/README.md` |
+| 联机的牵线：两台设备怎么碰头、直连 | `server/`。`rooms.js` 是规矩，`worker.js` 放在 Cloudflare 上，`page/` 是连接测试页。怎么部署写在 `server/README.md`。测试页的图和字体由 `tools/link_art.sh` 从游戏里导出 |
 | 联机的房间页 | `scripts/pages/room.gd`，二维码是 `scripts/pages/qr.gd` 当场画的 |
 | 联机时两边说什么：谁在、用谁、什么时候开打、多久没动静算走了 | `scripts/base/net.gd`，和浏览器打交道的是 `tools/shell.html` 最后那段 `burstNet` |
 | 联机的一局怎么走成一样 | `scripts/rules/pair.gd`。两边只互相递操作，每一拍等齐了再算；自己的操作晚几拍生效，晚多少照延迟定 |

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import test from 'node:test';
+import { make as qr } from './page/qr.js';
 import { Rooms, serve, gate, home } from './rooms.js';
 
 const make = (o) => {
@@ -182,4 +184,14 @@ test('没人管的房间十分钟后收掉', async () => {
   assert.equal((await f('say', { ...a, note: '' })).status, 200);
   t += 11 * 60e3;
   assert.equal((await f('say', { ...a, note: '' })).status, 404);
+});
+
+test('二维码和游戏里画的一样，那一张拿扫码软件认过', () => {
+  const grid = qr('https://bun.muquew.com/#K7Q3');
+  const s = grid.map((r) => r.map(Number).join('')).join('/');
+  assert.equal(
+    createHash('sha1').update(s).digest('hex'),
+    'a2b7b4bf138a8f673993290a2e7603269bcaee9c',
+  );
+  assert.equal(qr('x'.repeat(43)), null);
 });
