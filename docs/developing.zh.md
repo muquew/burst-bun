@@ -116,7 +116,7 @@ tools/build_web.sh
 
 结果在 `build/site`，整个文件夹放到任何静态网站上就能玩。
 
-发布到网上。网页成品推到 `gh-pages` 分支，Cloudflare Pages（[bun.muquew.com](https://bun.muquew.com/)，对外用这个）和 GitHub Pages 各自更新。线上只认发布过的包，光推代码不会变。每次发布前先换版本号：改 `project.godot` 里的 `config/version` 和 `config/date`，更新记录里开一节同样的，再重新打包。作者页显示的就是这两样：
+发布到网上。网页成品推到 `gh-pages` 分支，Cloudflare Pages（[bun.muquew.com](https://bun.muquew.com/)，对外用这个）和 GitHub Pages 各自更新。线上只认发布过的包，光推代码不会变。每次发布前先换版本号：改 `project.godot` 里的 `config/version` 和 `config/date`，更新记录里开一节同样的，再重新打包。作者页显示的就是这两样。itch.io 上的那份接着自动更新，由 `tools/publish_itch.sh` 推到 `itch` 分支，`.github/workflows/itch.yml` 往上传：
 
 ```bash
 tools/publish_web.sh

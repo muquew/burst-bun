@@ -118,7 +118,7 @@ tools/build_web.sh
 
 The result is in `build/site`; put that folder on any static host.
 
-Publishing. The finished site goes to the `gh-pages` branch, and Cloudflare Pages ([bun.muquew.com](https://bun.muquew.com/), the address to give out) and GitHub Pages each update from it. The live site only shows what was published; pushing code alone does not change it. Give every release its own version first: change `config/version` and `config/date` in `project.godot`, add the same heading to the changelog, then build again. The About page shows both:
+Publishing. The finished site goes to the `gh-pages` branch, and Cloudflare Pages ([bun.muquew.com](https://bun.muquew.com/), the address to give out) and GitHub Pages each update from it. The live site only shows what was published; pushing code alone does not change it. Give every release its own version first: change `config/version` and `config/date` in `project.godot`, add the same heading to the changelog, then build again. The About page shows both. The copy on itch.io follows by itself: `tools/publish_itch.sh` pushes it to the `itch` branch and `.github/workflows/itch.yml` uploads it:
 
 ```bash
 tools/publish_web.sh

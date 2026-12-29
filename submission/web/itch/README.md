@@ -10,7 +10,22 @@
 4. 在草稿页点 **Run game** 玩一局，手机上也打开试一下。
 5. 没问题，回编辑页把 **Visibility & access** 改成 **Public**，再存一次。
 
-以后换新包：回编辑页，在 Uploads 里删掉旧的，传新的，再勾一次 **This file will be played in the browser**，存。
+## 自动传
+
+发布新版时（`tools/publish_web.sh`），包会跟着自动传上来，不用再手动换。只管游戏包和版本号；简介、截图、封面、标签 itch.io 不让程序改，还得在网页上改。
+
+第一次要手动接上，做一回就行：
+
+1. 登录 itch.io，打开 [API keys](https://itch.io/user/settings/api-keys)，点 **Generate new API key**，再点 **View** 复制。这把密钥能动整个账号，别发给任何人。
+2. 打开仓库的 [Actions secrets](https://github.com/muquew/burst-bun/settings/secrets/actions/new)，Name 填 `BUTLER_API_KEY`，Secret 贴密钥，点 **Add secret**。
+3. 跑一次 `tools/publish_itch.sh`。
+4. 回 itch.io 的编辑页，Uploads 里会多出一份叫 `html5` 的。给它勾上 **This file will be played in the browser**，把原来手动传的那份删掉，存。
+
+密钥漏出去了，去第 1 步那一页把它撤掉，换一把新的重存。
+
+自动传不了的时候照旧手动换：在 Uploads 里删掉旧的，传 `build/portal/` 里的压缩包，再勾一次 **This file will be played in the browser**，存。
+
+## 收录
 
 刚公开的页面不会马上被搜到，itch.io 要先收录，快的几小时，慢的几周。这段时间用链接直接发给别人就能玩。
 
@@ -54,7 +69,7 @@ FEATURES
 - Endless Feast: win a table and pick a topping, lose one and they eat it
 - Daily Feast: the same feast for everyone, once a day
 - Versus: seven modes for two on one screen, or against the CPU
-- 80 feats, 23 hats, and plenty of ways to burst
+- Dozens of feats, hats to collect, and plenty of ways to burst
 
 Plays on phones and computers, upright or sideways. English and Chinese.
 ```

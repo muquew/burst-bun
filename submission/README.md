@@ -22,4 +22,4 @@ submission/
 
 CrazyGames 不收压缩包，要先解压，再把里面的文件拖上去。
 
-改了游戏要更新平台上的，先照 `docs/developing.zh.md` 的“打包”换版本号，再重打压缩包传上去。
+改了游戏要更新平台上的，先照 `docs/developing.zh.md` 的“打包”换版本号、发布。itch.io 会自己跟上，见 `web/itch/README.md` 的“自动传”；CrazyGames 要重打压缩包手动传。

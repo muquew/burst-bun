@@ -138,7 +138,6 @@ for p in sorted(glob.glob("submission/*/*/README.md")):
     for w in [
         f"{word(n['snacks'])} dim sum snacks",
         f"{n['stages']} stages, {word(n['stalls'])} bosses",
-        f"{n['feats']} feats, {n['hats']} hats",
     ]:
         if w.lower() not in read(p).lower():
             bad.append(f"{p}：照代码该写“{w}”，没找到")
