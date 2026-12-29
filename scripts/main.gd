@@ -711,6 +711,7 @@ func _count(real: float) -> void:
 	if Save.d.fps:
 		said.append("FPS %d" % roundi(_dn / _dt))
 	dial.text = " %s " % "  ".join(said)
+	dial.reset_size()  # 字短了，底下那块也跟着缩回来
 	var tone := Color("d8ffb0") if ping < 120 else UI.YOLK if ping < 220 else Color("ff8a5a")
 	dial.add_theme_color_override("font_color", tone)
 	dial.position = Vector2(inset.x + 8, full.y - inset.w - 44)

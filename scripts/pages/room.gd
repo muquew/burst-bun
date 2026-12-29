@@ -123,11 +123,11 @@ func _doors() -> void:
 		)
 		if i == 0:
 			m.root.set_meta("main", b)
-	m.put(
-		UI.label(Lang.t("gone." + why if why else "room.note"), 40, UI.YOLK if why else SUB),
-		Vector2(view.x / 2, view.y - (150 if p else 86)),
-		m.root,
-		view.x - 80
+	_words(
+		Lang.t("gone." + why if why else "room.note"),
+		40,
+		UI.YOLK if why else SUB,
+		Vector2(view.x / 2, view.y - (150 if p else 86))
 	)
 
 
@@ -210,12 +210,11 @@ func _dialing() -> void:
 	if net.state != Net.JOINING:
 		return
 	# 朋友发完链接可能还没切回来，那边的网页停着，得等他回来
-	var l := UI.label(Lang.t("room.dial.long"), 38, SUB)
-	m.put(l, c + Vector2(0, 210), m.root, m.view.x - 60)
-	l.modulate.a = 0
-	var t := l.create_tween()
-	t.tween_interval(5)
-	t.tween_property(l, "modulate:a", 1.0, 0.4)
+	for l in _words(Lang.t("room.dial.long"), 38, SUB, c + Vector2(0, 210), true):
+		l.modulate.a = 0
+		var t: Tween = l.create_tween()
+		t.tween_interval(5)
+		t.tween_property(l, "modulate:a", 1.0, 0.4)
 
 
 func _waiting() -> void:
@@ -268,6 +267,18 @@ func _send(b: Button, bare: bool) -> void:
 			b.text = Lang.t("word.copied")
 		return
 	await m.about.pass_on(Lang.t("room.text", net.code), _url(), b, "room")
+
+
+# 一句话，窄屏上放不下就折成两行，别缩得看不清。at 是最后一行在哪；down 是第一行在哪，往下排
+func _words(s: String, sz: int, tone: Color, at: Vector2, down := false) -> Array:
+	var most: float = m.view.x - 70
+	var l := UI.lines(s, sz, most)
+	var out := []
+	for i in l.size():
+		var w := UI.label(l[i], sz, tone)
+		var row := i if down else i - l.size() + 1
+		out.append(m.put(w, at + Vector2(0, row * sz * 1.3), m.root, most))
+	return out
 
 
 # ---- 两个人都在 ----
@@ -347,9 +358,7 @@ func _inside() -> void:
 		tip = Lang.t("room.host")
 	if tip != "":
 		var at := Vector2(c.x, view.y - 236) if p else Vector2(c.x, 706)
-		m.put(
-			UI.label(tip, 34, UI.YOLK if net.rtt > SLOW or theirs else SUB), at, m.root, view.x - 60
-		)
+		_words(tip, 34, UI.YOLK if net.rtt > SLOW or theirs else SUB, at)
 	_shown = roundi(net.rtt * 1000)
 	if _shown:
 		var l := UI.label(Lang.t("room.ping", _shown), 32, SUB)

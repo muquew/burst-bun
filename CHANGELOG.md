@@ -24,7 +24,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Now and then a link that would have worked was reported as impossible right away. It now retries by itself.
 - WASD did nothing on some computers with a Chinese input method on. Keys that can be worked out now count, and for the rest the game suggests switching to English.
 - For the player who joins a room: the shout for how you won was missing, the yellow bowl in Meatball belonged to the rival, and a Co-op partner was called the rival.
-- Tips no longer cover the wave counter.
+- Tips no longer cover the wave counter or the weight bars, and long online messages wrap on upright screens instead of shrinking.
 
 ## [1.6.0] - 2026-12-29
 

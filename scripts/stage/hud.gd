@@ -651,13 +651,13 @@ func _tip() -> void:
 			(
 				v.y * 0.43  # 别挡着碗
 				if stage.mode == "ball"
-				else 226.0 if adds[0].size() + adds[1].size() == 0 else 330.0
+				else 246.0 if adds[0].size() + adds[1].size() == 0 else 330.0
 			)
 			if v.y > v.x
 			else (v.y - 60 if not up else 226.0) if stage.mode != "serve" else v.y * 0.56
 		)
 	)
-	if y < 240 and _goal().size():  # 那儿写着第几波、还剩几位客人，往下让一让
+	if y < 260 and _goal().size():  # 那儿写着第几波、还剩几位客人，往下让一让
 		y += 66
 	var sz := UI.fit(hint, 46, v.x - 110)
 	var w := UI.wide(hint, sz) + 80

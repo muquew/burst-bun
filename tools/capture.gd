@@ -556,6 +556,55 @@ func go() -> void:
 			await until(func(): return m.screen == "result", 60 * 75)
 			await wait(1.8)
 			await snap("%s_%d_end" % [tag, pick])
+		"said":  # 联机时会冒出来的每一句，连同延迟和帧率，看挤不挤。said 目录 尺寸
+			Net.sham = true
+			save.d.fps = true
+			var n: Net = m.net
+			n.wire = Wire.new()
+			m.room.enter(m.title.bind(true))
+			for w in ["server", "gone", "taken", "path", "left", "version", "torn"]:
+				m.room.why = w
+				m.room.show()
+				await wait(0.1)
+				await snap("%s_a_%s" % [tag, w])
+			m.room.why = ""
+			m.room._hello()
+			n.join("K7Q3")
+			m.room.show()
+			await wait(5.6)
+			await snap(tag + "_b_dial")
+			n._hear("o", "1")
+			n._told({me = {v = n.me.v, who = 1, wear = 0, hat = ""}})
+			n.rtt = 1.234
+			for w in ["slow", "away", "they", "host"]:
+				n.rtt = 1.234 if w == "slow" else 0.034
+				n.away = w == "away"
+				n.ready = [w == "they", false]
+				m.room.show()
+				await wait(0.1)
+				await snap("%s_b_%s" % [tag, w])
+			for pick in [0, 2]:
+				n.rtt = 1.234
+				m.stage.process_mode = Node.PROCESS_MODE_INHERIT
+				n._told({go = {game = 1 + pick, seed = 77, duo = pick, arena = 5}})
+				await until(func(): return m.stage.state == "fight", 900)
+				m.stage.process_mode = Node.PROCESS_MODE_DISABLED  # 停在这儿，别让“等朋友”盖上来
+				for w in ["net.quiet", "net.away", "net.part", "net.wait", "tip.ime", "tip.net"]:
+					n.heard = 0.0
+					m.stage.pair.wait = 0.0
+					m.hud.up = pick == 2
+					var line := Lang.t(w)
+					m._say(line % 88 if "%d" in line else line, 9.0)
+					await wait(0.7)
+					await snap("%s_c%d_%s" % [tag, pick, w.replace(".", "_")])
+			m.stage.process_mode = Node.PROCESS_MODE_INHERIT
+			m.stage.state = "off"
+			n.leave()
+			m.title()
+			await wait(0.5)
+			m._deaf()
+			await wait(0.8)
+			await snap(tag + "_d_toast")
 		"nofull":  # 浏览器不让全屏时的说明
 			for w in ["ios", "app"]:
 				m._no_full(w)
