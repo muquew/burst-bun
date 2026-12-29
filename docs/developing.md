@@ -41,6 +41,7 @@ Comments in the code are in Chinese.
 | How the CPU plays | `scripts/rules/brain.gd` |
 | How a round of Endless Feast is laid out, how it gets harder, raising | `scripts/rules/feast.gd` |
 | Feats | `scripts/rules/feats.gd` (list), `scripts/pages/wall.gd` (page) |
+| The closing circle between scenes: where it plays and how fast | `later()`, `_change()` and `_lid()` in `scripts/main.gd`. It only plays on the way in and out of the Night Market, matches, stories and the tutorial. Between menus the background just dims, and tabs switch at once |
 | The four tabs at the top of Collection | `tabs()` in `scripts/pages/pages.gd`, which also holds the Snack Book and Hats |
 | What a burst looks like | `scripts/stage/fx.gd` |
 | Story | `scripts/pages/story.gd` (who speaks, what happens); the lines are under `story.` in `lang/text.txt` |

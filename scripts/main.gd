@@ -27,6 +27,7 @@ const CODE_PAD := {
 	JOY_BUTTON_B: "b",
 	JOY_BUTTON_A: "a",
 }
+const RIM := 30.0  # 换场那个圈的笼屉边多宽
 const DUO := ["duel", "ball", "coop", "scale", "bomb", "ring", "rally"]  # 存档里记的是第几个，只能往后加
 const SONG := {
 	wave = "wave",
@@ -70,8 +71,12 @@ var opt := OPT.duplicate(true)  # 这一场的规矩
 var pages := Pages.new(self)
 var study: Lesson
 var tips := Control.new()  # 飘下来的小条：得了新行头之类
-var steam := Control.new()  # 换页时散开的蒸汽
+var steam := Control.new()  # 故事里掀笼盖冒的汽
 var puff := 0.0
+var lid := Control.new()  # 换场的圈，见 later()
+var shut := 0.0  # 圈合上多少，1 是全黑
+var dark := false  # 全黑着，正在换
+var plain := DisplayServer.get_name() == "headless"  # 没有画面的测试里不等，直接换
 var last_result := {}
 var mercy := 0  # 同一关连输几场，对手就悄悄放点水
 var mercy_at := Vector2i(-1, 0)
@@ -116,6 +121,8 @@ var _mt := 0.0  # 菜单里也数一数
 var _mn := 0
 var _ml := 0  # 连着几回跑不动
 var _framed := false
+var _next := Callable()  # 圈合上以后要做的事
+var _still := 0  # 换完先黑着停几帧，等新场景的图读好
 var _live: Array = []
 var _stick_t := 0.0
 
@@ -146,10 +153,11 @@ func _ready() -> void:
 	var top := CanvasLayer.new()
 	top.layer = 5
 	add_child(top)
-	for n in [steam, tips, cursor]:
+	for n in [lid, steam, tips, cursor]:
 		n.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		top.add_child(n)
 	steam.draw.connect(_steam)
+	lid.draw.connect(_lid)
 	cursor.draw.connect(_cursor)
 	dial.add_theme_font_override("font", UI.font)
 	dial.add_theme_font_size_override("font_size", 26)
@@ -311,6 +319,7 @@ func _measure() -> void:
 		n.position = Vector2(inset.x, inset.y)
 		n.size = view
 	steam.size = full
+	lid.size = full
 	cursor.size = full
 	cut.size = full
 	street.low = inset.w
@@ -399,7 +408,6 @@ func _clear() -> void:
 # 菜单里的每一页都从这开始
 func page(n: String) -> void:
 	if screen != n:
-		puff = 1.0
 		hand = null
 	_clear()
 	run += 1
@@ -413,7 +421,7 @@ func page(n: String) -> void:
 		pages.sure = 0
 	stage.state = "off"
 	stage.visible = false
-	street.show_as({title = "title", market = "map"}.get(n, "menu"))
+	street.show_as({title = "title", market = "map"}.get(n, "menu"), dark)
 
 
 func marks_off() -> void:
@@ -424,7 +432,62 @@ func marks_off() -> void:
 	study = null
 
 
-# 掀笼盖那一下的白汽
+# 换场：进出夜市、对局、故事、教学。圈先合上，黑着的时候换，换好再打开。
+# 菜单之间背后是同一条街，直接换；页签更不用。
+# 用法是写在开头：if later(自己): return。返回 true 就是先别做，圈合上了会再来叫一遍
+func later(go: Callable) -> bool:
+	if plain or dark:
+		return false
+	if not _next.is_valid():  # 正合着的时候又点了别的，不理
+		_next = go
+		run += 1
+		lid.mouse_filter = Control.MOUSE_FILTER_STOP
+	return true
+
+
+func _change(dt: float) -> void:
+	if _next.is_valid():
+		if shut >= 1:  # 全黑的那一帧先画出来，再去读图
+			var go := _next
+			_next = Callable()
+			dark = true
+			go.call()
+			dark = false
+			_still = 2
+			lid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		shut = minf(1, shut + minf(dt, 0.04) / 0.2)
+	elif _still > 0:
+		_still -= 1
+	elif shut > 0:
+		shut = maxf(0, shut - minf(dt, 0.04) / 0.32)
+	else:
+		return
+	lid.queue_redraw()
+
+
+func _lid() -> void:
+	if shut <= 0:
+		return
+	var c := full * 0.5
+	var most := c.length() + 20
+	var e := smoothstep(0.0, 1.0, shut)
+	var r := lerpf(most, -RIM, e)
+	var night := Color("210a14")
+	if r <= -RIM * 0.5:
+		lid.draw_rect(Rect2(Vector2.ZERO, full), night)
+		return
+	var a := r + RIM - 4
+	var b := most + RIM * 3
+	lid.draw_arc(c, (a + b) * 0.5, 0, TAU, 73, night, b - a)
+	var ring := func(at: float, w: float, k: Color):
+		if r + at - w * 0.5 > 0:
+			lid.draw_arc(c, r + at, 0, TAU, 73, k, w, true)
+	ring.call(RIM * 0.5, RIM, UI.INK)
+	ring.call(RIM * 0.5, RIM - 13, Color("d9a45c"))
+	ring.call(RIM * 0.5 - 4, 4.0, Color("f0c98a"))
+
+
+# 掀笼盖那一下的白汽：慢慢涌上来再散，别一下子满屏白
 func _steam() -> void:
 	if puff <= 0:
 		return
@@ -439,7 +502,7 @@ func _steam() -> void:
 				steam,
 				Vector2((x + 0.5 * (y % 2)) * u, y * u - (1 - puff) * (120 + 160 * k)),
 				u * 1.05 * clampf(e * (1.2 + k * 0.5) - 0.12, 0, 1),
-				Color(1, 0.97, 0.9, minf(1, puff * 1.8))
+				Color(1, 0.95, 0.88, 0.62 * smoothstep(1.0, 0.7, puff) * minf(1, puff * 1.8))
 			)
 
 
@@ -673,13 +736,15 @@ func pop_in(c: Control, delay := 0.0) -> void:
 	)
 
 
-func shade_bg(a: float) -> void:
+func shade_bg(a: float, slow := false) -> void:
 	var r := ColorRect.new()
 	r.color = Color(0.20, 0.04, 0.03, a)
 	r.size = full
 	r.position = -Vector2(inset.x, inset.y)
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(r)
+	if slow:
+		r.create_tween().tween_property(r, "color:a", a, 0.25).from(0.0)
 
 
 # 手机 App 本来就全屏；有的页面框架不许全屏。这两种都不放按钮
@@ -816,6 +881,8 @@ func _title_bar() -> void:
 
 # ---------------- 标题 ----------------
 func title(keep := false) -> void:
+	if screen in ["market", "fight", "result", "story"] and later(title.bind(keep)):
+		return
 	page("title")
 	mode = ""
 	tally = [0, 0]
@@ -916,8 +983,9 @@ func arena_on() -> void:
 
 
 func lesson() -> void:
+	if later(lesson):
+		return
 	run += 1
-	puff = 1.0
 	hand = null
 	mode = "learn"
 	screen = "fight"
@@ -951,6 +1019,8 @@ func _learned() -> void:
 
 
 func _leave_lesson() -> void:
+	if later(_leave_lesson):
+		return
 	stage.state = "off"
 	study = null
 	mode = ""
@@ -1017,6 +1087,8 @@ func _owed() -> String:
 
 
 func market() -> void:
+	if screen in ["title", "fight", "result", "story"] and later(market):
+		return
 	var owe := _owed()
 	if owe != "":
 		last_result = {scene = owe}
@@ -1320,7 +1392,8 @@ func _process(dt: float) -> void:
 	if puff > 0:
 		puff = maxf(0, puff - minf(dt, 0.04) * 2.6)
 		steam.queue_redraw()
-	if study and not paused:
+	_change(dt)
+	if study and not paused and not _next.is_valid():
 		study.tick(dt)
 	if screen == "story":
 		story.tick(dt)
@@ -1443,11 +1516,11 @@ func _match(c: Array, a: int, q := {}) -> void:
 	if not Bits.has("top%d" % (8 if q.get("o", {}).get("mode", "") == "ring" else a)):
 		_hold(_match.bind(c, a, q))
 		return
+	if later(_match.bind(c, a, q)):
+		return
 	if mode == "run":  # 上了桌才算数：今日席打到一半关掉算输，等台面的时候关掉不算
 		pages.run().fight = true
 		Save.put()
-	if screen != "fight":
-		puff = 1.0
 	opt = OPT.duplicate(true)
 	opt.merge(q, true)
 	hand = null
@@ -1835,7 +1908,7 @@ func _result_ui(anim := false) -> void:
 		return
 	_clear()
 	hud.visible = false
-	shade_bg(0.74)
+	shade_bg(0.74, anim)
 	var res := last_result
 	var w: int = res.w
 	var coop: bool = opt.o.get("coop", false)
@@ -2060,7 +2133,7 @@ func _result_ui(anim := false) -> void:
 func _result_facing(anim: bool) -> void:
 	_clear()
 	hud.visible = false
-	shade_bg(0.74)
+	shade_bg(0.74, anim)
 	var w: int = last_result.w
 	var s := stage.sim
 	var kind: String = opt.o.get("mode", "duel")
@@ -2145,6 +2218,8 @@ func _table_no() -> int:
 
 
 func _home() -> void:
+	if screen in ["fight", "result"] and later(_home):
+		return
 	if screen == "result" and last_result.get("scene", "") != "":
 		_scene_next()
 		return
@@ -2309,6 +2384,8 @@ func _away() -> void:
 
 
 func _esc() -> void:
+	if _next.is_valid():
+		return
 	if paused and pause_box.has_meta("keys"):
 		_pause_ui()
 	elif paused:
@@ -2396,6 +2473,8 @@ func _move_hand(d: Vector2) -> void:
 
 
 func _tap_hand() -> void:
+	if _next.is_valid():
+		return
 	# 刚打完手还按着键，等一秒再认
 	if screen == "result" and Time.get_ticks_msec() - shown_at < 1000:
 		return
@@ -2433,6 +2512,8 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and e.relative.length() > 2 or e is InputEventScreenTouch:
 		nav = false
 	secret.input(e)
+	if _next.is_valid():
+		return
 	# 左右一划就换摊
 	if screen == "market" and e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		if e.pressed:

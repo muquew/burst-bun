@@ -10,10 +10,12 @@ const SKY := [Color("150d2e"), Color("3a1846"), Color("8f3440"), Color("e0803c")
 const ROOF := Vector2(1500, 470)  # 一排房子多大，左右接得上
 const PAVE := Vector2(960, 620)
 const DK := Color("3a1712")
+const SHADE := 0.8  # 菜单背后压多暗
 const HALF := 372.0  # 摊子半边有多宽，屏幕外留够这么多才许收起来
 const PACE := 0.08  # 标题上街往后退，一秒走过多少个摊子
 
 var kind := ""  # title 标题 / map 地图 / story 故事 / menu 别的菜单（压暗）
+var base := "title"  # 菜单背后是哪条街：从标题来的还是标题那条，从地图来的还是地图那条，进出都不跳
 var cam := 0.0  # 站在第几个摊子前，可以是小数
 var to := 0.0
 var gap := 700.0
@@ -58,6 +60,7 @@ var away: Array = []  # 这几个摊的掌柜不在摊上（演戏去了）
 func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	clip_contents = true
+	veil.color = Color(0.13, 0.03, 0.07, 0)
 	for n in [film, back, live, near, veil, folk_n]:
 		n.mouse_filter = MOUSE_FILTER_IGNORE
 		add_child(n)
@@ -142,7 +145,7 @@ func lay(sz: Vector2) -> void:
 
 
 func _spot() -> void:
-	match kind:
+	match _view():
 		"map":
 			# 摊子和关卡都摆在底下那张卡的上头，屏幕矮就跟着缩
 			if wide:
@@ -158,12 +161,9 @@ func _spot() -> void:
 				if wide
 				else minf(size.y * 0.475, size.y - low - 788)
 			)
-		"story":
+		_:
 			k = 1.0 if wide else 1.4
 			gy = size.y * 0.6 if wide else size.y * 0.5
-		_:
-			k = 1.05 if wide else 1.45
-			gy = size.y * 0.72
 	for i in 8:
 		stalls[i].node.position.y = gy
 		stalls[i].node.scale = Vector2(k, k)
@@ -178,7 +178,7 @@ func _spot() -> void:
 
 # 哪些层画到小图上，图多大
 func _shoot() -> void:
-	var dim := kind == "menu"
+	var dim := kind == "menu" and veil.color.a >= SHADE  # 全暗下来再换成小图，换早了看得出糊一下
 	var on := dim or weak
 	film.visible = on
 	if on:
@@ -187,7 +187,7 @@ func _shoot() -> void:
 			(size * minf(1, px.x / size.x) * (0.5 if dim else 1.0)).max(Vector2(8, 8))
 		)
 		pane.size_2d_override = Vector2i(size)
-	for q in [[back, on], [live, dim], [veil, dim]]:
+	for q in [[back, on], [live, dim], [near, dim], [veil, dim]]:
 		var n: Control = q[0]
 		var home: Node = pane if q[1] else self
 		if n.get_parent() != home:
@@ -195,8 +195,8 @@ func _shoot() -> void:
 			home.add_child(n)
 	if not on:
 		move_child(back, 0)
-	move_child(near, -1)
 	if not dim:
+		move_child(near, -1)
 		move_child(veil, -1)
 	move_child(folk_n, -1)
 	rest = 0
@@ -209,23 +209,28 @@ func tired() -> void:
 		_shoot()
 
 
-func show_as(s: String) -> void:
+# now 是圈正黑着，不用慢慢暗
+func show_as(s: String, now := false) -> void:
+	now = now or not visible
 	visible = s != ""
 	if s == kind:
 		return
 	var was := _loops()
 	kind = s
-	_shoot()
+	if s in ["title", "map"]:
+		base = s
 	if s == "":
 		return
+	if now:
+		veil.color.a = SHADE if s == "menu" else 0.0
+	_shoot()
 	if _loops():
-		if Bits.late:  # 先下到的就是头三摊
+		if Bits.late and not was:  # 先下到的就是头三摊
 			cam = 1.0
 	elif was:  # 一直往一头走，走出去多少圈都有，换回第一圈里的那个位置
 		cam = fposmod(cam + 0.5, 8.0) - 0.5
-	veil.color = Color(0.13, 0.03, 0.07, 0.8 if s == "menu" else 0.0)
 	live.visible = true
-	near.visible = s == "title"
+	near.visible = _view() == "title"
 	folk_n.visible = s in ["title", "story"]
 	_spot()
 	refresh()
@@ -240,13 +245,13 @@ func refresh() -> void:
 	var r := Save.reached()
 	for i in 8:
 		var stall: Dictionary = stalls[i]
-		var on := i <= r or kind != "map"
+		var on := i <= r or _view() != "map"
 		stall.tone = Color.WHITE if on else Color(0.34, 0.28, 0.46)
 		stall.node.modulate = stall.tone
 		stall.on = on
 		stall.won = i < r
 		stall.keeper.tint(Color.WHITE if on else Color(0.2, 0.14, 0.28))
-		stall.won = stall.won and kind == "map"
+		stall.won = stall.won and _view() == "map"
 	for q in stalls:
 		q.front.queue_redraw()
 	glow.queue_redraw()
@@ -254,7 +259,11 @@ func refresh() -> void:
 
 # 标题和菜单背后，八个摊子首尾相接，一直走下去
 func _loops() -> bool:
-	return kind in ["title", "menu"]
+	return _view() == "title"
+
+
+func _view() -> String:
+	return base if kind == "menu" else kind
 
 
 # 第 i 个摊子这会儿排在第几个位置上
@@ -393,10 +402,10 @@ func _step(dt: float) -> void:
 		var see := absf(_slot(i) - cam) * gap < size.x * 0.5 + HALF * k
 		stall.node.position.x = size.x / 2 + _slot(i) * gap
 		stall.node.visible = see and Bits.has("stall%d" % i)
-		if kind == "map" and see:  # 旁边的摊子压暗一点，站着的这个才显眼，压在上头的按钮也看得清
+		if _view() == "map" and see:  # 旁边的摊子压暗一点，站着的这个才显眼，压在上头的按钮也看得清
 			var dim := 1.0 - 0.45 * minf(1, absf(i - cam))
 			stall.node.modulate = Color(stall.tone.r * dim, stall.tone.g * dim, stall.tone.b * dim)
-		stall.keeper.visible = kind != "title" and not i in away
+		stall.keeper.visible = _view() != "title" and not i in away
 		if see and dt > 0:
 			var v: BlobView = stall.keeper
 			v.joy = 1.0 if stall.get("won", false) else 0.0
@@ -430,6 +439,11 @@ func _step(dt: float) -> void:
 		if gap_t <= 0:
 			gap_t = randf_range(0.25, 0.7)
 			boom(Vector2(randf_range(0.08, 0.92) * size.x, randf_range(0.08, 0.34) * size.y))
+	var want := SHADE if kind == "menu" else 0.0
+	if veil.color.a != want:  # 进菜单慢慢暗下来，出去慢慢亮
+		veil.color.a = move_toward(veil.color.a, want, dt * SHADE / 0.2)
+		if veil.color.a == want:
+			_shoot()
 	veil.visible = veil.color.a > 0
 	rest -= dt
 	if film.visible and rest > 0 and (kind in ["title", "menu"] or cam == to):
@@ -492,7 +506,7 @@ func _folk(dt: float) -> void:
 func _live() -> void:
 	var n := live
 	var w := size.x
-	if kind == "title":
+	if _view() == "title":
 		_string(live, 1)
 	for i in 8:  # 摊子上的热气
 		var far_off := (_slot(i) - cam) * gap
@@ -682,7 +696,7 @@ func _ground() -> void:
 # 图是画好的，招牌上的字跟着语言走，所以现写
 func _front(n: Node2D, i: int) -> void:
 	var stall: Dictionary = Data.street[i]
-	var top := kind == "title"  # 标题页不画招牌，免得跟大字打架
+	var top := _view() == "title"  # 标题页不画招牌，免得跟大字打架
 	var b: Array = BitsMap.AT["stall%d_front" % i]
 	var r: Rect2 = b[1]
 	var cut: float = maxf(0, b[2].y - 434) if top else 0.0

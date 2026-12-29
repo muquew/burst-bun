@@ -495,6 +495,21 @@ func go() -> void:
 			m.show_keys()
 			await wait(0.3)
 			await snap(tag + "_over")
+		"cut":  # 换场的圈和菜单变暗，一格一格拍。cut 目录 尺寸
+			await wait(1.0)
+			for go in [
+				["options", m.pages.options],
+				["title", m.title.bind(true)],
+				["market", m.market],
+				["fight", m._go_solo],
+				["home", m._home],
+				["story", m.story.play.bind("join1", m.market)],
+			]:
+				go[1].call()
+				for k in 9:
+					await snap("%s_%s%d" % [tag, go[0], k])
+				await wait(1.2)
+				await snap("%s_%s9" % [tag, go[0]])
 		"cook":  # 秘技按到一半、后厨、开着后厨的标题
 			m.title()
 			for k in "ududlrlrb":

@@ -67,6 +67,8 @@ func _init(main: Node) -> void:
 
 
 func play(what: String, go: Callable, re := false) -> void:
+	if m.later(play.bind(what, go, re)):
+		return
 	id = what
 	again = re
 	then = go
@@ -78,7 +80,7 @@ func play(what: String, go: Callable, re := false) -> void:
 	lid = 0
 	dark = false
 	m.page("story")
-	m.street.show_as("story")
+	m.street.show_as("story", true)
 	m.street.cast([])
 	m.street.party = false
 	Snd.music("story")
@@ -182,7 +184,7 @@ func _next() -> void:
 	if d.has("lid"):
 		lid = 0.001
 		Snd.play("go", 0.8)
-		m.puff = 0.8
+		m.puff = 1.0
 	for w in d.get("enter", []):
 		_enter(w)
 	var aside := func(k: int):
@@ -485,6 +487,8 @@ func _finish() -> void:
 
 
 func _done() -> void:
+	if m.later(_done):
+		return
 	m.street.party = false
 	m.street.cast([])
 	who.clear()

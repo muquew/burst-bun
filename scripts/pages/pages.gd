@@ -120,6 +120,8 @@ func _today() -> Dictionary:
 
 
 func feast() -> void:
+	if m.screen == "result" and m.later(feast):
+		return
 	m.page("feast")
 	_head(Lang.t("title.feast"), func(): m.title(true))
 	var view: Vector2 = m.view
@@ -287,6 +289,8 @@ func _sit(today: bool) -> void:
 
 
 func pick() -> void:
+	if m.screen == "result" and m.later(pick):
+		return
 	# 配料全拿满了，没得挑，直接开打
 	if Feast.offers(run()).is_empty():
 		run().pick = false

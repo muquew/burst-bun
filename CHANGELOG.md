@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.5.4] - 2026-12-29
+
+### Changed
+
+- Transitions are new. Every page change used to fill the screen with white steam, which flashed and came and went at random. Now there is one only on the way in and out of the Night Market, matches, stories and the tutorial: a dark circle closes, the scene changes, and it opens again.
+- There is no transition between menus. The same street stays behind them and just dims or brightens, without jumping.
+- Tabs in Collection, Versus and How to Play switch at once. Feats with coins to collect no longer pop in one by one.
+- The steam from the basket in the opening story is fainter and rises slowly instead of turning the whole screen white.
+
 ## [1.5.3] - 2026-12-29
 
 ### Added
@@ -247,7 +256,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - First version: duels against the CPU or a friend, eight snacks, eight arenas, on the web, Windows and Android.
 
-[Unreleased]: https://github.com/muquew/burst-bun/compare/6d32eb6...main
+[Unreleased]: https://github.com/muquew/burst-bun/compare/@@@...main
+[1.5.4]: https://github.com/muquew/burst-bun/compare/6d32eb6...@@@
 [1.5.3]: https://github.com/muquew/burst-bun/compare/dc5a009...6d32eb6
 [1.5.2]: https://github.com/muquew/burst-bun/compare/fef1bcd...dc5a009
 [1.5.1]: https://github.com/muquew/burst-bun/compare/07ad698...fef1bcd

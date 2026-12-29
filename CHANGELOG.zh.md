@@ -6,6 +6,15 @@
 
 ## [未发布]
 
+## [1.5.4] - 2026-12-29
+
+### 变更
+
+- 转场重做了，原来一换页就满屏白汽，又闪又乱。现在只有进出夜市、对局、故事和教学才有：深色的圈合上，换好场景再打开。
+- 菜单之间不放转场，背后还是同一条街，只是慢慢变暗变亮，不再跳一下。
+- 收藏、切磋、怎么玩里点页签，都是直接换内容。能领铜板的成就也不再一张张弹出来。
+- 开场故事里掀笼盖的白汽淡了，慢慢涌上来，不再一下子满屏白。
+
 ## [1.5.3] - 2026-12-29
 
 ### 新增
@@ -247,7 +256,8 @@
 
 - 第一版：和电脑打、和朋友打，八个角色，八个场地，网页、Windows 和安卓都能玩。
 
-[未发布]: https://github.com/muquew/burst-bun/compare/6d32eb6...main
+[未发布]: https://github.com/muquew/burst-bun/compare/@@@...main
+[1.5.4]: https://github.com/muquew/burst-bun/compare/6d32eb6...@@@
 [1.5.3]: https://github.com/muquew/burst-bun/compare/dc5a009...6d32eb6
 [1.5.2]: https://github.com/muquew/burst-bun/compare/fef1bcd...dc5a009
 [1.5.1]: https://github.com/muquew/burst-bun/compare/07ad698...fef1bcd

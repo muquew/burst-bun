@@ -39,6 +39,7 @@ engine/              瘦身过的网页版引擎，重编它的脚本，Godot �
 | 电脑怎么打 | `scripts/rules/brain.gd` |
 | 流水席一轮怎么排、怎么越来越难、加注 | `scripts/rules/feast.gd` |
 | 成就 | `scripts/rules/feats.gd`（名目）、`scripts/pages/wall.gd`（页面） |
+| 换场的圈：哪些地方有、多快 | `scripts/main.gd` 的 `later()`、`_change()`、`_lid()`。只有进出夜市、对局、故事、教学才放；菜单之间只让背景慢慢变暗，页签直接换 |
 | 收藏顶上的四个页签 | `scripts/pages/pages.gd` 的 `tabs()`。点心谱和行头也在这个文件里 |
 | 爆开的样子 | `scripts/stage/fx.gd` |
 | 故事 | `scripts/pages/story.gd`（谁说、发生什么），台词在 `lang/text.txt` 的 `story.` |

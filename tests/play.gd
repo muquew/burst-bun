@@ -5,7 +5,7 @@ extends SceneTree
 #       hands 手指怎么翻译成走和打，松手停不停得住
 #       versus 切磋页和流水席  games 三种新玩法的死角
 #       street 水平 从 到 [hot] 夜市  run 水平 次数 [种子 最多几桌] 流水席  combo 角色 双人组合  spar 次数 切磋打电脑
-#       secret 秘技和后厨  rules 八个角色的炮弹规矩  gold 金炮、对打、滚锅的蒸汽、没子弹了怎么办
+#       cut 换场的圈  secret 秘技和后厨  rules 八个角色的炮弹规矩  gold 金炮、对打、滚锅的蒸汽、没子弹了怎么办
 # 每条结果“过”或“没过”开头；有一条没过，退出码就是 1
 const PER := 5  # 一摊几关
 
@@ -1314,6 +1314,68 @@ func go() -> void:
 			save.d.run = good.duplicate(true)
 			save.mend()
 			ok.append(["好的席面原样留着", save.d.run == good])
+			show(ok)
+		"cut":  # 换场的圈：该放的地方放，页签和菜单之间不放；合着的时候乱点乱按都不出岔子
+			var ok := []
+			m.plain = false
+			var open := func() -> bool: return m.shut <= 0 and not m._next.is_valid()
+			# 圈合过一回、停在 to 那一页、又打开了
+			var via := func(what: String, go: Callable, to: String) -> void:
+				var top := 0.0
+				go.call()
+				for i in 240:
+					await process_frame
+					top = maxf(top, m.shut)
+					if m.screen == to and open.call():
+						break
+				ok.append([what, top >= 1 and m.screen == to and open.call()])
+			var bare := func(what: String, go: Callable, to: String) -> void:
+				go.call()
+				ok.append(
+					[what + "，直接换", m.screen == to and m.shut <= 0 and not m._next.is_valid()]
+				)
+				await process_frame
+			for q in [
+				["设置", m.pages.options, "options"],
+				["回标题", m.title.bind(true), "title"],
+				["怎么玩", m.show_keys, "keys"],
+				["点心谱", m.pages.book, "book"],
+				["行头", m.pages.closet, "closet"],
+				["成就", m.wall.open, "wall"],
+				["战绩", m.wall.stats, "wall"],
+				["再回点心谱", m.pages.book, "book"],
+				["再回标题", m.pages._back, "title"],
+				["切磋", m.versus, "versus"],
+				["切磋换页签", func(): m.spar._turn(2), "versus"],
+				["流水席", m.pages.feast, "feast"],
+				["又回标题", m.title.bind(true), "title"],
+			]:
+				await bare.call(q[0], q[1], q[2])
+			await via.call("标题进夜市", m.market, "market")
+			await bare.call("夜市里翻点心谱", m.pages.book, "book")
+			await bare.call("翻完回夜市", m.pages._back, "market")
+			var twice := func():
+				m._go_solo()
+				m.title(true)  # 圈正合着，后点的不算
+				m._esc()
+				m._tap_hand()
+			await via.call("开打，连着乱按", twice, "fight")
+			await until(func(): return m.stage.state == "fight")
+			m._pause()
+			await process_frame
+			var quit := func():
+				m._resume()
+				m.stage.state = "off"
+				m._home()
+			await via.call("暂停里不打了", quit, "market")
+			ok.append(["退出来没停着", not paused and not m.paused])
+			await via.call("故事", func(): m.story.play("join1", m.market), "story")
+			m.story.skip()  # 先停在“入伙了”那张卡上
+			await via.call("故事演完", m.story._done, "market")
+			await via.call("学打", m.lesson, "fight")
+			await via.call("不学了", m._leave_lesson, "title")
+			m._resize()
+			ok.append(["转屏不放圈", open.call()])
 			show(ok)
 		"hands":  # 手指怎么翻译成走和打：不抖、不抢、不误开炮，松手停得住
 			show(hands(false))

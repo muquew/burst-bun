@@ -99,12 +99,11 @@ func _feats() -> void:
 				Rect2(x0 + (i % 2) * w, top + (i / 2) * h, w - 12, h - 12)
 				if not p
 				else Rect2(x0, top + i * h, w, h - 12)
-			),
-			i
+			)
 		)
 
 
-func _card(f: Dictionary, r: Rect2, i: int) -> void:
+func _card(f: Dictionary, r: Rect2) -> void:
 	var on: bool = Save.d.feats.has(f.id)
 	var owe: bool = on and not Save.d.paid.has(f.id)
 	var hide: bool = f.g == Feats.SECRET and not on
@@ -166,7 +165,6 @@ func _card(f: Dictionary, r: Rect2, i: int) -> void:
 	b.position = r.position
 	UI.badge(b, f.art, Vector2(66, cy), radius, on, hide)
 	if owe:
-		m.pop_in(b, 0.03 * i)
 		m.root.set_meta("main", b)
 
 
