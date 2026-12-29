@@ -362,7 +362,7 @@ static func _icon(n: CanvasItem, k: String, c: Vector2, r: float) -> void:
 		Bits.put(n, "things_hat_chef", c + Vector2(0, 178 * s), s * 1.5)
 	elif off and id == "sfx":  # 关了声音，喇叭里也没有声
 		Bits.put(n, "things_icon_sfx_off", c, s)
-	else:
+	elif id != "part":  # 下载的那个圈自己画，见 main 的 _ring
 		Bits.put(n, "things_icon_" + id, c, s, Color(1, 1, 1, 0.45 if off else 1.0))
 	if off:
 		Bits.put(n, "things_icon_cross", c, s)

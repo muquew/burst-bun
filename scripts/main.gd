@@ -84,6 +84,7 @@ var hid: JavaScriptObject  # 网页切到后台时会喊的那一声，得留着
 var flip: JavaScriptObject  # 手机横着掉头时，网页从这里告诉一声
 var came: JavaScriptObject  # 第二份游戏包下好了，网页从这里告诉一声
 var held := Callable()  # 等第二份包的那一局
+var part: Button  # 右上角那个圈，第二份包下到哪了
 var queue: Array = []  # 等着落下来的小条：[行头, 字, 图标]
 var slip: Control  # 正挂着的那条
 # 左下角的实时帧率，半秒换一次数
@@ -188,7 +189,7 @@ func _ready() -> void:
 	title()
 
 
-# 网页版分两份下。第二份在后台下，到了就接上：空着的摊子、没响的曲子补上，等着开打的接着开
+# 网页版分两份下。第二份在后台下，台面和摊子先到，曲子后到；到了就接上，等着开打的接着开
 func _late() -> void:
 	if int(JavaScriptBridge.eval("'burstCame' in window?window.burstCame+1:0")) == 0:
 		# 浏览器里存着旧网页，拿到的却是新的游戏包：对不上，刷新一次
@@ -199,15 +200,22 @@ func _late() -> void:
 	Bits.late = true
 	came = JavaScriptBridge.create_callback(func(_a): _more())
 	JavaScriptBridge.get_interface("window").burstMore = came
-	if int(JavaScriptBridge.eval("window.burstCame")) == 1:
+	if int(JavaScriptBridge.eval("window.burstCame")) > 0:
 		_more()
+	await get_tree().create_timer(4).timeout
+	if Bits.late:
+		toast("", Lang.t("wait.tip"))
 
 
 func _more() -> void:
+	if int(JavaScriptBridge.eval("window.burstCame")) > 1:
+		ProjectSettings.load_resource_pack("/tune.pck", false)
+		Snd.more()
 	if not Bits.late or not ProjectSettings.load_resource_pack("/more.pck", false):
 		return
 	Bits.late = false
-	Snd.more()
+	if is_instance_valid(part):
+		part.queue_redraw()
 	if screen == "versus":
 		versus()
 	elif screen == "wait":
@@ -695,9 +703,43 @@ func corner(down := false, lone := false) -> float:
 		l.append(UI.icon("unfull" if _is_full() else "full", 92, _full))
 	if _can_turn() and not (lone and port() and l.size()):
 		l.append(UI.icon("turn", 92, _turn))
+	if Bits.late:
+		part = _ring()
+		l.append(part)
 	for i in l.size():
 		put(l[i], Vector2(view.x - 80 - (0 if down else 112 * i), 80 + (112 * i if down else 0)))
 	return view.x - (26 if l.is_empty() else 34 + 112 * (1 if down else l.size()))
+
+
+# 剩下的摊子和场地还在后台下，下到几成了。下好了打个勾，过一会儿自己没了
+func _ring() -> Button:
+	var b := UI.icon("part", 92, func(): toast("", Lang.t("wait.tip")))
+	b.draw.connect(
+		func():
+			var c := Vector2(46, 43)
+			if not Bits.late:
+				b.draw_polyline(
+					[c + Vector2(-19, 1), c + Vector2(-5, 16), c + Vector2(21, -15)], UI.LEAF, 11
+				)
+				return
+			var u := float(JavaScriptBridge.eval("burstPart()")) if OS.has_feature("web") else 0.43
+			b.draw_arc(c, 32, 0, TAU, 40, Color(UI.INK, 0.18), 8, true)
+			b.draw_arc(c, 32, -PI / 2, -PI / 2 + TAU * maxf(u, 0.02), 40, UI.YOLK, 8, true)
+			UI.key(b, c, "%d%%" % (u * 100), 25, 46)
+	)
+	var t := b.create_tween().set_loops()
+	t.tween_interval(0.25)
+	t.tween_callback(
+		func():
+			b.queue_redraw()
+			if not Bits.late:
+				t.kill()
+				var out := b.create_tween()
+				out.tween_interval(1.2)
+				out.tween_property(b, "modulate:a", 0.0, 0.4)
+				out.tween_callback(b.hide)
+	)
+	return b
 
 
 # 换个方向：现在横着就竖过来，竖着就横过来。转回手机本来的方向，就重新跟着手机走

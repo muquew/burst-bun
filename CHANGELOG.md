@@ -13,18 +13,23 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Rally: one piece of hot dough and nothing else to fire. Catch it and send it back, faster each time; miss it and you lose a point. Four stages in the Night Market, and a mode in Versus.
 - Golden shots from bosses. They curve after you and can't be dodged, only caught, with either kind of catch. Send one back and the boss is stunned and takes more from every hit.
 - A bonus stage at every stall. It is harder, and skipping it never holds you up. The Night Market grows from 32 stages to 40, with 120 stars in all.
-- A Controls page with pictures of the buttons for computers, phones and gamepads. Open it from Settings or the pause screen.
+- A Controls page with pictures of the buttons for computers, phones and gamepads, and a Rules tab on how shots work. Open it from Settings or the pause screen.
+- A freeze on the finishing blow: everything stops, the table goes dark, they swell up and only then burst, with a line on how you won. Catches, heavy hits, near bursts, boss rages and stuns get a beat and speed lines too.
+- A ring in the top right corner shows how much of the remaining tables has downloaded.
 - An old secret code on the title screen. If you grew up with old games, you know it.
 
 ### Changed
 
 - The tutorial grows from eight steps to ten and has its own version for computers, phones and gamepads, with the buttons drawn in the hint. New steps cover auto-aim and manual aim, taking a shot back, and both ways to catch.
 - Bosses are tougher, so plinking from afar takes a long time until you stun them, and from the middle stalls on, rivals play better and swarms are bigger and faster. Losing in a row still makes a stage easier.
+- Pictures of the Versus tables are there from the start. The tables you need for a fight now download ahead of the music, which cuts that wait nearly in half.
+- The market behind the title keeps moving forward, with the eight stalls in a loop.
 - Takoyaki's three pellets spread wider, so careless shots no longer land as often.
 - Hot Pot: a steam hole in the middle of the lid hisses, then blows, so standing still gets you thrown off. Dough that falls in the soup pops back onto the lid. The eight snacks are closer in strength here.
 
 ### Fixed
 
+- Stalls behind the title and menus vanished at the edge of the screen and popped back in.
 - After the Shadow boss, a copy of it could stay on the table in every later fight until the page was reloaded.
 - In Hot Pot, a rival too thin to fire could stand still. When there is nothing left to eat, a piece now drops from the sky, for either side.
 

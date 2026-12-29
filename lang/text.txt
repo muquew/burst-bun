@@ -26,6 +26,7 @@ word.copied|复制好了|Copied
 word.quote|“%s”|“%s”
 word.unknown|？？？|???
 wait.more|正在备料 %d%%|Prepping %d%%
+wait.tip|别的场地还在下，下好自己会出来|Other tables are still loading. They'll pop in soon
 
 # 八个角色：名字、馅、本事、亮相时说的话、绝活、绝活说明
 char.tuanzi|白团子|Bun
@@ -333,6 +334,9 @@ say.empty|没肉了|Empty!
 say.back|还给你！|Right back at you!
 say.catch|接住！|Caught!
 say.rally|%d 下！|%d!
+say.by.ult|绝活收尾！|Special finish!
+say.by.back|原样奉还！|Right back at you!
+say.by.bank|弹墙绝杀！|Off the wall!
 say.shell|糖壳挡了|Shell blocked it
 say.fire|加火！越打越撑|Flames up! Bigger hits!
 say.primed|松手！|Let go!
@@ -484,6 +488,23 @@ keys.ult.all|火候满了，蓄到底再松手|When heat's full, charge all the 
 keys.stop|暂停|Pause
 keys.stop.all|想不起来怎么按，暂停里也能翻到这一页|This page is in the pause menu too
 keys.duo|两个人玩，左边 WASD 走，空格打，E 收\n右边方向键走，回车打，句号收|Two players. Left: WASD, Space to fire, E to gulp\nRight: arrows, Enter to fire, Period to gulp
+keys.rule|规则|Rules
+keys.meat|炮弹是自己的肉|Shots are your own dough
+keys.meat.rule|蓄得越久，吐得越多，也越撑人。自己跟着变瘦|The longer you charge, the bigger the shot and the more it fills. You get thinner
+keys.land|飞着的才伤人|Only flying dough hurts
+keys.land.rule|砸到谁，谁就胖一圈，还会被顶开|Whoever it hits gets fatter and is pushed back
+keys.wall|撞墙弹一次|One bounce
+keys.wall.rule|撞上墙或木桩弹一次。再撞一下，或者飞慢了，就掉在地上|It bounces off a wall or post once. Hit another, or slow down, and it drops
+keys.self|弹回来也伤自己|Your own bounce hurts you
+keys.self.rule|自己的炮弹回来打到自己，一样长胖，而且不能接|Your own shot fattens you on the way back, and you can't catch it
+keys.floor|地上的随便吃|Floor dough is free
+keys.floor.rule|掉在地上就不伤人了，谁捡到归谁，吃了长肉|Once it lands it's harmless. Whoever gets there eats it and gains
+keys.send|接住能还回去|Catch and return
+keys.send.rule|接住的含在嘴里，下一炮带着它一起打，更快更撑人|It stays in your mouth and goes out with your next shot, faster and more filling
+keys.gold|掌柜的金炮|Golden shots
+keys.gold.rule|会拐弯追你，躲不掉，只能接。还中他，他会晕一阵|They curve after you. Catch one, send it back, and the boss is stunned
+keys.rare|各有各的炮|Everyone's a bit different
+keys.rare.rule|青团能弹三次，弹回来自己吃掉。章鱼烧一炮三颗，肉包的炮最重|Qingtuan's bounce three times and it eats its own. Takoyaki fires three. Big Bao's are heaviest
 
 # 结算
 end.left|左边赢了！|Left wins!

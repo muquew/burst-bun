@@ -564,7 +564,12 @@ const check = (ok, name, more = '') => {
         await finger('touchend', 2, ...b);
         await wait(160);
         const e = await st();
-        if (!got) check(e.blobs[0][2] >= s.blobs[0][2] - 0.01, '收了再抬手，不开炮');
+        if (!got)
+          check(
+            e.blobs[0][2] >= s.blobs[0][2] - 0.01,
+            '收了再抬手，不开炮',
+            JSON.stringify([s.blobs[0], m.blobs[0], e.blobs[0]]),
+          );
         await wait(600);
       }
       check(n >= 2, '滑到“收”就收炮，肉一点没少', n);
@@ -826,7 +831,7 @@ const check = (ok, name, more = '') => {
       await press('gear');
       await press(T('keys.title'));
       await on('keys', '设置里翻开操作');
-      for (const d of ['key', 'hand', 'pad']) await press(T('keys.' + d));
+      for (const d of ['key', 'hand', 'pad', 'rule']) await press(T('keys.' + d));
       await press('back');
       await on('options', '回设置');
       await press('back');
@@ -1311,9 +1316,11 @@ const check = (ok, name, more = '') => {
     },
     // 游戏包分两份下：第二份慢、断线、到了，都要接得上
     late: async () => {
-      check((await p.evaluate(() => burstCame)) === 1, '第二份自己下好了');
+      for (let i = 0; i < 40 && (await p.evaluate(() => burstCame)) < 2; i++) await wait(250);
+      check((await p.evaluate(() => burstCame)) === 2, '第二份自己下好了');
       stall = 1;
       await open(true);
+      check(await has('part'), '右上角看得到下到几成了');
       check((await p.evaluate(() => burstCame)) === 0, '第二份没到也先开门');
       const go = async () => {
         await press('table');
@@ -1334,7 +1341,7 @@ const check = (ok, name, more = '') => {
       stall = 0;
       for (let i = 0; i < 40 && (await st()).screen !== 'fight'; i++) await wait(250);
       await on('fight', '到了自己开打');
-      check((await p.evaluate(() => burstCame)) === 1, '断了会自己重下');
+      check((await p.evaluate(() => burstCame)) > 0, '断了会自己重下');
       errors.length = 0; // 断线那次浏览器会报一行
       // 今日席：等台面的时候刷新，不能算输。两张桌子的按钮同名，今日席是靠右、靠下的那张
       stall = 1;

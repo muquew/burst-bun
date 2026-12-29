@@ -5,7 +5,7 @@ extends SceneTree
 #       hands 手指怎么翻译成走和打，松手停不停得住
 #       versus 切磋页和流水席  games 三种新玩法的死角
 #       street 水平 从 到 [hot] 夜市  run 水平 次数 [种子 最多几桌] 流水席  combo 角色 双人组合  spar 次数 切磋打电脑
-#       secret 秘技和后厨  gold 金炮、对打、滚锅的蒸汽、没子弹了怎么办
+#       secret 秘技和后厨  rules 八个角色的炮弹规矩  gold 金炮、对打、滚锅的蒸汽、没子弹了怎么办
 # 每条结果“过”或“没过”开头；有一条没过，退出码就是 1
 const PER := 5  # 一摊几关
 
@@ -683,6 +683,31 @@ func go() -> void:
 			var go := func(l: Array) -> void:
 				for k in l:
 					await key.call(k)
+			# 背后的街走两圈：摊子只许在屏幕外头出来、收走，一个挨一个，不许断
+			var st: Control = m.street
+			var see := {}
+			var bad := ""
+			for i in 4400:
+				st._step(0.05)
+				var on := []
+				for k in 8:
+					var n: Control = st.stalls[k].node
+					var x: float = n.position.x + st.row.position.x
+					if n.visible:
+						on.append(x)
+					if (
+						see.has(k)
+						and see[k] != n.visible
+						and x > -355 * st.k
+						and x < st.size.x + 355 * st.k
+					):
+						bad = "第 %d 个在 %d 处闪了一下" % [k, x]
+					see[k] = n.visible
+				on.sort()
+				for k in range(1, on.size()):
+					if absf(on[k] - on[k - 1] - st.gap) > 1:
+						bad = "摊子之间断开了"
+			ok.append(["首页的街走了 %.1f 圈，没有闪 %s" % [st.cam / 8, bad], bad == "" and st.cam > 12])
 			await go.call([KEY_RIGHT, KEY_ENTER])
 			ok.append(["回车进夜市", m.screen == "market"])
 			await go.call([KEY_RIGHT])
@@ -1464,6 +1489,98 @@ func go() -> void:
 					return all
 				if sum.call(b0) <= sum.call(a0) or a0.mode != b0.mode:
 					ok.append(["加注没变难：%s" % a0.mode, false])
+			show(ok)
+		"rules":  # 炮弹的规矩，八个角色一条条对：和“操作”里“规则”那一页写的得是一回事
+			var ok := []
+			var still := {move = Vector2.ZERO, aim = Vector2.RIGHT, hold = false}
+			for who in 8:
+				var id: String = Data.chars[who].id
+				var most := 3 if id == "qingtuan" else 1  # 能弹几次
+				var fresh := func() -> Sim:
+					var s := Sim.new()
+					s.setup(0, [who, 0], false, 5)
+					s.calm = true
+					s.rest = 0.0
+					s.doughs.clear()
+					s.blobs[0].pos = Vector2(500, 450)
+					s.blobs[1].pos = Vector2(1500, 80)
+					return s
+				# 朝墙打：弹几次才落地，落地以后还伤不伤人
+				var s: Sim = fresh.call()
+				var b := s.blobs[0]
+				b.aim = Vector2(-1, 0.55).normalized()
+				var before := b.m
+				s.shoot(b, 0.9)
+				ok.append(["%s 开炮，自己变瘦" % id, b.m < before - 10])
+				var d: Sim.Dough = s.doughs[0]
+				var walls := 0
+				var hot := []
+				b.pos = Vector2(1500, 800)
+				while d.hot and s.t < 9:
+					s.step(1 / 120.0, [still, still])
+					for e in s.events:
+						if e.k == "wall" and d.bounced > walls:
+							walls = d.bounced
+							hot.append(d.hot)
+					s.events.clear()
+				ok.append(
+					[
+						"%s 弹 %d 次，再撞就落地 %s" % [id, most, hot],
+						hot.size() <= most + 1 and hot[0] and (hot.size() <= most or not hot[-1])
+					]
+				)
+				# 弹回来打到自己：都长胖，青团是吃回去；都接不住
+				s = fresh.call()
+				b = s.blobs[0]
+				b.aim = Vector2.LEFT
+				b.pos = Vector2(260, 450)
+				s.shoot(b, 0.9)
+				d = s.doughs[1 if b.ch.shot == "triple" else 0]
+				before = b.m
+				var got := ""
+				while got == "" and s.t < 5:
+					b.pos = Vector2(260, 450)  # 离墙近，回来时还飞得快
+					b.vel = Vector2.ZERO
+					b.gape = 0.2
+					s.step(1 / 120.0, [still, still])
+					for e in s.events:
+						if e.k in ["hit", "eat", "catch"] and e.b == 0:
+							got = e.k
+					s.events.clear()
+				ok.append(
+					[
+						"%s 自己的炮弹回来：%s" % [id, got],
+						got == ("eat" if id == "qingtuan" else "hit") and b.m > before
+					]
+				)
+			var s := Sim.new()
+			s.setup(0, [0, 1], false, 5)
+			s.rest = 0.0
+			s.doughs.clear()
+			var b := s.blobs[0]
+			var f := s.blobs[1]
+			var cold := s.add_dough(b.pos, 8.0)
+			var before := b.m
+			s.step(1 / 120.0, [still, still])
+			ok.append(
+				[
+					"地上的吃了长肉，不算挨打",
+					(
+						b.m > before
+						and s.events.any(func(e): return e.k == "eat")
+						and not s.doughs.has(cold)
+					)
+				]
+			)
+			s.shoot(f, 0.6)
+			var slow: float = s.doughs[-1].vel.length()
+			f.m = 100.0
+			f.caught = true
+			f.ammo = 14.0
+			s.shoot(f, 0.6)
+			ok.append(
+				["接住再还回去的更快、更重", s.doughs[-1].vel.length() > slow * 1.15 and s.doughs[-1].back]
+			)
 			show(ok)
 		"gold":  # 掌柜的金炮、对打、滚锅的蒸汽，没子弹了怎么办，分身不留在台上
 			var ok := []

@@ -141,6 +141,13 @@ func _hush(n: Word) -> void:
 	idle.append(n)
 
 
+# 正飘着的字都收掉，给要紧的那句让地方
+func mum() -> void:
+	for a in texts:
+		_hush(a[8])
+	texts.clear()
+
+
 func splat(pos: Vector2, r: float, c: Color) -> void:
 	splats.append([pos, r, c, randi() % 250])
 	if splats.size() > 220:
@@ -157,9 +164,7 @@ func clear_all() -> void:
 	parts.clear()
 	rings.clear()
 	pops.clear()
-	for a in texts:
-		_hush(a[8])
-	texts.clear()
+	mum()
 	eyes.clear()
 	splats.clear()
 	shown = 0

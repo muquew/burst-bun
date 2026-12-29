@@ -1046,7 +1046,8 @@
           sizes = conf.fileSizes || {},
           wasm = sizes['index.wasm'] || 32e6,
           pck = sizes['index.pck'],
-          rest = sizes['more.pck'];
+          rest = sizes['more.pck'],
+          art = sizes['art.pck'] || rest; // 第二份里头一段：台面和摊子，后面是曲子
         let a = 0,
           b = 0,
           still = 0; // 几秒没下到东西了
@@ -1102,7 +1103,8 @@
           } catch (e) {}
         };
         // 下到一截就解一截，四个字母换三个字节，不攒到最后一起解
-        const haul = async (url, size, seen, how) => {
+        // mid：下够 mid.at 就先把已经到的交出去
+        const haul = async (url, size, seen, how, mid) => {
           const r = await fetch(url, how);
           if (!r.ok) throw new Error(url + ' ' + r.status);
           const rd = (UNZIP ? UNZIP(r.body) : r.body).getReader(),
@@ -1121,13 +1123,26 @@
             t = t.slice(k);
             for (let i = 0; i < s.length; i++) u[n++] = s.charCodeAt(i);
             seen(Math.min(n, size));
+            if (mid && n >= mid.at) {
+              mid.got(u);
+              mid = null;
+            }
             if (done) break;
           }
           if (n !== size) throw new RangeError(url + ' ' + n + '/' + size);
           return u.buffer;
         };
         // 第二份。断了就过一会儿再试，玩家等着用的时候马上再试；半天没动静也算断了
-        // burstCame：0 还在下，1 到了
+        // burstCame：0 还在下，1 台面和摊子到了，2 曲子也到了
+        const land = (path, u, n) => {
+          engine.copyToFS(path, u);
+          window.burstCame = n;
+          if (window.burstMore) window.burstMore();
+        };
+        const half = {
+          at: art,
+          got: (u) => window.burstCame || land('/more.pck', u.slice(0, art).buffer, 1),
+        };
         let part = 0,
           keen = false,
           idle = 0,
@@ -1151,24 +1166,23 @@
                 MORE,
                 rest,
                 (n) => {
-                  part = n / rest;
+                  part = window.burstCame ? 1 : n / art;
                   idle = 0;
                 },
                 // 头一次没成，存着的那份就信不过了
                 { signal: cut.signal, cache: k ? 'reload' : 'default' },
+                half,
               );
               clearInterval(watch);
-              engine.copyToFS('/more.pck', u);
-              window.burstCame = 1;
+              land('/tune.pck', u.slice(art), 2);
               try {
                 delete sessionStorage.burstAgain;
               } catch (e) {}
-              if (window.burstMore) window.burstMore();
               return;
             } catch (e) {
               clearInterval(watch);
               console.warn(e);
-              part = 0;
+              part = window.burstCame ? 1 : 0;
               if (e instanceof RangeError && ++odd > 1 && keen) burstFresh();
               await new Promise((f) => {
                 again = f;

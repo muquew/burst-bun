@@ -47,7 +47,8 @@ Comments in the code are in Chinese.
 | The About page, its QR code and the credits | `scripts/pages/about.gd` |
 | The public address | `SITE` in `scripts/rules/data.gd`. After changing it, make a new QR code as described at the top of `about.gd` |
 | Tutorial | `scripts/pages/lesson.gd`. Every step has its own words and button pictures for computers, phones and gamepads |
-| The Controls page | `scripts/pages/keys.gd`; `ROWS` lists the lines for each device |
+| The Controls page and the rules for shots | `scripts/pages/keys.gd`; `ROWS` lists the lines for each device. If you change how shots work, change its Rules tab and `rules` in `tests/play.gd` too |
+| The freeze on the finishing blow, speed lines, hit stops | `_kill`, `_pop` and `_comic` in `scripts/stage/stage.gd` |
 | The secret code and the Back Kitchen | `scripts/pages/secret.gd`. While a switch is on, play happens on a draft of the save; see `trick()` in `save.gd` |
 | Versus page | `scripts/pages/versus.gd` |
 | Sound effects and music | `tools/make_audio.py` (needs `numpy` and `ffmpeg`) |
@@ -73,7 +74,7 @@ Comments in the code are in Chinese.
 - **The picture may be drawn sideways.** Safari on iPhone doesn't let a page lock the orientation, so rotating turns the canvas by 90 degrees and maps the fingers back. When web code needs the screen size, ask `burstBox()` instead of `innerWidth`.
 - **Don't redraw what stands still.** Dough at rest, the plates behind the weight bars and the names are drawn once, when they change; see `_settle` in `stage.gd` and `_redo` in `hud.gd`.
 - **Call `stage._back()` before moving things from outside the stage.** On fast screens the picture is placed in between two rule steps.
-- **The web version downloads its pack in two parts.** The first is enough to open the game, learn it and play the first stall; the rest follows in the background, as listed in `tools/split_pack.py`. Ask `Bits.has(name)` before using a picture from the second part, and start fights through `_match()` in `main.gd`, which waits until the part is there. Add new big pictures or music to that list unless the first stall needs them.
+- **The web version downloads its pack in two parts.** The first is enough to open the game, learn it and play the first stall; the rest follows in the background, tables and stalls first and music after, as listed in `tools/split_pack.py`. The ring in the top right corner (`_ring` in `main.gd`) shows how far the tables and stalls have come. Ask `Bits.has(name)` before using a picture from the second part, and start fights through `_match()` in `main.gd`, which waits until the part is there. Add new big pictures or music to that list unless the first stall needs them.
 - **Import sounds as Quite OK Audio.** The web page decodes them itself, see `qoa` in `tools/shell.html`. Pure noise, such as the sound of a burst, turns muddy when compressed; import that one uncompressed.
 - **Don't use classes the slim engine lacks.** `engine/profile.json` lists what is switched off. Such a class works in the editor but not in the web version.
 

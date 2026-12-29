@@ -10,6 +10,8 @@ const SKY := [Color("150d2e"), Color("3a1846"), Color("8f3440"), Color("e0803c")
 const ROOF := Vector2(1500, 470)  # 一排房子多大，左右接得上
 const PAVE := Vector2(960, 620)
 const DK := Color("3a1712")
+const HALF := 372.0  # 摊子半边有多宽，屏幕外留够这么多才许收起来
+const PACE := 0.08  # 标题上街往后退，一秒走过多少个摊子
 
 var kind := ""  # title 标题 / map 地图 / story 故事 / menu 别的菜单（压暗）
 var cam := 0.0  # 站在第几个摊子前，可以是小数
@@ -36,7 +38,8 @@ var back := Control.new()  # 从天到摊子底下的光
 var pane := SubViewport.new()
 var film := TextureRect.new()  # 摆 pane 里画好的那张
 var weak := false
-var drift := -0.9  # 从头三摊看起，网页版先下到的就是这三摊
+var pace := 0.0  # 正走多快，慢慢起步
+var first := 0  # 眼前这八个位置从几号起，走过一个摊子才变，变了重画一次光
 var rest := 0.0  # 再过多久重画一次 pane
 var stalls: Array = []  # {node, back, front, keeper}
 var folk: Array = []  # 标题上坐成一排的八个 / 故事里的演员
@@ -93,8 +96,9 @@ func _ready() -> void:
 	for i in 8:
 		var stall: Dictionary = Data.street[i]
 		var n := Control.new()
-		var a := Control.new()
-		var b := Control.new()
+		# 摊子得挂在 Node2D 上：Control 只要自己那个点出了屏幕，引擎就整个不画，一大半摊子会突然没了
+		var a := Node2D.new()
+		var b := Node2D.new()
 		var v := BlobView.new().init(
 			(
 				Data.chars[stall.who]
@@ -102,8 +106,7 @@ func _ready() -> void:
 				else Data.twin(Data.chars[0], Color("2a1a3a"), 0.72)
 			)
 		)
-		for q in [n, a, b]:
-			q.mouse_filter = MOUSE_FILTER_IGNORE
+		n.mouse_filter = MOUSE_FILTER_IGNORE
 		n.add_child(a)
 		n.add_child(v)
 		n.add_child(b)
@@ -162,7 +165,7 @@ func _spot() -> void:
 			k = 1.05 if wide else 1.45
 			gy = size.y * 0.72
 	for i in 8:
-		stalls[i].node.position = Vector2(size.x / 2 + i * gap, gy)
+		stalls[i].node.position.y = gy
 		stalls[i].node.scale = Vector2(k, k)
 	for n in [far, stars, roofs[0], roofs[1], ground, glow]:
 		n.queue_redraw()
@@ -210,10 +213,16 @@ func show_as(s: String) -> void:
 	visible = s != ""
 	if s == kind:
 		return
+	var was := _loops()
 	kind = s
 	_shoot()
 	if s == "":
 		return
+	if _loops():
+		if Bits.late:  # 先下到的就是头三摊
+			cam = 1.0
+	elif was:  # 一直往一头走，走出去多少圈都有，换回第一圈里的那个位置
+		cam = fposmod(cam + 0.5, 8.0) - 0.5
 	veil.color = Color(0.13, 0.03, 0.07, 0.8 if s == "menu" else 0.0)
 	live.visible = true
 	near.visible = s == "title"
@@ -241,6 +250,16 @@ func refresh() -> void:
 	for q in stalls:
 		q.front.queue_redraw()
 	glow.queue_redraw()
+
+
+# 标题和菜单背后，八个摊子首尾相接，一直走下去
+func _loops() -> bool:
+	return kind in ["title", "menu"]
+
+
+# 第 i 个摊子这会儿排在第几个位置上
+func _slot(i: int) -> int:
+	return first + posmod(i - first, 8) if _loops() else i
 
 
 func go(i: float, now := false) -> void:
@@ -346,19 +365,22 @@ func _process(dt: float) -> void:
 
 func _step(dt: float) -> void:
 	time += dt
-	if kind == "title" or kind == "menu":
+	if _loops():
 		# 省着画的时候就不挪了，隔几帧才画一次，挪起来会一顿一顿。后几摊还没下到，也先别挪过去
-		if not weak and not Bits.late:
-			drift += dt * 0.05
-		to = 3.5 + 3.2 * sin(drift)
-		cam = to
+		pace = move_toward(pace, 0.0 if weak or Bits.late else PACE, dt * 0.05)
+		cam += pace * dt
+		to = cam
 	else:
 		cam = lerpf(cam, to, 1 - exp(-6 * dt))
 		if absf(cam - to) < 0.001:
 			cam = to
 	var x := -cam * gap
 	row.position.x = x
-	glow.position.x = x
+	var now := roundi(cam) - 4 if _loops() else 0
+	if now != first:
+		first = now
+		glow.queue_redraw()
+	glow.position.x = x + first * gap
 	ground.position.x = fposmod(x, PAVE.x) - PAVE.x
 	for i in 2:
 		var w := _roof(i)
@@ -368,7 +390,8 @@ func _step(dt: float) -> void:
 		strip.position.x = x + strip.get_meta("x0", 0.0)
 	for i in 8:
 		var stall: Dictionary = stalls[i]
-		var see := absf(i - cam) * gap < size.x * 0.5 + 330 * k
+		var see := absf(_slot(i) - cam) * gap < size.x * 0.5 + HALF * k
+		stall.node.position.x = size.x / 2 + _slot(i) * gap
 		stall.node.visible = see and Bits.has("stall%d" % i)
 		if kind == "map" and see:  # 旁边的摊子压暗一点，站着的这个才显眼，压在上头的按钮也看得清
 			var dim := 1.0 - 0.45 * minf(1, absf(i - cam))
@@ -472,9 +495,10 @@ func _live() -> void:
 	if kind == "title":
 		_string(live, 1)
 	for i in 8:  # 摊子上的热气
-		if absf(i - cam) * gap > w * 0.5 + 300 or not stalls[i].get("on", true):
+		var far_off := (_slot(i) - cam) * gap
+		if absf(far_off) > w * 0.5 + 300 or not stalls[i].get("on", true):
 			continue
-		var o := Vector2(size.x / 2 + (i - cam) * gap, gy)
+		var o := Vector2(size.x / 2 + far_off, gy)
 		var x := [-150, 150, 0, 150, -150, 150, 140, 0][i] as float
 		if i in [3, 4]:
 			continue
@@ -561,7 +585,7 @@ func _hang(n: Control, g: int) -> void:
 func _glow() -> void:
 	for i in 8:
 		if stalls[i].get("on", true):
-			var o := Vector2(size.x / 2 + i * gap, gy)
+			var o := Vector2(size.x / 2 + (_slot(i) - first) * gap, gy)
 			Ink.put(
 				glow,
 				Rect2(o + Vector2(-460, -40) * k, Vector2(920, 260) * k),
@@ -656,7 +680,7 @@ func _ground() -> void:
 
 
 # 图是画好的，招牌上的字跟着语言走，所以现写
-func _front(n: Control, i: int) -> void:
+func _front(n: Node2D, i: int) -> void:
 	var stall: Dictionary = Data.street[i]
 	var top := kind == "title"  # 标题页不画招牌，免得跟大字打架
 	var b: Array = BitsMap.AT["stall%d_front" % i]

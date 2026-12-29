@@ -84,6 +84,15 @@ var ts := 1.0
 var stop := 0.0
 var shake := 0.0
 var zoom := 0.0
+var jolt := Vector2.ZERO  # 挨了一下重的，整张桌子往那边一顿
+var roll := 0.0  # 绝杀时镜头歪一点
+var kill := 0.0  # 绝杀定住多久
+var last := {}  # 绝杀的是谁
+var shade := 0.0  # 底下压黑还剩多久
+var shade_c := Color.BLACK
+var rays: Array = []  # 漫画里的集中线：[冲着哪, 颜色, 还剩多久, 一共多久, 白光多亮]
+var comic := Node2D.new()
+var popped := Vector2.ZERO  # 群殴里最后一只爆在哪
 var focus := Vector2.ZERO
 var acc := 0.0
 var tick := 0
@@ -167,7 +176,21 @@ func _ready() -> void:
 	for n in [floor_n, disc, spots[0], spots[1], decal, raft, crowd]:
 		world.add_child(n)
 	for n in [
-		rug, halo, bed_low, low, bed_high, trap, gang, guests, actors, pegs, tall, pops, high, fx
+		rug,
+		halo,
+		bed_low,
+		low,
+		bed_high,
+		trap,
+		gang,
+		guests,
+		comic,
+		actors,
+		pegs,
+		tall,
+		pops,
+		high,
+		fx
 	]:
 		world.add_child(n)
 	rug.draw.connect(
@@ -208,6 +231,7 @@ func _ready() -> void:
 	)
 	pegs.draw.connect(_pegs)
 	pops.draw.connect(func(): fx.draw_pops(pops))
+	comic.draw.connect(_comic)
 	high.draw.connect(_high)
 
 
@@ -291,6 +315,12 @@ func start(c: Dictionary) -> void:
 	st = 0
 	ts = 1
 	stop = 0
+	kill = 0
+	roll = 0
+	shade = 0
+	jolt = Vector2.ZERO
+	rays.clear()
+	comic.queue_redraw()
 	acc = 0
 	tick = 0
 	stats = {
@@ -354,6 +384,10 @@ func _process(dt: float) -> void:
 		dt = 0
 	else:
 		dt = real * ts
+	if state == "kill":
+		dt = 0
+		if st >= kill:
+			_pop(last)
 	if state == "ko":
 		ts = lerpf(0.12, 1.0, smoothstep(0.45, 1.1, st))
 	elif ts < 1:
@@ -414,6 +448,12 @@ func _process(dt: float) -> void:
 		if Ult.mouth(b):
 			v.gape = 1.7
 			v.charge = -1
+	if state == "kill":  # 快炸的那个越鼓越大，抖得厉害
+		var v := views[last.b]
+		var u := clampf(st / kill, 0, 1)
+		v.scale = Vector2.ONE * (1 + 0.3 * u * u)
+		if Save.d.shake:
+			v.position += Vector2(randf_range(-1, 1), randf_range(-1, 1)) * (3 + 11 * u)
 	if state == "ko":
 		var w: BlobView = views[sim.winner] if sim.winner < views.size() else null
 		if w:
@@ -436,8 +476,15 @@ func _process(dt: float) -> void:
 	if not Save.d.shake:
 		shake = 0
 		zoom = minf(zoom, 0.05)
+		jolt = Vector2.ZERO
+		roll = 0
 	shake = maxf(0, shake - real * shake * 6 - real * 2)
-	zoom = lerpf(zoom, 0, 1 - exp(-3.2 * real))
+	if state == "kill":
+		zoom = lerpf(zoom, _near(), 1 - exp(-16 * real))
+	else:
+		zoom = lerpf(zoom, 0, 1 - exp(-3.2 * real))
+		roll = lerpf(roll, 0, 1 - exp(-3 * real))
+	jolt *= exp(-13 * real)
 	var vp := get_viewport_rect().size
 	var tr := fit(vp)
 	var z := 1 + zoom
@@ -448,7 +495,7 @@ func _process(dt: float) -> void:
 		0,
 		Vector2.ONE * sc * z,
 		0,
-		f + (tr.origin - f) * z + o + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake
+		f + (tr.origin - f) * z + o + Vector2(randf_range(-1, 1), randf_range(-1, 1)) * shake + jolt
 	)
 	if (
 		sim.blobs.size() > 1
@@ -476,8 +523,19 @@ func _process(dt: float) -> void:
 			var h := vp * 0.5
 			var g := Transform2D(lean.x * 0.036, h) * Transform2D(0, -h)
 			world.transform = Transform2D(0, lean * Vector2(10, 26)) * g * world.transform
+	if absf(roll) > 0.001:
+		var h := vp * 0.5
+		var u := minf(1, zoom / 0.2)
+		world.transform = Transform2D(roll * u, h) * Transform2D(0, -h) * world.transform
 	_floor(vp, tr)
 	_cover(vp)
+	if rays.size() or shade > 0:
+		shade -= real
+		for q in rays:
+			q[2] -= real
+		rays = rays.filter(func(q): return q[2] > 0)
+		pegs.modulate = Color(0.34, 0.27, 0.38) if shade > 0 else Color.WHITE  # 木桩在人上面，单独压黑
+		comic.queue_redraw()
 	if disc.visible:
 		disc.rotation = sim.spin
 	if sim.lid > 0:
@@ -834,8 +892,11 @@ func _events() -> void:
 				_snd(
 					"hit_big" if big > 0.45 else "hit", 1.15 - big * 0.3 + randf_range(-0.06, 0.06)
 				)
-				shake = maxf(shake, 4 + big * 18)
-				stop = maxf(stop, 0.025 + big * 0.06)
+				shake = maxf(shake, 4 + big * 14)
+				stop = maxf(stop, 0.025 + big * 0.085)
+				jolt = e.dir * (6 + 30 * big)
+				if big > 0.5:
+					_rays(e.pos, Color(1, 0.97, 0.88, 0.6 * big), 0.2, 0.0)
 				if e.by >= 0 and not brains[e.by] and mode == "duel":
 					hint.emit("hit")
 				if not brains[e.b]:
@@ -855,9 +916,10 @@ func _events() -> void:
 				if n == 0:  # 打来回时接一下是家常便饭，不算接炮，也不用慢下来看
 					stats.catch[e.b] += 1
 					ts = minf(ts, 0.35)
-					zoom = maxf(zoom, 0.05)
+					zoom = maxf(zoom, 0.08)
 					focus = e.pos
-				stop = maxf(stop, 0.05 if n == 0 else 0.02)
+					_rays(e.pos, Color("ffd84d") if e.gold else Color("8fe3ff"), 0.32, 0.0)
+				stop = maxf(stop, 0.09 if n == 0 else 0.02)
 				_snd("catch", 1.0 if n == 0 else minf(1.7, 0.95 + n * 0.05))
 				crowd.cheer(0.8 if n == 0 else minf(1, n * 0.1))
 				fx.say(
@@ -949,6 +1011,7 @@ func _events() -> void:
 			"pop":
 				var c: Color = GUT.get(e.kind, Color("d8691c"))
 				var big: float = e.r / 34.0
+				popped = e.pos
 				_snd("pop", minf(2.0, 0.85 + e.n * 0.085))
 				shake = maxf(shake, 5 + big * 5)
 				stop = maxf(stop, 0.012 if e.n < 4 else 0.025)
@@ -1174,6 +1237,7 @@ func _events() -> void:
 				stop = 0.1
 				_snd("burst", 0.8)
 				_snd("over", 0.6)
+				_rays(e.pos, Color("ff9db0"), 0.7, 0.0)
 				fx.ring(e.pos, 60, 800, Color("ff9db0"), 0.8, 40)
 				fx.say(e.pos - Vector2(0, 140), Lang.t("say.revive"), Color("ff5a3d"), 120, 1.5)
 				crowd.cheer(1.6)
@@ -1195,6 +1259,12 @@ func _events() -> void:
 				state = "ko"
 				st = 0.5
 				acc = 0
+				if e.k == "clear" and mode == "wave" and sim.winner == 0:  # 最后一只：也定一下
+					st = 0.2
+					stop = 0.26
+					zoom = 0.24
+					focus = popped
+					_rays(popped, Color("ffe9a8"), 0.42, 0.5 if Save.d.shake else 0.0)
 				stats.combo = sim.top
 				var good := (
 					sim.winner == 0 or brains[1] == null and sim.blobs.size() > 1 and not sim.coop
@@ -1220,9 +1290,11 @@ func _events() -> void:
 						)
 			"rage":
 				shake = 26
-				zoom = 0.1
+				zoom = 0.16
 				focus = e.pos
 				ts = 0.4
+				stop = maxf(stop, 0.12)
+				_rays(e.pos, Color("ff6a5a"), 0.6, 0.0)
 				fx.say(e.pos - Vector2(0, 130), Lang.t("say.rage"), Color("ff5a3d"), 96, 1.1)
 				fx.ring(e.pos, 60, 700, Color("ff9db0"), 0.7, 36)
 				_snd("stomp")
@@ -1261,8 +1333,10 @@ func _events() -> void:
 					1.0
 				)
 				ts = 0.3
-				zoom = 0.06
+				zoom = 0.1
 				focus = b.pos
+				stop = maxf(stop, 0.07)
+				_rays(b.pos, Color(1, 0.35, 0.25, 0.75), 0.4, 0.0)
 				_snd("over")
 				hint.emit("over")
 			"saved":
@@ -1308,56 +1382,147 @@ func _events() -> void:
 						-200
 					)
 			"burst":
-				# 爆的是自己，就别拿庆祝的样子对着他
-				var sad: bool = sim.coop or e.b == 0 and (sim.blobs.size() < 2 or brains[1] != null)
-				Snd.duck = 1.0 if not quiet else Snd.duck
-				crowd.cheer(1.6 if not sad else 0.5)
-				var b := sim.blobs[e.b]
-				fx.pop(b, Save.d.boom if not sad else 0)
-				fx.pow_at(b.pos, maxf(210, b.r() * 2.5), true)
-				views[e.b].visible = false
-				ko.emit()
-				if e.b == 1 and (sim.t - stats.ult_t < 2.5 or sim.t - b.stunk < 1.4):
-					stats.last = "ult"
-				shake = 46
-				zoom = 0.32
-				focus = b.pos
-				stop = 0.11
-				state = "ko"
-				st = 0
-				acc = 0
-				_snd("burst")
-				_buzz(260, 1.0)
-				if not sad:
-					_snd("cheer", 1, -3)
-				fx.say(
-					b.pos + Vector2(0, -60),
-					Lang.t("say.burst" if not sad else "say.burst_you"),
-					Color("ffd84d") if not sad else Color("ff7a5a"),
-					150,
-					1.7
-				)
-				var vp := get_viewport_rect().size
-				var hub := world.transform * (b.pos + Vector2(0, -110))
-				for i in 7 if sad or Save.d.boom == 0 else 3:
-					# 别糊住“撑爆”两个大字
-					var at := Vector2(randf_range(0.04, 0.96) * vp.x, randf_range(0.05, 0.8) * vp.y)
-					var off := at - hub
-					if off.length() < 330:
-						at = hub + off.normalized() * 330
-					lens.append(
-						[
-							randf_range(46, 120),
-							at,
-							fx.gut(b, Save.d.boom if not sad else 0),
-							randf() * TAU,
-							2.6,
-							randf_range(10, 34),
-							2.6,
-							randi() % 250
-						]
-					)
+				_kill(e)
 	sim.events.clear()
+
+
+func _rays(at: Vector2, c: Color, t: float, glare: float) -> void:
+	rays = [[at, c, t, t, glare]]
+
+
+# 集中线、压黑、白光。人在这一层上面，所以只剩人还亮着
+func _comic() -> void:
+	if sim == null:
+		return
+	var all := Rect2(-1400, -1400, sim.size.x + 2800, sim.size.y + 2800)
+	if shade > 0:
+		comic.draw_rect(all, Color(shade_c, 0.78 * minf(1, (kill - shade) * 14)))
+	for q in rays:
+		var u: float = q[2] / q[3]
+		if q[4] > 0:
+			comic.draw_rect(all, Color(q[1], q[4] * u * u))
+		var g := RandomNumberGenerator.new()
+		g.seed = int(time * 22)  # 一秒换二十来回，像一张张画出来的
+		var pts := PackedVector2Array()
+		var tone := PackedColorArray()
+		var idx := PackedInt32Array()
+		var n := 44
+		for i in n:
+			var a := TAU * (i + g.randf() * 0.8) / n
+			var w := g.randf_range(0.008, 0.034)
+			var near := g.randf_range(250, 420) + 160 * (1 - u)
+			idx.append_array([i * 3, i * 3 + 1, i * 3 + 2])
+			pts.append(q[0] + Vector2.from_angle(a) * near)
+			pts.append(q[0] + Vector2.from_angle(a - w) * 1900)
+			pts.append(q[0] + Vector2.from_angle(a + w) * 1900)
+			tone.append(Color(q[1], 0))
+			var c := Color(q[1], q[1].a * minf(1, u * 2.4) * 0.85)
+			tone.append(c)
+			tone.append(c)
+		RenderingServer.canvas_item_add_triangle_array(comic.get_canvas_item(), idx, pts, tone)
+
+
+# 绝杀：先定住。底下压黑，四周的线往他身上冲，他越鼓越大、直打颤，憋满了才炸开
+func _kill(e: Dictionary) -> void:
+	var b := sim.blobs[e.b]
+	# 爆的是自己，就别拿庆祝的样子对着他
+	var sad: bool = sim.coop or e.b == 0 and (sim.blobs.size() < 2 or brains[1] != null)
+	Snd.duck = 1.0 if not quiet else Snd.duck
+	if e.b == 1 and (sim.t - stats.ult_t < 2.5 or sim.t - b.stunk < 1.4):
+		stats.last = "ult"
+	ko.emit()
+	acc = 0
+	focus = b.pos
+	last = e
+	if cfg.get("demo", false):
+		_pop(e)
+		return
+	state = "kill"
+	st = 0
+	kill = 0.3 if sad else 0.62 if sim.raging else 0.46
+	roll = (-1.0 if b.pos.x > sim.size.x * 0.5 else 1.0) * 0.045
+	shade = kill
+	shade_c = Color("2a0610") if sad else Color("12071c")
+	_rays(b.pos, Color("ff7a5a") if sad else Color("ffe9a8"), kill * 1.8, 0.0)
+	_snd("kill", 0.85 if sad else 1.0)
+	_buzz(60, 1.0)
+	views[e.b].ouch = 1.4
+	fx.mum()
+	_by(b.pos - Vector2(0, b.r() + 90), 92)
+
+
+# 怎么赢的，喊一声
+func _by(p: Vector2, sz: int) -> void:
+	var how := "say.by." + str(stats.last)
+	if last.b != 1 or sim.coop or not Lang.has(how):
+		return
+	# 镜头推近以后只看得见中间一截，字别伸到外头去
+	var vp := get_viewport_rect().size
+	var tr := fit(vp)
+	var c := (tr * focus).lerp(vp * 0.5, (1 - 0.8 * _near()) / (1 + _near()))
+	c = tr.affine_inverse() * c
+	var most := vp.x / tr.get_scale().x / (1 + _near()) - 60
+	var w := font.get_string_size(Lang.t(how), HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+	if w > most:
+		sz = int(sz * most / w)
+		w = most
+	p.x = clampf(p.x, c.x - (most - w) * 0.5, c.x + (most - w) * 0.5)
+	fx.say(p, Lang.t(how), Color("8fe3ff"), sz, 1.6)
+
+
+# 绝杀时推多近。竖着的屏窄，推太近就看不见对面那个了
+func _near() -> float:
+	return 0.55 if not sim.portrait else 0.32
+
+
+func _pop(e: Dictionary) -> void:
+	var sad: bool = sim.coop or e.b == 0 and (sim.blobs.size() < 2 or brains[1] != null)
+	crowd.cheer(1.6 if not sad else 0.5)
+	var b := sim.blobs[e.b]
+	fx.pop(b, Save.d.boom if not sad else 0)
+	fx.pow_at(b.pos, maxf(210, b.r() * 2.5), true)
+	views[e.b].visible = false
+	fx.mum()
+	shake = 46
+	zoom = maxf(zoom, 0.32)
+	focus = b.pos
+	stop = 0.05
+	state = "ko"
+	st = 0
+	acc = 0
+	_snd("burst")
+	_rays(b.pos, Color(1, 0.97, 0.86), 0.3, 1.0 if Save.d.shake else 0.0)
+	_buzz(260, 1.0)
+	if not sad:
+		_snd("cheer", 1, -3)
+	fx.say(
+		b.pos + Vector2(0, -60),
+		Lang.t("say.burst" if not sad else "say.burst_you"),
+		Color("ffd84d") if not sad else Color("ff7a5a"),
+		150,
+		1.7
+	)
+	_by(b.pos + Vector2(0, 46), 62)
+	var vp := get_viewport_rect().size
+	var hub := world.transform * (b.pos + Vector2(0, -110))
+	for i in 7 if sad or Save.d.boom == 0 else 3:
+		# 别糊住“撑爆”两个大字
+		var at := Vector2(randf_range(0.04, 0.96) * vp.x, randf_range(0.05, 0.8) * vp.y)
+		var off := at - hub
+		if off.length() < 330:
+			at = hub + off.normalized() * 330
+		lens.append(
+			[
+				randf_range(46, 120),
+				at,
+				fx.gut(b, Save.d.boom if not sad else 0),
+				randf() * TAU,
+				2.6,
+				randf_range(10, 34),
+				2.6,
+				randi() % 250
+			]
+		)
 
 
 # 掌柜出招：喊一声招名，头一回再告诉你怎么躲
@@ -1401,9 +1566,11 @@ func _gold_fx(e: Dictionary) -> void:
 			views[1].kick(Vector2.DOWN, 7)
 			views[1].ouch = 1.6
 			shake = 24
-			zoom = maxf(zoom, 0.09)
+			zoom = maxf(zoom, 0.16)
 			focus = e.pos
 			ts = minf(ts, 0.35)
+			stop = maxf(stop, 0.14)
+			_rays(e.pos, Color("ffd84d"), 0.5, 0.35 if Save.d.shake else 0.0)
 			fx.pow_at(e.pos, 140, true)
 			fx.ring(e.pos, 40, 380, Color("ffd84d"), 0.55, 26)
 			fx.say(e.pos - Vector2(0, b.r() + 80), Lang.t("say.daze"), Color("ffd84d"), 76, 1.3)

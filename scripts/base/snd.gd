@@ -11,6 +11,7 @@ const N := [
 	"over",
 	"saved",
 	"burst",
+	"kill",
 	"cheer",
 	"land",
 	"stomp",

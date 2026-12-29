@@ -115,7 +115,11 @@ func _process(dt: float) -> void:
 	var bs := s.blobs
 	var key := []
 	for i in count:
-		show_m[i] = lerpf(show_m[i], bs[i].m if not bs[i].dead else 0.0, 1 - exp(-10 * dt))
+		show_m[i] = lerpf(
+			show_m[i],
+			bs[i].m if not bs[i].dead or stage.state == "kill" else 0.0,
+			1 - exp(-10 * dt)
+		)
 		show_l[i] = lerpf(show_l[i], bs[i].limit, 1 - exp(-6 * dt))
 		show_h[i] = lerpf(show_h[i], bs[i].heat, 1 - exp(-9 * dt))
 		key.append_array(

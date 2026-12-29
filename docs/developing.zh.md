@@ -45,7 +45,8 @@ engine/              瘦身过的网页版引擎，重编它的脚本，Godot �
 | 作者页、二维码、署名 | `scripts/pages/about.gd` |
 | 对外的网址 | `scripts/rules/data.gd` 的 `SITE`。换了要重新生成二维码，做法写在 `about.gd` 开头 |
 | 教学 | `scripts/pages/lesson.gd`。每一步按电脑、手机、手柄各有一套说法和按键图 |
-| “操作”那一页 | `scripts/pages/keys.gd`，哪种设备有哪几行在 `ROWS` |
+| “操作”那一页，炮弹的规则 | `scripts/pages/keys.gd`，哪种设备有哪几行在 `ROWS`。改了炮弹的规矩，“规则”那张和 `tests/play.gd` 的 `rules` 一起改 |
+| 绝杀定格、集中线、顿一下 | `scripts/stage/stage.gd` 的 `_kill`、`_pop`、`_comic` |
 | 老秘技和“后厨” | `scripts/pages/secret.gd`。开着开关玩的是存档的草稿，见 `save.gd` 的 `trick()` |
 | 切磋页 | `scripts/pages/versus.gd` |
 | 音效和音乐 | `tools/make_audio.py`（要 `numpy` 和 `ffmpeg`） |
@@ -71,7 +72,7 @@ engine/              瘦身过的网页版引擎，重编它的脚本，Godot �
 - **画面可能是斜着贴的。** iPhone 的浏览器不让网页锁方向，转屏是把画布转了九十度，手指的位置再换算回来。网页里要用屏幕大小，问 `burstBox()`，别直接拿 `innerWidth`。
 - **不动的东西别每帧重画。** 躺稳的面团、体重条的底板、名字，都是变了才画一次，见 `stage.gd` 的 `_settle` 和 `hud.gd` 的 `_redo`。
 - **舞台外面要改位置，先调 `stage._back()`。** 高刷屏上，画面会在两步规则之间补位。
-- **网页版的游戏包分两份下。** 头一份够开门、学打、打第一摊；其余的在背后接着下，名单在 `tools/split_pack.py`。用到第二份里的图之前先问 `Bits.has(名字)`，要开打就走 `main.gd` 的 `_match()`，没到它会先等着。新加的大图或音乐，第一摊用不着就写进那份名单。
+- **网页版的游戏包分两份下。** 头一份够开门、学打、打第一摊；其余的在背后接着下，先台面和摊子、后曲子，名单在 `tools/split_pack.py`。右上角的圈（`main.gd` 的 `_ring`）报的是台面和摊子下到几成。用到第二份里的图之前先问 `Bits.has(名字)`，要开打就走 `main.gd` 的 `_match()`，没到它会先等着。新加的大图或音乐，第一摊用不着就写进那份名单。
 - **音效导入时选 Quite OK Audio。** 网页自己解码，见 `tools/shell.html` 的 `qoa`。全是噪音的那种（撑爆那一声）压了会糊，单独选不压缩。
 - **瘦身引擎里没有的类不能用。** 关掉了哪些见 `engine/profile.json`。用了的话编辑器里正常，网页版会报“找不到这个类”。
 

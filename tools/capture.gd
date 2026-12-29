@@ -278,6 +278,43 @@ func go() -> void:
 				await snap(tag + "_%dc" % k)
 				await wait(0.5)
 				await snap(tag + "_%dd" % k)
+		"kill":  # 绝杀那一下，一格一格拍。kill 目录 尺寸 [谁爆 0|1] [ult|back|bank]
+			m.mode = "duo"
+			save.d.duo = 0
+			save.d.versus = 2
+			save.d.arena = 1
+			m._go_duo()
+			await play.call(0.4)
+			await wait(0.6)
+			var who := int(a[3]) if a.size() > 3 else 1
+			m.stage.sim.blobs[1].pos = Vector2(1050, 420)
+			m.stage.sim.blobs[0].pos = Vector2(620, 520)
+			m.stage.sim.blobs[who].m = 176.0
+			m.stage.stats.last = a[4] if a.size() > 4 else ""
+			await wait(0.1)
+			m.stage.sim._burst(m.stage.sim.blobs[who])
+			for i in 12:
+				await wait(0.01)
+				await snap(tag + "_%d_%02d" % [who, i])
+		"late":  # 网页版第二份还在下时：右上角的圈，场地小图照样看得到
+			load("res://scripts/base/bits.gd").late = true
+			m.title()
+			await wait(0.5)
+			await snap(tag + "_title")
+			m.toast("", Lang.t("wait.tip"))
+			await wait(0.8)
+			await snap(tag + "_tip")
+			m.spar.tab = 3
+			m.versus()
+			await wait(0.5)
+			await snap(tag + "_table")
+		"walk":  # 标题背后的街走起来：摊子出屏幕时不许突然没了。walk 目录 尺寸
+			m.street.cam = 0.6
+			m.street.pace = 0.08
+			for i in 12:
+				m.street.cam += 0.12
+				await wait(0.05)
+				await snap(tag + "_%02d" % i)
 		"story":  # story 目录 尺寸 哪段
 			m.story.play(a[3], m.market)
 			await wait(1.4)
@@ -420,8 +457,8 @@ func go() -> void:
 				await wait(1.9 if study.at() == "catch" else 1.2)
 				await snap(tag + "_%d" % k)
 		"keys":  # 操作一览：三种设备，设置里翻开的和暂停里翻开的
-			for k in 3:
-				m.keys.dev = m.keys.DEVS[k]
+			for k in 4:
+				m.keys.dev = m.keys.TABS[k]
 				m.show_keys()
 				await wait(0.4)
 				await snap(tag + "_" + m.keys.dev)
