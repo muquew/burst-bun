@@ -2,6 +2,9 @@
 name = "burst-link"
 main = "worker.js"
 compatibility_date = "2026-12-01"
+# 只留自己的网址。另外那两种 Cloudflare 白送的网址不开，免得多出一扇门
+workers_dev = false
+preview_urls = false
 routes = [{ pattern = "link.muquew.com", custom_domain = true }]
 
 [assets]

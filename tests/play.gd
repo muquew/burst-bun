@@ -471,6 +471,8 @@ func net_room() -> Array:
 		"t[]",
 		't{"me":3}',
 		't{"me":{"v":"1","who":99,"wear":-4,"hat":7}}',
+		't{"me":{"v":"1","who":[7],"wear":{},"hat":[]}}',
+		't{"me":{"v":"1","who":99,"wear":-4,"hat":7}}',
 		't{"pick":{"duo":99}}',
 		't{"go":{"duo":-3}}',
 		"p",

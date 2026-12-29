@@ -17,10 +17,15 @@ async function serve() {
   const rooms = new Rooms();
   const s = http.createServer(async (q, a) => {
     const at = new URL(q.url, 'http://x').pathname;
-    const file = { '/': 'index.html', '/link.js': 'link.js' }[at];
+    const file = { '/': 'index.html', '/link.js': 'link.js', '/test.js': 'test.js' }[at];
     if (q.method === 'GET' && file) {
       const type = file.endsWith('js') ? 'text/javascript' : 'text/html';
-      a.writeHead(200, { 'content-type': type + '; charset=utf-8' });
+      // 安全头也照线上的来，免得把自己的脚本挡在外面还不知道
+      const more = [
+        ...fs.readFileSync(DIR + 'page/_headers', 'utf8').matchAll(/^  ([\w-]+): (.+)$/gm),
+      ];
+      const head = Object.fromEntries(more.map((m) => [m[1], m[2]]));
+      a.writeHead(200, { 'content-type': type + '; charset=utf-8', ...head });
       return a.end(fs.readFileSync(DIR + 'page/' + file));
     }
     let text = '';

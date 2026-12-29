@@ -8,11 +8,27 @@ const MOST = 2000; // 最多几间
 const NOTE = 8000; // 一张纸条最多几个字
 const NOTES = 100; // 给一个人最多递几张
 const PILE = 60000; // 给一个人的加起来最多几个字，免得有人拿它塞满内存
+const HEAP = 2e7; // 所有房间的纸条加起来最多几个字。那边一共只给 128 MB 内存
+const SIZE = 20000; // 一个请求最多几个字节
 const TRIES = 60; // 一个地址十分钟里最多开几间、试几个房号
+
+// 只给自家的几个网址用，别的网站不能拿它去牵自己的线。挡不住写脚本的人，挡得住别人的网页
+const OURS =
+  /^https:\/\/((bun|link)\.muquew\.com|muquew\.github\.io|[a-z0-9-]+\.itch\.zone)$|^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 
 const random = (n) => [...crypto.getRandomValues(new Uint8Array(n))];
 const bad = (status, error) => ({ status, body: { error } });
 const good = (body) => ({ status: 200, body });
+
+const code = (x) => (typeof x === 'string' ? x.slice(0, 8).toUpperCase() : '');
+
+// IPv6 一家人就有数不清的地址，前半截一样的算同一个
+export function home(ip) {
+  if (typeof ip !== 'string' || !ip.includes(':')) return String(ip);
+  const [a, b = ''] = ip.split('::').map((s) => s.split(':').filter(Boolean));
+  const gap = Math.max(0, 8 - a.length - b.length);
+  return [...a, ...Array(gap).fill('0'), ...b].slice(0, 4).join(':');
+}
 
 export class Rooms {
   constructor({ now = Date.now, wait = WAIT } = {}) {
@@ -21,26 +37,28 @@ export class Rooms {
     this.all = new Map();
     this.tries = new Map();
     this.swept = 0;
+    this.heap = 0; // 现在一共攒着几个字
   }
 
   // path 是 open join say hear done bye，body 是对面发来的，ip 用来防有人一直试房号
   async handle(path, body, ip) {
     this.sweep();
-    if (path === 'health') return good({ ok: true, rooms: this.all.size });
+    if (path === 'health') return good({ ok: true });
     if (path === 'open') return this.open(ip);
-    if (path === 'join') return this.join(String(body.room || '').toUpperCase(), ip);
-    const room = this.all.get(String(body.room || '').toUpperCase());
+    if (path === 'join') return this.join(code(body.room), ip);
+    const room = this.all.get(code(body.room));
     const seat = room && body.key ? room.keys.indexOf(body.key) : -1; // 空座位没有钥匙，空钥匙不算
     if (seat < 0) return bad(404, 'gone');
     room.seen[seat] = this.now();
     if (path === 'say') return this.say(room, seat, body.note);
-    if (path === 'hear') return this.hear(room, seat, Number(body.since) || 0);
+    if (path === 'hear') return this.hear(room, seat, Math.max(0, Math.trunc(body.since) || 0));
     if (path === 'done') return this.done(room, seat);
     if (path === 'bye') return this.bye(room, seat);
     return bad(404, 'what');
   }
 
   busy(ip) {
+    ip = home(ip);
     const n = (this.tries.get(ip) || 0) + 1;
     this.tries.set(ip, n);
     return n > TRIES;
@@ -49,14 +67,14 @@ export class Rooms {
   open(ip) {
     if (this.busy(ip)) return bad(429, 'slow');
     if (this.all.size >= MOST) return bad(503, 'full');
-    let code;
+    let name;
     do
-      code = random(4)
+      name = random(4)
         .map((x) => LETTERS[x % LETTERS.length])
         .join('');
-    while (this.all.has(code));
+    while (this.all.has(name));
     const room = {
-      code,
+      code: name,
       keys: [this.key(), ''],
       notes: [[], []], // 递给 0 号的、递给 1 号的
       pile: [0, 0],
@@ -64,26 +82,29 @@ export class Rooms {
       seen: [this.now(), 0],
       wake: [null, null],
     };
-    this.all.set(code, room);
-    return good({ room: code, key: room.keys[0], seat: 0 });
+    this.all.set(name, room);
+    return good({ room: name, key: room.keys[0], seat: 0 });
   }
 
-  join(code, ip) {
+  join(name, ip) {
     if (this.busy(ip)) return bad(429, 'slow');
-    const room = this.all.get(code);
+    const room = this.all.get(name);
     if (!room) return bad(404, 'gone');
     if (room.keys[1]) return bad(409, 'taken');
     room.keys[1] = this.key();
     room.seen[1] = this.now();
     this.push(room, 0, { hi: true });
-    return good({ room: code, key: room.keys[1], seat: 1 });
+    return good({ room: name, key: room.keys[1], seat: 1 });
   }
 
   say(room, seat, note) {
     if (typeof note !== 'string' || note.length > NOTE) return bad(400, 'long');
     const to = 1 - seat;
-    room.pile[to] += note.length;
-    if (room.notes[to].length >= NOTES || room.pile[to] > PILE) return bad(429, 'slow');
+    const n = note.length;
+    if (room.notes[to].length >= NOTES || room.pile[to] + n > PILE) return bad(429, 'slow');
+    if (this.heap + n > HEAP) return bad(503, 'full');
+    room.pile[to] += n;
+    this.heap += n;
     this.push(room, to, { note });
     return good({ ok: true });
   }
@@ -122,7 +143,7 @@ export class Rooms {
   }
 
   drop(room) {
-    this.all.delete(room.code);
+    if (this.all.delete(room.code)) this.heap -= room.pile[0] + room.pile[1];
     for (const f of room.wake) f?.();
   }
 
@@ -162,4 +183,22 @@ export async function serve(rooms, method, path, text, ip) {
     return bad(400, 'what');
   }
   return rooms.handle(path, body && typeof body === 'object' ? body : {}, ip);
+}
+
+// 门口先看一眼：不是自家网页来的、太大的，不往里送。能进就给 text，不能进就给 no
+export async function gate(q) {
+  const at = new URL(q.url).pathname;
+  if (at === '/health') return { text: '' };
+  if (q.method !== 'POST') return { no: bad(405, 'what') };
+  if (!OURS.test(q.headers.get('origin') || '')) return { no: bad(403, 'what') };
+  if (Number(q.headers.get('content-length')) > SIZE) return { no: bad(413, 'long') };
+  // 报的大小不能全信，边收边数
+  const all = [];
+  let size = 0;
+  for await (const part of q.body || []) {
+    size += part.length;
+    if (size > SIZE) return { no: bad(413, 'long') };
+    all.push(part);
+  }
+  return { text: await new Blob(all).text() };
 }

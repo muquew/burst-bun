@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Rooms, serve } from './rooms.js';
+import { Rooms, serve, gate, home } from './rooms.js';
 
 const make = (o) => {
   const rooms = new Rooms({ wait: 60, ...o });
@@ -63,10 +63,10 @@ test('两边都连上了，房间当场删掉，挂着的请求也放掉', async
   const b = (await f('join', a)).body;
   const w = f('hear', { ...a, since: 1 });
   await f('done', a);
-  assert.equal((await f('health')).body.rooms, 1);
+  assert.equal((await f('say', { ...b, note: '' })).status, 200);
   await f('done', b);
   await w;
-  assert.equal((await f('health')).body.rooms, 0);
+  assert.equal((await f('say', { ...b, note: '' })).status, 404);
 });
 
 test('太长的、太多的、一直乱试的都挡住', async () => {
@@ -87,11 +87,91 @@ test('太长的、太多的、一直乱试的都挡住', async () => {
 
 test('坏的请求不会弄崩它', async () => {
   const rooms = new Rooms();
-  for (const s of ['{', 'null', '[]', '3', '"x"']) {
+  const deep = `{"room":${'['.repeat(8000)}${']'.repeat(8000)}}`;
+  const odd = ['{"room":{"toString":1}}', '{"room":["AAAA"]}', '{"room":1e999}', deep];
+  for (const s of ['{', 'null', '[]', '3', '"x"', ...odd]) {
     assert.ok((await serve(rooms, 'POST', 'join', s, 'a')).status >= 400);
   }
   assert.equal((await serve(rooms, 'GET', 'open', '', 'a')).status, 405);
   assert.equal((await serve(rooms, 'GET', 'health', '', 'a')).body.ok, true);
+});
+
+test('所有房间加起来也有上限，房间收了就腾出来', async () => {
+  const f = make();
+  const full = async (n) => {
+    const a = (await f('open', {}, 'p' + n)).body;
+    let last;
+    for (let i = 0; i < 7; i++) last = await f('say', { ...a, note: 'x'.repeat(8000) });
+    return [a, last.status];
+  };
+  let n = 0;
+  let got;
+  const all = [];
+  do {
+    got = await full(n++);
+    all.push(got[0]);
+  } while (got[1] === 200 && n < 1000);
+  assert.equal(got[1], 503);
+  assert.ok(n > 300);
+  await f('bye', all[0]);
+  assert.equal((await f('say', { ...got[0], note: 'x'.repeat(8000) })).status, 200);
+});
+
+test('IPv6 换后半截地址，还是算同一个人', async () => {
+  assert.equal(home('2001:db8:1:2:3:4:5:6'), home('2001:db8:1:2::9'));
+  assert.notEqual(home('2001:db8:1:2::1'), home('2001:db8:1:3::1'));
+  assert.equal(home('::1'), '0:0:0:0');
+  assert.equal(home('1.2.3.4'), '1.2.3.4');
+  const f = make();
+  let last;
+  for (let i = 0; i < 61; i++) last = await f('join', { room: 'XXXX' }, '2001:db8:1:2::' + i);
+  assert.equal(last.status, 429);
+});
+
+test('门口：只让自家网页进，太大的不收', async () => {
+  const ask = (origin, body = '{}', more = {}) =>
+    gate(
+      new Request('https://link.muquew.com/open', {
+        method: 'POST',
+        headers: origin ? { origin } : {},
+        body,
+        ...more,
+      }),
+    );
+  for (const o of [
+    'https://bun.muquew.com',
+    'https://link.muquew.com',
+    'https://muquew.github.io',
+    'https://html-classic.itch.zone',
+    'http://localhost:8080',
+  ])
+    assert.equal((await ask(o)).text, '{}', o);
+  for (const o of [
+    '',
+    'null',
+    'https://evil.example',
+    'http://bun.muquew.com',
+    'https://bun.muquew.com.evil.example',
+    'https://evilitch.zone',
+    'https://a.b.itch.zone.evil.example',
+    'http://localhost.evil.example',
+  ])
+    assert.equal((await ask(o)).no?.status, 403, o);
+  const mine = 'https://bun.muquew.com';
+  assert.equal((await ask(mine, 'x'.repeat(20001))).no.status, 413);
+  assert.equal((await ask(mine, 'x'.repeat(20000))).text.length, 20000);
+  // 不报大小、一点一点塞的，也拦得住
+  let fed = 0;
+  const drip = new ReadableStream({
+    pull(c) {
+      fed += 5000;
+      c.enqueue(new Uint8Array(5000));
+    },
+  });
+  assert.equal((await ask(mine, drip, { duplex: 'half' })).no.status, 413);
+  assert.ok(fed < 60000);
+  const get = new Request('https://link.muquew.com/open');
+  assert.equal((await gate(get)).no.status, 405);
 });
 
 test('没人管的房间十分钟后收掉', async () => {

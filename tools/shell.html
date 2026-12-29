@@ -1260,6 +1260,8 @@
               // 切走时没人来拿，操作只留最近的，反正每包都带着没确认的
               if (kind === 'p' && got.length > 400)
                 got.splice(0, 200, ...got.slice(0, 200).filter((x) => x[0] !== 'p'));
+              // 要紧的话一秒也没几句，成堆地来就是捣乱
+              if (kind === 't' && got.length > 1000) return;
               got.push(kind + s);
             };
           l.onopen = (seat) => on('o', 9)(String(seat));

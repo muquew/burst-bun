@@ -210,8 +210,8 @@ func _told(d: Dictionary) -> void:
 		var o: Dictionary = d.me
 		them = {
 			v = str(o.get("v", "")),
-			who = clampi(int(o.get("who", 0)), 0, 7),
-			wear = clampi(int(o.get("wear", 0)), 0, 4),
+			who = _num(o.get("who"), 0, 7),
+			wear = _num(o.get("wear"), 0, 4),
 			hat = _hat(str(o.get("hat", ""))),
 		}
 		if them.v != me.v:
@@ -219,8 +219,8 @@ func _told(d: Dictionary) -> void:
 			return
 	if d.get("pick") is Dictionary and seat == 1:
 		pick = {
-			duo = clampi(int(d.pick.get("duo", 0)), 0, 6),
-			arena = clampi(int(d.pick.get("arena", -1)), -1, 7),
+			duo = _num(d.pick.get("duo"), 0, 6),
+			arena = _num(d.pick.get("arena"), -1, 7),
 		}
 	if d.has("ready"):
 		ready[1 - seat] = d.ready == true
@@ -229,15 +229,20 @@ func _told(d: Dictionary) -> void:
 		var g: Dictionary = d.go
 		_start(
 			{
-				game = int(g.get("game", 1)),
-				seed = maxi(1, int(g.get("seed", 1))),
-				duo = clampi(int(g.get("duo", 0)), 0, 6),
-				arena = clampi(int(g.get("arena", 0)), 0, 7),
+				game = _num(g.get("game"), 1, 0xffff),
+				seed = _num(g.get("seed"), 1, 0x7fffffff),
+				duo = _num(g.get("duo"), 0, 6),
+				arena = _num(g.get("arena"), 0, 7),
 				who = [them, me],
 			}
 		)
 		return
 	changed.emit()
+
+
+# 对面报来的不一定是数，也不一定在范围里
+func _num(v: Variant, least: int, most: int) -> int:
+	return clampi(int(v), least, most) if v is float or v is int else least
 
 
 # 对面报来的行头不一定认得，不认得就不戴
