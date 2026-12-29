@@ -51,6 +51,7 @@ wave "390 844 tuck zh old" "844 390 tuck en old" "390 844 tuck en old,swap" "128
 wave "390 844 stick zh old" "844 390 stick en old,swap" "390 844 stick en old,swap" "844 390 stick zh old"
 wave "390 844 cook zh old" "1280 720 pccook en old" "390 844 keys en old" "844 390 keys zh old"
 ids=()
+NODE_PATH=${NODE_PATH:-$(npm root -g)} timeout 110 node tests/web/link.js || code=1
 for a in "itch pc en" "itch phone zh" "crazygames pc zh" "crazygames phone en"; do
   port $a &
   ids+=($!)

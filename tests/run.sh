@@ -7,6 +7,12 @@ out=$(mktemp -d)
 tools/format.sh --check || code=1
 python3 tools/check_text.py || code=1
 python3 tools/check_docs.py || code=1
+if command -v node >/dev/null; then
+  node --test server/rooms.test.js >/dev/null && echo "没问题：牵线的规矩" || {
+    echo "没过 server/rooms.test.js"
+    code=1
+  }
+fi
 play() { # 名字 语言 场景 参数…
   local n=$1 l=$2 t=$SECONDS
   shift 2

@@ -1,0 +1,16 @@
+# Cloudflare 的那一份怎么部署。只用免费版有的东西；超出额度只会报错，不会扣钱
+name = "burst-link"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+routes = [{ pattern = "link.muquew.com", custom_domain = true }]
+
+[assets]
+directory = "page"
+
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "Hub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Hub"]

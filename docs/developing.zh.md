@@ -17,6 +17,7 @@ shaders/             团子、地面和小图形的着色器
 assets/              字体、图标、音效、音乐，art/ 里是涂鸦图
 tools/               打包、发布、截图、查词条和文档、生成素材
 tests/               自动测试和调平衡
+server/              联机的牵线，放在 Cloudflare 上
 submission/          上架用的封面、截图、要填的字和步骤，一家平台一个文件夹
 engine/              瘦身过的网页版引擎，重编它的脚本，Godot 的许可
 ```
@@ -50,6 +51,7 @@ engine/              瘦身过的网页版引擎，重编它的脚本，Godot �
 | “怎么玩”那一页，炮弹的规则 | `scripts/pages/keys.gd`，哪种设备有哪几行在 `ROWS`。改了炮弹的规矩，“规则”那张和 `tests/play.gd` 的 `rules` 一起改 |
 | 绝杀定格、集中线、顿一下 | `scripts/stage/stage.gd` 的 `_kill`、`_pop`、`_comic` |
 | 老秘技和“后厨” | `scripts/pages/secret.gd`。开着开关玩的是存档的草稿，见 `save.gd` 的 `trick()` |
+| 联机的牵线：两台设备怎么碰头、直连 | `server/`。`rooms.js` 是规矩，`worker.js` 放在 Cloudflare 上，`page/` 是连接测试页。怎么部署写在 `server/README.md` |
 | 切磋页 | `scripts/pages/versus.gd` |
 | 音效和音乐 | `tools/make_audio.py`（要 `numpy` 和 `ffmpeg`） |
 | 画面里的图：摊子、台面、小怪、行头、配料、图标 | `tools/art/` 里的脚本，见下面“怎么改图” |

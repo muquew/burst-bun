@@ -1,5 +1,6 @@
 .godot/
 build/
+.wrangler/
 __pycache__/
 *.keystore
 *.jks

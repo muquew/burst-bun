@@ -17,6 +17,7 @@ shaders/             shaders for the snacks, the floor and small shapes
 assets/              fonts, icons, sound effects, music; art/ holds the doodle pictures
 tools/               building, publishing, screenshots, text and docs checks, asset generators
 tests/               automated tests and balancing
+server/              introduces two devices for online play; runs on Cloudflare
 submission/          covers, screenshots, texts and steps for the stores, one folder each
 engine/              the slimmed-down web engine, the script that builds it, Godot's license
 ```
@@ -52,6 +53,7 @@ Comments in the code are in Chinese.
 | The How to Play page and the rules for shots | `scripts/pages/keys.gd`; `ROWS` lists the lines for each device. If you change how shots work, change its Rules tab and `rules` in `tests/play.gd` too |
 | The freeze on the finishing blow, speed lines, hit stops | `_kill`, `_pop` and `_comic` in `scripts/stage/stage.gd` |
 | The secret code and the Back Kitchen | `scripts/pages/secret.gd`. While a switch is on, play happens on a draft of the save; see `trick()` in `save.gd` |
+| Matchmaking for online play: how two devices meet and connect | `server/`. `rooms.js` holds the rules, `worker.js` runs on Cloudflare and `page/` is a connection test page. `server/README.md` (in Chinese) says how to deploy it |
 | Versus page | `scripts/pages/versus.gd` |
 | Sound effects and music | `tools/make_audio.py` (needs `numpy` and `ffmpeg`) |
 | Pictures in the game: stalls, tables, mobs, hats, ingredients, icons | The scripts in `tools/art/`, see "Changing a picture" below |
