@@ -10,7 +10,7 @@
 | `worker.js` | 放在 Cloudflare 上的那一层，只管收发 |
 | `wrangler.toml` | 怎么部署：叫什么、网址是哪个 |
 | `page/link.js` | 浏览器这一头：碰头、直连、说清楚是哪里出的错。游戏里联机用的也是它，打包时由 `tools/tune_web.py` 塞进网页 |
-| `page/index.html`、`style.css`、`test.js` | 连接测试页，两台设备打开，看能不能直连、有多快。中英文都有，字在 `text.js` |
+| `page/index.html`、`style.css`、`early.js`、`test.js` | 连接测试页，两台设备打开，看能不能直连、有多快。中英文都有，字在 `text.js` |
 | `page/scene.js`、`doodle.js`、`qr.js` | 测试页上头那两台手机、手画的框、二维码 |
 | `page/art/` | 测试页的图和字体，由 `tools/link_art.sh` 从游戏里导出来。改了 `text.js` 里的字要跑一次 `tools/link_art.sh font` |
 | `page/_headers` | 网页的安全头：只跑自己的脚本，不许别的网站把它嵌进去 |

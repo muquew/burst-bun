@@ -16,26 +16,34 @@ let link;
 let done = false;
 let scene;
 
+// ---- 背景：下好了再亮出来，没下好时底下是差不多颜色的夜空，不会突然蹦出来。挑横的还是竖的由 style.css 管 ----
+const shape = () => (matchMedia('(min-aspect-ratio: 1/1)').matches ? 'wide' : 'tall');
+function paint(l) {
+  const pic = new Image();
+  pic.src = `art/${shape()}_${l}.webp`;
+  const on = () => {
+    document.documentElement.dataset.sky = l;
+    $('sky').classList.add('on');
+  };
+  pic.decode().then(on, on);
+}
+
 // ---- 语言：跟着系统走，也能自己换 ----
 function speak(l) {
   T = TEXT[l];
   document.documentElement.lang = l === 'zh' ? 'zh-CN' : 'en';
+  paint(l);
   for (const n of document.querySelectorAll('[data-t]')) n.textContent = T[n.dataset.t];
   document.title = (l === 'zh' ? '撑爆 · ' : 'Burst Bun · ') + T.title;
   $('logo').src = `art/logo_${l}.webp`;
   $('logo').alt = l === 'zh' ? '撑爆' : 'Burst Bun';
-  const shape = innerWidth > innerHeight ? 'wide' : 'tall';
-  $('sky').style.backgroundImage = `url("art/${shape}_${l}.webp")`;
   $('lang').textContent = T.lang;
   $('lang').lang = l === 'zh' ? 'en' : 'zh-CN';
+  $('code').placeholder = T.open;
   $('code').setAttribute('aria-label', T.code);
   if (scene) scene.names = [T.me, T.you];
 }
-let old = '';
-try {
-  old = localStorage.lang || '';
-} catch {}
-let tongue = TEXT[old] ? old : /^zh/i.test(navigator.language) ? 'zh' : 'en';
+let tongue = document.documentElement.dataset.sky; // early.js 定好了
 speak(tongue);
 $('lang').onclick = () => {
   tongue = tongue === 'zh' ? 'en' : 'zh';
@@ -57,6 +65,7 @@ const say = (key) => {
 function step(n, mode) {
   $('start').hidden = true;
   $('going').hidden = false;
+  document.body.dataset.state = 'going';
   [...$('steps').children].forEach((li, i) => {
     li.className = i < n ? 'ok' : i === n ? 'at' : '';
   });
@@ -83,12 +92,14 @@ function finish(kind, paint) {
   paint();
 }
 function facts(rows) {
+  $('facts').hidden = !rows.length;
   $('facts').replaceChildren(
-    ...rows.flatMap(([a, b]) => {
-      const [dt, dd] = [document.createElement('dt'), document.createElement('dd')];
+    ...rows.map(([a, b]) => {
+      const [n, dt, dd] = ['div', 'dt', 'dd'].map((k) => document.createElement(k));
       dt.textContent = a;
       dd.textContent = b;
-      return [dt, dd];
+      n.append(dt, dd);
+      return n;
     }),
   );
 }
@@ -110,7 +121,7 @@ function fail(e) {
   });
 }
 
-function pass(way, sent) {
+function pass(sent) {
   const { mid, slow } = report.ms;
   const lost = Math.max(0, 100 - (100 * list.length) / Math.max(1, sent));
   if (!list.length)
@@ -127,14 +138,15 @@ function pass(way, sent) {
   finish(kind, () => {
     const put = (key, ...x) => x.reduce((s, v) => s.replace('%s', v), T[key]);
     $('word').textContent = T[kind];
-    $('why').textContent = T[kind + '_'];
+    const todo = mid > 200 ? T.vpn : lost > 5 ? T.drop : '';
+    $('why').textContent = [T[kind + '_'], todo].filter(Boolean).join(tongue === 'zh' ? '' : ' ');
     facts([
-      [T.ping, put('ping_', mid, slow)],
+      [T.ping, put('ping_', mid)],
+      [T.late, put('ping_', slow)],
       [T.lost, put('lost_', lost < 0.05 ? 0 : lost.toFixed(1))],
-      [T.jam, put('jam_', report.jam)],
-      [T.way, T[{ host: 'host_', srflx: 'srflx_', prflx: 'srflx_' }[way?.mine] || 'none_']],
+      [T.jam, put('ping_', report.jam)],
     ]);
-    tip(mid > 200 ? T.vpn : lost > 5 ? T.drop : '');
+    tip('');
   });
   [...$('stars').children].forEach((s, i) => s.classList.toggle('on', i < 3 - k));
   graph($('line2'), list, LONG);
@@ -201,7 +213,7 @@ function race(seat) {
       ms: { least: at(0), mid: at(0.5), slow: at(0.95), most: at(1) },
       jam: Math.round(jam),
     });
-    pass(way, sent);
+    pass(sent);
     setTimeout(() => link.close(), 3000); // 测完就断开。对面可能慢一点，等他也测完
   }, LONG + 1500);
 }
@@ -265,8 +277,18 @@ const enter = (code) =>
     say('going');
     return l.join(code);
   });
-$('join').onclick = () => ($('code').value.trim() ? enter($('code').value) : $('code').focus());
-$('code').onkeydown = (e) => e.key === 'Enter' && $('join').click();
+$('join').onclick = () => {
+  const code = $('code').value.normalize('NFKC').replace(/\s/g, '');
+  code ? enter(code) : $('code').focus();
+};
+$('code').onkeydown = (e) => {
+  if (e.key === 'Enter') $('join').click();
+};
+// 不点框也能直接敲房号
+addEventListener('keydown', (e) => {
+  if ($('start').hidden || e.target !== document.body || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (/^[a-z0-9]$/i.test(e.key)) $('code').focus();
+});
 $('copy').onclick = () => hand(JSON.stringify(report, null, 1), $('copy'), 'copy');
 $('again').onclick = () => {
   history.replaceState(null, '', location.pathname);

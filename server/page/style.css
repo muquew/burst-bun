@@ -27,23 +27,57 @@ html[lang='en'] {
 [hidden] {
   display: none !important;
 }
+/* 图没下好时先垫着：和街景差不多的颜色 */
 html {
   background: #1c0f24;
 }
+/* 大屏幕整页一起放大，别缩在中间一小块 */
+@media (min-width: 1500px) and (min-height: 760px) {
+  html {
+    font-size: 19px;
+  }
+}
+@media (min-width: 1800px) and (min-height: 900px) {
+  html {
+    font-size: 21.5px;
+  }
+}
+@media (min-width: 2300px) and (min-height: 1150px) {
+  html {
+    font-size: 28px;
+  }
+}
 body {
   position: relative;
+  min-height: 100vh;
   min-height: 100dvh;
-  padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
-    max(28px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  padding: max(0.875rem, env(safe-area-inset-top)) max(0.875rem, env(safe-area-inset-right))
+    max(1.75rem, env(safe-area-inset-bottom)) max(0.875rem, env(safe-area-inset-left));
   color: var(--paper);
-  font: 18px/1.5 var(--face);
+  font: 1.125rem/1.5 var(--face);
   -webkit-tap-highlight-color: transparent;
 }
-#sky {
+#sky,
+#sky::before {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100lvh; /* 手机上网址栏一收一放，背景别跟着缩放 */
+}
+#sky {
   z-index: -1;
-  background: #1c0f24 center top / cover no-repeat;
+  background: linear-gradient(#231334, #4a2436 24%, #4f2a26 52%, #2b1220 72%, #1c0f24);
+}
+#sky::before {
+  content: '';
+  background: center top / cover no-repeat;
+  opacity: 0;
+  transition: opacity 0.45s;
+}
+#sky.on::before {
+  opacity: 1;
 }
 #sky::after {
   content: '';
@@ -51,51 +85,73 @@ body {
   inset: 0;
   background: linear-gradient(#1c0f2466, #1c0f2499 38%, #1c0f24d9);
 }
+[data-sky='zh'] #sky::before {
+  background-image: url('art/tall_zh.webp');
+}
+[data-sky='en'] #sky::before {
+  background-image: url('art/tall_en.webp');
+}
+@media (min-aspect-ratio: 1/1) {
+  [data-sky='zh'] #sky::before {
+    background-image: url('art/wide_zh.webp');
+  }
+  [data-sky='en'] #sky::before {
+    background-image: url('art/wide_en.webp');
+  }
+}
 
-header {
-  display: grid;
-  justify-items: center;
+#show {
+  text-align: center;
 }
 #logo {
+  display: block;
   width: auto;
   max-width: 56vw;
-  height: 76px;
+  height: 4.75rem;
   object-fit: contain;
+  margin: 0 auto;
 }
 h1 {
-  margin-top: -4px;
-  font-size: 25px;
+  margin-top: -0.25rem;
+  font-size: 1.5625rem;
   line-height: 1.3;
   font-weight: 400;
   color: var(--yolk);
-  -webkit-text-stroke: 7px var(--ink);
+  -webkit-text-stroke: 0.4375rem var(--ink);
   paint-order: stroke fill;
 }
 #lang {
   position: absolute;
-  top: max(10px, env(safe-area-inset-top));
-  right: max(10px, env(safe-area-inset-right));
+  top: max(0.625rem, env(safe-area-inset-top));
+  right: max(0.625rem, env(safe-area-inset-right));
   z-index: 1;
-  min-height: 44px;
-  padding: 0 14px 5px;
-  font: 15px/1 system-ui, sans-serif;
+  min-height: 2.75rem;
+  padding: 0 0.875rem 0.3125rem;
+  font: 0.9375rem/1 system-ui, sans-serif;
   font-weight: 700;
 }
+/* 画布铺在格子里，格子多高只听这儿的。画布自己撑高度的话，老浏览器里会越撑越长 */
+#stage {
+  position: relative;
+  max-width: 35rem;
+  height: 12.5rem;
+  height: clamp(9.375rem, 28dvh, 17.5rem);
+  margin: 0.375rem auto 0.75rem;
+}
 #scene {
-  display: block;
+  position: absolute;
+  inset: 0;
   width: 100%;
-  max-width: 560px;
-  height: clamp(150px, 28dvh, 280px);
-  margin: 6px auto 12px;
+  height: 100%;
 }
 
 main {
-  max-width: 560px;
+  max-width: 35rem;
   margin: 0 auto;
-  padding: 24px 22px 26px;
+  padding: 1.5rem 1.375rem 1.625rem;
 }
 section > * + * {
-  margin-top: 16px;
+  margin-top: 1rem;
 }
 [data-box] {
   background: center / 100% 100% no-repeat;
@@ -103,20 +159,20 @@ section > * + * {
 button,
 input {
   min-width: 0;
-  min-height: 60px;
-  padding: 4px 18px 10px;
+  min-height: 3.75rem;
+  padding: 0.25rem 1.125rem 0.625rem;
   border: 0;
-  border-radius: 20px;
+  border-radius: 1.25rem;
   color: var(--ink);
-  font: 24px/1.15 var(--face);
+  font: 1.5rem/1.15 var(--face);
   text-align: center;
   white-space: nowrap;
 }
 html[lang='en'] main :is(button, input) {
-  font-size: 21px;
+  font-size: 1.3125rem;
 }
 html[lang='en'] main #share {
-  font-size: 19px;
+  font-size: 1.1875rem;
 }
 button {
   cursor: pointer;
@@ -124,7 +180,7 @@ button {
   touch-action: manipulation;
 }
 button:active {
-  transform: translateY(3px) scale(0.985);
+  transform: translateY(0.1875rem) scale(0.985);
 }
 @media (hover: hover) {
   button:hover {
@@ -132,34 +188,34 @@ button:active {
   }
 }
 :focus-visible {
-  outline: 3px solid #8fe3ff;
-  outline-offset: 3px;
+  outline: 0.1875rem solid #8fe3ff;
+  outline-offset: 0.1875rem;
 }
 #start .big {
   width: 100%;
-  min-height: 78px;
-  font-size: 34px;
+  min-height: 4.875rem;
+  font-size: 2.125rem;
 }
 .row {
   display: flex;
-  gap: 10px;
+  gap: 0.625rem;
 }
 .row > * {
   flex: 1;
 }
 .or {
-  margin-top: 20px;
+  margin-top: 1.25rem;
   color: var(--soft);
-  font-size: 17px;
+  font-size: 1.0625rem;
   text-align: center;
 }
 section > .or + .row {
-  margin-top: 8px;
+  margin-top: 0.5rem;
 }
 #code {
   flex: 1.4;
-  letter-spacing: 6px;
-  text-indent: 6px;
+  letter-spacing: 0.375rem;
+  text-indent: 0.375rem;
   text-transform: uppercase;
 }
 #code::placeholder {
@@ -174,9 +230,9 @@ section > .or + .row {
 #steps li {
   position: relative;
   flex: 1;
-  padding-top: 32px;
+  padding-top: 2rem;
   color: #b08d78;
-  font-size: 15px;
+  font-size: 0.9375rem;
   line-height: 1.2;
   text-align: center;
 }
@@ -186,20 +242,20 @@ section > .or + .row {
   top: 0;
   left: 50%;
   z-index: 1;
-  width: 24px;
-  height: 24px;
-  margin-left: -12px;
-  border: 4px solid #2a100c;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-left: -0.75rem;
+  border: 0.25rem solid #2a100c;
   border-radius: 50%;
   background: #7a4a38;
 }
 #steps li + li::after {
   content: '';
   position: absolute;
-  top: 9px;
-  right: calc(50% + 12px);
-  left: calc(-50% + 12px);
-  height: 6px;
+  top: 0.5625rem;
+  right: calc(50% + 0.75rem);
+  left: calc(-50% + 0.75rem);
+  height: 0.375rem;
   background: #2a100c;
 }
 #steps .ok,
@@ -230,16 +286,16 @@ section > .or + .row {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 22px;
+  gap: 1.375rem;
 }
 #qr {
   flex: none;
-  padding: 13px 13px 17px;
+  padding: 0.8125rem 0.8125rem 1.0625rem;
 }
 #qr canvas {
   display: block;
-  width: 145px;
-  height: 145px;
+  width: 9.0625rem;
+  height: 9.0625rem;
   image-rendering: pixelated;
 }
 .side {
@@ -249,21 +305,21 @@ section > .or + .row {
 }
 .soft {
   color: var(--soft);
-  font-size: 16px;
+  font-size: 1rem;
 }
 #name {
-  margin: 0 0 10px;
+  margin: 0 0 0.625rem;
   color: var(--yolk);
-  font-size: 46px;
+  font-size: 2.875rem;
   font-weight: 400;
   line-height: 1.1;
-  letter-spacing: 5px;
-  text-indent: 5px;
+  letter-spacing: 0.3125rem;
+  text-indent: 0.3125rem;
 }
 #share {
   width: 100%;
-  padding-inline: 8px;
-  font-size: 21px;
+  padding-inline: 0.5rem;
+  font-size: 1.3125rem;
 }
 
 .live {
@@ -271,7 +327,7 @@ section > .or + .row {
 }
 .live b {
   color: var(--yolk);
-  font-size: 62px;
+  font-size: 3.875rem;
   font-weight: 400;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -280,21 +336,21 @@ section > .or + .row {
 #line2 {
   display: block;
   width: 100%;
-  height: 96px;
-  margin-top: 10px;
-  border: 4px solid #2a100c;
-  border-radius: 14px;
+  height: 6rem;
+  margin-top: 0.625rem;
+  border: 0.25rem solid #2a100c;
+  border-radius: 0.875rem;
   background: #2f1410;
 }
 #line2 {
-  height: 74px;
+  height: 4.625rem;
 }
 #bar {
-  height: 16px;
-  margin-top: 12px;
+  height: 1rem;
+  margin-top: 0.75rem;
   overflow: hidden;
-  border: 4px solid #2a100c;
-  border-radius: 8px;
+  border: 0.25rem solid #2a100c;
+  border-radius: 0.5rem;
   background: #2f1410;
 }
 #bar i {
@@ -310,10 +366,10 @@ section > .or + .row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 0.625rem;
 }
 h2 {
-  font-size: 38px;
+  font-size: 2.375rem;
   font-weight: 400;
   line-height: 1.1;
 }
@@ -335,10 +391,10 @@ h2 {
 #stars {
   display: flex;
   flex: none;
-  gap: 4px;
+  gap: 0.25rem;
 }
 #stars svg {
-  width: 42px;
+  width: 2.625rem;
   overflow: visible;
 }
 #stars path {
@@ -365,76 +421,258 @@ h2 {
   }
 }
 #why {
-  margin-top: 8px;
+  margin-top: 0.5rem;
 }
 #facts {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 8px 16px;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+#facts div {
+  padding: 0.4375rem 0.75rem 0.5625rem;
+  white-space: nowrap;
+  border: 0.25rem solid #2a100c;
+  border-radius: 0.875rem;
+  background: #3a1a15;
 }
 #facts dt {
   color: var(--soft);
+  font-size: 0.9375rem;
+  line-height: 1.25;
 }
 #facts dd {
-  text-align: right;
+  font-size: 1.375rem;
+  line-height: 1.15;
+}
+@media (min-width: 520px) and (max-width: 979px) and (min-height: 621px), (min-width: 1200px) {
+  #facts {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  #facts div {
+    padding-inline: 0.55rem;
+    text-align: center;
+  }
+  #facts dd {
+    font-size: 1.15rem;
+  }
 }
 #tip {
-  padding: 13px 20px 19px;
+  padding: 0.8125rem 1.25rem 1.1875rem;
   color: var(--ink);
 }
 #play {
   display: block;
-  padding: 6px;
+  padding: 0.375rem;
   color: var(--soft);
   text-align: center;
-  text-underline-offset: 5px;
+  text-underline-offset: 0.3125rem;
 }
 
 @media (max-width: 380px) {
   body {
-    font-size: 17px;
+    font-size: 1.0625rem;
   }
   main {
-    padding-inline: 16px;
+    padding-inline: 1rem;
   }
   #room {
-    gap: 12px;
+    gap: 0.75rem;
   }
   #qr canvas {
-    width: 116px;
-    height: 116px;
+    width: 7.25rem;
+    height: 7.25rem;
   }
 }
-/* 横着拿的手机和电脑：左边看戏，右边操作，不用上下翻 */
-@media (min-width: 760px) and (max-height: 620px), (min-width: 980px) {
+/* 测完了主角是结果：上头那一幕让让位，一屏装得下 */
+[data-state='done'] section > * + *,
+[data-state='fail'] section > * + * {
+  margin-top: 0.75rem;
+}
+@media (max-width: 759px) {
+  [data-state='done'] #stage {
+    height: 7.5rem;
+    height: clamp(6.5rem, 16dvh, 11rem);
+    margin-bottom: 0.5rem;
+  }
+  [data-state='done'] main {
+    padding-block: 1.05rem 0.9rem;
+  }
+  [data-state='done'] #line2 {
+    height: 3.6rem;
+  }
+  [data-state='done'] #facts div {
+    padding: 0.25rem 0.8rem 0.4rem;
+  }
+  [data-state='done'] h1 {
+    display: none;
+  }
+  body[data-state='done'] {
+    padding-bottom: 0.75rem;
+  }
+}
+@media (max-width: 759px) and (max-height: 760px) {
   body {
-    display: grid;
-    grid-template: auto 1fr / minmax(0, 1fr) minmax(0, 1fr);
-    gap: 0 4vw;
-    max-width: 1120px;
+    padding-bottom: 0.75rem;
+  }
+  #logo {
+    height: 3.6rem;
+  }
+  h1 {
+    font-size: 1.3rem;
+  }
+  main {
+    padding-block: 1.1rem;
+  }
+  section > * + * {
+    margin-top: 0.75rem;
+  }
+  .or {
+    margin-top: 0.75rem;
+  }
+  [data-state='done'] #logo {
+    height: 2.7rem;
+  }
+  [data-state='done'] #stage {
+    height: 8rem;
+  }
+  [data-state='done'] #line2 {
+    display: none;
+  }
+  [data-state='done'] section > * + * {
+    margin-top: 0.55rem;
+  }
+  [data-state='done'] #why {
+    font-size: 1rem;
+    line-height: 1.35;
+  }
+  [data-state='done'] h2 {
+    font-size: 1.9rem;
+  }
+  [data-state='done'] #stars svg {
+    width: 2rem;
+  }
+  [data-state='done'] :is(#again, #copy) {
+    min-height: 3.3rem;
+  }
+  [data-state='done'] #play {
+    padding: 0;
+  }
+}
+
+/* 横着拿的手机和电脑：左边看戏，右边操作，不用上下翻 */
+@media (min-width: 620px) and (max-height: 620px), (min-width: 980px) {
+  /* 左右各一整块，各自上下居中。别用几行的网格去摆：行高交给浏览器分，有的会分错，左边就散开了 */
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4vw;
+    max-width: 70rem;
     margin: 0 auto;
-    align-content: center;
+    padding-bottom: 0.875rem;
+  }
+  #show,
+  main {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  #lang {
+    position: fixed;
+    right: auto;
+    left: max(0.75rem, env(safe-area-inset-left));
   }
   #logo {
     max-width: 88%;
-    height: clamp(70px, 20dvh, 150px);
+    height: 5.625rem;
+    height: clamp(3.625rem, 18dvh, 9.375rem);
   }
   h1 {
-    font-size: clamp(24px, 4.4dvh, 34px);
+    font-size: 1.625rem;
+    font-size: clamp(1.25rem, 4.2dvh, 2.125rem);
   }
-  #scene {
-    align-self: start;
+  #stage {
     max-width: none;
-    height: clamp(180px, 44dvh, 380px);
-    margin: 14px 0 0;
+    height: 13.75rem;
+    height: clamp(9.375rem, 42dvh, 23.75rem);
+    margin: 0.625rem 0 0;
   }
   main {
-    grid-row: 1 / 3;
-    grid-column: 2;
-    align-self: center;
-    width: 100%;
     max-width: none;
-    margin: 56px 0 0;
+    margin: 0;
+  }
+}
+@media (min-width: 620px) and (max-height: 620px) {
+  main {
+    padding: 1rem 1.25rem 1.125rem;
+  }
+  section > * + *,
+  [data-state='done'] section > * + *,
+  [data-state='fail'] section > * + * {
+    margin-top: 0.625rem;
+  }
+  #line2 {
+    height: 3.25rem;
+  }
+}
+/* 横着的手机最矮，只有三百多个点高 */
+@media (min-width: 620px) and (max-height: 460px) {
+  body {
+    font-size: 1rem;
+    line-height: 1.35;
+  }
+  button,
+  input,
+  html[lang='en'] main :is(button, input) {
+    min-height: 3.25rem;
+    font-size: 1.25rem;
+  }
+  #start .big {
+    min-height: 4rem;
+    font-size: 1.75rem;
+  }
+  #qr {
+    padding: 0.625rem 0.625rem 0.875rem;
+  }
+  #qr canvas {
+    width: 7.25rem;
+    height: 7.25rem;
+  }
+  #name {
+    font-size: 2.375rem;
+  }
+  .live b {
+    font-size: 2.75rem;
+  }
+  #line {
+    height: 4.375rem;
+  }
+  #line2 {
+    display: none;
+  }
+  h2 {
+    font-size: 1.75rem;
+  }
+  #stars svg {
+    width: 1.875rem;
+  }
+  #facts {
+    gap: 0.375rem;
+  }
+  #facts div {
+    padding: 0.1875rem 0.75rem 0.3125rem;
+  }
+  #facts dd {
+    font-size: 1.1875rem;
+  }
+  #tip {
+    padding: 0.5rem 1rem 0.875rem;
+    font-size: 0.9375rem;
+  }
+  #play {
+    padding: 0;
+  }
+  [data-state='done'] section > * + * {
+    margin-top: 0.4rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {

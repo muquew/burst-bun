@@ -91,6 +91,43 @@ async function serve() {
       if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/${r.seat}.png` });
     }
 
+    // 样子：几种窗口都一屏装下；电脑上左右两块各自居中，不会散开；房号要真能用键盘敲进去
+    for (const [width, height] of [
+      [1920, 978],
+      [1536, 782],
+      [1280, 585],
+      [390, 844],
+      [844, 390],
+      [360, 640],
+    ]) {
+      const p = await (
+        await b.newContext({ viewport: { width, height }, locale: 'zh-CN' })
+      ).newPage();
+      await p.goto(base);
+      await p.waitForSelector('#sky.on');
+      await p.waitForTimeout(200);
+      await p.keyboard.type('k7q3'); // 没点框也收得到
+      const r = await p.evaluate(() => {
+        const mid = (q) => {
+          const r = document.querySelector(q).getBoundingClientRect();
+          return (r.top + r.bottom) / 2;
+        };
+        const d = document.documentElement;
+        return {
+          code: document.getElementById('code').value,
+          over: [d.scrollWidth - innerWidth, d.scrollHeight - innerHeight],
+          apart: Math.abs(mid('#show') - mid('main')),
+        };
+      });
+      const side = width > 620;
+      check(
+        r.code === 'k7q3' && Math.max(...r.over) <= 0 && (!side || r.apart < 2),
+        `${width}×${height}：一屏装下，房号敲得进去`,
+        JSON.stringify(r),
+      );
+      await p.context().close();
+    }
+
     // 岔子：直接用 link.js，不等那十秒
     const run = (p, f, ...x) => p.evaluate(f, x);
     const host = (url) =>

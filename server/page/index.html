@@ -8,16 +8,18 @@
     <title>撑爆 · 联机测试</title>
     <link rel="icon" href="art/icon.png" />
     <link rel="preload" href="art/kuaile.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="art/snacks.webp" as="image" />
+    <script src="early.js"></script>
     <link rel="stylesheet" href="style.css" />
   </head>
   <body data-state="start">
     <div id="sky" aria-hidden="true"></div>
     <button id="lang" data-box="paper" data-rad="18" data-drop="5"></button>
-    <header>
+    <div id="show">
       <img id="logo" width="640" height="358" alt="" />
       <h1 data-t="title"></h1>
-    </header>
-    <canvas id="scene" aria-hidden="true"></canvas>
+      <div id="stage"><canvas id="scene" aria-hidden="true"></canvas></div>
+    </div>
     <main id="panel" data-box="wood" data-rad="28" data-drop="0">
       <section id="start">
         <p data-t="about"></p>
@@ -31,7 +33,7 @@
             autocomplete="off"
             autocapitalize="characters"
             spellcheck="false"
-            placeholder="K7Q3"
+            enterkeyhint="go"
           />
           <button id="join" data-box="paper" data-t="join"></button>
         </div>

@@ -42,6 +42,7 @@ export class Scene {
     this.c.width = Math.round(this.w * k);
     this.c.height = Math.round(this.h * k);
     this.k = k;
+    this.em = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16; // 大屏上整页放大了几倍
     this.paths = null;
   }
 
@@ -80,7 +81,7 @@ export class Scene {
     if (!w) return;
     g.setTransform(k, 0, 0, k, 0, 0);
     g.clearRect(0, 0, w, h);
-    const ph = h - 34;
+    const ph = h - 34 * this.em;
     const pw = Math.min(ph * 0.66, w * 0.33);
     const gap = Math.min(w - pw * 2 - 8, pw * 1.5);
     const left = w / 2 - gap / 2 - pw;
@@ -227,14 +228,14 @@ export class Scene {
     g.restore();
     g.restore();
     const face = getComputedStyle(this.c).fontFamily;
-    g.font = `17px ${face}`;
+    g.font = `${17 * this.em}px ${face}`;
     g.textAlign = 'center';
     g.lineJoin = 'round';
     g.lineWidth = 5;
     g.strokeStyle = INK;
     g.fillStyle = i ? '#fff1d6' : '#ffb52e';
-    g.strokeText(this.names[i], x + pw / 2, ph + 24);
-    g.fillText(this.names[i], x + pw / 2, ph + 24);
+    g.strokeText(this.names[i], x + pw / 2, ph + 24 * this.em);
+    g.fillText(this.names[i], x + pw / 2, ph + 24 * this.em);
   }
 
   stripe(s, h) {
