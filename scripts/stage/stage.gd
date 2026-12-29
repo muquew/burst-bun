@@ -744,6 +744,10 @@ func turn() -> void:
 	fx.eyes.clear()
 	pegs.queue_redraw()
 	rug.queue_redraw()
+	rays.clear()
+	comic.queue_redraw()
+	if state == "kill":
+		focus = sim.blobs[last.b].pos
 	_scene()
 
 
