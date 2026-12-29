@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-12-29
+
+### Added
+
+- The Back Kitchen has a "Hide This Door" button. It turns every switch off and takes the chef's hat off the title screen. Enter the code again to bring it back.
+
+### Changed
+
+- All eight snacks are redrawn, each with its own outline and face, so you can tell them apart even when they are small: black sesame seeps from Tangyuan's tip, Big Bao has a twist on top, Takoyaki wears bonito flakes, Qingtuan squints, Sesame Ball stares, Durian Puff is all spikes, and Grand Peach has white brows and a moustache.
+- In the hat cupboard, the snack you are using now models every hat, and the badges on the Feats page show the real characters.
+
 ## [1.5.1] - 2026-12-29
 
 ### Changed
@@ -209,7 +220,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - First version: duels against the CPU or a friend, eight snacks, eight arenas, on the web, Windows and Android.
 
-[Unreleased]: https://github.com/muquew/burst-bun/compare/fef1bcd...main
+[Unreleased]: https://github.com/muquew/burst-bun/compare/@@@...main
+[1.5.2]: https://github.com/muquew/burst-bun/compare/fef1bcd...@@@
 [1.5.1]: https://github.com/muquew/burst-bun/compare/07ad698...fef1bcd
 [1.5.0]: https://github.com/muquew/burst-bun/compare/6b76191...07ad698
 [1.4.3]: https://github.com/muquew/burst-bun/compare/4fa7162...6b76191

@@ -128,8 +128,13 @@ func show() -> void:
 	var off := UI.btn(Lang.t("cook.off"), 46, UI.PAPER, _off)
 	off.disabled = Save.tricks.is_empty()
 	off.modulate.a = 0.45 if off.disabled else 1.0
-	off.custom_minimum_size = Vector2(340, 104)
-	m.put(off, Vector2(view.x / 2, y + rows * step + (20 if p else 6)))
+	var shut := UI.btn(Lang.t("cook.shut"), 46, UI.PAPER, _shut)
+	for i in 2:
+		var b: Button = [off, shut][i]
+		b.custom_minimum_size = Vector2(340, 104)
+		b.set_meta("k", ["off", "shut"][i])
+		m.put(b, Vector2(view.x / 2 + (i * 2 - 1) * 186, y + rows * step + (20 if p else 6)))
+	UI.even([off, shut])
 
 
 func _flip(on: bool, id: String) -> void:
@@ -141,6 +146,15 @@ func _off() -> void:
 	for id in PERKS:
 		Save.trick(id, false)
 	_moved()
+
+
+# 首页那个入口不想要了：开关全关掉，门也收起来。再按一遍秘技就又有了
+func _shut() -> void:
+	_off()
+	Save.d.seen.erase("cook")
+	Save.put()
+	m.title(true)
+	m.toast("chef", Lang.t("cook.gone"))
 
 
 # 换了一份进度，地图和设置都得照着它来

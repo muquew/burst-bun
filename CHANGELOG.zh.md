@@ -6,6 +6,17 @@
 
 ## [未发布]
 
+## [1.5.2] - 2026-12-29
+
+### 新增
+
+- 后厨里多了“收起入口”：开关全关掉，首页的厨师帽也收走。再按一遍秘技就回来。
+
+### 变更
+
+- 八个角色重新画过，轮廓和五官各是各的，人小的时候也分得清：汤圆头上渗出黑芝麻，肉包有个揪，章鱼烧顶着木鱼花，青团眯着眼，麻球瞪着眼，榴莲酥一身刺，大寿桃有白眉毛和胡子。
+- 行头柜子里，每顶帽子都由你现在用的角色戴给你看；成就的小牌子上也换成了他们本人。
+
 ## [1.5.1] - 2026-12-29
 
 ### 变更
@@ -209,7 +220,8 @@
 
 - 第一版：和电脑打、和朋友打，八个角色，八个场地，网页、Windows 和安卓都能玩。
 
-[未发布]: https://github.com/muquew/burst-bun/compare/fef1bcd...main
+[未发布]: https://github.com/muquew/burst-bun/compare/@@@...main
+[1.5.2]: https://github.com/muquew/burst-bun/compare/fef1bcd...@@@
 [1.5.1]: https://github.com/muquew/burst-bun/compare/07ad698...fef1bcd
 [1.5.0]: https://github.com/muquew/burst-bun/compare/6b76191...07ad698
 [1.4.3]: https://github.com/muquew/burst-bun/compare/4fa7162...6b76191

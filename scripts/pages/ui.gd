@@ -419,6 +419,15 @@ static func badge(p: Node, art: String, at: Vector2, r: float, on := true, hide 
 	var low := r * 0.28 if art.begins_with("hat") else 0.0
 	n.position = at + Vector2(0, low)
 	n.draw.connect(func(): _badge(n, art, Vector2(0, -low), r, on or not hide))
+	var a := art.split(":")
+	if (on or not hide) and (a[0] == "who" and int(a[1]) >= 0 or a[0] == "hat"):  # 有名有姓的，画本人
+		var v := BlobView.new().init(Data.chars[int(a[1]) if a[0] == "who" else 0])
+		v.hat = a[1] if a[0] == "hat" else ""
+		v.rd = r * (0.46 if a[0] == "hat" else 0.56)
+		v.aim = Vector2(0, 0.3)
+		v.position = Vector2(0, 0.0 if a[0] == "hat" else r * 0.06)
+		n.add_child(v)
+		v.animate(0, v.rd)
 	n.modulate = Color.WHITE if on or hide else Color(0.62, 0.5, 0.46)
 	return n
 
@@ -441,12 +450,5 @@ static func _badge(n: Node2D, art: String, c: Vector2, r: float, on: bool) -> vo
 		"kind":
 			Bits.put(n, "things_kind" + a[1], c, r / 59)
 		"who":
-			var i := int(a[1])
-			var o := c + Vector2(0, r * 0.06)
-			var q := r * 0.58
-			Art.bun(n, o, q, Data.chars[i].skin if i >= 0 else Color("5e4a72"))
-			if i >= 0 and Art.HEADS.has(Data.chars[i].id):
-				Art.hat(n, Data.chars[i].id, q)
-		"hat":
-			Art.bun(n, Vector2.ZERO, r * 0.46, Data.chars[0].skin)
-			Art.hat(n, a[1], r * 0.46)
+			if int(a[1]) < 0:  # 影子掌柜
+				Art.bun(n, c + Vector2(0, r * 0.06), r * 0.58, Color("5e4a72"))

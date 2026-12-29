@@ -419,6 +419,30 @@ func go() -> void:
 			await snap(tag + "_%d_c" % w)
 			await wait(0.5)
 			await snap(tag + "_%d_d" % w)
+		"cast":  # 八个角色的样子：平时、蓄力、胖了、快爆、挨打、高兴、对局里的大小。尺寸用 1600x1500
+			var c := CanvasLayer.new()
+			c.layer = 50
+			root.add_child(c)
+			var bg := ColorRect.new()
+			bg.color = Color("d9a760")
+			bg.size = Vector2(3000, 3000)
+			c.add_child(bg)
+			for i in 8:
+				for j in 7:
+					var v := BlobView.new().init(Data.chars[i])
+					var r: float = [84, 62, 74, 84, 62, 62, 34][j]
+					v.rd = r
+					v.aim = Vector2(0.35 if j != 1 else 0.9, 0.15)
+					v.fat = [0.0, 0.1, 0.5, 0.92, 0.2, 0.0, 0.0][j]
+					v.charge = 0.8 if j == 1 else -1.0
+					v.over = 0.5 if j == 3 else 0.0
+					v.ouch = 1.0 if j == 4 else 0.0
+					v.joy = 1.0 if j == 5 else 0.0
+					c.add_child(v)
+					v.position = Vector2(110 + i * 198, [130, 330, 520, 740, 940, 1110, 1240][j])
+					v.animate(0.001, r)
+			await wait(0.05)
+			await snap(tag)
 		"hats":  # 八个角色戴所有行头。尺寸用 1600x1500
 			var c := CanvasLayer.new()
 			c.layer = 50

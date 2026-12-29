@@ -989,7 +989,6 @@ func closet() -> void:
 	var list := [""]
 	for f in Data.feats:
 		list.append(f.hat)
-	var skin: Color = Save.look(Save.d.who).skin
 	for i in list.size():
 		var id: String = list[i]
 		var own: bool = id == "" or Save.d.hats.has(id)
@@ -1017,10 +1016,15 @@ func closet() -> void:
 					if e.need > 1:
 						UI.gauge(h, Rect2(-47, 12, 94, 20), float(v) / e.need)
 					return
-				Art.bun(h, Vector2.ZERO, 34, skin)
-				if id != "":
-					Art.hat(h, id, 34)
 		)
+		if own:  # 自己的角色戴给你看
+			var v := BlobView.new().init(Save.look(Save.d.who))
+			v.hat = id
+			v.rd = 34
+			v.aim = Vector2(0, 0.3)
+			b.add_child(v)
+			v.position = Vector2(71, 88)
+			v.animate(0, 34)
 		UI.press(b)
 		b.pressed.connect(_try_hat.bind(id, own))
 		m.put(b, Vector2(x0 + cw * (i % cols), y0 + cw * (i / cols)))

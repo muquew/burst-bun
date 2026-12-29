@@ -1003,6 +1003,8 @@ cook.heat|火候常满|Heat Always Full
 cook.quick|蓄力飞快|Quick Charge
 cook.full|一开局就快撑爆|Start Almost Bursting
 cook.off|全关掉|All Off
+cook.shut|收起入口|Hide This Door
+cook.gone|入口收起来了，再按一遍秘技就回来|Hidden. Enter the code again to bring it back
 cook.draft|后厨开着，这局不算数|The Back Kitchen is open, so this one doesn't count
 about.by|《撑爆》的作者|made Burst Bun
 about.scan|扫一扫，马上玩|Scan to play

@@ -890,8 +890,11 @@ const check = (ok, name, more = '') => {
       check(await has('cook'), '标题页多了后厨的入口');
       await press('cook');
       await on('cook', '点它就能再进');
-      await press('back');
-      await on('title', '回标题');
+      await press(T('cook.shut'));
+      await on('title', '收起入口，回标题');
+      check(!(await has('cook')), '标题页上没有入口了');
+      await open(true);
+      check(!(await has('cook')), '刷新后也没有');
     },
     async pccook() {
       await flows.cook();
