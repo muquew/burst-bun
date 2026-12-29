@@ -1051,6 +1051,9 @@ room.open|开房|Create Room
 room.open.note|把房号发给朋友|Send the code to a friend
 room.enter|进房|Join Room
 room.enter.note|输入朋友的房号|Enter your friend's code
+room.retry|再进一次|Try Again
+room.retry.note|房号 %s|Room %s
+room.cant|这个浏览器不能联机，把链接换个浏览器打开|This browser can't play online. Open the link in another one
 room.type|朋友的房号|Room code
 room.code|房号|Room code
 room.wait|等朋友进来……|Waiting for your friend...
@@ -1068,7 +1071,7 @@ room.host|玩法和场地由开房的选|The host picks the mode and arena
 room.ping|延迟 %d 毫秒|Ping %d ms
 room.slow|网有点慢。开着代理或 VPN 的话，关掉会好很多|Slow connection. If a proxy or VPN is on, turn it off
 gone.server|这会儿连不上，过会儿再试，单机照样能玩|Can't connect right now. Try later. Everything else still works
-gone.gone|没有这间房，可能输错了，或者太久没人进|No such room. Check the code, or it may have expired
+gone.gone|没有这间房。可能输错了，或者朋友已经走了|No such room. Check the code, or your friend may have left
 gone.taken|这间房已经有两个人了|That room is full
 gone.path|两边的网直连不上。换成手机流量再试试|Couldn't link the two devices. Try mobile data
 gone.left|朋友走了|Your friend left

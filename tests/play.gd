@@ -419,7 +419,7 @@ class Wire:
 	var got: Array = []
 	var shut := false
 
-	func host() -> void:
+	func host(_back := false) -> void:
 		got.append("rK7Q3")
 
 	func join(_room: String) -> void:

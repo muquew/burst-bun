@@ -221,15 +221,24 @@ func _deaf() -> void:
 
 # 点朋友发的链接来的：直接去那间房。游戏开着的时候又点了一条，也走这儿
 func _knock() -> void:
-	var code: Variant = JavaScriptBridge.eval("window.burstGuest()") if Net.can(host) else ""
-	if not code is String or code.length() != 4:
+	var code := str(JavaScriptBridge.eval("window.burstGuest()"))
+	var back := false
+	if code.length() != 4:
+		back = Net.can(host) and bool(JavaScriptBridge.eval("window.burstNet.kept()"))
+		if not back:
+			return
+	elif not Net.can(host):
+		toast("", Lang.t("room.cant"))
 		return
 	while _next.is_valid():
 		await get_tree().process_frame
 	if paused:
 		_resume()
 	stage.state = "off"
-	room.arrive(code)
+	if back:
+		room.resume()
+	else:
+		room.arrive(code)
 
 
 # 网页版分两份下。第二份在后台下，台面和摊子先到，曲子后到；到了就接上，等着开打的接着开

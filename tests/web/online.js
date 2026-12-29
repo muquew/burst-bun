@@ -1,5 +1,5 @@
 // 联机：两个真浏览器，一个开房一个进房，直连着打完一场。node tests/web/online.js <网站目录> <哪一段> [语言]
-//   door 点链接进房的几种情形
+//   door 点链接进房的几种情形   nap 开房的切走发链接，网页停了、牵线的也睡了   lost 网页被收走、牵线的连不上、浏览器不能联机
 //   play 手机开房、电脑点链接进来，换点心、换玩法、打完、再来一场   type 输房号进来，打到一半走人   shut 各种进不去
 const { chromium } = require('playwright'),
   http = require('http'),
@@ -22,7 +22,15 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 (async () => {
   const { HEAD, Rooms, serve } = await import(path.join(__dirname, '../../server/rooms.js'));
-  const rooms = new Rooms();
+  // 睡一觉：内存全没了，只剩存着的。没人说话十秒，Cloudflare 就是这样
+  const box = new Map();
+  let rooms;
+  const nap = () => {
+    for (const r of rooms?.all.values() || []) for (const f of r.wake) f?.(); // 挂着的都先放掉
+    rooms = new Rooms({ save: (k, r) => (r ? box.set(k, structuredClone(r)) : box.delete(k)) });
+    rooms.load(structuredClone([...box.values()]));
+  };
+  nap();
   let broken = false; // 牵线的出毛病：回一张网页，和 Cloudflare 超出额度时一样
   const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm' };
   // 牵线的单独开一处，和线上一样，跟游戏不是同一个网址
@@ -36,9 +44,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       r.writeHead(o.status, HEAD).end(JSON.stringify(o.body));
     })
     .listen(0);
+  let hold; // 有网页在这儿停着，回它一句才能接着动
   const srv = http
     .createServer((q, r) => {
       const u = q.url.split('?')[0];
+      if (u === '/hold') return (hold = r);
       const f = u === '/' ? '/index.html' : u;
       fs.readFile(path.join(root, f), (e, d) => {
         // 联机照样连自己人：只把牵线的网址换成本机的
@@ -63,7 +73,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       '--disable-features=WebRtcHideLocalIpsWithMdns',
     ],
   });
-  const seat = async (name, w, h, phone, hash = '') => {
+  const seat = async (name, w, h, phone, at = '#old', first) => {
     const cx = await b.newContext({
       viewport: { width: w, height: h },
       hasTouch: phone,
@@ -86,7 +96,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       if (!window.__draw)
         P.drawElementsInstanced = P.drawArraysInstanced = P.drawElements = P.drawArrays = () => {};
     });
-    await p.goto(base + '#old');
+    // 网页被系统收走时，它自己什么也来不及做
+    await p.addInitScript(() =>
+      addEventListener('pagehide', (e) => window.__killed && e.stopImmediatePropagation()),
+    );
+    if (first) await p.addInitScript(first);
+    await p.goto(base + at);
     await p.waitForSelector('#load', { state: 'detached', timeout: 60000 });
     const me = {
       p,
@@ -154,13 +169,102 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       await a.hit('room.open');
       s = await a.till((s) => s.net[0] === 2, '房号');
       check(/^[A-Z346789]{4}$/.test(s.net[1]), '接着开房照样开得出', s.net[1]);
-      const live = rooms.all ? rooms.all.size : null;
+      const live = rooms.all.size;
       await a.hit('back');
       await a.till((s) => s.net[0] === 0, '退出来');
       await wait(400);
-      check(true, '退房', JSON.stringify(live));
+      check(live === 1 && !box.size, '退房，那边不留底');
       await a.hit('back');
       await a.till((s) => s.screen === 'title', '首页');
+      return;
+    }
+    if (part === 'nap' || part === 'lost') {
+      const a = await seat('手机', 390, 844, true);
+      const open = async () => {
+        await a.hit('room.open');
+        return (await a.till((s) => s.net[0] === 2, '房号')).net[1];
+      };
+      const both = (c) =>
+        Promise.all(
+          [a, c].map((m) => m.till((s) => s.net[0] === 4 && s.screen === 'room', '连上')),
+        );
+      const part2 = async (c) => {
+        await c.hit('back');
+        await a.till((s) => s.net[0] === 0, '散了');
+        await c.p.context().close();
+      };
+      // 切去别的应用，网页整个停住
+      const live = async (on) => {
+        if (on) return hold.end();
+        hold = null;
+        a.p
+          .evaluate(() => {
+            const x = new XMLHttpRequest();
+            x.open('GET', 'hold', false);
+            x.send();
+          })
+          .catch(() => {});
+        while (!hold) await wait(30);
+      };
+      await go(a);
+      let code = await open();
+      if (part === 'nap') {
+        // 手机切去发链接：网页整个停住，牵线的十秒没人理，也睡了
+        await live(false);
+        nap();
+        let c = await seat('电脑', 1280, 720, false, '?room=' + code);
+        await c.till((s) => s.net[0] === 3 && s.screen === 'room', '正在接');
+        await wait(1500);
+        check((await c.st()).net[0] === 3, '开房的还没回来，点链接的在等，没被赶出来');
+        check((await c.p.evaluate(() => location.search)) === '?room=' + code, '房号还在网址上');
+        nap();
+        await live(true);
+        await both(c);
+        check(true, '开房的一回来，两边就连上了');
+        check(!(await c.p.evaluate(() => location.search)), '进去了，房号从网址上抹掉');
+        await part2(c);
+        // 先在聊天软件里点开，又换浏览器打开
+        code = await open();
+        await live(false);
+        nap();
+        const x = await seat('聊天软件', 1280, 720, false, '?room=' + code);
+        await x.till((s) => s.net[0] === 3, '正在接');
+        c = await seat('电脑', 1280, 720, false, '?room=' + code);
+        await wait(500);
+        await c.p.reload();
+        await c.p.waitForSelector('#load', { state: 'detached', timeout: 60000 });
+        await c.till((s) => s.net[0] === 3, '刷新以后又在接');
+        await live(true);
+        await both(c);
+        check((await x.st()).net[0] === 0, '点开两处，后来的那处进去了，前一处让开');
+      } else {
+        // 手机把网页收走了，回来是重新打开的：还在等那间房
+        await a.p.evaluate(() => (window.__killed = 1));
+        nap();
+        await a.p.reload();
+        await a.p.waitForSelector('#load', { state: 'detached', timeout: 60000 });
+        const s = await a.till((s) => s.net[0] === 2, '接着等');
+        check(s.net[1] === code && s.screen === 'room', '网页被收走又重开，还是那间房', s.net[1]);
+        // 点链接的时候牵线的正好连不上
+        broken = true;
+        let c = await seat('电脑', 1280, 720, false, '?room=' + code);
+        await c.till((s) => s.net[5] === 'server', '说连不上');
+        broken = false;
+        await c.hit('room.retry');
+        await both(c);
+        check(true, '没进成的那间，点一下就再进一次，不用重输');
+        await part2(c);
+        code = await open();
+        c = await seat('电脑', 1280, 720, false, '?room=' + code, () => {
+          delete window.RTCPeerConnection;
+        });
+        await wait(1500);
+        check((await c.st()).screen === 'title', '不能联机的浏览器停在首页');
+        check(
+          (await c.p.evaluate(() => location.search)) === '?room=' + code,
+          '链接还能拿去别处开',
+        );
+      }
       return;
     }
     const a = await seat('手机', 390, 844, true),
@@ -178,7 +282,6 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       await c.p.goto('about:blank');
       await c.p.goto(base + '?room=' + code);
       await c.p.waitForSelector('#load', { state: 'detached', timeout: 60000 });
-      check(!(await c.p.evaluate(() => location.search + location.hash)), '房号从网址上抹掉了');
     } else if (part === 'door') {
       // 朋友那边游戏已经开着，又点了链接：只有网址后半截变了，网页不会重开
       await c.till((s) => s.screen === 'title', '首页');
@@ -221,6 +324,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       [a, c].map((m) => m.till((s) => s.net[0] === 4 && s.screen === 'room', '连上')),
     );
     check(true, '两边连上了，都在房间里');
+    check(!(await c.p.evaluate(() => location.search + location.hash)), '房号从网址上抹掉了');
     await wait(1200);
     s = [await a.st(), await c.st()];
     check(s[0].net[2] === 0 && s[1].net[2] === 1, '开房的坐左边，进来的坐右边');

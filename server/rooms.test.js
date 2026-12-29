@@ -9,13 +9,89 @@ const make = (o) => {
   return (path, body = {}, ip = 'a') => serve(rooms, 'POST', path, JSON.stringify(body), ip);
 };
 
+// 会睡着的：nap() 以后内存全没了，只剩存着的，和 Cloudflare 上一样
+const sleepy = (o) => {
+  const box = new Map();
+  const save = (k, r) => (r ? box.set(k, structuredClone(r)) : box.delete(k));
+  let rooms;
+  const nap = () => {
+    rooms = new Rooms({ wait: 60, save, ...o });
+    rooms.load(structuredClone([...box.values()]));
+  };
+  nap();
+  const f = (path, body = {}, ip = 'a') => serve(rooms, 'POST', path, JSON.stringify(body), ip);
+  return { f, nap, box, rooms: () => rooms };
+};
+
+test('开完房没人说话，内存清掉了，朋友照样进得来，接得上', async () => {
+  const { f, nap, box, rooms } = sleepy();
+  const a = (await f('open', { again: true })).body;
+  nap();
+  const b = (await f('join', { room: a.room }, 'b')).body;
+  assert.equal(b.seat, 1);
+  await f('say', { ...b, note: '乙' });
+  nap();
+  assert.deepEqual((await f('hear', { ...a, since: 0 })).body.list, [{ hi: 1 }, { note: '乙' }]);
+  await f('say', { ...a, note: '甲' });
+  nap();
+  assert.deepEqual((await f('hear', { ...b, since: 0 })).body.list, [{ note: '甲' }]);
+  await f('done', a);
+  nap();
+  await f('done', b);
+  assert.equal(box.size, 0);
+  assert.equal(rooms().heap, 0);
+});
+
+test('换个浏览器又点了一次链接：后来的坐下，前面那处让开，上一回的纸条不会串', async () => {
+  const { f } = sleepy();
+  const a = (await f('open', { again: true })).body;
+  const b = (await f('join', a, 'home')).body;
+  let got = (await f('hear', { ...a, since: 0 })).body;
+  await f('say', { ...a, round: 1, note: '给第一处的' });
+  const c = (await f('join', a, 'home')).body;
+  assert.equal(c.seat, 1);
+  assert.equal((await f('hear', { ...b, since: 0 })).body.error, 'taken');
+  // 开房的还没听说换了人，这张不能递给新来的
+  assert.equal((await f('say', { ...a, round: 1, note: '晚了一步' })).status, 200);
+  got = (await f('hear', { ...a, since: got.next })).body;
+  assert.deepEqual(got.list, [{ off: 'left' }, { hi: 2 }]);
+  await f('say', { ...a, round: 2, note: '给第二处的' });
+  assert.deepEqual((await f('hear', { ...c, since: 0 })).body.list, [{ note: '给第二处的' }]);
+});
+
+test('别人家的抢不走位子；前一位没动静了就让', async () => {
+  let t = 1e12;
+  const { f } = sleepy({ now: () => t });
+  const a = (await f('open', { again: true })).body;
+  await f('join', a, 'b');
+  assert.equal((await f('join', a, 'c')).body.error, 'taken');
+  t += 40e3;
+  assert.equal((await f('join', a, 'c')).body.seat, 1);
+  await f('done', a);
+  assert.equal((await f('join', a, 'c')).body.error, 'taken'); // 有一边已经连上了，谁也别进
+});
+
+test('没连上就走的，房间还在；直连不上的，开房的知道是为什么', async () => {
+  const { f, rooms } = sleepy();
+  const a = (await f('open', { again: true })).body;
+  const b = (await f('join', a)).body;
+  await f('say', { ...b, note: 'x'.repeat(500) });
+  await f('bye', { ...b, why: 'path' });
+  const got = (await f('hear', { ...a, since: 0 })).body;
+  assert.deepEqual(got.list, [{ off: 'path' }]);
+  assert.equal(rooms().heap, 0);
+  assert.equal((await f('join', a)).body.seat, 1);
+  await f('bye', a);
+  assert.equal((await f('join', a)).body.error, 'gone');
+});
+
 test('开房、进房、互相递纸条', async () => {
   const f = make();
   const a = (await f('open')).body;
   assert.match(a.room, /^[A-Z346789]{4}$/);
   const wait = f('hear', { ...a, since: 0 });
   const b = (await f('join', { room: a.room.toLowerCase() })).body;
-  assert.deepEqual((await wait).body, { list: [{ hi: true }], next: 1, here: true });
+  assert.deepEqual((await wait).body, { list: [{ hi: 1 }], next: 1, here: true });
   await f('say', { ...a, note: '甲' });
   await f('say', { ...a, note: '乙' });
   const got = (await f('hear', { ...b, since: 0 })).body;
@@ -176,13 +252,13 @@ test('门口：只让自家网页进，太大的不收', async () => {
   assert.equal((await gate(get)).no.status, 405);
 });
 
-test('没人管的房间十分钟后收掉', async () => {
+test('没人管的房间半小时后收掉', async () => {
   let t = 1e12;
   const f = make({ now: () => t });
   const a = (await f('open')).body;
-  t += 9 * 60e3;
+  t += 29 * 60e3;
   assert.equal((await f('say', { ...a, note: '' })).status, 200);
-  t += 11 * 60e3;
+  t += 31 * 60e3;
   assert.equal((await f('say', { ...a, note: '' })).status, 404);
 });
 

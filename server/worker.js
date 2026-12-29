@@ -1,17 +1,41 @@
-// 联机的牵线，放在 Cloudflare 上。所有房间记在同一个 Hub 的内存里，不存盘。网页（page/）由 Cloudflare 直接给，不经过这儿
-import { HEAD, Rooms, gate, serve } from './rooms.js';
+// 联机的牵线，放在 Cloudflare 上。所有房间都在同一个 Hub 里。网页（page/）由 Cloudflare 直接给，不经过这儿
+import { HEAD, LIFE, Rooms, gate, serve } from './rooms.js';
 
 const reply = (r) => new Response(JSON.stringify(r.body), { status: r.status, headers: HEAD });
 
 export class Hub {
-  constructor() {
-    this.rooms = new Rooms();
+  // 十秒没人说话，Cloudflare 就把内存清掉。开房的切去别的应用发链接，正好就是没人说话，所以房间得存着
+  constructor(ctx) {
+    const box = (this.box = ctx.storage);
+    this.rooms = new Rooms({
+      save: (code, room) => (room ? box.put('room:' + code, room) : box.delete('room:' + code)),
+    });
+    ctx.blockConcurrencyWhile(async () => {
+      this.rooms.load((await box.list({ prefix: 'room:' })).values());
+      this.bell = await box.getAlarm();
+    });
+  }
+
+  // 没人再来也到点就收，不让谁的房间一直存着
+  async ring() {
+    if (this.bell || !this.rooms.all.size) return;
+    this.bell = Date.now() + LIFE;
+    await this.box.setAlarm(this.bell);
+  }
+
+  async alarm() {
+    this.bell = null;
+    this.rooms.swept = 0;
+    this.rooms.sweep();
+    await this.ring();
   }
 
   async fetch(q) {
     const path = new URL(q.url).pathname.slice(1);
     const ip = q.headers.get('x-from');
-    return reply(await serve(this.rooms, q.method, path, await q.text(), ip));
+    const r = await serve(this.rooms, q.method, path, await q.text(), ip);
+    await this.ring();
+    return reply(r);
   }
 }
 

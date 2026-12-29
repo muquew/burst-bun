@@ -229,6 +229,13 @@ async function go(what) {
     say('dial');
     $('room').hidden = true;
   };
+  // 进房的还没连上就走了，接着等
+  link.onoff = () => {
+    if (done) return;
+    step(1, 'wait');
+    say('wait');
+    $('room').hidden = false;
+  };
   link.onopen = race;
   link.onclose = fail;
   try {

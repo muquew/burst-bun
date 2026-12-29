@@ -564,11 +564,18 @@ func go() -> void:
 			m.room.enter(m.title.bind(true))
 			for w in ["server", "gone", "taken", "path", "left", "version", "torn"]:
 				m.room.why = w
+				m.room.last = "K7Q3" if w in ["server", "path", "taken"] else ""
 				m.room.show()
 				await wait(0.1)
 				await snap("%s_a_%s" % [tag, w])
 			m.room.why = ""
+			m.room.last = ""
 			m.room._hello()
+			n.open()
+			n._hear("r", "K7Q3")
+			n._hear("b", "path")
+			await wait(0.1)
+			await snap(tag + "_b_miss")
 			n.join("K7Q3")
 			m.room.show()
 			await wait(5.6)
@@ -925,7 +932,7 @@ func go() -> void:
 
 # 假的线：发出去的都不管，也收不到什么
 class Wire:
-	func host() -> void:
+	func host(_back := false) -> void:
 		pass
 
 	func join(_room: String) -> void:

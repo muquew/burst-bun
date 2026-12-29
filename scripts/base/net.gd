@@ -2,7 +2,8 @@ class_name Net
 extends RefCounted
 # 联机：两台设备直连以后，谁在、用谁、打什么、操作怎么送过去。怎么碰头、怎么直连在网页那头（server/page/link.js），
 # 这里只从 wire 收一行一行的字、发一行一行的字。对局怎么走成一样在 pair.gd。
-# wire 收到的每行头一个字母说是什么：r 房号  o 连上了（后面是第几个座位）  t 要紧的话（JSON，不会丢）  p 操作（会丢）  x 断了（后面是原因）
+# wire 收到的每行头一个字母说是什么：r 房号  o 连上了（后面是第几个座位）  t 要紧的话（JSON，不会丢）  p 操作（会丢）
+#   b 进房的没连上就走了（后面是原因）  x 断了（后面是原因）
 
 signal changed  # 房间里有变化，页面该重摆了
 signal begin(go: Dictionary)  # 开一局
@@ -31,6 +32,7 @@ var rough := 0.0  # 忽快忽慢多少
 var heard := 0.0  # 多久没听见对面了
 var part := -1  # 对面还在下载台面，下到百分之几；-1 是没在下
 var mine := -1  # 我自己的，上回告诉他的是几
+var miss := ""  # 刚才有人进来过，没连上，是为什么
 var away := false  # 对面切到别的应用去了，网页那头替他说的
 var game := 0  # 第几场
 var pairs := {}  # 这一场第几局 -> Pair
@@ -50,9 +52,10 @@ static func can(host: String) -> bool:
 	return bool(JavaScriptBridge.eval("!!(window.burstNet&&window.RTCPeerConnection)"))
 
 
-func open() -> void:
+# back 是接着等刚才那间：手机把网页收走，又重开了
+func open(back := false) -> void:
 	_fresh(OPENING)
-	wire.host()
+	wire.host(back)
 
 
 func join(room: String) -> void:
@@ -78,6 +81,7 @@ func _fresh(s: int) -> void:
 	rtt = 0.0
 	rough = 0.0
 	heard = 0.0
+	miss = ""
 	away = false
 	part = -1
 	mine = -1
@@ -195,6 +199,9 @@ func _hear(kind: String, s: String) -> void:
 		"r":
 			code = s
 			state = WAITING
+			changed.emit()
+		"b":
+			miss = s if s == "path" else ""
 			changed.emit()
 		"o":
 			state = LINKED

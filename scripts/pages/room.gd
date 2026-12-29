@@ -12,9 +12,11 @@ var net: Net
 var typing := false  # 正在输房号
 var word := ""  # 输了几个了
 var why := ""  # 上回是怎么断的
+var last := ""  # 没进成的那间，留着再试一次，不用重新输
 var from := Callable()  # 从哪来的
 var spun := false  # 为了横着打，替他转过屏幕
 
+var _back := false  # 正在接着等刚才那间
 var _shown := 0  # 屏幕上写着的延迟
 var _due := 0.0  # 过多久再改一回对局里的延迟
 
@@ -33,6 +35,7 @@ func enter(back_to: Callable) -> void:
 	from = back_to
 	typing = false
 	why = ""
+	last = ""
 	show()
 
 
@@ -40,8 +43,24 @@ func enter(back_to: Callable) -> void:
 func arrive(code: String) -> void:
 	from = m.title.bind(true)
 	unspin()
-	why = ""
 	typing = false
+	_join(code)
+
+
+# 我开的房，网页被手机收走又重开了，接着等
+func resume() -> void:
+	from = m.title.bind(true)
+	typing = false
+	why = ""
+	_back = true
+	_hello()
+	net.open(true)
+	show()
+
+
+func _join(code: String) -> void:
+	why = ""
+	last = code
 	_hello()
 	net.join(code)
 	show()
@@ -75,6 +94,7 @@ func back() -> void:
 	if net.state != Net.OFF:
 		net.leave()
 		why = ""
+		last = ""
 		show()
 	elif typing:
 		typing = false
@@ -106,10 +126,14 @@ func _doors() -> void:
 	var go := [
 		func():
 			why = ""
+			last = ""
 			_hello()
 			net.open()
 			show(),
 		func():
+			if last:
+				_join(last)
+				return
 			why = ""
 			word = ""
 			typing = true
@@ -117,7 +141,7 @@ func _doors() -> void:
 	]
 	for i in 2:
 		var at := c + (Vector2(0, (i - 0.5) * 340) if p else Vector2((i - 0.5) * (sz.x + 40), 0))
-		var k: String = ["open", "enter"][i]
+		var k: String = ["open", "retry" if last else "enter"][i]
 		var b: Button = m.spar._card(
 			"room." + k, at, sz, i == 0, go[i], func(b: Button): _door(b, sz, k, i)
 		)
@@ -137,7 +161,7 @@ func _door(b: Button, sz: Vector2, k: String, i: int) -> void:
 	UI.text(
 		b,
 		Vector2(sz.x / 2, sz.y * 0.85),
-		Lang.t("room.%s.note" % k),
+		Lang.t("room.retry.note", last) if k == "retry" else Lang.t("room.%s.note" % k),
 		32,
 		Color("7a4a38"),
 		0,
@@ -182,9 +206,9 @@ func _tap(k: String) -> void:
 	word = word.left(-1) if k == "" else (word + k).left(4)
 	if word.length() == 4:
 		typing = false
-		_hello()
-		net.join(word)
-	show()
+		_join(word)
+	else:
+		show()
 
 
 # 键盘敲的房号。认了就返回 true，别再拿去当方向键
@@ -229,8 +253,10 @@ func _waiting() -> void:
 	var code := UI.label(" ".join(net.code.split("")), 150, UI.YOLK)
 	code.set_meta("k", "code")
 	m.put(code, Vector2(mid, up + 120))
-	var wait := UI.label(Lang.t("room.wait"), 44)
-	m.put(wait, Vector2(mid, up + 250))
+	# 刚才有人进来过，两边的网接不上：说一声，房间还在
+	var said := Lang.t("gone." + net.miss) if net.miss else Lang.t("room.wait")
+	var wait := UI.label(said, 40 if net.miss else 44, UI.YOLK if net.miss else UI.PAPER)
+	m.put(wait, Vector2(mid, up + 250), m.root, view.x - 80 if p else 700.0)
 	var b := UI.btn(
 		Lang.t("room.send" if not away else "room.send.code"), 56, UI.YOLK, func(): pass
 	)
@@ -435,7 +461,10 @@ func again() -> void:
 
 # 断了。正打着就收场，回房间页说明原因
 func _gone(w: String) -> void:
-	why = w
+	why = "" if _back and w == "gone" else w
+	if not w in ["server", "path", "taken"]:  # 别的原因，再试也进不去
+		last = ""
+	_back = false
 	typing = false
 	while m._next.is_valid():
 		await m.get_tree().process_frame

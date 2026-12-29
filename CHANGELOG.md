@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.6.2] - 2026-12-30
+
+### Changed
+
+- When you couldn't get into a room, "Try Again" goes straight back in. No need to retype the code.
+- If your friend leaves before the link is made, your room stays open and keeps waiting.
+- Opening a room link in a browser that can't play online now says so, and the link still works elsewhere.
+
+### Fixed
+
+- A friend's room link stopped at the Online page instead of entering the room. While the host was in another app sending the link, the matchmaker heard nothing and forgot the room within seconds. Rooms are now stored and stay open for half an hour.
+- If the phone drops the host's page while they are away, coming back picks up the same room.
+- Opening the link in a chat app first and then in a browser no longer says the room is full.
+- Entering a room retries by itself when the network is busy during the first download.
+
 ## [1.6.1] - 2026-12-30
 
 ### Changed
@@ -284,7 +299,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - First version: duels against the CPU or a friend, eight snacks, eight arenas, on the web, Windows and Android.
 
-[Unreleased]: https://github.com/muquew/burst-bun/compare/46867b8...main
+[Unreleased]: https://github.com/muquew/burst-bun/compare/@@@...main
+[1.6.2]: https://github.com/muquew/burst-bun/compare/46867b8...@@@
 [1.6.1]: https://github.com/muquew/burst-bun/compare/219561a...46867b8
 [1.6.0]: https://github.com/muquew/burst-bun/compare/fe1bf85...219561a
 [1.5.4]: https://github.com/muquew/burst-bun/compare/6d32eb6...fe1bf85

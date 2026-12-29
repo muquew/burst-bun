@@ -2,7 +2,7 @@
 # 打一份带探头的网页包，在真浏览器里把手机、电脑、两种语言的流程都走一遍。要先装好 playwright
 #   tests/web/run.sh           全部
 #   tests/web/run.sh lang en   只跑一个流程：流程名 [语言] [宽] [高]
-#   tests/web/run.sh net play    只看联机：play、type、shut、door [语言]
+#   tests/web/run.sh net play    只看联机：play、type、shut、door、nap、lost [语言]
 #   tests/web/run.sh portal itch phone   只看平台版：哪一家 pc 还是 phone [语言]
 set -e
 export LC_ALL=C.UTF-8 # 不然浏览器不认中文文件名
@@ -60,7 +60,7 @@ wave "390 844 cook zh old" "1280 720 pccook en old" "390 844 keys en old" "844 3
 wave "390 844 nofull zh old" "844 390 nofull en old"
 ids=()
 NODE_PATH=${NODE_PATH:-$(npm root -g)} timeout 110 node tests/web/link.js || code=1
-for a in "play zh" "type en" "shut zh" "door zh"; do net $a || code=1; done
+for a in "play zh" "type en" "shut zh" "door zh" "nap zh" "lost en"; do net $a || code=1; done
 for a in "itch pc en" "itch phone zh" "crazygames pc zh" "crazygames phone en"; do
   port $a &
   ids+=($!)

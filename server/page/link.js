@@ -4,11 +4,14 @@ const TRY = 20000; // 碰上头以后，这么久还没直连上就算不行
 
 // 说得清原因的错：server 牵线的连不上或者满了，gone 没这间房，taken 有人了，path 两边的网络直连不了，left 对面走了
 export class Trouble extends Error {
-  constructor(why, more = '') {
+  constructor(why, more = '', lost = false) {
     super(why + (more && '：' + more));
     this.why = why;
+    this.lost = lost; // 是网不好没送到，再送一次多半就行
   }
 }
+
+const rest = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // 老一点的 iPhone 没有 AbortSignal.timeout，自己掐表
 async function ask(url, path, body = {}, wait = SOON, stop = new AbortController()) {
@@ -21,7 +24,7 @@ async function ask(url, path, body = {}, wait = SOON, stop = new AbortController
       signal: stop.signal,
     });
   } catch (e) {
-    throw new Trouble('server', e.name);
+    throw new Trouble('server', e.name, true);
   } finally {
     clearTimeout(timer);
   }
@@ -35,24 +38,44 @@ async function ask(url, path, body = {}, wait = SOON, stop = new AbortController
   throw new Trouble({ gone: 'gone', taken: 'taken' }[o.error] || 'server', o.error);
 }
 
+// 送不到就再送，一共三回。头一回打开网页时，后面还在下游戏，挤得慢是常事
+async function sure(url, path, body) {
+  for (let i = 1; ; i++) {
+    try {
+      return await ask(url, path, body, SOON + 4000 * (i - 1));
+    } catch (e) {
+      if (!e.lost || i === 3) throw e;
+      await rest(700 * i);
+    }
+  }
+}
+
 export class Link {
   // url 是牵线的网址，ice 是查地址的 STUN
   constructor({ url, ice }) {
     this.url = url;
     this.ice = ice;
-    this.onmeet = this.onopen = this.ondata = this.ontalk = this.onclose = () => {};
+    this.onmeet = this.onoff = this.onopen = this.ondata = this.ontalk = this.onclose = () => {};
     this.over = false;
+    this.turn = 0; // 第几回接线
+    this.early = [];
+    this.read = new Set(); // 看过的纸条
+    // 关掉网页、刷新，都跟那边说一声，别让朋友干等，也把位子腾出来
+    this.quit = () => this.close(new Trouble('left'));
+    addEventListener('pagehide', this.quit);
   }
 
-  // 开一间房，给出房号
-  async host() {
-    this.at = await ask(this.url, 'open');
+  // 开一间房，给出房号。old 是刚才那间：手机把网页收走又重开了，接着等
+  async host(old) {
+    this.at = old || (await sure(this.url, 'open', { again: true }));
+    if (this.over) return this.#bye();
     this.#meet();
     return this.at.room;
   }
 
   async join(code) {
-    this.at = await ask(this.url, 'join', { room: code.trim() });
+    this.at = await sure(this.url, 'join', { room: code.trim() });
+    if (this.over) return this.#bye();
     this.#meet();
     this.#start();
   }
@@ -73,7 +96,13 @@ export class Link {
         since = next;
         lost = 0;
         for (const x of list) {
+          if (x.off) {
+            this.#reset();
+            this.onoff(x.off);
+          }
           if (x.hi) {
+            this.#reset();
+            this.round = x.hi;
             this.onmeet();
             this.#start();
           }
@@ -82,8 +111,9 @@ export class Link {
         }
       } catch (e) {
         if (this.live || this.over) return;
-        if (e.why !== 'server' || ++lost > 3) return this.close(e);
-        await new Promise((r) => setTimeout(r, 1000 * lost));
+        // 刚从别的应用切回来，手机的网要缓几秒
+        if (e.why !== 'server' || ++lost > 8) return this.close(e);
+        await rest(Math.min(1000 * lost, 3000));
       }
     }
   }
@@ -97,27 +127,45 @@ export class Link {
     return { room: this.at.room, key: this.at.key };
   }
 
+  // 可能送了两回，每张都编个号，那边见过的就不再看
   #say(x) {
-    ask(this.url, 'say', { ...this.#id(), note: JSON.stringify(x) }).catch(() => {});
+    const note = JSON.stringify({ id: Math.random().toString(36).slice(2, 9), ...x });
+    sure(this.url, 'say', { ...this.#id(), round: this.round, note }).catch(() => {});
   }
 
   #start() {
-    return (this.ready ||= this.#dial().catch((e) => this.close(new Trouble('path', e.message))));
+    const turn = this.turn;
+    return (this.ready ||= this.#dial().catch(
+      (e) => turn === this.turn && this.close(new Trouble('path', e.message)),
+    ));
+  }
+
+  // 对面走了、换人了、重来了：这一头收掉，等着重接
+  #reset() {
+    this.turn++;
+    clearTimeout(this.timer);
+    this.pc?.close();
+    this.pc = this.ch = this.talk = this.ready = this.timer = null;
+    this.early = [];
   }
 
   async #dial() {
+    const turn = this.turn;
+    const stale = () => this.over || turn !== this.turn;
     // 开房的可能还在别的应用里转链接，等他回来再开始掐表
     if (this.at.seat === 0) this.#hurry();
-    this.early = [];
     // 证书先做好再开工，见 #settle
     const cert = await RTCPeerConnection.generateCertificate({
       name: 'ECDSA',
       namedCurve: 'P-256',
     });
-    if (this.over) return;
+    if (stale()) return;
     const pc = (this.pc = new RTCPeerConnection({ iceServers: this.ice, certificates: [cert] }));
-    pc.onicecandidate = (e) => e.candidate && this.#say({ ice: e.candidate.toJSON() });
+    pc.onicecandidate = (e) => {
+      if (e.candidate && !stale()) this.#say({ ice: e.candidate.toJSON() });
+    };
     pc.onconnectionstatechange = () => {
+      if (stale()) return;
       if (pc.connectionState === 'failed') this.close(new Trouble(this.live ? 'left' : 'path'));
     };
     // 丢了不补、不排队：下一条马上就来，补旧的反而更慢
@@ -129,48 +177,56 @@ export class Link {
     }));
     ch.binaryType = 'arraybuffer';
     ch.onmessage = (e) => this.ondata(e.data);
-    ch.onclose = () => this.close(new Trouble('left'));
+    ch.onclose = () => stale() || this.close(new Trouble('left'));
     // 要紧的话走另一条：慢一点，但一句都不丢，先说的先到
     const talk = (this.talk = pc.createDataChannel('talk', { negotiated: true, id: 1 }));
     talk.onmessage = (e) => this.ontalk(e.data);
     ch.onopen = talk.onopen = () => {
-      if (this.live || ch.readyState !== 'open' || talk.readyState !== 'open') return;
+      if (stale() || this.live || ch.readyState !== 'open' || talk.readyState !== 'open') return;
       clearTimeout(this.timer);
       this.live = true;
       this.hung?.abort();
-      ask(this.url, 'done', this.#id()).catch(() => {}); // 两边都说好了，那边就把房间删掉
+      sure(this.url, 'done', this.#id()).catch(() => {}); // 两边都说好了，那边就把房间删掉
       this.onopen(this.at.seat);
     };
     if (this.at.seat === 0) {
-      await this.#settle();
-      this.#say({ sdp: pc.localDescription.toJSON() });
+      await this.#settle(pc);
+      if (!stale()) this.#say({ sdp: pc.localDescription.toJSON() });
     }
   }
 
   // Chrome 偶尔会说“身份还没备好”，等一小会儿再来就行，别当成连不上
-  async #settle() {
+  async #settle(pc) {
     for (let i = 1; ; i++) {
       try {
-        return await this.pc.setLocalDescription();
+        return await pc.setLocalDescription();
       } catch (e) {
         if (this.over || i > 6) throw e;
-        await new Promise((r) => setTimeout(r, 60 * i));
+        await rest(60 * i);
       }
     }
   }
 
+  // 进房的先认输，好让开房的那边接着等
   #hurry() {
-    this.timer ||= setTimeout(() => this.close(new Trouble('path')), TRY);
+    const most = this.at.seat === 0 ? TRY + 4000 : TRY;
+    this.timer ||= setTimeout(() => this.close(new Trouble('path')), most);
   }
 
   async #take(x) {
+    if (x.id) {
+      if (this.read.has(x.id)) return;
+      this.read.add(x.id);
+    }
+    // 开房的网页重开过，从头再接一遍
+    if (x.sdp?.type === 'offer' && this.pc?.remoteDescription) this.#reset();
     await this.#start();
-    if (this.over) return;
+    if (this.over || !this.pc) return;
     this.#hurry();
     if (x.sdp) {
       await this.pc.setRemoteDescription(x.sdp);
       if (x.sdp.type === 'offer') {
-        await this.#settle();
+        await this.#settle(this.pc);
         this.#say({ sdp: this.pc.localDescription.toJSON() });
       }
       for (const c of this.early.splice(0)) await this.pc.addIceCandidate(c).catch(() => {});
@@ -204,17 +260,20 @@ export class Link {
   close(why) {
     if (this.over) return;
     this.over = true;
+    removeEventListener('pagehide', this.quit);
     clearTimeout(this.timer);
     this.hung?.abort();
-    if (this.at && !this.live) {
-      fetch(this.url + '/bye', {
-        method: 'POST',
-        body: JSON.stringify(this.#id()),
-        keepalive: true,
-      }).catch(() => {});
-    }
+    if (this.at && !this.live) this.#bye(why?.why);
     this.pc?.close();
     this.onclose(why);
+  }
+
+  #bye(why) {
+    fetch(this.url + '/bye', {
+      method: 'POST',
+      body: JSON.stringify({ ...this.#id(), why }),
+      keepalive: true,
+    }).catch(() => {});
   }
 }
 

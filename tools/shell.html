@@ -267,22 +267,18 @@
             /[?&]room=([A-Za-z0-9]{4})(?:&|$)/.exec(location.search) ||
             /^#([A-Za-z0-9]{4})$/.exec(location.hash);
           if (!m || HOST) return;
-          guest = `${Date.now()} ${m[1].toUpperCase()}`;
-          try {
-            sessionStorage.burstGuest = guest;
-          } catch (e) {}
-          history.replaceState(null, '', location.pathname);
+          guest = m[1].toUpperCase();
           if (window.burstKnock) burstKnock(); // 游戏已经开着，告诉它有人敲门
         };
         let guest = '';
         window.burstGuest = () => {
-          try {
-            guest = guest || sessionStorage.burstGuest || '';
-            delete sessionStorage.burstGuest;
-          } catch (e) {}
-          const [t, code] = guest.split(' ');
+          const code = guest;
           guest = '';
-          return Date.now() - t < 6e5 ? code : '';
+          return code;
+        };
+        // 进去了、没进成、不进了，才把房号从网址上抹掉。在那之前刷新一次、换个浏览器打开，都还进得了那间房
+        window.burstWipe = () => {
+          if (location.search || location.hash) history.replaceState(null, '', location.pathname);
         };
         door();
         addEventListener('hashchange', door);
@@ -1299,6 +1295,19 @@
           STUN = ['stun:stun.cloudflare.com:3478', 'stun:stun.miwifi.com:3478'];
         let link = null,
           got = [];
+        // 我开的那间。去别的应用转链接时，手机可能把网页整个收走，回来重开了还能接着等
+        const mark = (at) => {
+          try {
+            if (at) sessionStorage.burstRoom = JSON.stringify({ ...at, when: Date.now() });
+            else delete sessionStorage.burstRoom;
+          } catch (e) {}
+        };
+        const kept = () => {
+          try {
+            const o = JSON.parse(sessionStorage.burstRoom || 'null');
+            return o && Date.now() - o.when < 18e5 ? o : null;
+          } catch (e) {}
+        };
         // 切去别的应用时游戏是停着的，由网页替他说一声，朋友那边才知道是切出去了，不是走了
         const aside = () => link && link.say(JSON.stringify({ away: document.hidden }));
         document.addEventListener('visibilitychange', aside);
@@ -1326,22 +1335,35 @@
               if (kind === 't' && got.length > 1000) return;
               got.push(kind + s);
             };
+          // 朋友还没连上就走了：接着等。直连不上的说一声
+          l.onoff = (why) => on('b', 9)(why);
           l.onopen = (seat) => {
+            if (l === link) (mark(), burstWipe());
             on('o', 9)(String(seat));
             if (document.hidden) aside();
           };
           l.ontalk = on('t', 4000);
           l.ondata = on('p', 4000);
-          l.onclose = (e) => on('x', 99)((e && e.why) || 'left');
+          l.onclose = (e) => {
+            if (l === link) (mark(), burstWipe());
+            on('x', 99)((e && e.why) || 'left');
+          };
           return l;
         };
         const fail = (l) => (e) => {
-          if (l === link) got.push('x' + (e.why || 'server'));
+          if (l !== link) return;
+          (mark(), burstWipe());
+          got.push('x' + (e.why || 'server'));
         };
         return {
-          host() {
+          kept: () => !!kept(),
+          host(back) {
             const l = make();
-            l.host().then((room) => l === link && got.push('r' + room), fail(l));
+            l.host(back ? kept() : null).then((room) => {
+              if (l !== link) return;
+              mark(l.at);
+              got.push('r' + room);
+            }, fail(l));
           },
           join(room) {
             const l = make();
@@ -1355,7 +1377,7 @@
             link = null;
             got = [];
             awake(false);
-            if (l) l.close();
+            if (l) (mark(), burstWipe(), l.close());
           },
         };
       })();

@@ -6,6 +6,21 @@
 
 ## [未发布]
 
+## [1.6.2] - 2026-12-30
+
+### 变更
+
+- 没进成的房间，点“再进一次”就行，不用重新输房号。
+- 开房的那边，朋友没连上又走了，房间还留着，接着等。
+- 不能联机的浏览器点开房间链接，会提醒换一个打开，链接还能接着用。
+
+### 修复
+
+- 点朋友发的链接只停在联机页，进不了房：开房的切去别的应用发链接，牵线的那头没人说话，十几秒就把房间忘了。现在存着，半小时内点开都进得去。
+- 开房的切走太久，手机把网页收掉了，回来自动接着等原来那间房。
+- 先在聊天软件里点开链接，再换浏览器打开，不会再说“已经有两个人了”。
+- 头一次打开网页时网太挤，进房会自己多试几次。
+
 ## [1.6.1] - 2026-12-30
 
 ### 变更
@@ -284,7 +299,8 @@
 
 - 第一版：和电脑打、和朋友打，八个角色，八个场地，网页、Windows 和安卓都能玩。
 
-[未发布]: https://github.com/muquew/burst-bun/compare/46867b8...main
+[未发布]: https://github.com/muquew/burst-bun/compare/@@@...main
+[1.6.2]: https://github.com/muquew/burst-bun/compare/46867b8...@@@
 [1.6.1]: https://github.com/muquew/burst-bun/compare/219561a...46867b8
 [1.6.0]: https://github.com/muquew/burst-bun/compare/fe1bf85...219561a
 [1.5.4]: https://github.com/muquew/burst-bun/compare/6d32eb6...fe1bf85
