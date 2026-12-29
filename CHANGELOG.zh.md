@@ -6,6 +6,12 @@
 
 ## [未发布]
 
+## [1.5.3] - 2026-12-29
+
+### 变更
+
+- 八个角色又重画了一遍，回到可爱的路子：圆眼睛、小嘴、红脸蛋，一人只差一两笔。上一版的粗眉毛、龇牙和白胡子都不要了，轮廓也修顺了。
+
 ## [1.5.2] - 2026-12-29
 
 ### 新增
@@ -220,7 +226,8 @@
 
 - 第一版：和电脑打、和朋友打，八个角色，八个场地，网页、Windows 和安卓都能玩。
 
-[未发布]: https://github.com/muquew/burst-bun/compare/dc5a009...main
+[未发布]: https://github.com/muquew/burst-bun/compare/@@@...main
+[1.5.3]: https://github.com/muquew/burst-bun/compare/dc5a009...@@@
 [1.5.2]: https://github.com/muquew/burst-bun/compare/fef1bcd...dc5a009
 [1.5.1]: https://github.com/muquew/burst-bun/compare/07ad698...fef1bcd
 [1.5.0]: https://github.com/muquew/burst-bun/compare/6b76191...07ad698

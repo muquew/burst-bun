@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.5.3] - 2026-12-29
+
+### Changed
+
+- The eight snacks are redrawn once more, back to cute: round eyes, small mouths and rosy cheeks, with only a stroke or two setting each apart. The thick brows, bared teeth and white moustache of the last version are gone, and the outlines are smoother.
+
 ## [1.5.2] - 2026-12-29
 
 ### Added
@@ -220,7 +226,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - First version: duels against the CPU or a friend, eight snacks, eight arenas, on the web, Windows and Android.
 
-[Unreleased]: https://github.com/muquew/burst-bun/compare/dc5a009...main
+[Unreleased]: https://github.com/muquew/burst-bun/compare/@@@...main
+[1.5.3]: https://github.com/muquew/burst-bun/compare/dc5a009...@@@
 [1.5.2]: https://github.com/muquew/burst-bun/compare/fef1bcd...dc5a009
 [1.5.1]: https://github.com/muquew/burst-bun/compare/07ad698...fef1bcd
 [1.5.0]: https://github.com/muquew/burst-bun/compare/6b76191...07ad698

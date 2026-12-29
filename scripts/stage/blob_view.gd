@@ -13,16 +13,16 @@ const PAT := {
 	liulian = 6,
 	shoutao = 7,
 }
-# 平常那张脸：眼、眉、嘴。没写眉毛的平时不皱
+# 平常那张脸。底子都一样：圆眼睛、小嘴、红脸蛋，一人只差一两笔。没写的就照底子画
 const LOOK := {
-	tuanzi = {eye = "dot", brow = "", mouth = "w"},  # 老实
-	tangyuan = {eye = "lash", brow = "", mouth = "smirk"},  # 机灵
-	baozi = {eye = "lid", brow = "thick", mouth = "flat"},  # 稳
-	takoyaki = {eye = "dot", brow = "cocky", mouth = "fang"},  # 爱闹
-	qingtuan = {eye = "calm", brow = "", mouth = "smile"},  # 不急
-	maqiu = {eye = "big", brow = "", mouth = "wave"},  # 一碰就炸
-	liulian = {eye = "glare", brow = "angry", mouth = "teeth"},  # 横
-	shoutao = {eye = "dot", brow = "long", mouth = "beard"},  # 老寿星
+	tuanzi = {},
+	tangyuan = {eye = "lash", mouth = "open"},
+	baozi = {brow = "dot", mouth = "smile"},
+	takoyaki = {mouth = "fang"},
+	qingtuan = {eye = "calm", mouth = "smile"},
+	maqiu = {mouth = "o"},
+	liulian = {brow = "pout", mouth = "pout"},
+	shoutao = {eye = "star", mouth = "smile"},
 }
 var ch: Dictionary
 var body := ColorRect.new()
@@ -174,9 +174,7 @@ func _feet() -> void:
 # 头上长的和戴的，都是现成的图
 func _cap() -> void:
 	var sw := sin(time * 2.4)
-	# 章鱼烧戴上高帽子，木鱼花会从两边支出来，像兔耳朵，就先收着
-	var tucked: bool = ch.id == "takoyaki" and not hat in ["", "shades", "scarf", "band"]
-	if Art.HEADS.has(ch.id) and not bare and not tucked:
+	if Art.HEADS.has(ch.id) and not bare:
 		Art.hat(cap, ch.id, rd, sw * 0.03 if ch.id == "takoyaki" else 0.0)
 	if hat != "":
 		Art.hat(
@@ -194,7 +192,7 @@ func _cap() -> void:
 
 func _face() -> void:
 	var n := face
-	var rad := rd * 1.17  # 五官画大一点，对局里人小也看得清
+	var rad := rd * 1.2  # 五官画大一点，对局里人小也看得清
 	var o := Vector2(aim.x * 0.28, aim.y * 0.21 - 0.02) * rd
 	var turn := 1.0 - absf(aim.x) * 0.16
 	var ink := (
@@ -207,7 +205,7 @@ func _face() -> void:
 	var pc: Color = ch.skin.lerp(ch.cheek, 0.35).lightened(0.08)
 	var cc := Color(ch.cheek, 0.75)
 	for k in [-1, 1]:
-		var cp := o + Vector2(k * 0.43 * turn, 0.13) * rad
+		var cp := o + Vector2(k * 0.46 * turn, 0.17) * rad
 		if puff > 0:
 			Ink.ell(
 				n,
@@ -216,15 +214,12 @@ func _face() -> void:
 				pc
 			)
 			Ink.ell(n, cp, Vector2(0.115, 0.075) * rad * (1 + puff * 0.7), cc)
-		else:  # 三道斜杠
-			for j in 3:
-				var q := cp + Vector2((j - 1) * 0.075, 0) * rad
-				var v := Vector2(0.022, -0.055) * rad
-				Ink.line(n, q - v, q + v, maxf(2.0, 0.036 * rad), cc)
+		else:
+			Ink.ell(n, cp, Vector2(0.135, 0.085) * rad, Color(ch.cheek, 0.5))
 	var scared := maxf(over, clampf((fat - 0.55) * 2.2, 0, 1))
 	var shut := blink < 0 and over <= 0
 	for k: int in [-1, 1]:
-		var e := o + Vector2(k * 0.235 * turn, -0.06) * rad
+		var e := o + Vector2(k * 0.265 * turn, -0.01) * rad
 		if ouch > 0.45 or joy > 0:  # > <  或者 ^ ^
 			var s := 0.1 * rad
 			var wd := maxf(2.5, 0.05 * rad)
@@ -258,10 +253,11 @@ func _face() -> void:
 			Ink.line(n, bp - bd, bp + bd, maxf(2.5, 0.05 * rad), ink)
 		elif ouch <= 0.45 and joy <= 0:
 			_brow(e, k, rad, ink)
-	if ch.id == "tuanzi":  # 脑门上点个红点
-		Ink.dot(n, o + Vector2(0, -0.44) * rad, 0.085 * rad, Color("d8371f"))
-		Ink.dot(n, o + Vector2(-0.02, -0.465) * rad, 0.026 * rad, Color(1, 1, 1, 0.55))
-	var m := o + Vector2(0, 0.185) * rad
+	if ch.id == "tuanzi" and hat in ["", "shades", "scarf"]:  # 头顶点个红点，戴帽子就盖住了
+		Ink.ell(
+			n, Vector2(0.02 + aim.x * 0.08, -0.76) * rd, Vector2(0.14, 0.08) * rd, Color("e0503a")
+		)
+	var m := o + Vector2(0, 0.17) * rad
 	if gape > 0.3 and spit <= 0:
 		Ink.ell(n, m, Vector2(0.19, 0.2) * rad * gape, ink)
 		Ink.ell(n, m + Vector2(0, 0.07) * rad, Vector2(0.13, 0.09) * rad * gape, Color("d2434a"))
@@ -302,8 +298,6 @@ func _face() -> void:
 			a = b
 	else:
 		_mouth(m, rad, ink)
-	if ch.id == "shoutao" and over <= 0:
-		_beard(m, rad)
 	if scared > 0.3:  # 汗
 		for i in 3:
 			var ph := fposmod(time * 1.4 + i * 0.37, 1.0)
@@ -316,129 +310,54 @@ func _face() -> void:
 			)
 
 
-# 平时的眼睛，一人一个样
+# 平时的眼睛：又圆又亮
 func _eye(e: Vector2, k: int, rad: float, ink: Color) -> void:
 	var n := face
-	match LOOK[ch.id].eye:
-		"lash":  # 眼尾一挑
-			Ink.ell(n, e, Vector2(0.09, 0.125) * rad, ink)
-			for j in 2:
-				var q := e + Vector2(k * 0.07, -0.05 - j * 0.045) * rad
-				Ink.line(n, q, q + Vector2(k * 0.085, -0.05) * rad, maxf(2.0, 0.036 * rad), ink)
-			_glint(e, rad)
-		"lid":  # 眼皮耷拉一半
-			Ink.ell(n, e + Vector2(0, 0.015) * rad, Vector2(0.095, 0.1) * rad, ink)
-			Ink.dot(n, e + Vector2(-0.03, 0.03) * rad, 0.026 * rad, Color.WHITE)
-			var lid := Rect2(e + Vector2(-0.12, -0.13) * rad, Vector2(0.24, 0.11) * rad)
-			Ink.put(n, lid, Ink.BOX, _skin_now())
-			var h := Vector2(0.115 * rad, 0)
-			var y := e + Vector2(0, -0.022) * rad
-			Ink.line(n, y - h, y + h, maxf(2.2, 0.042 * rad), ink)
-		"calm":  # 眯成一道弯
-			Ink.arc(
-				n,
-				e + Vector2(0, -0.06) * rad,
-				0.115 * rad,
-				0.45,
-				PI - 0.45,
-				maxf(2.6, 0.052 * rad),
-				ink
-			)
-		"big":  # 瞪得溜圆，眼珠子小
-			Ink.dot(n, e, 0.142 * rad, ink)
-			Ink.dot(n, e, 0.118 * rad, Color.WHITE)
-			Ink.dot(n, e + aim * 0.035 * rad, 0.066 * rad, ink)
-			Ink.dot(n, e + (aim * 0.035 - Vector2(0.02, 0.025)) * rad, 0.02 * rad, Color.WHITE)
-		"glare":  # 眉毛压着眼
-			Ink.ell(n, e, Vector2(0.095, 0.105) * rad, ink)
-			_glint(e + Vector2(0, 0.03) * rad, rad)
-		_:
-			Ink.ell(n, e, Vector2(0.09, 0.122) * rad, ink)
-			_glint(e, rad)
-
-
-func _glint(e: Vector2, rad: float) -> void:
-	Ink.dot(face, e + Vector2(-0.026, -0.045) * rad, 0.034 * rad, Color.WHITE)
-	Ink.dot(face, e + Vector2(0.022, 0.04) * rad, 0.016 * rad, Color(1, 1, 1, 0.7))
-
-
-# 眼皮的颜色：胖了以后脸上透出馅来，跟着变
-func _skin_now() -> Color:
-	return ch.skin.lerp(ch.fillc, smoothstep(0.2, 0.7, fat))
+	var kind: String = LOOK[ch.id].get("eye", "")
+	if kind == "calm":  # 眯成一道弯
+		var c := e + Vector2(0, -0.055) * rad
+		Ink.arc(n, c, 0.115 * rad, 0.4, PI - 0.4, maxf(2.6, 0.054 * rad), ink)
+		return
+	Ink.ell(n, e, Vector2(0.105, 0.138) * rad, ink)
+	Ink.dot(n, e + Vector2(-0.03, -0.055) * rad, 0.044 * rad, Color.WHITE)
+	Ink.dot(n, e + Vector2(0.034, 0.055) * rad, 0.022 * rad, Color(1, 1, 1, 0.85))
+	if kind == "star":  # 眼睛里多一点光
+		Ink.dot(n, e + Vector2(0.036, -0.02) * rad, 0.017 * rad, Color(1, 1, 1, 0.85))
+	elif kind == "lash":  # 眼尾一小撇
+		var q := e + Vector2(k * 0.08, -0.075) * rad
+		Ink.line(n, q, q + Vector2(k * 0.07, -0.045) * rad, maxf(2.0, 0.04 * rad), ink)
 
 
 func _brow(e: Vector2, k: int, rad: float, ink: Color) -> void:
 	var n := face
-	var w := maxf(2.6, 0.055 * rad)
-	match LOOK[ch.id].brow:
-		"thick":
-			var p := e + Vector2(k * 0.01, -0.2) * rad
-			var h := Vector2(0.085, k * 0.012) * rad
-			Ink.line(n, p - h, p + h, w * 1.7, ink)
-		"cocky":  # 一边挑起来
-			var p := e + Vector2(0, -0.2 - (0.07 if k > 0 else 0.0)) * rad
-			var h := Vector2(0.085, -0.03 if k > 0 else 0.022) * rad
-			Ink.line(n, p - h, p + h, w, ink)
-		"angry":
-			var h := Vector2(0.12, -k * 0.055) * rad
-			var p := e + Vector2(k * 0.01, -0.12) * rad
-			Ink.line(n, p - h, p + h, w * 1.7, ink)
-		"long":  # 老寿星的白眉毛，垂到腮边
-			var a := e + Vector2(-k * 0.08, -0.19) * rad
-			var b := e + Vector2(k * 0.1, -0.21) * rad
-			var c := e + Vector2(k * 0.24, -0.04) * rad
-			for q in [[w * 2.0, Ink.EDGE], [w * 1.05, Color("fffaf0")]]:
-				Ink.line(n, a, b, q[0], q[1])
-				Ink.line(n, b, c, q[0], q[1])
-				for z in [a, b, c]:
-					Ink.dot(n, z, q[0] * 0.5, q[1])
+	match LOOK[ch.id].get("brow", ""):
+		"dot":  # 两粒豆豆眉
+			Ink.ell(n, e + Vector2(0, -0.235) * rad, Vector2(0.055, 0.034) * rad, Color(ink, 0.8))
+		"pout":  # 气鼓鼓的
+			var p := e + Vector2(k * 0.01, -0.205) * rad
+			var h := Vector2(0.07, -k * 0.03) * rad
+			Ink.line(n, p - h, p + h, maxf(2.4, 0.05 * rad), ink)
 
 
 func _mouth(m: Vector2, rad: float, ink: Color) -> void:
 	var n := face
-	var w := maxf(2.2, 0.04 * rad)
-	match LOOK[ch.id].mouth:
-		"smirk":  # 往一边翘
-			Ink.arc(n, m + Vector2(0.015, -0.075) * rad, 0.105 * rad, 0.25, PI * 0.72, w, ink)
-			Ink.line(n, m + Vector2(0.1, -0.055) * rad, m + Vector2(0.135, -0.1) * rad, w, ink)
-		"flat":
-			var h := Vector2(0.075 * rad, 0)
-			Ink.line(n, m - h, m + h, w * 1.1, ink)
-			Ink.arc(n, m + Vector2(0, 0.075) * rad, 0.05 * rad, PI * 1.2, PI * 1.8, w * 0.7, ink)
-		"fang":  # 咧着嘴，露一颗牙
-			Ink.arc(n, m + Vector2(0, -0.09) * rad, 0.135 * rad, 0.3, PI - 0.3, w * 1.1, ink)
-			var t := m + Vector2(0.07, 0.022) * rad
-			Ink.dot(n, t + Vector2(0, 0.022) * rad, 0.036 * rad, ink)
-			Ink.dot(n, t + Vector2(0, 0.014) * rad, 0.024 * rad, Color.WHITE)
+	var w := maxf(2.2, 0.038 * rad)
+	match LOOK[ch.id].get("mouth", ""):
+		"open":  # 张着小嘴笑
+			Ink.arc(n, m + Vector2(0, -0.012) * rad, 0.032 * rad, 0, PI, 0.064 * rad, ink)
+			Ink.ell(n, m + Vector2(0, 0.03) * rad, Vector2(0.032, 0.018) * rad, Color("ef6a6f"))
 		"smile":
-			Ink.arc(n, m + Vector2(0, -0.075) * rad, 0.085 * rad, 0.45, PI - 0.45, w, ink)
-		"wave":  # 抿成一道波浪
-			var a := m + Vector2(-0.1, 0) * rad
-			for i in 4:
-				var b := m + Vector2(-0.05 + i * 0.05, -0.028 if i % 2 == 0 else 0.018) * rad
-				Ink.line(n, a, b, w, ink)
-				a = b
-		"teeth":  # 撇着嘴，露一排牙
-			var h := Vector2(0.12, 0.045) * rad
-			var g := Vector2.ONE * rad * 0.02
-			Ink.put(n, Rect2(m - h - g, (h + g) * 2), Ink.BOX, ink)
-			Ink.put(n, Rect2(m - h, h * 2), Ink.BOX, Color.WHITE)
-			for i in 2:
-				var x := m.x + (i - 0.5) * 0.08 * rad
-				Ink.put(n, Rect2(x - w * 0.25, m.y - h.y, w * 0.5, h.y * 2), Ink.BOX, ink)
+			Ink.arc(n, m + Vector2(0, -0.045) * rad, 0.066 * rad, 0.35, PI - 0.35, w, ink)
+		"fang":  # 笑着露一颗小虎牙
+			Ink.arc(n, m + Vector2(0, -0.055) * rad, 0.085 * rad, 0.3, PI - 0.3, w, ink)
+			Ink.dot(n, m + Vector2(0.042, 0.03) * rad, 0.028 * rad, ink)
+			Ink.dot(n, m + Vector2(0.042, 0.022) * rad, 0.019 * rad, Color.WHITE)
+		"o":
+			Ink.ell(n, m + Vector2(0, 0.005) * rad, Vector2(0.036, 0.044) * rad, ink)
+			Ink.ell(n, m + Vector2(0, 0.022) * rad, Vector2(0.02, 0.016) * rad, Color("ef6a6f"))
+		"pout":  # 撅着
+			Ink.arc(n, m + Vector2(0, 0.05) * rad, 0.06 * rad, PI + 0.45, TAU - 0.45, w, ink)
 		_:
-			for k in [-1, 1]:
-				Ink.arc(
-					n, m + Vector2(k * 0.05 * rad, -0.02 * rad), 0.052 * rad, 0.1, PI - 0.1, w, ink
-				)
-
-
-# 寿桃的两撇白胡子，从人中往两边撇
-func _beard(m: Vector2, rad: float) -> void:
-	for q in [[0.092, Ink.EDGE], [0.052, Color("fffaf0")]]:
-		for k: int in [-1, 1]:
-			var c := m + Vector2(k * 0.115, -0.125) * rad
-			var a := 0.12 if k > 0 else 0.62
-			Ink.arc(face, c, 0.105 * rad, a, a + 2.4, q[0] * rad, q[1])
-			for z: float in [a, a + 2.4]:
-				Ink.dot(face, c + Vector2.from_angle(z) * 0.105 * rad, q[0] * 0.5 * rad, q[1])
+			for k: int in [-1, 1]:
+				var c := m + Vector2(k * 0.05, -0.02) * rad
+				Ink.arc(n, c, 0.05 * rad, 0.1, PI - 0.1, w, ink)

@@ -503,35 +503,19 @@ def g_shoutao(d):
 
 
 def g_liulian(d):
-    for k in range(9):
-        a = -math.pi / 2 + (k - 4) * 0.34
+    for k in range(13):  # 从左腰一路长到右腰，中间的高、两头的矮
+        a = -math.pi / 2 + (k - 6) * 0.335
         v = np.array([math.cos(a), math.sin(a)])
         n = np.array([-v[1], v[0]])
-        L = 1.17 if k % 2 == 0 else 1.13
-        q = np.array([v * 0.9 - n * 0.12, v * L, v * 0.9 + n * 0.12]) * U
-        d.draw(q, "#a9b94c", 4, None)
+        L = 1.2 - 0.0022 * (k - 6) ** 2 - (0.03 if k % 2 else 0)
+        q = np.array([v * 0.9 - n * 0.14, v * L, v * 0.9 + n * 0.14]) * U
+        d.draw(q, "#9dbb46", 4, None)
         d.ink(np.array([v * 0.93, v * (L - 0.07)]) * U, 2.2, color="#6a7a24", taper=0.3)
 
 
 def g_takoyaki(d):
-    # 几片木鱼花，薄薄的，弯来弯去
-    for x, y, a, k, s in (
-        (-0.46, -0.84, -0.75, 1.0, 1),
-        (0.42, -0.86, 0.7, 1.05, -1),
-        (-0.2, -0.95, -0.2, 0.9, -1),
-    ):
-        u = np.linspace(0, 1, 30)
-        mid = np.stack([s * np.sin(u * 5.2) * 6.5, -u * 40], 1)
-        w = (4.2 + 4.6 * np.sin(u * math.pi * 0.86 + 0.2))[:, None]
-        g = np.gradient(mid, axis=0)
-        g /= np.hypot(g[:, 0], g[:, 1])[:, None]
-        n = np.stack([-g[:, 1], g[:, 0]], 1)
-        q = np.vstack([mid + n * w, (mid - n * w)[::-1]])
-        at = np.array([x, y]) * U
-        d.draw(turn(q * k, a) + at, "#f0bd92", 3.2, (2, 2), hg=5)
-        d.ink(turn(mid[4:-4] * k, a) + at, 1.8, color="#b9744c", taper=0.3)
     t = np.linspace(0, 1, 40)
-    c = np.stack([0.04 + np.sin(t * 4.2) * 0.2 * t, -0.86 - t * 0.46], 1) * U
+    c = np.stack([0.02 + np.sin(t * 4.4) * 0.2 * t, -0.86 - t * 0.44], 1) * U
     w = (12.0 - t * 8.0)[:, None]
     g = np.gradient(c, axis=0)
     g /= np.hypot(g[:, 0], g[:, 1])[:, None]

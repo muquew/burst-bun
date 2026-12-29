@@ -53,21 +53,16 @@ void fragment() {
 	float up = a + 1.5708;
 	up -= 6.2832 * step(3.1416, up);
 	float low = max(q.y, 0.0) / max(length(q), 0.001); // 底下是 1，上半身是 0
-	if (pat == 0) { // 白团子：软塌塌，坐得扁
-		R += 0.05 * low * (1.0 - low) * 4.0 - 0.055 * pow(low, 5.0);
-	} else if (pat == 1) { // 汤圆：头顶捏出来一个尖，往一边歪
-		R += 0.15 * exp(-(up - 0.1) * (up - 0.1) / 0.022) + 0.03 * exp(-(up - 0.42) * (up - 0.42) / 0.03);
+	if (pat == 0) { // 白团子：软乎乎，坐得有点扁
+		R += 0.035 * cos(2.0 * a) + 0.01;
+	} else if (pat == 1) { // 汤圆：滚圆，头顶捏出来一个小尖
+		R += 0.09 * exp(-(up - 0.06) * (up - 0.06) / 0.03);
 	} else if (pat == 2) { // 肉包：上头一个揪，下头宽
-		R += 0.17 * exp(-up * up / 0.016) - 0.045 * exp(-(abs(up) - 0.4) * (abs(up) - 0.4) / 0.025) + 0.06 * low * (1.0 - low) * 4.0 - 0.05 * pow(low, 6.0);
+		R += 0.15 * exp(-up * up / 0.022) + 0.03 * low - 0.045 * pow(low, 5.0) + 0.02 * cos(2.0 * a);
 	} else if (pat == 4) { // 青团：矮墩墩
-		R += 0.045 * cos(2.0 * a) + 0.02;
-	} else if (pat == 5) { // 麻球：满身芝麻，边上也是疙瘩
-		R += 0.009 * sin(a * 17.0 + 3.0 * sin(a * 3.0)) + 0.007 * sin(a * 29.0 + 1.0);
-	} else if (pat == 6) { // 榴莲酥：一圈刺
-		float t = abs(fract(a * 2.7058 + 0.25) - 0.5) * 2.0;
-		R += 0.12 * t * t * (0.75 + 0.25 * sin(a * 5.0 + 1.0)) - 0.03;
+		R += 0.035 * cos(2.0 * a) + 0.01;
 	} else if (pat == 7) { // 寿桃：桃尖，两边鼓
-		R += 0.21 * exp(-abs(up - 0.05) * 5.2) - 0.05 * exp(-(abs(up) - 0.62) * (abs(up) - 0.62) / 0.05) + 0.035 * abs(cos(a));
+		R += 0.17 * exp(-abs(up) * 4.6) - 0.03 * exp(-(abs(up) - 0.6) * (abs(up) - 0.6) / 0.06) + 0.02 * abs(cos(a));
 	}
 	R += 0.008 * sin(3.0 * a + 1.0 + beat) + 0.006 * sin(7.0 * a + beat * 1.7);
 	float l = length(q) / R;
@@ -106,7 +101,7 @@ void fragment() {
 			f = vec2(f.x + f.y * 0.7, f.y - f.x * 0.7);
 			c = mix(c, deep, sst(0.16, 0.1, length(f * vec2(0.6, 2.2))) * step(0.45, h(id)) * 0.6);
 			// 底下垫一片箬叶
-			float y = u.y - 0.6 + 0.07 * sin(u.x * 4.0 + 0.8) + 0.12 * u.x * u.x;
+			float y = u.y - 0.68 + 0.05 * sin(u.x * 4.0 + 0.8) + 0.14 * u.x * u.x;
 			vec3 leaf = vec3(0.77, 0.72, 0.36) * (0.92 + 0.12 * grain);
 			c = mix(c, leaf, clamp(y / e, 0.0, 1.0));
 			c = mix(c, leaf * 0.7, ln(fract(u.x * 4.5 + u.y * 1.2) - 0.5, 0.05, e * 4.5) * clamp(y / e, 0.0, 1.0) * 0.7);
@@ -120,16 +115,16 @@ void fragment() {
 			f += (vec2(h(id + 3.0), h(id + 7.0)) - 0.5) * 0.4;
 			f = vec2(f.x * cos(r) - f.y * sin(r), f.x * sin(r) + f.y * cos(r));
 			float k = length(f * vec2(1.0, 1.8));
-			float on = step(0.3, h(id + 11.0));
+			float on = step(0.4, h(id + 11.0));
 			c = mix(c, deep, sst(0.33, 0.28, k) * on);
 			c = mix(c, vec3(1.0, 0.94, 0.77), sst(0.25, 0.2, k) * on);
 		} else if (pat == 6) { // 一层一层的酥皮
-			float k = u.y * 5.2 + 0.5 * sin(u.x * 3.2 + 0.6) + 0.22 * sin(u.x * 8.0);
+			float k = u.y * 4.2 + 0.45 * sin(u.x * 3.0 + 0.6);
 			float i = floor(k + 0.5);
 			float w = 0.021 * sst(0.0, 0.35, n2(vec2(u.x * 2.4 + i * 5.3, i)) - 0.22);
-			c = mix(c, deep, ln((k - i) / 5.2, w, e) * 0.8);
+			c = mix(c, deep, ln((k - i) / 4.2, w, e) * 0.42);
 		} else if (pat == 7) { // 寿桃：上半边抹红，底边是一道道的笔触
-			float k = u.y + 0.16 * sin(u.x * 3.0) + 0.17 * abs(fract((u.x + u.y * 0.35) * 5.0) - 0.5);
+			float k = u.y + 0.16 * sin(u.x * 3.0) + 0.07 * abs(fract((u.x + u.y * 0.35) * 5.0) - 0.5);
 			c = mix(c, vec3(1.0, 0.42, 0.47) * (0.95 + 0.08 * grain), clamp((-0.24 - k) / e, 0.0, 1.0) * 0.85);
 			c = mix(c, vec3(0.75, 0.18, 0.26), ln(u.x + u.y * u.y * 0.14, 0.02 * sst(-0.02, -0.4, u.y), e));
 		}
@@ -155,16 +150,8 @@ void fragment() {
 		c = mix(c, deep, sh * clamp((0.14 + 0.5 * (m - 1.0) - abs(ht)) / (e * 9.5) + 0.5, 0.0, 1.0) * 0.75);
 		// 左上一道白，后头跟一个点
 		float w = a + 2.32;
-		float lr = pat == 5 || pat == 6 ? length(q) * 1.02 : l; // 边上带刺的，高光别跟着折
-		c = mix(c, vec3(1.0), ln(lr - 0.76, 0.042 * sqrt(max(0.0, 1.0 - w * w * 5.2)), e) * 0.92);
+		c = mix(c, vec3(1.0), ln(l - 0.76, 0.042 * sqrt(max(0.0, 1.0 - w * w * 5.2)), e) * 0.92);
 		c = mix(c, vec3(1.0), clamp((0.036 - length(u - vec2(-0.21, -0.74))) / e, 0.0, 1.0) * 0.92);
-		if (pat == 1) { // 尖上渗出来的黑芝麻，往下淌了两道
-			float x = u.x - 0.07;
-			float y = u.y + 0.79 - 0.1 * cos(x * 21.0) + 1.6 * x * x;
-			c = mix(c, fillc.rgb * (0.95 + 0.12 * grain), clamp(-y / e, 0.0, 1.0));
-			c = mix(c, dk, ln(y, 0.014, e) * step(abs(x), 0.36) * 0.8);
-			c = mix(c, vec3(1.0), clamp((0.03 - length(vec2(x + 0.05, u.y + 0.89))) / e, 0.0, 1.0) * 0.6);
-		}
 		if (pat == 1) { // 汤圆是糯的，多一块亮
 			c = mix(c, vec3(1.0), clamp((0.09 - length((u - vec2(-0.33, -0.47)) * vec2(0.8, 1.1))) / e, 0.0, 1.0) * 0.8);
 		}

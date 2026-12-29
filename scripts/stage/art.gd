@@ -1,7 +1,7 @@
 class_name Art
 # 行头、小怪、配料、图标，都是手绘的图（tools/art/things.py），这里只管贴在哪、多大。
 
-const HEADS := ["qingtuan", "shoutao", "liulian", "takoyaki", "tangyuan"]  # 自己头上（寿桃在底下）长着东西的
+const HEADS := ["qingtuan", "shoutao", "liulian", "takoyaki"]  # 自己头上（寿桃在底下）长着东西的
 const DIM := Color(0.45, 0.38, 0.42)
 
 
