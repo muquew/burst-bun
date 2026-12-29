@@ -149,7 +149,7 @@ func _spot() -> void:
 				gy = minf(size.y - low - 387, 622)
 				k = clampf((gy - 40) / 485, 0.8, 1.2)
 			else:
-				gy = minf(size.y * 0.5, size.y - low - 764)
+				gy = minf(size.y * 0.5, size.y - low - 794)
 				k = 1.42 * clampf(gy / 760, 0.7, 1)
 		"title":
 			k = 1.0 if wide else 1.3

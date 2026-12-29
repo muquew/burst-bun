@@ -1529,6 +1529,29 @@ func go() -> void:
 						hot.size() <= most + 1 and hot[0] and (hot.size() <= most or not hot[-1])
 					]
 				)
+				# 举锅盖的：小炮正面弹开，蓄满的谁都打得穿
+				for full in [false, true]:
+					var h := Sim.new()
+					h.setup(0, [who], false, 5, [{}, {}], {mode = "wave", waves = []})
+					h.rest = 0.0
+					h.doughs.clear()
+					var g := Horde.spawn(h, "gai", Vector2(900, 450))
+					g.came = true
+					g.aim = Vector2.LEFT
+					h.blobs[0].pos = Vector2(600, 450)
+					h.blobs[0].aim = Vector2.RIGHT
+					h.shoot(h.blobs[0], 1.0 if full else 0.1)
+					var was := g.m
+					for i in 90:
+						h.step(1 / 120.0, [still])
+						if g.dead or g.m > was:
+							break
+					ok.append(
+						[
+							"%s %s锅盖" % [id, "蓄满打穿" if full else "小炮打不穿"],
+							(g.dead or g.m > was) == full
+						]
+					)
 				# 弹回来打到自己：都长胖，青团是吃回去；都接不住
 				s = fresh.call()
 				b = s.blobs[0]

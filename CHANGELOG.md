@@ -6,6 +6,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-29
+
+### Changed
+
+- The eight snacks are closer in strength: one on one, each now wins between 40 and 57 percent. Durian Puff and Bun have slightly thinner skin, Qingtuan's bounced shots fill more, Grand Peach stomps more often, and Takoyaki and Sesame Ball can take more.
+- Each stall in the Night Market is now harder than the last, without sudden jumps. 5-5 is now a duel with Tangyuan on ice, the rival in 8-3 is Takoyaki, and 2-5 no longer ends at the first touch.
+- Some stars were out of reach, such as a 16-catch rally, and some came with any win. All of them have been set again. Stars you already have still count.
+
+### Fixed
+
+- Takoyaki could never break through the lid of a lid-carrier from the front.
+- With Extra Spicy on, the later Rally and Hot Pot stages were nearly impossible to win.
+- On phones held upright, a hat covered the third goal on the stage card, and on short screens the card covered the stars of the stages.
+- Coins and goal notes ran together on the result page, and on tablets the mode descriptions in Versus ran out of their cards.
+
 ## [1.5.0] - 2026-12-29
 
 ### Added
@@ -194,7 +209,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - First version: duels against the CPU or a friend, eight snacks, eight arenas, on the web, Windows and Android.
 
-[Unreleased]: https://github.com/muquew/burst-bun/compare/07ad698...main
+[Unreleased]: https://github.com/muquew/burst-bun/compare/@@@...main
+[1.5.1]: https://github.com/muquew/burst-bun/compare/07ad698...@@@
 [1.5.0]: https://github.com/muquew/burst-bun/compare/6b76191...07ad698
 [1.4.3]: https://github.com/muquew/burst-bun/compare/4fa7162...6b76191
 [1.4.2]: https://github.com/muquew/burst-bun/compare/ba14fc6...4fa7162

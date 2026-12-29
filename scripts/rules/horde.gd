@@ -437,7 +437,13 @@ static func hit(s: Sim, q: Sim.Mob, d: Sim.Dough) -> bool:
 		plate(s, q, d.m * 1.1)
 		return true
 	var dir := d.vel.normalized()
-	if q.kind == "gai" and d.bounced == 0 and d.m < 14 and not d.magic and q.aim.dot(dir) < -0.45:
+	if (
+		q.kind == "gai"
+		and d.bounced == 0
+		and maxf(d.m, d.all) < 14
+		and not d.magic
+		and q.aim.dot(dir) < -0.45
+	):
 		d.vel = d.vel.bounce(-dir.rotated(s.rng.randf_range(-0.5, 0.5))) * 0.45
 		d.hot = false
 		d.age = 0.0

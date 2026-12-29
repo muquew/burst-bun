@@ -172,9 +172,10 @@ func _modes(room: Rect2) -> void:
 	var gap := 18.0 if not p else 14.0
 	var n := ORDER.size()
 	var rows := ceili(float(n) / cols)
-	var sz := Vector2(
-		(room.size.x - gap * (cols - 1)) / cols, minf((room.size.y - gap * (rows - 1)) / rows, 240)
-	)
+	var wide := (room.size.x - gap * (cols - 1)) / cols
+	# 平板上一格窄，玩法要折三四行，就高一点
+	var tall := 240.0 if p or wide > 460 else 300.0
+	var sz := Vector2(wide, minf((room.size.y - gap * (rows - 1)) / rows, tall))
 	for i in n:
 		var k: int = ORDER[i]
 		var id: String = m.DUO[k]

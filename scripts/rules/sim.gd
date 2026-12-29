@@ -210,6 +210,7 @@ class Dough:
 	var pos := Vector2.ZERO
 	var vel := Vector2.ZERO
 	var m := 8.0
+	var all := 0.0  # 这一炮一共多重。章鱼烧一炮分三颗，论打不打得穿得看整炮
 	var g := 1.0  # 打进身体后胖几倍
 	var kick := 1.0  # 顶人的劲，几倍
 	var hot := true  # 还在飞，会打疼人
@@ -382,7 +383,7 @@ func _rules(o: Dictionary) -> void:
 	match o.get("rule", ""):
 		"fat":
 			for q in blobs:
-				q.m = 145.0
+				q.m = 130.0
 		"big":
 			b.m = 135.0
 			b.limit += 34
@@ -510,6 +511,7 @@ func shoot(b: Blob, c: float) -> void:
 		d.uid = uid
 		d.own = b.id
 		d.m = mass / n
+		d.all = mass
 		d.g = lerpf(GAIN_TAP, GAIN_FULL * b.power, c) * (1.2 if back else 1.0)
 		d.back = back
 		d.gold = gild
@@ -776,7 +778,7 @@ func _blob(b: Blob, inp: Dictionary, dt: float) -> void:
 	if b.ch.get("stomp", false) and rest <= 0:
 		b.stomp -= dt
 		if b.stomp <= 0:
-			b.stomp = 9.0 if boss else 8.0
+			b.stomp = 9.0 if boss else 6.5
 			events.append({k = "stomp", b = b.id, pos = b.pos})
 			for d in doughs:
 				if not d.hot and d.z <= 0 and d.pos.distance_to(b.pos) < (620 if boss else 300):
@@ -1155,7 +1157,7 @@ func _hit(b: Blob, d: Dough, v: Vector2) -> void:
 		(
 			d.m
 			* (
-				(1.5 if blobs[d.own].bank else 1.35 if blobs[d.own].ch.shot == "bounce" else 1.0)
+				(1.5 if blobs[d.own].bank or blobs[d.own].ch.shot == "bounce" else 1.0)
 				if foul and d.bounced > 0
 				else 1.0
 			)

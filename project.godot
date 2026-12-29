@@ -9,7 +9,7 @@ config/name_localized={
 "zh_HK": "撑爆",
 "zh_TW": "撑爆"
 }
-config/version="1.5.0"
+config/version="1.5.1"
 config/date="2026-12-29"
 config/icon="res://assets/icon/icon.png"
 config/quit_on_go_back=false

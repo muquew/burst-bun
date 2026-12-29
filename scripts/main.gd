@@ -1114,7 +1114,7 @@ func market() -> void:
 				market()
 		)
 		h.custom_minimum_size = Vector2(180, 92)
-		put(h, Vector2(346, 80) if not port() else Vector2(view.x - 134, view.y - 514 + 66))
+		put(h, Vector2(346, 80) if not port() else Vector2(view.x - 134, view.y - 530 + 66))
 		hotb = h
 	for d in [-1, 1]:
 		if s + d >= 0 and s + d < 8 and Save.open(s + d, 0):
@@ -1126,7 +1126,7 @@ func market() -> void:
 				)
 			)
 	# 下面一张卡：这一关是什么、我用谁
-	var sz := Vector2(view.x - 32, 208) if not port() else Vector2(view.x - 32, 500)
+	var sz := Vector2(view.x - 32, 208) if not port() else Vector2(view.x - 32, 516)
 	var y0 := view.y - sz.y - 14
 	var card := Panel.new()
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1175,7 +1175,7 @@ func market() -> void:
 			var sz1 := 34 if UI.wide(sub, 30) <= most else 28  # 太长就分两行
 			UI.para(info, Vector2(0, 113), sub, sz1, Color("7a4a38"), -1, 0, most)
 			for j in 3:
-				var p := Vector2(gx, 164) if not port() else Vector2(20, 164 + j * 52)
+				var p := Vector2(gx, 164) if not port() else Vector2(20, 162 + j * 47)
 				gx += 34 + UI.wide(goals[j], gz) + gap
 				UI.star(info, p, 18, (got >> j) & 1 == 1)
 				UI.text(
@@ -1189,7 +1189,7 @@ func market() -> void:
 					0.0 if not port() else 460.0
 				)
 	)
-	var mc := Vector2(196, y0 + 88) if not port() else Vector2(214, y0 + 374)
+	var mc := Vector2(196, y0 + 88) if not port() else Vector2(214, y0 + 394)
 	var v := _portrait(me, who, mc, 58)
 	v.hat = Save.d.hat
 	for d in [-1, 1]:
@@ -1888,10 +1888,10 @@ func _result_ui(anim := false) -> void:
 			c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			c.draw.connect(
 				func():
-					UI.star(c, Vector2(140, 44), 38, on or had)
+					UI.star(c, Vector2(140, 40), 38, on or had)
 					UI.text(
 						c,
-						Vector2(140, 124),
+						Vector2(140, 112),
 						names[k],
 						32,
 						UI.PAPER if on else Color("ecd0b4"),
@@ -1900,7 +1900,7 @@ func _result_ui(anim := false) -> void:
 						276
 					)
 					if real != "":
-						UI.text(c, Vector2(140, 158), real, 28, Color("ffb27a"), 0, 0.28, 276)
+						UI.text(c, Vector2(140, 145), real, 28, Color("ffb27a"), 0, 0.28, 276)
 			)
 			if anim:
 				pop_in(c, 0.25 + k * 0.22)

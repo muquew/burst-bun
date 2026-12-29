@@ -620,6 +620,9 @@ func go() -> void:
 			await snap(tag + "_vs")
 			m.skip = true
 			await until(func(): return m.stage.state == "fight")
+			if OS.get_environment("HAND"):  # 当成手机：摇杆和两个拇指都在
+				m.ctl.by_hand = true
+				m.ctl.touch_used = true
 			await play.call(float(a[5]) if a.size() > 5 else 6.0)
 			await snap(tag + "_a")
 			for k in ["b", "c"]:
