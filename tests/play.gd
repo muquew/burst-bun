@@ -1609,7 +1609,7 @@ func go() -> void:
 			var ok := []
 			var still := {move = Vector2.ZERO, aim = Vector2.RIGHT, hold = false}
 			var boss: Dictionary = Data.street[4].nodes[3].duplicate(true)
-			boss.merge({mode = "duel", boss = true}, true)
+			boss.merge({mode = "duel", boss = true, fury_k = 1.0}, true)  # 只看金炮，别老冲来冲去
 			var hits := {}  # 站着挨、空手接、收炮接，各挨了几克，他晕了几回
 			for how in ["stand", "catch", "tuck"]:
 				var s := Sim.new()

@@ -29,6 +29,7 @@ static var list: Array = [
 	{id = "ultko", g = 2, key = "ultko", need = 1, pay = 20, art = "kind:4"},
 	{id = "brink", g = 2, key = "brink", need = 1, pay = 40, art = "add:chili"},
 	{id = "catch5", g = 2, key = "catchs", need = 5, pay = 30, art = "add:osmanthus"},
+	# 编号里的数是三十二关那会儿定的，存档认它，不能改；要几颗星看 Data.feats
 	{id = "star24", g = 3, hat = "tanghulu", pay = 20},
 	{id = "star48", g = 3, hat = "mill", pay = 30},
 	{id = "star72", g = 3, hat = "horns", pay = 40},

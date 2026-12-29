@@ -17,8 +17,9 @@ const TUCK := 0.15  # 蓄到这么多才能收炮
 const TUCK_GAPE := 0.06  # 收炮时嘴多张这么一会儿
 const TUCK_COOL := 0.5  # 收了没接着，这么久不能再蓄
 const MOUTH := 160.0  # 碗口的一半宽
-const THICK := 0.7
+const THICK := 0.5
 const PEACH := 340.0
+const MILD := 0.75  # 打掌柜时自己也少胖一点：两边都耐打，才看得全他的招
 const GILT := 1.5  # 金炮还回去，再疼这么多
 const FAN := 0.13  # 章鱼烧三颗之间岔开多少
 const STILL := {move = Vector2.ZERO, aim = Vector2.ZERO, hold = false}
@@ -383,7 +384,7 @@ func _rules(o: Dictionary) -> void:
 	match o.get("rule", ""):
 		"fat":
 			for q in blobs:
-				q.m = 130.0
+				q.m = 122.0
 		"big":
 			b.m = 135.0
 			b.limit += 34
@@ -395,6 +396,8 @@ func _rules(o: Dictionary) -> void:
 			rain = 2.6
 		"hot":
 			heat_k = 2.6
+	for q in blobs:  # 两边都耐打一点，免得一两炮就完
+		q.gain *= o.get("firm", 1.0)
 	if blobs.size() > 1 and not coop and not o.get("boss", false):
 		blobs[1].limit += o.get("limit", 0.0)
 		blobs[1].rush = o.get("rush", 0.0)
@@ -409,6 +412,7 @@ func _rules(o: Dictionary) -> void:
 		split = o.get("split", 0)
 		raging = true
 		thick = o.get("thick", THICK)
+		blobs[0].gain *= o.get("mild", MILD)
 		if o.get("gold", true):
 			gold = {every = 8.0, m = 14.0, t = 6.0, aim = 0.0, daze = 0.0}
 			gold.merge(o.get("golden", {}), true)

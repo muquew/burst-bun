@@ -192,7 +192,7 @@ static var street: Array = [
 				limit = 0.0,
 				rush = 0.02,
 				golden = {m = 10.0, every = 10.0, t = 7.0},
-				goals = ["nosave", "fast:45"],
+				goals = ["nosave", "fast:40"],
 			},
 			{t = "ball", who = 0, skill = 0.2, goals = ["clean", "ult"]},
 		],
@@ -222,7 +222,14 @@ static var street: Array = [
 				helper = {kinds = ["xiao"], n = 1, every = 8.0},
 				goals = ["ult", "slim:165"],
 			},
-			{t = "duel", who = 1, skill = 0.34, rule = "fat", goals = ["fast:20", "catch:1"]},
+			{
+				t = "duel",
+				who = 1,
+				skill = 0.34,
+				rule = "fat",
+				firm = 0.75,
+				goals = ["fast:26", "catch:1"]
+			},
 		],
 	},
 	{
@@ -249,14 +256,14 @@ static var street: Array = [
 				t = "boss",
 				fury = "legs",
 				who = 3,
-				skill = 0.24,
+				skill = 0.3,
 				limit = 16.0,
 				rush = 0.045,
 				dishes = true,
 				helper = {kinds = ["pao"], n = 1, every = 8.0},
 				goals = ["catch:1", "nosave"],
 			},
-			{t = "rally", who = 2, skill = 0.42, goals = ["rally:9", "fast:50"]},
+			{t = "rally", who = 0, skill = 0.28, goals = ["rally:9", "fast:55"]},
 		],
 	},
 	{
@@ -265,7 +272,7 @@ static var street: Array = [
 		cloth = Color("8a5ac8"),
 		nodes =
 		[
-			{t = "ball", who = 1, skill = 0.32, dishes = true, goals = ["clean", "ult"]},
+			{t = "ball", who = 1, skill = 0.26, dishes = true, goals = ["clean", "ult"]},
 			{
 				t = "wave",
 				pace = 1.1,
@@ -296,7 +303,7 @@ static var street: Array = [
 				helper = {kinds = ["gai"], n = 1, every = 11.0},
 				goals = ["catch:1", "slim:170"],
 			},
-			{t = "scale", who = 3, skill = 0.48, dishes = true, goals = ["fast:50", "catch:1"]},
+			{t = "scale", who = 2, skill = 0.46, dishes = true, goals = ["fast:50", "catch:1"]},
 		],
 	},
 	{
@@ -321,7 +328,7 @@ static var street: Array = [
 			},
 			{
 				t = "wave",
-				pace = 1.22,
+				pace = 1.3,
 				waves =
 				[
 					{xiao = 9, pao = 3, dou = 2},
@@ -334,18 +341,21 @@ static var street: Array = [
 				t = "boss",
 				fury = "dash",
 				who = 5,
-				skill = 0.46,
-				limit = 36.0,
+				skill = 0.6,
+				limit = 34.0,
+				mild = 0.95,
+				fury_k = 0.7,
 				rush = 0.05,
 				dishes = true,
 				helper = {kinds = ["dou"], n = 1, every = 8.0},
-				goals = ["nosave", "fast:26"],
+				goals = ["nosave", "fast:30"],
 			},
 			{
 				t = "duel",
 				who = 1,
 				skill = 0.5,
 				rule = "glass",
+				firm = 0.8,
 				dishes = true,
 				goals = ["catch:1", "nosave"],
 			},
@@ -358,37 +368,39 @@ static var street: Array = [
 		nodes =
 		[
 			{t = "rally", who = 5, skill = 0.46, goals = ["rally:10", "keep"]},
-			{
-				t = "wave",
-				pace = 1.2,
-				waves =
-				[
-					{xiao = 9, dou = 1, gao = 1},
-					{xiao = 10, dou = 4, gao = 1},
-					{xiao = 12, pao = 5, dou = 2, gao = 2},
-				],
-				goals = ["combo:8", "nosave"],
-			},
+			{t = "scale", who = 3, skill = 0.32, dishes = true, goals = ["catch:1", "fast:52"]},
 			{
 				t = "duel",
 				who = 4,
 				skill = 0.54,
 				rule = "hot",
+				firm = 0.85,
 				dishes = true,
-				goals = ["fast:24", "nosave"],
+				goals = ["fast:30", "nosave"],
 			},
 			{
 				t = "boss",
 				fury = "shed",
 				who = 6,
 				skill = 0.4,
-				limit = 8.0,
+				limit = 20.0,
+				fury_k = 0.85,
 				rush = 0.05,
 				dishes = true,
 				helper = {kinds = ["xiao", "pao"], n = 2, every = 10.0},
-				goals = ["catch:1", "fast:18"],
+				goals = ["catch:1", "fast:25"],
 			},
-			{t = "scale", who = 5, skill = 0.68, dishes = true, goals = ["catch:1", "fast:52"]},
+			{
+				t = "wave",
+				pace = 1.28,
+				waves =
+				[
+					{xiao = 9, dou = 1, gao = 1},
+					{xiao = 10, dou = 4, gao = 1},
+					{xiao = 13, pao = 6, dou = 3, gao = 2},
+				],
+				goals = ["combo:8", "nosave"],
+			},
 		],
 	},
 	{
@@ -403,8 +415,9 @@ static var street: Array = [
 				who = 6,
 				skill = 0.56,
 				rule = "rain",
+				firm = 0.75,
 				dishes = true,
-				goals = ["nosave", "fast:18"],
+				goals = ["nosave", "fast:28"],
 			},
 			{
 				t = "wave",
@@ -421,14 +434,14 @@ static var street: Array = [
 				t = "boss",
 				fury = "twins",
 				who = -1,
-				skill = 0.31,
-				limit = -12.0,
+				skill = 0.36,
+				limit = -8.0,
 				lives = 2,
 				rush = 0.04,
 				dishes = true,
 				goals = ["ult", "slim:175"],
 			},
-			{t = "ring", who = 6, skill = 0.58, dishes = true, goals = ["keep", "fast:60"]},
+			{t = "ring", who = 5, skill = 0.62, dishes = true, goals = ["keep", "fast:60"]},
 		],
 	},
 	{
@@ -457,14 +470,14 @@ static var street: Array = [
 				t = "boss",
 				fury = "noodle",
 				who = 7,
-				skill = 0.42,
-				limit = -10.0,
-				lives = 2,
-				rush = 0.035,
+				skill = 0.3,
+				limit = -24.0,
+				lives = 3,
+				rush = 0.022,
 				golden = {m = 12.0, every = 9.0},
 				dishes = true,
 				helper = {kinds = ["xiao"], n = 2, every = 16.0},
-				goals = ["nosave", "fast:28"],
+				goals = ["nosave", "fast:36"],
 			},
 			{t = "ball", who = 5, skill = 0.72, dishes = true, goals = ["clean", "fast:80"]},
 		],
@@ -503,10 +516,10 @@ static var feats: Array = [
 	{hat = "lantern", key = "days", need = 3},
 	{hat = "cracker", key = "duo", need = 5},
 	{hat = "scallion", key = "cast", need = 8},
-	{hat = "tanghulu", key = "stars", need = 24},
-	{hat = "mill", key = "stars", need = 48},
-	{hat = "horns", key = "stars", need = 72},
-	{hat = "halo", key = "stars", need = 96},
+	{hat = "tanghulu", key = "stars", need = 30},
+	{hat = "mill", key = "stars", need = 60},
+	{hat = "horns", key = "stars", need = 90},
+	{hat = "halo", key = "stars", need = STARS},
 	{hat = "wok", key = "coop", need = 8},
 	{hat = "tiger", key = "ladder", need = 8},
 	{hat = "crown", key = "hot", need = 8},
@@ -617,11 +630,13 @@ static func add_of(id: String) -> Dictionary:
 static func hot(s: int, k: int) -> Dictionary:
 	var level: Dictionary = street[s].nodes[k].duplicate(true)
 	var n := s * 4 + mini(k, BOSS)
-	level.skill = minf(1.0, level.get("skill", 0.0) * 0.6 + 0.42 + n * 0.007)
-	# 这两种玩法里电脑太准就没法赢了
-	level.skill *= {rally = 0.8, ring = 0.85}.get(level.t, 1.0)
+	level.skill = minf(1.0, level.get("skill", 0.0) * 0.6 + 0.42 + n * 0.005)
+	# 这几种玩法里电脑太准就没法赢了
+	level.skill *= {rally = 0.8, ring = 0.85, scale = 0.85}.get(level.t, 1.0)
 	level.tough = 1.12 + s * 0.013
 	level.pace = 1.14
+	if level.t == "boss":
+		level.limit -= 1.5 * s
 	level.dishes = true
 	if level.has("who"):
 		var a := {}

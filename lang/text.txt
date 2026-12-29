@@ -262,13 +262,13 @@ hat.cracker.tip|切磋 5 场|Play 5 Versus matches
 hat.scallion|一根葱|Scallion
 hat.scallion.tip|八个角色都赢过一局|Win a round with every snack
 hat.tanghulu|糖葫芦|Candied Haws
-hat.tanghulu.tip|夜市拿到 24 颗星|Get 24 stars in the Night Market
+hat.tanghulu.tip|夜市拿到 30 颗星|Get 30 stars in the Night Market
 hat.mill|风车|Pinwheel
-hat.mill.tip|夜市拿到 48 颗星|Get 48 stars in the Night Market
+hat.mill.tip|夜市拿到 60 颗星|Get 60 stars in the Night Market
 hat.horns|龙角|Dragon Horns
-hat.horns.tip|夜市拿到 72 颗星|Get 72 stars in the Night Market
+hat.horns.tip|夜市拿到 90 颗星|Get 90 stars in the Night Market
 hat.halo|满天星|Starry Halo
-hat.halo.tip|夜市拿到 96 颗星|Get 96 stars in the Night Market
+hat.halo.tip|夜市 120 颗星全拿|Get all 120 stars in the Night Market
 hat.wok|铁锅|Iron Wok
 hat.wok.tip|一起扛到第 8 波|Reach wave 8 in Co-op
 hat.tiger|虎头帽|Tiger Hat
@@ -836,6 +836,7 @@ unit.wave|%d 波|Wave %d
 
 # 夜市
 market.extra|加菜|Bonus
+market.bonus|加菜  %s|Bonus  %s
 market.book|点心谱|Snack\nBook
 market.spicy|加辣|Extra Spicy
 market.mild|去辣|Mild

@@ -1169,7 +1169,18 @@ func market() -> void:
 		func():
 			var gx := 20.0
 			UI.text(
-				info, Vector2(0, 66), "%d-%d  %s" % [s + 1, at.y + 1, name], 52, UI.INK, -1, 0, wide
+				info,
+				Vector2(0, 66),
+				(
+					"%d-%d  %s" % [s + 1, at.y + 1, name]
+					if at.y != Data.EXTRA
+					else Lang.t("market.bonus", name)
+				),
+				52,
+				UI.INK,
+				-1,
+				0,
+				wide
 			)
 			var most := wide if not port() else view.x - 110 - (190 if hotb else 0)
 			var sz1 := 34 if UI.wide(sub, 30) <= most else 28  # 太长就分两行

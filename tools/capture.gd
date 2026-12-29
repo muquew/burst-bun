@@ -98,7 +98,7 @@ func go() -> void:
 			m.market()
 			await wait(1.5)
 			await snap("market_" + a[2])
-			m.at = Vector2i(0, 1)
+			m.at = Vector2i(0, 4)
 			m.market()
 			await wait(1.5)
 			await snap("market0_" + a[2])

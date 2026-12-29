@@ -11,6 +11,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Changed
 
 - The eight snacks are redrawn once more, back to cute: round eyes, small mouths and rosy cheeks, with only a stroke or two setting each apart. The thick brows, bared teeth and white moustache of the last version are gone, and the outlines are smoother.
+- Boss fights are longer. Both sides can take more, so a fight lasts about half a minute and you get to see every rage move. Quick players used to win in ten seconds, before some moves ever came out. Grand Peach now has three lives.
+- Several duels that ended after a shot or two now last about half a minute as well.
+- In the Night Market, a Heavyweight stage joins the main road (6-2) and a Swarm becomes the bonus there. 3-5, 4-5 and 7-5 have new rivals, so you no longer meet the same one twice in a row at a stall.
+- The stage after each boss is now called "Bonus" instead of 1-5, so it doesn't look as if the stall isn't finished.
+- The four hats you earn with stars now take 30, 60, 90 and all 120 stars. Hats you already have are yours to keep.
 
 ## [1.5.2] - 2026-12-29
 

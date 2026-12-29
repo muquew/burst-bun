@@ -55,8 +55,6 @@ void fragment() {
 	float low = max(q.y, 0.0) / max(length(q), 0.001); // 底下是 1，上半身是 0
 	if (pat == 0) { // 白团子：软乎乎，坐得有点扁
 		R += 0.035 * cos(2.0 * a) + 0.01;
-	} else if (pat == 1) { // 汤圆：滚圆，头顶捏出来一个小尖
-		R += 0.09 * exp(-(up - 0.06) * (up - 0.06) / 0.03);
 	} else if (pat == 2) { // 肉包：上头一个揪，下头宽
 		R += 0.15 * exp(-up * up / 0.022) + 0.03 * low - 0.045 * pow(low, 5.0) + 0.02 * cos(2.0 * a);
 	} else if (pat == 4) { // 青团：矮墩墩
