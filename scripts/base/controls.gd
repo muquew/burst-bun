@@ -36,6 +36,8 @@ var down := {}  # 正按着的键 -> 第几个按下的
 var pad_used := false  # 最近在用手柄，教学里说手柄的话
 var by_hand := false  # 说“用手指按”还是“按哪个键”。带触屏的笔记本两样都行，看最近用的是哪样
 var auto_aim := false  # 只用键盘或手柄时自动瞄准
+var spaced := false  # 上一步还按着空格
+var own := false  # 这一炮是自己瞄的，还是替他瞄的。教学要看
 var unit := 1.9:  # 一格等于画面里多少，见 main.gd 的 _measure
 	set(v):
 		unit = clampf(v, 1.0, 4.0)
@@ -383,9 +385,11 @@ func read(i: int, s: Sim, world: Transform2D) -> Dictionary:
 		out.hold = out.hold or down.has(KEY_SPACE)  # 触屏外接键盘的，点过屏幕以后空格照样能用
 	else:
 		var space := down.has(KEY_SPACE)
-		if space:
+		if space or spaced:  # 松开空格的那一下，手碰到鼠标也不算自己瞄
 			auto_aim = true
+		spaced = space
 		out.aim = auto(s, i) if auto_aim else world.affine_inverse() * mouse - b.pos
+		own = not auto_aim
 		out.hold = mouse_down or space
 	var pads := Input.get_connected_joypads()
 	if pads.size():
@@ -393,6 +397,8 @@ func read(i: int, s: Sim, world: Transform2D) -> Dictionary:
 		if p.move != Vector2.ZERO or p.aim != Vector2.ZERO or p.hold:
 			auto_aim = true
 			pad_used = true
+		if pad_used:
+			own = p.aim != Vector2.ZERO
 		_mix(out, p)
 	return out
 
@@ -473,6 +479,7 @@ func _shot(out: Dictionary, i: int, t: Variant, b: Sim.Blob) -> void:
 		trail.clear()
 	else:
 		trail.clear()
+	own = v != Vector2.ZERO
 	if v == Vector2.ZERO:
 		return
 	var best: Vector2 = out.aim

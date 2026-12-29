@@ -83,8 +83,8 @@ before(
 		Save.d.swap = true
 		ctl.swap = true
 	if "all" in _h:
-		for i in 32:
-			Save.d.map["%d-%d" % [i / 4, i % 4]] = 1
+		for i in 40:
+			Save.d.map["%d-%d" % [i / 5, i % 5]] = 1
 """,
 )
 open(p, "w", encoding="utf8").write(s)

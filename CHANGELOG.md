@@ -6,6 +6,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-29
+
+### Added
+
+- Rally: one piece of hot dough and nothing else to fire. Catch it and send it back, faster each time; miss it and you lose a point. Four stages in the Night Market, and a mode in Versus.
+- Golden shots from bosses. They curve after you and can't be dodged, only caught, with either kind of catch. Send one back and the boss is stunned and takes more from every hit.
+- A bonus stage at every stall. It is harder, and skipping it never holds you up. The Night Market grows from 32 stages to 40, with 120 stars in all.
+- A Controls page with pictures of the buttons for computers, phones and gamepads. Open it from Settings or the pause screen.
+- An old secret code on the title screen. If you grew up with old games, you know it.
+
+### Changed
+
+- The tutorial grows from eight steps to ten and has its own version for computers, phones and gamepads, with the buttons drawn in the hint. New steps cover auto-aim and manual aim, taking a shot back, and both ways to catch.
+- Bosses are tougher, so plinking from afar takes a long time until you stun them, and from the middle stalls on, rivals play better and swarms are bigger and faster. Losing in a row still makes a stage easier.
+- Takoyaki's three pellets spread wider, so careless shots no longer land as often.
+- Hot Pot: a steam hole in the middle of the lid hisses, then blows, so standing still gets you thrown off. Dough that falls in the soup pops back onto the lid. The eight snacks are closer in strength here.
+
+### Fixed
+
+- After the Shadow boss, a copy of it could stay on the table in every later fight until the page was reloaded.
+- In Hot Pot, a rival too thin to fire could stand still. When there is nothing left to eat, a piece now drops from the sky, for either side.
+
 ## [1.4.3] - 2026-12-28
 
 ### Changed
@@ -167,7 +189,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - First version: duels against the CPU or a friend, eight snacks, eight arenas, on the web, Windows and Android.
 
-[Unreleased]: https://github.com/muquew/burst-bun/compare/6b76191...main
+[Unreleased]: https://github.com/muquew/burst-bun/compare/@@@...main
+[1.5.0]: https://github.com/muquew/burst-bun/compare/6b76191...@@@
 [1.4.3]: https://github.com/muquew/burst-bun/compare/4fa7162...6b76191
 [1.4.2]: https://github.com/muquew/burst-bun/compare/ba14fc6...4fa7162
 [1.4.1]: https://github.com/muquew/burst-bun/compare/fdb5773...ba14fc6

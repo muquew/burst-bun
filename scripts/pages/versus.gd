@@ -5,7 +5,7 @@ extends RefCounted
 # 右下角随时能开打，不用一页页翻完。
 
 const TABS := ["mode", "rival", "bun", "table"]
-const ORDER := [0, 1, 3, 4, 5, 2]  # 玩法摆出来的先后，数字是 main.DUO 里的第几个
+const ORDER := [0, 6, 1, 3, 4, 5, 2]  # 玩法摆出来的先后，数字是 main.DUO 里的第几个
 const SUB := Color("ffd9a0")
 const SOFT := Color("7a4a38")
 
@@ -150,7 +150,8 @@ func _line(b: Button, sz: Vector2, art: String, name: String, note: String) -> v
 	if sz.x < sz.y * 3:
 		Bits.put(b, "things_node_" + art, Vector2(74, 72), 0.8)
 		UI.text(b, Vector2(140, 88), name, 50, UI.INK, -1, 0, sz.x - 170)
-		UI.para(b, Vector2(32, (sz.y + 134) * 0.5), note, 30, SOFT, -1, 0, sz.x - 60)
+		var z := 30 if UI.lines(note, 30, sz.x - 60).size() < 3 else 26
+		UI.para(b, Vector2(32, (sz.y + 134) * 0.5 - (30 - z)), note, z, SOFT, -1, 0, sz.x - 60)
 		return
 	var r := minf(sz.y * 0.34, 64)
 	Bits.put(b, "things_node_" + art, Vector2(r + 34, sz.y / 2 - 4), r / 62)
@@ -167,19 +168,20 @@ func _line(b: Button, sz: Vector2, art: String, name: String, note: String) -> v
 
 func _modes(room: Rect2) -> void:
 	var p: bool = m.port()
-	var cols := 1 if p else 3
-	var gap := 18.0
-	var rows := 6 / cols
+	var cols := 1 if p else 4
+	var gap := 18.0 if not p else 14.0
+	var n := ORDER.size()
+	var rows := ceili(float(n) / cols)
 	var sz := Vector2(
 		(room.size.x - gap * (cols - 1)) / cols, minf((room.size.y - gap * (rows - 1)) / rows, 240)
 	)
-	for i in 6:
+	for i in n:
 		var k: int = ORDER[i]
 		var id: String = m.DUO[k]
 		var how := Lang.t(("versus.%s.how" if id in ["duel", "ball", "coop"] else "how.%s") % id)
 		_card(
 			id,
-			_cell(room, i, cols, sz, gap, 6),
+			_cell(room, i, cols, sz, gap, n),
 			sz,
 			Save.d.duo == k,
 			_pick.bind("duo", k),

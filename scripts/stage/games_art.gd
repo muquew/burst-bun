@@ -21,6 +21,50 @@ static func soup(n: Node2D, s: Sim, time: float) -> void:
 		Ink.ring(n, p, r, 4, Color(1, 0.83, 0.55, 0.9 * (1 - t * t)))
 	if s.round_t > 2.2 and s.rest <= 0 and s.lid > Games.LID_MIN + 2:  # 正在缩，边上一圈提醒
 		Ink.ring(n, c, s.lid + 5, 6, Color(1, 0.92, 0.6, 0.35 + 0.35 * sin(time * 8)))
+	_hole(n, s, time)
+
+
+# 锅盖当中的气孔。平时冒几缕白气，要喷了先亮一圈红的，越收越紧
+static func _hole(n: Node2D, s: Sim, time: float) -> void:
+	var c := s.size * 0.5
+	var p := s.puff
+	Ink.dot(n, c, 30, Color(0.25, 0.12, 0.07, 0.85))
+	for k in 5:
+		Ink.dot(n, c + Vector2.from_angle(k * TAU / 5 + 0.3) * 17, 6, Color(0.08, 0.03, 0.02))
+	var near := 1 - clampf(p.t / Games.PUFF_WARN, 0, 1) as float
+	for k in 4:
+		var t := fposmod(time * (0.5 + 1.6 * near) + k * 0.25, 1.0)
+		var at := c + Vector2(sin(time * 2 + k * 1.7) * 14 * t, -90 * t)
+		var r := lerpf(14, 40, t) * (1 + near * 0.7)
+		var a := (0.22 + 0.4 * near) * (1 - t)
+		Ink.put(n, Rect2(at - Vector2(r, r), Vector2(r, r) * 2), Ink.SOFT, Color(1, 1, 1, a))
+	if near > 0 and s.rest <= 0:
+		Ink.dot(n, c, p.r, Color(1, 0.3, 0.15, 0.1 + 0.16 * near))
+		Ink.ring(n, c, p.r, 8, Color(1, 0.35, 0.2, 0.95))
+		Ink.ring(n, c, lerpf(p.r, 34, near), 6, Color(1, 0.75, 0.5, 0.9))
+
+
+# 打来回：桌子当中横一根长筷子，谁也过不去
+static func net(n: Node2D, s: Sim) -> void:
+	var a := s.gate(800, 6)
+	var b := s.gate(800, 894)
+	var u := (b - a).normalized()
+	for z in [[34, UI.INK], [20, Color("c4683a")]]:
+		Ink.line(n, a, b, z[0], z[1])
+	Ink.line(n, a + u * 40, b - u * 40, 5, Color(1, 0.86, 0.66, 0.5))
+	for k in 5:  # 花纹都在两头
+		for e in [a + u * (60 + k * 26), b - u * (60 + k * 26)]:
+			Ink.line(n, e - u * 5, e + u * 5, 20, Color("ffc62e") if k % 2 == 0 else UI.INK)
+
+
+# 含在嘴里的还能含多久
+static func mouthful(n: Node2D, s: Sim, at: Vector2, r: float, time: float) -> void:
+	var u := clampf(s.rally.hold / Rally.HOLD, 0, 1) as float
+	var c := Color("ffd84d").lerp(Color("ff3a22"), smoothstep(0.6, 0.1, u))
+	if u < 0.3 and fmod(time, 0.14) < 0.07:
+		c = Color.WHITE
+	Ink.arc(n, at, r + 26, -PI / 2, -PI / 2 + TAU, 12, Color(UI.INK, 0.35))
+	Ink.arc(n, at, r + 26, -PI / 2, -PI / 2 + TAU * u, 12, c)
 
 
 # 炮仗在谁那，谁脚下一圈红
@@ -161,6 +205,13 @@ static func play(st: Stage, e: Dictionary) -> void:
 				st._buzz(40, 0.6)
 		"point":
 			_point(st, e)
+		"deal":
+			fx.ring(e.pos, 80, 20, Color("ffb52e"), 0.35, 14)
+			st._snd("eat", 0.8)
+		"burn":
+			_burn(st, e)
+		"hiss":
+			st._snd("vent", 1.7, -7)
 		"fall":
 			st.sink[e.b] = 0.0
 			st.shake = 22
@@ -188,6 +239,31 @@ static func play(st: Stage, e: Dictionary) -> void:
 			st._snd("land", 1.4, -8)
 		_:
 			_table(st, e)
+
+
+# 打来回没接住
+static func _burn(st: Stage, e: Dictionary) -> void:
+	var b := st.sim.blobs[e.b]
+	var v := st.views[e.b]
+	var on: bool = e.why == "burn"
+	v.ouch = 1
+	st.shake = maxf(st.shake, 16)
+	st.stop = maxf(st.stop, 0.06)
+	st._snd("hit_big" if on else "wall", 0.9)
+	st.fx.pow_at(e.pos, 80, false)
+	st.fx.ring(e.pos, 20, 190, Color("ffb06a"), 0.4, 18)
+	st.fx.burst_dots(
+		e.pos, (st.sim.size * 0.5 - e.pos).normalized(), 18, 620, Color("ffb52e"), 1.4, 9
+	)
+	st.fx.say(
+		b.pos - Vector2(0, b.r() + 80),
+		Lang.t("say.hot" if on else "say.past"),
+		Color("ff8a4a"),
+		60,
+		1.0
+	)
+	if not st.brains[e.b]:
+		st._buzz(70, 0.8)
 
 
 static func _point(st: Stage, e: Dictionary) -> void:

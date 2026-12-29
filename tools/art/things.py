@@ -1278,6 +1278,30 @@ def k_swap(d):
         )
 
 
+def mouse(k):
+    """鼠标：1 亮左键，2 亮右键"""
+
+    def g(d):
+        body = rrect(-34, -52, 68, 104, 33)
+        d.draw(body, "#fffaf0", 0, (7, 7), hg=6.5)
+        d.c.save()
+        d.c.clipPath(spath(body), True)
+        s = -1 if k == 1 else 1
+        d.fill(poly((0, -56), (s * 40, -56), (s * 40, -10), (0, -10)), "#ffb52e", 0.4, off=(0, 0))
+        d.c.restore()
+        d.ink(body, 7, True)
+        d.ink(bez((-33, -10), (0, -6), (33, -10)), 5.4)
+        d.ink(poly((0, -50), (0, -9)), 5.4)
+        d.draw(rrect(-5.5, -40, 11, 22, 5), "#8b5a48", 4, None, tex=0)
+
+    return g
+
+
+def stick(d):
+    d.draw(circle(0, 0, 50), "#8b7a78", 7, (8, 8), hg=7)
+    d.draw(circle(0, 0, 33), "#fffaf0", 6, (6, 6), hg=6)
+
+
 def k_cross(d):
     d.ink(bez((-44, -40), (0, 2), (44, 42)), 12, color="#d8371f")
 
@@ -1767,6 +1791,19 @@ def i_ring(d):
     d.draw(circle(16, -16, 17), "#ffb3c7", 4.6, (4, 4), hg=4)
 
 
+def i_rally(d):
+    """打来回：一边一个，烫手的面团在当中飞"""
+    d.ink(poly((0, 30), (0, 50)), 5, color="#8a5426")
+    d.ink(bez((-34, -22), (0, -62), (34, -22)), 4.6, color="#ff8a2e", taper=0.35)
+    d.draw(circle(-36, 18, 23), "#fff1d6", 5, (5, 5), hg=5)
+    d.draw(circle(36, 18, 23), "#ffb3c7", 5, (5, 5), hg=5)
+    for s in (-1, 1):
+        for e in (-7, 7):
+            d.dot(s * 34 + e, 14, 3.2, "#3a1712")
+        d.draw(circle(s * 33, 24, 4.6, 5), "#7a2a22", 2.6, None)
+    d.draw(circle(4, -42, 14), "#ffb52e", 5, (4, 4), hg=4)
+
+
 def kd_5(d):
     i_scale(Shift(d, 0.74, (0, 0)))
 
@@ -1848,6 +1885,9 @@ ICONS = dict(
 if __name__ == "__main__":
     for n, f in ICONS.items():
         item(f"icon_{n}", -64, -64, 64, 64, 1, f)
+    for k in (1, 2):
+        item(f"mouse{k}", -56, -64, 56, 64, 1, mouse(k))
+    item("stick", -60, -60, 60, 60, 1, stick)
     item("star1", -72, -72, 72, 72, 1, st_on)
     item("star0", -72, -72, 72, 72, 1, st_off)
     item("badge1", -72, -72, 72, 72, 1, b_on)
@@ -1871,7 +1911,15 @@ if __name__ == "__main__":
     item("ball", -150, -150, 150, 150, 1, ball)
     item("coin", -72, -72, 72, 72, 1, coin)
     nodes = dict(duel=i_duel, wave=i_wave, serve=i_serve, ball=i_ball, boss=i_boss)
-    nodes |= dict(scale=i_scale, bomb=i_bomb, ring=i_ring, coop=i_coop, friend=i_friend, cpu=i_cpu)
+    nodes |= dict(
+        scale=i_scale,
+        bomb=i_bomb,
+        ring=i_ring,
+        coop=i_coop,
+        rally=i_rally,
+        friend=i_friend,
+        cpu=i_cpu,
+    )
     for n, f in nodes.items():
         item(f"node_{n}", -72, -72, 72, 72, 1, f)
     item("saucer", -76, -76, 76, 80, 1, saucer)

@@ -61,7 +61,7 @@ func play(a: int, c: Array, sk: Array, sd: int, port := false, adds := [{}, {}])
 	}
 
 
-func street(st: int, k: int, sk: float, count: int, hot: bool) -> void:
+func street(st: int, k: int, sk: float, count: int, hot: bool, only := -1) -> Dictionary:
 	var level: Dictionary = Data.hot(st, k) if hot else Data.street[st].nodes[k]
 	var w := 0
 	var ts := []
@@ -72,7 +72,7 @@ func street(st: int, k: int, sk: float, count: int, hot: bool) -> void:
 	for i in count:
 		var s := Sim.new()
 		var who: int = level.get("who", 0)
-		var me := i % (st + 1) if st else 0
+		var me := only if only >= 0 else i % (st + 1) if st else 0
 		var solo: bool = level.t in ["wave", "serve"]
 		var o: Dictionary = level.duplicate(true)
 		o.mode = "duel" if level.t == "boss" else level.t
@@ -136,6 +136,8 @@ func street(st: int, k: int, sk: float, count: int, hot: bool) -> void:
 			for j in 2:
 				goals[j] += int(Data.met(level.goals[j], g))
 	ts.sort()
+	if only >= 0:
+		return {t = level.t, w = 100.0 * w / count, ts = ts[count / 2]}
 	print(
 		(
 			"%d-%d %s%s\t过关 %3.0f%%  %3.0f/%3.0f/%3.0f 秒  目标 %s %.0f%% / %s %.0f%%  绝活 %.1f:%.1f%s"
@@ -158,6 +160,31 @@ func street(st: int, k: int, sk: float, count: int, hot: bool) -> void:
 			]
 		)
 	)
+	return {}
+
+
+# 同一个角色把整条街打一遍，按玩法分开看好不好用：过关率和用时
+func roster(who: int, sk: float, count: int) -> void:
+	var sum := {}
+	var just := OS.get_environment("ONLY")
+	for st in 8:
+		for k in 4:
+			if just != "" and Data.street[st].nodes[k].t != just:
+				continue
+			var r := street(st, k, sk, count, false, who)
+			for key in [r.t, "all"]:
+				if not sum.has(key):
+					sum[key] = [0.0, 0.0, 0]
+				sum[key][0] += r.w
+				sum[key][1] += r.ts
+				sum[key][2] += 1
+	var row := ""
+	for key in ["duel", "boss", "wave", "serve", "ball", "scale", "bomb", "ring", "all"]:
+		if not sum.has(key):
+			continue
+		var q: Array = sum[key]
+		row += "  %s %3.0f%%/%2.0fs" % [key, q[0] / q[2], q[1] / q[2]]
+	print("%s\t%s" % [Data.chars[who].name, row])
 
 
 func _init() -> void:
@@ -169,6 +196,9 @@ func _init() -> void:
 			hab = OS.get_environment("HABIT")
 			for k in [int(a[3])] if int(a[3]) >= 0 else [0, 1, 2, 3]:
 				street(int(a[2]), k, float(a[4]), count, a.size() > 5)
+		"roster":  # 哪个角色在哪种玩法里太强太弱：roster 局数 角色 水平
+			hab = OS.get_environment("HABIT")
+			roster(int(a[2]), float(a[3]), count)
 		"horde":  # 一起扛能撑到第几波
 			var out := []
 			for i in count:

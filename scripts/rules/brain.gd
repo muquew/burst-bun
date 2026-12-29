@@ -52,6 +52,8 @@ func act(s: Sim, dt: float) -> Dictionary:
 	guard -= dt
 	if s.ball:
 		return _kick(s, b, dt)
+	if s.rally.size():
+		return _volley(s, b, dt)
 	var st: Dictionary = b.ch.get("style", {})
 	# 他在憋大的，留着嘴接
 	if f.charge > 0.45 and foe_c <= 0.45 and rng.randf() < skill * 0.28:
@@ -82,7 +84,7 @@ func act(s: Sim, dt: float) -> Dictionary:
 			var d := _incoming(s, b)
 			if d and d.m > 9 and d.uid != seen:
 				seen = d.uid
-				if habit != "notuck" and rng.randf() < skill * 0.45:
+				if habit != "notuck" and rng.randf() < skill * (0.9 if d.gold else 0.45):
 					take = d.uid
 					press = maxf(
 						0.001, _eta(b, d) - b.window * 0.5 + rng.randfn(0, lerpf(0.13, 0.04, skill))
@@ -100,7 +102,7 @@ func act(s: Sim, dt: float) -> Dictionary:
 			var d := _incoming(s, b)
 			if d and d.m > 7 and d.uid != seen:  # 小块不值得，挨了也不胖
 				seen = d.uid
-				if rng.randf() < skill * 0.75:
+				if rng.randf() < skill * (1.3 if d.gold else 0.75):
 					take = d.uid
 					press = maxf(
 						0.001,
@@ -125,12 +127,21 @@ func act(s: Sim, dt: float) -> Dictionary:
 	match habit:
 		"nocatch":
 			bite = false
+			tuck = false
 		"spam":
 			hold = b.charge < 0 and b.cool <= 0
 		"full":
 			hold = b.charge < 1.0
 		"mid":
 			hold = b.charge < 0.5
+		"plain", "rough", "close":  # 像一般人那样玩：站中间距离，自动瞄准，每炮都蓄满，不接炮。rough 是自己瞄，手不准；close 是贴上去打
+			var speed := Sim.SHOT_V * (1.12 - 0.36 * maxf(b.charge, 0))
+			aim = (f.pos + f.vel * dist / speed * 0.55 - b.pos).normalized()
+			if habit != "plain":
+				aim = aim.rotated(err)
+			hold = b.charge < 1.0 if b.over <= 0 else b.charge < 0.3
+			bite = false
+			tuck = false
 		"hide":
 			hold = false
 			move = (Vector2(90, 90) - b.pos).limit_length(1.0)
@@ -312,6 +323,9 @@ func _food(s: Sim, b: Sim.Blob) -> Vector2:
 	for d in s.doughs:
 		if d.hot or d.z > 260:
 			continue
+		# 滚锅时锅盖边上的捡不得
+		if s.lid > 0 and d.pos.distance_to(s.size * 0.5) > s.lid * 0.85:
+			continue
 		var w := (d.m + 3) / (d.pos.distance_to(b.pos) + 90)
 		if w > top:
 			top = w
@@ -328,7 +342,11 @@ func _wish(s: Sim, b: Sim.Blob, f: Sim.Blob, to: Vector2, dist: float) -> Vector
 		lerpf(420.0, 500.0, skill)
 		+ b.fat * 160.0
 		- f.fat * 130.0 * skill
-		+ float(st.get("near", 0.0))
+		+ (
+			-240.0
+			if habit == "close"
+			else 0.0 if habit in ["plain", "rough"] else float(st.get("near", 0.0))
+		)
 	)
 	var thin := b.m < 55.0 + float(st.get("eat", 0.0)) + 14 * skill
 	var full := b.fat > 0.3
@@ -349,6 +367,8 @@ func _wish(s: Sim, b: Sim.Blob, f: Sim.Blob, to: Vector2, dist: float) -> Vector
 		var at := _food(s, b)
 		if at != Vector2.INF:
 			var w := at - b.pos
+			if b.m < 44:  # 没肉可打了，别的先放一放，不然几头一拉就站住不动
+				v *= 0.3
 			v += w.normalized() * (1.8 if s.scale.size() or w.length() < 260 else 1.0)
 	for z in s.zones:
 		var q: Vector2 = b.pos - z.pos
@@ -402,6 +422,9 @@ func _wish(s: Sim, b: Sim.Blob, f: Sim.Blob, to: Vector2, dist: float) -> Vector
 		var q := s.size * 0.5 - b.pos
 		var k := q.length() / s.lid
 		v += q.normalized() * maxf(0, k - 0.35) * lerpf(2.0, 6.0, skill)
+		# 气孔响了，从中间让开
+		if s.puff.t < Games.PUFF_WARN and q.length() < s.puff.r + b.r() * 0.5 + 24:
+			v -= q.normalized() * lerpf(1.0, 5.0, skill)
 	var e := b.r() + 110
 	v += (
 		Vector2(
@@ -446,10 +469,9 @@ func _step(s: Sim, b: Sim.Blob, wish: Vector2) -> Vector2:
 			wish if i == DIRS else Vector2.ZERO if i > DIRS else Vector2.from_angle(TAU * i / DIRS)
 		)
 		var sum := dir.dot(wish) + dir.dot(move) * 0.12
-		if s.lid > 0:  # 刹不住会滑下去的方向不能走
-			for k in [a[2], a[-1]]:
-				var p: Vector2 = b.pos + b.vel * k[1] + dir * k[2]
-				sum -= maxf(0, p.distance_to(s.size * 0.5) - s.lid + 60) / 30 * skill
+		if s.lid > 0:  # 往这边走到下回想主意，再刹车，要是刹不住会滑下去就不能走
+			var p: Vector2 = b.pos + b.vel / g + dir * top * (0.08 + lerpf(0.3, 0.05, skill))
+			sum -= maxf(0, p.distance_to(s.size * 0.5) - s.lid + 60) / 30 * skill
 		for h in hot:
 			for k in a:
 				var p: Vector2 = s._wall(b.pos + b.vel * k[1] + dir * k[2], b.r())
@@ -476,6 +498,59 @@ func _bank(s: Sim, b: Sim.Blob, at: Vector2) -> Vector2:
 	if s.portrait:
 		a = Vector2(-at.x, at.y) if b.pos.x < s.size.x * 0.5 else Vector2(s.size.x * 2 - at.x, at.y)
 	return (a - b.pos).normalized()
+
+
+# 打来回：先算好面团会飞到哪，跑过去等着，到嘴边那一下张嘴。飞得越快，手越容易不准。
+# trick 记着这一块：[编号, 离多近张嘴, 跑偏多少, 要不要蓄着等]
+func _volley(s: Sim, b: Sim.Blob, dt: float) -> Dictionary:
+	var out := {move = Vector2.ZERO, aim = Vector2.ZERO, hold = false, mum = true, tuck = false}
+	var here := Rally.flat(s, b.pos)
+	var home := Vector2(330 if me == 0 else 1270, 450)
+	var to := home
+	var q := s.rally
+	if q.on == me:  # 含着呢，挑个空当还回去
+		if wait <= 0:
+			wait = rng.randf_range(0.12, lerpf(0.8, 0.35, skill))
+			var f := Rally.flat(s, s.blobs[1 - me].pos)
+			var far := 130.0 if f.y > 450 else 770.0
+			var y := far if rng.randf() < 0.25 + skill * 0.65 else rng.randf_range(100, 800)
+			if rng.randf() < 0.2:  # 借一下墙
+				y = -y if y < 450 else 1800 - y
+			strafe = y
+		wait -= dt
+		out.hold = wait > 0.02
+		var goal := s.gate(1540 if me == 0 else 60, strafe)
+		out.aim = goal - b.pos
+	else:
+		wait = 0.0
+	for d in s.doughs:
+		if d.own == me:
+			continue
+		if d.uid != trick[0]:
+			var k := pow(q.v * q.fast / Rally.V0, 1.3)
+			trick = [
+				d.uid,
+				b.window * 0.5 + rng.randfn(0, lerpf(0.085, 0.019, skill) * k),
+				rng.randfn(0, lerpf(52, 12, skill)),
+				rng.randf() < skill * 0.5
+			]
+		to = Vector2(home.x, Rally.reach(s, d, here.x) + trick[2])
+		var eta := _eta(b, d)
+		var near := absf(to.y - here.y) < 60
+		var go: bool = eta < trick[1]
+		if b.tucked or b.gape > 0:
+			out.hold = true
+		elif b.charge >= 0:
+			out.hold = true
+			out.tuck = go
+		elif trick[3] and near and eta > 0.4:
+			out.hold = true
+		elif go:
+			out.hold = true
+			out.mum = false
+	var w := (to - here) / 45.0
+	out.move = (s.gate(800 + w.x, 450 + w.y) - s.gate(800, 450)).limit_length(1.0)
+	return out
 
 
 # 抢丸子：绕到丸子后面，挑一个能把它送进碗的角度打。

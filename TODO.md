@@ -6,7 +6,7 @@ The game is offline for now, and none of this has been started. When something s
 
 ## Needs a server
 
-- [ ] **Online play**: open a room, send a friend the link or QR code, and play on two phones. All six Versus modes should work.
+- [ ] **Online play**: open a room, send a friend the link or QR code, and play on two phones. All seven Versus modes should work.
   - On the same Wi-Fi the phones connect directly; if they can't, the server passes messages along.
   - Rules and drawing are separate, and the same inputs always give the same result, so only the inputs need sending.
   - The rules allow two players at most. Three or four would need a new design.

@@ -154,6 +154,7 @@ kind.ball|抢丸子|Meatball
 kind.scale|压秤|Heavyweight
 kind.bomb|传炮仗|Firecracker
 kind.ring|滚锅|Hot Pot
+kind.rally|打来回|Rally
 kind.boss|掌柜|Boss
 how.duel|喂胖他，撑爆他|Stuff them till they burst
 how.wave|把扑上来的全撑爆，挤在一起能连爆|Burst them all. Packed together, they chain
@@ -162,7 +163,8 @@ how.ball|把丸子顶进他的碗，先进三个算赢|Knock the meatball into t
 how.scale|谁重，秤就往谁那边沉，沉到底就赢。太重会爆|Outweigh them and the scale sinks your way. Too heavy and you burst
 how.bomb|炮仗在你头上，就打中他传过去。炸在谁手里谁丢一分，先拿三分|Hit them to pass it on. If it blows up on you, they score. First to three
 how.ring|把他打进汤里得一分，先拿三分。锅盖越来越小|Knock them into the soup. First to three. The lid keeps shrinking
-how.boss|掌柜更难对付，各有各的花招|Tougher, and full of tricks
+how.rally|面团烫手，接住再还给他。没接住丢一分，先拿五分|Catch the hot dough and send it back. Miss it and they score. First to five
+how.boss|皮厚，花招多。接住他的炮还回去，才打得疼|Thick-skinned and tricky. Catch shots and send them back to hurt them
 how.rule|%s。%s|%s. %s
 rule.fat|开局就胖|Everyone starts stuffed
 rule.big|他大一圈|They're oversized
@@ -191,7 +193,9 @@ did.nomiss|气走 %d 位|Lost %d
 did.fast|用了 %d 秒|Took %d s
 did.clean|丢了 %d 个|Conceded %d
 goal.keep|一分不丢|Lose no points
+goal.rally|一球接到 %s 下|A %s-catch rally
 did.keep|丢了 %d 分|Lost %d
+did.rally|最长接了 %d 下|Best rally: %d
 did.slim|最胖 %d 克|Peaked at %d g
 
 # 配料
@@ -263,7 +267,7 @@ hat.mill.tip|夜市拿到 48 颗星|Get 48 stars in the Night Market
 hat.horns|龙角|Dragon Horns
 hat.horns.tip|夜市拿到 72 颗星|Get 72 stars in the Night Market
 hat.halo|满天星|Starry Halo
-hat.halo.tip|夜市 96 颗星全拿|Get all 96 stars in the Night Market
+hat.halo.tip|夜市拿到 96 颗星|Get 96 stars in the Night Market
 hat.wok|铁锅|Iron Wok
 hat.wok.tip|一起扛到第 8 波|Reach wave 8 in Co-op
 hat.tiger|虎头帽|Tiger Hat
@@ -301,7 +305,9 @@ tip.serve|把面团吐进盘子里，装满就上菜|Spit dough onto a plate til
 tip.ball|用炮顶，用身子撞，把丸子送进他的碗|Shoot or shove the meatball into their bowl
 tip.scale|多吃少吐，比他重，秤就往你这边沉|Eat more, fire less. Outweigh them and the scale sinks your way
 tip.bomb|炮仗在你头上就快打他，在他头上就躲开|Got the firecracker? Hit them. They've got it? Keep away
-tip.ring|站在锅盖中间，把他往汤里打|Hold the middle and knock them into the soup
+tip.ring|把他往汤里打。锅盖中间会喷气，别老站着|Knock them into the soup. Keep off the steam in the middle
+tip.rally|光圈缩到身上那一下按住，接住了松手还给他|Press as the ring closes in to catch it. Let go to send it back
+tip.gold|金炮躲不掉！光圈缩到身上那一下按住，接了还给他|Gold can't be dodged! Catch it on the ring, then send it back
 tip.cat|馋猫来偷吃了，喂饱它才肯走|A cat's stealing the food. Stuff it and it'll leave
 tip.rush|带闹钟的客人急，先给他|Guests with a clock can't wait. Serve them first
 tip.big|端大碗的要两份，上齐了送你一碟|Guests with a big bowl want double, and leave you a treat
@@ -326,6 +332,7 @@ tip.keys_r|方向键走，按住回车松开就打，不想打了按句号|Arrow
 say.empty|没肉了|Empty!
 say.back|还给你！|Right back at you!
 say.catch|接住！|Caught!
+say.rally|%d 下！|%d!
 say.shell|糖壳挡了|Shell blocked it
 say.fire|加火！越打越撑|Flames up! Bigger hits!
 say.primed|松手！|Let go!
@@ -346,6 +353,9 @@ say.pass|快传走！|Pass it on!
 say.yours|归你了！|All yours!
 say.bang|轰！|BOOM!
 say.splash|扑通！|Splash!
+say.hot|烫！|Hot!
+say.past|漏了！|Missed!
+say.gold|看家炮！|Golden shot!
 say.tipped|压到底了！|Scale tipped!
 say.outweighed|被他压下去了|Outweighed
 say.run|连上 %d 道！|%d in a row!
@@ -377,6 +387,7 @@ fury.shed|满地榴莲刺！|Durian spikes!
 fury.twins|三个影子！|Three shadows!
 fury.noodle|长寿面来啦！|Longevity noodles!
 say.dizzy|撞晕了！|Dazed!
+say.daze|打晕了！|Stunned!
 say.prick|扎到自己了！|Own spikes!
 say.fake|假的！|Fake!
 say.rage|发飙了！|Furious!
@@ -401,20 +412,33 @@ vs.pal|点到为止啊。|Just a friendly match, partner.
 learn.move.pad|推左摇杆，走进圈里|Left stick: walk into the circles
 learn.move.l|左手按住屏幕，拖着走进圈里|Left thumb: hold and drag into the circles
 learn.move.r|右手按住屏幕，拖着走进圈里|Right thumb: hold and drag into the circles
-learn.move.key|按 WASD 走进圈里|WASD: walk into the circles
-learn.fire.pad|按住 A 蓄力，松手开炮|Hold A to charge, let go to fire
+learn.move.key|走进圈里|Walk into the circles
+learn.fire.pad|按住蓄力，松手开炮|Hold to charge, let go to fire
 learn.fire.l|左手按住蓄力，松手开炮|Left thumb: hold to charge, let go to fire
 learn.fire.r|右手按住蓄力，松手开炮|Right thumb: hold to charge, let go to fire
-learn.fire.key|鼠标指着他，按住蓄力，松开就打|Aim with the mouse. Hold to charge, let go to fire
+learn.fire.key|鼠标指着他，按住蓄力，松开就打|Point at them. Hold to charge, let go to fire
+learn.aim.pad|推着右摇杆自己瞄，再开炮|Aim yourself with the right stick, then fire
+learn.aim.hand|按住以后往他那边拖，自己瞄|Hold, then drag toward them to aim yourself
+learn.aim.key|按住空格，不用瞄，松开就打|Hold Space, let go to fire. It aims for you
 learn.eat|打出去的是你身上的肉，捡回来|That was your own dough. Go eat it back
-learn.catch|光圈缩到身上那一下按住，接住他的炮|Press as the ring closes in to catch the shot
-learn.tuck.hand|按住别松，光圈贴到身上时滑到“收”|Hold, then slide to Gulp as the ring closes in
-learn.tuck.key|按住别松，光圈贴到身上时点右键或按 E|Hold. As the ring closes in, right-click or E
-learn.tuck.pad|按住别松，光圈贴到身上时按 B 或 LB|Hold, then press B or LB as the ring closes in
+learn.catch|空手接炮：光圈贴到身上那一下按住|Catch: press as the ring touches you
+learn.drop.hand|不想打了？按住别松，滑到“收”|Changed your mind? Keep holding, slide to Gulp
+learn.drop.key|不想打了？按住别松，再收回来|Changed your mind? Hold on and gulp it back
+learn.drop.pad|不想打了？按住别松，再收回来|Changed your mind? Hold on and gulp it back
+learn.tuck.hand|收炮接炮：按住别松，光圈贴到身上时滑到“收”|Gulp catch: hold, slide as the ring hits you
+learn.tuck.key|收炮接炮：按住别松，光圈贴到身上时收|Gulp catch: hold, gulp as the ring hits you
+learn.tuck.pad|收炮接炮：按住别松，光圈贴到身上时收|Gulp catch: hold, gulp as the ring hits you
 learn.over|你要爆了！快开炮，把肉吐出去|You're about to burst! Fire to spit it out
 learn.ult|火候满了！蓄到底再松手，放绝活|Heat's full! Charge all the way for your special
 learn.burst|他快撑爆了，送他一炮|They're about to burst. Finish them!
 learn.longer|多蓄一会儿！|Charge longer!
+learn.aim.no.pad|推着右摇杆再松手|Keep the right stick pushed as you let go
+learn.aim.no.hand|按住以后拖一下，再松手|Drag before you let go
+learn.aim.no.key|这回用空格|Use Space this time
+learn.drop.no|别松手，先收|Don't let go! Gulp it first
+learn.drop.yes|收回来了，一点没少|Gulped. Nothing lost
+learn.back|松手，还给他！|Let go. Send it back!
+learn.back2|再开一炮，还给他！|Now fire it back!
 learn.early|再等等，别按太早|Too early! Wait for the ring
 learn.late|光圈贴到身上，马上按住|Press the moment the ring touches you
 learn.close|早一点点就接住了|So close! A touch earlier
@@ -424,6 +448,42 @@ learn.tuck.late|光圈贴到身上，马上收|Gulp the moment the ring touches 
 learn.tuck.again|松开手，再按住|Let go, then hold again
 learn.tuck.later|没事，以后慢慢练|No worries. You'll get the hang of it
 learn.full|蓄到底再松！|Charge all the way!
+learn.done|忘了怎么按，暂停里点“操作”|Forgot a button? Pause and open Controls
+
+# 操作一览：暂停和设置里都能翻开
+keys.title|操作|Controls
+keys.key|电脑|Computer
+keys.hand|手机|Touch
+keys.pad|手柄|Gamepad
+keys.space|空格|Space
+keys.move|走|Move
+keys.move.key|WASD 或者方向键|WASD or the arrow keys
+keys.move.hand|左手按住屏幕，往哪拖就往哪走|Hold with your left thumb and drag
+keys.move.hand2|右手按住屏幕，往哪拖就往哪走|Hold with your right thumb and drag
+keys.move.pad|左摇杆|Left stick
+keys.fire|开炮|Fire
+keys.fire.key|鼠标指着他，按住左键蓄力，松开就打|Point at them, hold the left button to charge, let go to fire
+keys.fire.hand|右手按住蓄力，松手就打，不用瞄|Hold with your right thumb to charge, let go to fire. It aims for you
+keys.fire.hand2|左手按住蓄力，松手就打，不用瞄|Hold with your left thumb to charge, let go to fire. It aims for you
+keys.fire.pad|按住蓄力，松手就打，不用瞄。RB 也行|Hold to charge, let go to fire. It aims for you. RB works too
+keys.auto|自动瞄准|Auto-Aim
+keys.auto.key|按住空格蓄力，松开就打，不用管鼠标|Hold Space to charge, let go to fire. No mouse needed
+keys.aim|自己瞄准|Aim Yourself
+keys.aim.hand|按住以后拖开，往哪拖就打哪|Hold, then drag toward your target
+keys.aim.pad|蓄力时推右摇杆，往哪推就打哪|Push the right stick toward your target while charging
+keys.drop|收炮|Gulp
+keys.drop.key|蓄着力又不想打了，就收回来。Shift 也行|Changed your mind? Gulp it back. Shift works too
+keys.drop.hand|蓄着力又不想打了，滑到“收”。用另一根手指点它也行|Changed your mind? Slide to Gulp, or tap it with another finger
+keys.drop.pad|蓄着力又不想打了，就收回来。LB 也行|Changed your mind? Gulp it back. LB works too
+keys.catch|空手接炮|Catch
+keys.catch.all|没蓄力时，光圈贴到身上那一下按住，松手还给他|Press as the ring touches you, then let go to send it back
+keys.tuck|收炮接炮|Gulp Catch
+keys.tuck.all|蓄着力时，光圈贴到身上那一下收炮，再开炮还给他|While charging, gulp as the ring touches you, then fire it back
+keys.ult|绝活|Special
+keys.ult.all|火候满了，蓄到底再松手|When heat's full, charge all the way, then let go
+keys.stop|暂停|Pause
+keys.stop.all|想不起来怎么按，暂停里也能翻到这一页|This page is in the pause menu too
+keys.duo|两个人玩，左边 WASD 走，空格打，E 收\n右边方向键走，回车打，句号收|Two players. Left: WASD, Space to fire, E to gulp\nRight: arrows, Enter to fire, Period to gulp
 
 # 结算
 end.left|左边赢了！|Left wins!
@@ -434,6 +494,7 @@ end.ball|丸子归你！|The meatball's yours!
 end.scale|秤归你了！|You tipped the scale!
 end.bomb|他被炸飞了！|Boom! They're out!
 end.ring|他掉锅里了！|Into the soup!
+end.rally|他接不住了！|They couldn't keep up!
 end.duel|撑爆他了！|They burst!
 end.popped|你被撑爆了|You burst
 end.gone|气走三位客人了|Three guests walked out
@@ -441,6 +502,7 @@ end.stolen|丸子被抢走了|They took the meatball
 end.outweighed|被他压下去了|They outweighed you
 end.boom|炸在你手里了|It blew up on you
 end.fell|你掉锅里了|You fell in the soup
+end.missed|没接住！|Missed it!
 end.coop|扛到第 %d 波|You made it to wave %d
 end.feast|散席了|The feast is over
 end.best|新纪录！|New record!
@@ -456,6 +518,7 @@ end.stat.ball|他进了 %d 个|They scored %d
 end.stat.scale|最胖 %d 克    命中 %d%%    接住 %d 炮|Peak %d g    Accuracy %d%%    Caught %d
 end.stat.bomb|你丢了 %d 分|You lost %d
 end.stat.ring|你丢了 %d 分|You lost %d
+end.stat.rally|最长一球 %d 下    丢了 %d 分|Best rally %d    You lost %d
 end.stat.duel|最胖 %d 克    命中 %d%%    接住 %d 炮|Peak %d g    Accuracy %d%%    Caught %d
 end.stat.coop|撑爆 %d 个    最长连爆 %d 个|Burst %d    Best chain %d
 end.idle|光让搭档打，这局不算数|Your partner did it all. This one doesn't count
@@ -477,7 +540,9 @@ advice.serve_far|离盘子近一点，一炮就满|Get closer. One big shot can 
 advice.ball|大炮顶得远。守在丸子和自己的碗中间|Big shots push farther. Guard your own bowl
 advice.scale|多捡地上的面团。他快爆时再喂他一炮|Eat off the floor. When they're nearly full, feed them one more
 advice.bomb|炮仗在他头上时，躲远点，先蓄好一炮|While they hold it, keep away and charge a shot
-advice.ring|占住锅盖中间，他靠边时再开大炮|Hold the middle. Fire big when they're near the edge
+advice.ring|别往边上退，他靠边时再开大炮。喷气前先让开|Stay off the edge and fire big when they're near it. Dodge the steam
+advice.rally|别急着按，等光圈贴到身上。先站到面团会飞来的地方|Don't press early. Get in its way first, then wait for the ring
+advice.boss|掌柜皮厚，光开炮打不疼。接住他的炮再还回去|Plain shots barely hurt a boss. Catch theirs and send them back
 advice.ult|火候满了就蓄到底，放绝活|When heat's full, charge all the way for your special
 advice.more|多开炮，别把肉都留在自己身上|Fire more. Don't carry all that dough around
 advice.near|离他近一点再松手，更容易中|Get closer before you let go
@@ -621,7 +686,7 @@ feat.star72|龙抬头|Dragon Rising
 feat.star96|摘星星|Stargazer
 feat.street|虎虎生威|Street Tiger
 feat.full|整整齐齐|Clean Plate
-feat.full.tip|一个摊的 12 颗星全拿|Get all 12 stars at one stall
+feat.full.tip|一个摊的 15 颗星全拿|Get all 15 stars at one stall
 feat.hot|辣到底|Spicy to the End
 feat.hot60|无辣不欢|Pass the Chili
 feat.hot60.tip|加辣拿到 60 颗星|Get 60 stars on Extra Spicy
@@ -749,6 +814,7 @@ unit.table|%d 桌|%d table{s}
 unit.wave|%d 波|Wave %d
 
 # 夜市
+market.extra|加菜|Bonus
 market.book|点心谱|Snack\nBook
 market.spicy|加辣|Extra Spicy
 market.mild|去辣|Mild
@@ -781,6 +847,7 @@ versus.best|最多扛到第 %d 波|Best so far: wave %d
 versus.scale|压秤|Heavyweight
 versus.bomb|传炮仗|Firecracker
 versus.ring|滚锅|Hot Pot
+versus.rally|打来回|Rally
 versus.pot|滚锅只在汤锅上打|Hot Pot is always played on the pot
 versus.keys_l|WASD 走，空格打|WASD to move, Space to fire
 versus.keys_r|方向键走，回车打|Arrows to move, Enter to fire
@@ -906,6 +973,16 @@ move.bad|这份存档认不出来，重新复制一次试试|Couldn't read that 
 
 # 作者页
 about.title|作者|About
+cook.title|后厨|Back Kitchen
+cook.note|开着开关时怎么玩都不算数，全关掉就回到原来的进度|Nothing counts while a switch is on. Turn them all off to get your real progress back
+cook.open|摊子和点心全开|Open Every Stall and Bun
+cook.rich|铜板管够|Endless Coins
+cook.iron|撑不爆|Can't Burst
+cook.heat|火候常满|Heat Always Full
+cook.quick|蓄力飞快|Quick Charge
+cook.full|一开局就快撑爆|Start Almost Bursting
+cook.off|全关掉|All Off
+cook.draft|后厨开着，这局不算数|The Back Kitchen is open, so this one doesn't count
 about.by|《撑爆》的作者|made Burst Bun
 about.scan|扫一扫，马上玩|Scan to play
 about.share|分享给朋友|Share

@@ -16,7 +16,9 @@ const TIPS := {
 	ball = 5,
 	scale = 6,
 	bomb = 6,
-	ring = 5,
+	ring = 6,
+	rally = 7,
+	gold = 6,
 	cat = 5,
 	rush = 4,
 	big = 5,
@@ -49,7 +51,7 @@ var clock := 0  # 限时的小目标是几秒，0 就是没有
 var up := false  # 横屏时自己走到底边，提示条就挪到上面去
 var touch_help := 0.0
 var task := {}  # 教学里正在做的事
-var demo := -1  # 教学里比划给人看的手势：0 走，1 打，-1 没有
+var demo := -1  # 教学里比划给人看的手势：0 走，1 打，2 收，3 拖着瞄，-1 没有
 var demo_to := Vector2.UP
 var adds := [{}, {}]  # 流水席两边各带了什么配料
 var time := 0.0
@@ -359,14 +361,21 @@ func _paint() -> void:
 			var b := a + s * 50 * (mini(k, 7) - 1)
 			_use(Rect2(minf(a, b) - 26, y - 26, absf(b - a) + 52, 52 * ((k + 6) / 7) + 16))
 	if not task.is_empty():
-		var sz := UI.fit(task.s, 44 if not port else 40, v.x - 110 - task.need * 44)
-		var w: float = UI.wide(task.s, sz) + 80 + task.need * 44
+		var kw := Keys.wide(task.keys, 62) + 18 if task.keys.size() else 0.0  # 该按哪个键
+		var sz := UI.fit(task.s, 44 if not port else 40, v.x - 110 - task.need * 44 - kw)
+		var w: float = UI.wide(task.s, sz) + 80 + task.need * 44 + kw
 		var y := 236.0 if up or port else v.y - 74.0
 		paint.draw_style_box(UI.box(UI.PAPER, 30, 5), Rect2(v.x / 2 - w / 2, y - 58, w, 88))
 		_use(Rect2(v.x / 2 - w / 2, y - 58, w, 88))
+		if kw > 0:
+			Keys.draw(paint, task.keys, Vector2(v.x / 2 - w / 2 + 34, y - 17), 62)
+		# 第几步，一共几步：写在“跳过”底下
+		var nth := Vector2(v.x - 64, 412.0 if port else 286.0)
+		UI.text(paint, nth, task.at, 36, UI.YOLK, 0)
+		_use(Rect2(nth - Vector2(60, 44), Vector2(120, 62)))
 		paint.draw_string(
 			UI.font,
-			Vector2(v.x / 2 - w / 2 + 40, y),
+			Vector2(v.x / 2 - w / 2 + 40 + kw, y),
 			task.s,
 			HORIZONTAL_ALIGNMENT_LEFT,
 			-1,
@@ -524,6 +533,16 @@ func _gesture(n: Control, at: Vector2) -> void:
 	if demo == 0:
 		tip += demo_to * ctl.ring * go
 		Ink.dot(n, tip, ctl.ring * 0.44, Color(1, 1, 1, 0.85 * on * a))
+	elif demo == 3:
+		var up := smoothstep(0.16, 0.7, t)
+		tip += demo_to * ctl.ring * smoothstep(0.24, 0.46, t)
+		Ink.dot(n, tip, ctl.ring * 0.44, Color(1, 1, 1, 0.7 * on * a))
+		if t < 0.76:
+			Ink.arc(n, at, ctl.ring + 18, 12, -PI / 2, TAU * up - PI / 2, Color(UI.YOLK, a))
+		else:
+			var k := (t - 0.76) / 0.24
+			var go2 := at + demo_to * (ctl.ring + 40 + 90 * k)
+			Ink.dot(n, go2, 16 * (1 - k), Color(UI.YOLK, a))
 	elif demo == 2:
 		var up := ctl.tuck_from(at + position) - position - at
 		tip += up * smoothstep(0.48, 0.58, t)

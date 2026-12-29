@@ -176,6 +176,8 @@ func _ready() -> void:
 				FuryArt.rug(rug, sim, time)
 			elif sim.scale.size():
 				GamesArt.scale(rug, sim, facing())
+			elif sim.rally.size():
+				GamesArt.net(rug, sim)
 	)
 	trap.draw.connect(func(): FuryArt.trap(trap, sim))
 	tall.draw.connect(
@@ -187,6 +189,8 @@ func _ready() -> void:
 			FuryArt.tall(tall, sim, time)
 			if views.size() > 1:
 				FuryArt.mood(tall, sim, views[1], time)
+				if Fury.dazed(sim) and not sim.blobs[1].dead:
+					FuryArt.daze(tall, sim, views[1].position, views[1].rd, time)
 	)
 	decal_n.draw.connect(
 		func(): fx.draw_splats(decal_n, decal_v.size.x / sim.size.x if sim else 1.0)
@@ -235,11 +239,15 @@ func start(c: Dictionary) -> void:
 	for v in views:
 		v.queue_free()
 	views.clear()
+	for v in fakes.values():  # 影子掌柜的分身也得下台，不然会一直站到刷新网页
+		v.queue_free()
 	fakes.clear()
 	lean = Vector2.ZERO
 	for n in [rug, trap, tall]:
 		n.visible = (
-			sim.raging or n == tall and sim.bomb.size() > 0 or n == rug and sim.scale.size() > 0
+			sim.raging
+			or n == tall and sim.bomb.size() > 0
+			or n == rug and sim.scale.size() + sim.rally.size() > 0
 		)
 		n.queue_redraw()
 	if sim.bomb.size():
@@ -677,6 +685,7 @@ func turn() -> void:
 	fx.parts.clear()
 	fx.eyes.clear()
 	pegs.queue_redraw()
+	rug.queue_redraw()
 	_scene()
 
 
@@ -842,18 +851,20 @@ func _events() -> void:
 				v.gulp = 1
 				v.kick(Vector2.DOWN, 2.2)
 				v.rv += 160
-				stats.catch[e.b] += 1
-				ts = minf(ts, 0.35)
-				zoom = maxf(zoom, 0.05)
-				focus = e.pos
-				stop = maxf(stop, 0.05)
-				_snd("catch")
-				crowd.cheer(0.8)
+				var n: int = sim.rally.get("n", 0)
+				if n == 0:  # 打来回时接一下是家常便饭，不算接炮，也不用慢下来看
+					stats.catch[e.b] += 1
+					ts = minf(ts, 0.35)
+					zoom = maxf(zoom, 0.05)
+					focus = e.pos
+				stop = maxf(stop, 0.05 if n == 0 else 0.02)
+				_snd("catch", 1.0 if n == 0 else minf(1.7, 0.95 + n * 0.05))
+				crowd.cheer(0.8 if n == 0 else minf(1, n * 0.1))
 				fx.say(
 					sim.blobs[e.b].pos - Vector2(0, sim.blobs[e.b].r() + 40),
-					Lang.t("say.catch"),
-					Color("8fe3ff"),
-					62,
+					Lang.t("say.catch") if n == 0 else Lang.t("say.rally", n),
+					Color("ffd84d") if e.gold or n > 7 else Color("8fe3ff"),
+					62 + mini(n, 16) * 2,
 					0.9
 				)
 				fx.ring(e.pos, 20, 150, Color("8fe3ff"), 0.4, 18)
@@ -1226,6 +1237,10 @@ func _events() -> void:
 				_fury_fx(e)
 			"drum", "pass", "point", "fall", "plop", "cat", "purr", "refuse", "heart", "lastcall":
 				GamesArt.play(self, e)
+			"deal", "burn", "hiss":
+				GamesArt.play(self, e)
+			"gild", "golden", "daze":
+				_gold_fx(e)
 			"eat":
 				stats.eat[e.b] += 1
 				if e.b == 0 and e.m > 1:
@@ -1361,6 +1376,38 @@ func _cast(e: Dictionary) -> void:
 			_snd("stomp", 0.8)
 		"noodle":
 			_snd("vent", 0.7)
+
+
+# 掌柜的看家炮：亮起来、打出去、被还回来
+func _gold_fx(e: Dictionary) -> void:
+	var b := sim.blobs[1]
+	match e.k:
+		"gild":
+			_snd("ready", 0.8)
+			_snd("fuse", 0.9)
+			views[1].kick(Vector2.UP, 3)
+			fx.say(e.pos - Vector2(0, b.r() + 90), Lang.t("say.gold"), Color("ffd84d"), 66, 1.0)
+			hint.emit("gold")
+		"golden":
+			_snd("rocket", 0.75)
+			_snd("bang", 1.3, -4)
+			views[1].kick(-e.dir, 4)
+			shake = maxf(shake, 12)
+			fx.ring(e.pos, 20, 160, Color("ffd84d"), 0.35, 16)
+			fx.burst_dots(e.pos, e.dir, 16, 620, Color("ffcf3a"), 0.8, 8, 0.4)
+		"daze":
+			_snd("stomp", 1.2)
+			_snd("knock", 0.7)
+			views[1].kick(Vector2.DOWN, 7)
+			views[1].ouch = 1.6
+			shake = 24
+			zoom = maxf(zoom, 0.09)
+			focus = e.pos
+			ts = minf(ts, 0.35)
+			fx.pow_at(e.pos, 140, true)
+			fx.ring(e.pos, 40, 380, Color("ffd84d"), 0.55, 26)
+			fx.say(e.pos - Vector2(0, b.r() + 80), Lang.t("say.daze"), Color("ffd84d"), 76, 1.3)
+			crowd.cheer(1.4)
 
 
 func _fury_fx(e: Dictionary) -> void:
@@ -1586,6 +1633,8 @@ func _low() -> void:
 			)
 	if sim.raging:
 		FuryArt.mark(n, sim, time)
+		if Fury.aiming(sim) and not sim.blobs[1].dead:
+			FuryArt.gild(n, sim, time)
 	elif sim.lid > 0:
 		GamesArt.soup(n, sim, time)
 	elif sim.bomb.size() and state != "ko":
@@ -1728,6 +1777,8 @@ func _low() -> void:
 
 
 func _team(d: Sim.Dough) -> Color:
+	if d.gold or sim.rally.size():
+		return Color("ffb01f") if d.gold or sim.rally.fast <= 1 else Color("8fe3ff")
 	if d.back:
 		return Color("8fe3ff")
 	if d.own == -2:
@@ -1742,6 +1793,10 @@ func _team(d: Sim.Dough) -> Color:
 
 
 func _dc(d: Sim.Dough) -> Color:
+	if d.gold:
+		return Color("ffc928").lerp(Color("fff2a8"), 0.5 + 0.5 * sin(time * 16))
+	if sim.rally.size():  # 越打越烫
+		return Color("ffe2a0").lerp(Color("ff6a2a"), clampf((sim.rally.v - Rally.V0) / 600, 0, 1))
 	return (
 		Color("ff9fb0")
 		if d.peach
@@ -1756,6 +1811,11 @@ func _dc(d: Sim.Dough) -> Color:
 func _dough(n: Node2D, d: Sim.Dough, p: Vector2) -> void:
 	var r := d.r() * (1.13 if not d.magic else 1.5 + 0.12 * sin(time * 20))
 	var c := _dc(d)
+	if d.gold and d.hot:
+		r *= 1.3
+		var q := r * (2.3 + 0.2 * sin(time * 18))
+		Ink.put(n, Rect2(p.x - q, p.y - q, q * 2, q * 2), Ink.SOFT, Color(1, 0.78, 0.15, 0.7))
+		Ink.ring(n, p, r + 7, 6, Color(1, 0.88, 0.4, 0.9))
 	var sp := d.vel.length() if d.hot else 0.0
 	if sp > 60:
 		var s := clampf(sp / 3200, 0, 0.35)
@@ -1852,7 +1912,7 @@ func _high() -> void:
 		# 炮快到眼前了：圈一收拢就是该接的时候。蓄着力的话，是该收炮的时候
 		var tuck := sim.can_tuck(b) and not (ctl.duo and ctl.touch_used)  # 两人一个手机时没有“收”
 		if not brains[i] and (b.charge < 0 and b.idle >= Sim.REST or tuck):
-			var d := Brain._incoming(sim, b, 0.42)
+			var d := Brain._incoming(sim, b, 0.6 if sim.rally.size() else 0.42)
 			if d and d.m > 3:
 				var e := Brain._eta(b, d)
 				Ink.ring(
@@ -1860,7 +1920,14 @@ func _high() -> void:
 					b.pos,
 					v.rd + 24 + e * 330,
 					9 if e > b.window else 14,
-					Color(Color("8fe3ff") if e > b.window else Color.WHITE, 1 - e * 1.7)
+					Color(
+						(
+							Color.WHITE
+							if e <= b.window
+							else Color("ffd84d") if d.gold else Color("8fe3ff")
+						),
+						1 - e * (1.7 if sim.rally.is_empty() else 1.3)
+					)
 				)
 		if b.shell:
 			Ink.ring(n, b.pos, v.rd + 5, 7, Color(1, 0.78, 0.9, 0.75))
@@ -1874,6 +1941,8 @@ func _high() -> void:
 				)
 				Ink.dot(n, z, 9, Color("9c3527"))
 				Ink.dot(n, z, 5, Color("ffd9a0"))
+		if sim.rally.size() and sim.rally.on == i:
+			GamesArt.mouthful(n, sim, b.pos, r, time)
 		if b.over > 0:
 			var q := 1 - b.over / b.hold_t
 			Ink.arc(n, b.pos, r + 6, -PI / 2, -PI / 2 + TAU * q, 15, Color(1, 0.2, 0.12))

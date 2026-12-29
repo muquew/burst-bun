@@ -51,16 +51,16 @@ Then press F5. Building the web, Windows and Android versions is covered in the 
 | Phone, two players | One thumb each: hold to move | Let go to fire | Not available |
 | Gamepad | Left stick | Right stick to aim, RT or A | B or LB |
 
-Menus work with a keyboard or a gamepad too.
+Menus work with a keyboard or a gamepad too. Forgot a button? Open Controls in Settings or on the pause screen.
 
 ### Modes
 
 | Mode | |
 |---|---|
-| Night Market | Eight stalls, 32 stages, a story with an ending, and friends who join along the way. Eight kinds of stage: Duel, Swarm, Serving, Meatball, Heavyweight, Firecracker, Hot Pot and Boss. Each of the eight bosses has its own rage move. Finish it and you can walk the street again, Extra Spicy, for another ending |
+| Night Market | Eight stalls, 40 stages, a story with an ending, and friends who join along the way. Nine kinds of stage: Duel, Rally, Swarm, Serving, Meatball, Heavyweight, Firecracker, Hot Pot and Boss. Each of the eight bosses has its own rage move, plus a golden shot you can't dodge: catch it, send it back, and the boss is stunned. The last stage at each stall is a bonus you can skip. Finish it and you can walk the street again, Extra Spicy, for another ending |
 | Endless Feast | Win a table and pick a topping. Lose one and they eat a topping. Every table plays differently, with a boss every fifth. Feeling bold? Raise the table, and a win earns an extra topping |
 | Daily Feast | One feast a day with the same snack, the same rivals and the same luck for everyone. Copy your result and compare |
-| Versus | Duel, Meatball, Heavyweight, Firecracker, Hot Pot or Co-op, for two on one screen or one keyboard, or with a CPU on Easy, Medium, Hard or Brutal |
+| Versus | Duel, Rally, Meatball, Heavyweight, Firecracker, Hot Pot or Co-op, for two on one screen or one keyboard, or with a CPU on Easy, Medium, Hard or Brutal |
 | Snack Book | Skills, specials, flavors and stories of all eight snacks, plus 19 hats to earn |
 | Feats | 72 feats in nine groups. They pay coins, unlock hats and change what a burst looks like. Your records are on the next tab |
 

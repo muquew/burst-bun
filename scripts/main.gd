@@ -16,12 +16,36 @@ const OPT := {
 }  # o 原样交给 sim.gd 的 _rules()
 # 帧率档位：0 是跟着屏幕走。选得比屏幕还高，就等于跟着屏幕走
 const CAPS := [0, 30, 60, 90, 120, 144]
-const DUO := ["duel", "ball", "coop", "scale", "bomb", "ring"]  # 存档里记的是第几个，只能往后加
+const CODE_KEYS := {
+	KEY_UP: "u", KEY_DOWN: "d", KEY_LEFT: "l", KEY_RIGHT: "r", KEY_B: "b", KEY_A: "a"
+}  # 秘技，见 secret.gd
+const CODE_PAD := {
+	JOY_BUTTON_DPAD_UP: "u",
+	JOY_BUTTON_DPAD_DOWN: "d",
+	JOY_BUTTON_DPAD_LEFT: "l",
+	JOY_BUTTON_DPAD_RIGHT: "r",
+	JOY_BUTTON_B: "b",
+	JOY_BUTTON_A: "a",
+}
+const DUO := ["duel", "ball", "coop", "scale", "bomb", "ring", "rally"]  # 存档里记的是第几个，只能往后加
 const SONG := {
-	wave = "wave", bomb = "wave", serve = "fight2", ring = "fight2", ball = "fight", boss = "boss"
+	wave = "wave",
+	bomb = "wave",
+	serve = "fight2",
+	ring = "fight2",
+	rally = "fight2",
+	ball = "fight",
+	boss = "boss"
 }
 # 输了的时候标题写什么，没列的就是“你被撑爆了”
-const BAD := {serve = "gone", ball = "stolen", scale = "outweighed", bomb = "boom", ring = "fell"}
+const BAD := {
+	serve = "gone",
+	ball = "stolen",
+	scale = "outweighed",
+	bomb = "boom",
+	ring = "fell",
+	rally = "missed"
+}
 
 var stage := Stage.new()
 var ctl := Controls.new()
@@ -69,6 +93,8 @@ var story := Story.new(self)
 var wall := Wall.new(self)
 var about := About.new(self)
 var spar := Versus.new(self)
+var keys := Keys.new(self)
+var secret := Secret.new(self)
 var skip := false  # 亮相时按一下就跳过
 var idle := false
 var tally := [0, 0]  # 今天和朋友打成几比几
@@ -329,13 +355,19 @@ func _resize() -> void:
 			wall.show()
 		"about":
 			about.show()
+		"keys":
+			show_keys()
+		"cook":
+			secret.show()
 		"move":
 			pages.move()
 		"fight":
 			_fight_ui()
 		"result":
 			_result_ui()
-	if paused:
+	if paused and pause_box.has_meta("keys"):
+		show_keys()
+	elif paused:
 		_pause_ui()
 
 
@@ -467,8 +499,10 @@ func _toasts() -> void:
 	c.set_meta("t", t)
 
 
-# 刚拿到的成就，太多了就并成一条
+# 刚拿到的成就，太多了就并成一条。开着后厨拿到的留不住，不报
 func gifts() -> void:
+	if not Save.tricks.is_empty():
+		return
 	var l := Save.feats()
 	if l.is_empty():
 		return
@@ -769,6 +803,8 @@ func title(keep := false) -> void:
 	)
 	var side := [UI.icon("gear", 92, pages.options), cup, UI.icon("info", 92, about.show)]
 	corner()
+	if Save.d.seen.has("cook"):  # 按出过一回秘技，后厨的门就留着
+		put(UI.icon("cook", 92, secret.show), Vector2(80 if port() else 80 + 3 * 112, 80))
 	if port():
 		l.position = Vector2(view.x / 2, maxf(view.y * 0.15, 256))
 		put(s, Vector2(view.x / 2, maxf(view.y * 0.15, 256) + 212), root, view.x - 100)
@@ -866,6 +902,7 @@ func _learned() -> void:
 	Save.top("learn", 1)
 	Save.put()
 	_leave_lesson()
+	toast("", Lang.t("learn.done"))
 	gifts()
 
 
@@ -963,7 +1000,7 @@ func market() -> void:
 	street._step(0)
 	var main: Button
 	for i in range(maxi(0, s - 1), mini(8, s + 2)):
-		for k in 4:
+		for k in Data.EXTRA + 1:
 			var ok := Save.open(i, k)
 			var spot: Dictionary = Data.street[i].nodes[k]
 			var boss: bool = spot.t == "boss"
@@ -990,6 +1027,8 @@ func market() -> void:
 								radius * 0.25,
 								(got >> j) & 1 == 1
 							)
+					if k == Data.EXTRA:  # 加菜那关，盘子顶上插个小牌
+						_tag(b, c - Vector2(0, radius + 6), ok)
 			)
 			strip.add_child(b)
 			art_icon(b, spot.t, Vector2(radius + 8, radius + 4), radius * 0.62, not ok)
@@ -1010,7 +1049,7 @@ func market() -> void:
 	put(UI.icon("back", 92, func(): title(true)), Vector2(80, 80))
 	var x := corner(true)
 	x -= chip(Vector2(x, 60), str(Save.d.coin), "coin") + 14
-	chip(Vector2(x, 60), "%d/96" % Save.stars(hot), "star" if not hot else "chili")
+	chip(Vector2(x, 60), "%d/%d" % [Save.stars(hot), Data.STARS], "star" if not hot else "chili")
 	put(UI.icon("book", 92, pages.book), Vector2(190, 80))
 	var bl := UI.label(Lang.t("market.book"), 28)
 	var dark := UI.plate(18)  # 底下可能正好是别家摊子的招牌
@@ -1155,7 +1194,7 @@ func _stall(d: int) -> void:
 	if s == at.x or not Save.open(s, 0):
 		return
 	at = Vector2i(s, 0)
-	for k in 4:
+	for k in Data.EXTRA + 1:
 		if Save.open(s, k):
 			at.y = k
 			if Save.got(s, k) == 0:
@@ -1164,13 +1203,27 @@ func _stall(d: int) -> void:
 	market()
 
 
-# 还没过的第一关
+# 还没过的第一关。整条街走完了，再从头找没打的加菜
 func _next_node() -> Vector2i:
 	for s in 8:
-		for k in 4:
+		for k in Data.EXTRA:
 			if Save.got(s, k) == 0:
 				return Vector2i(s, k)
-	return Vector2i(7, 3)
+	for s in 8:
+		if Save.got(s, Data.EXTRA) == 0:
+			return Vector2i(s, Data.EXTRA)
+	return Vector2i(7, Data.BOSS)
+
+
+# 写着“加菜”的小牌子
+func _tag(n: CanvasItem, at: Vector2, on: bool) -> void:
+	var s := Lang.t("market.extra")
+	var z := 26 if not port() else 30
+	var w := UI.wide(s, z) + 26
+	var r := Rect2(at - Vector2(w, z + 12) * 0.5, Vector2(w, z + 12))
+	Ink.pill(n, r.grow(4), UI.INK)
+	Ink.pill(n, r, UI.RED if on else Color("6a4038"))
+	UI.text(n, at + Vector2(0, z * 0.36), s, z, UI.PAPER if on else Color("c8a898"), 0, 0.0)
 
 
 func swap_who(s: int) -> void:
@@ -1216,6 +1269,7 @@ func _process(dt: float) -> void:
 		study.tick(dt)
 	if screen == "story":
 		story.tick(dt)
+	secret.tick(dt)
 	_watch(dt)
 	_count(dt)
 	_toasts()
@@ -1247,7 +1301,7 @@ func _go_duo() -> void:
 	if k == 2:
 		o = {mode = "wave", coop = true, endless = true, dishes = true}
 	elif k != 0:
-		o.goals = 3
+		o.goals = 3 if DUO[k] != "rally" else Rally.WIN
 	_match(
 		[Save.d.p1, Save.d.p2],
 		Save.d.arena if Save.d.arena >= 0 else randi() % 8,
@@ -1289,6 +1343,8 @@ func _go_solo() -> void:
 		gear = {}
 	if level.t in ["ball", "bomb", "ring"]:
 		o.goals = 3
+	elif level.t == "rally":
+		o.goals = Rally.WIN
 	if ease_off and solo:
 		o.tough = o.get("tough", 1.0) - 0.05 * ease_off
 		o.pace = o.get("pace", 1.0) - 0.05 * ease_off
@@ -1321,7 +1377,7 @@ func _go_solo() -> void:
 # 对面是已经入伙的
 func _pal(level: Dictionary, who: int) -> bool:
 	return (
-		level.t in ["duel", "ball", "scale", "bomb", "ring"]
+		level.t in ["duel", "ball", "scale", "bomb", "ring", "rally"]
 		and level.get("who", -1) >= 0
 		and level.who != who
 		and Save.has_char(level.who)
@@ -1342,6 +1398,8 @@ func _match(c: Array, a: int, q := {}) -> void:
 	hand = null
 	marks_off()
 	arena_on()
+	opt.o = opt.o.duplicate()
+	opt.o.perks = secret.perks(mode == "duo")
 	chars = c
 	arena = a
 	wins = [0, 0]
@@ -1469,7 +1527,7 @@ func _round() -> void:
 			if touch
 			else [Lang.t("tip.keys_l"), Lang.t("tip.keys_r")]
 		)
-	elif opt.o.get("mode", "") in ["ball", "scale", "bomb", "ring"]:
+	elif opt.o.get("mode", "") in ["ball", "scale", "bomb", "ring", "rally"]:
 		_hint(opt.o.mode)
 
 
@@ -1559,7 +1617,8 @@ func _round_over(w: int) -> void:
 	Save.add("time", int(st.t))
 	idle = mode == "spar" and stage.sim.coop and st.shots[0] < st.wave  # 搭档是电脑，自己没怎么开炮，这一局就不记功
 	if not idle:
-		Save.top("combo", st.combo)
+		if stage.sim.rally.is_empty():
+			Save.top("combo", st.combo)
 		Save.add("pops", stage.sim.pops)
 	if mode != "duo":
 		for k in ["hits", "shots", "saves", "catch", "eat", "ult"]:
@@ -1673,7 +1732,7 @@ func _result(w: int) -> void:
 			var fresh: int = Save.count(res.was | got) - Save.count(res.was)
 			res.coin = 5 + fresh * 10 + (15 if res.was == 0 else 0) + (10 if Save.d.spicy else 0)
 			Save.book()[key] = res.was | got
-			if at.y == 3:
+			if at.y == Data.BOSS:
 				res.scene = (
 					("hot" if at.x == 7 else "")
 					if Save.d.spicy
@@ -1705,6 +1764,7 @@ func _result(w: int) -> void:
 	Snd.heat = 0
 	_result_ui(true)
 	gifts()
+	secret.remind()
 
 
 func _result_ui(anim := false) -> void:
@@ -1853,6 +1913,8 @@ func _result_ui(anim := false) -> void:
 				stat = [stage.sim.serve.get("done", 0), log.miss]
 			"ball", "bomb", "ring":
 				stat = [log.against]
+			"rally":
+				stat = [log.combo, log.against]
 		put(UI.label(Lang.t("end.stat." + kind, stat), 42), Vector2(cx, cy + 114))
 		put(UI.label(_advice(), 40, UI.YOLK), Vector2(cx, cy + 186), root, wood.size.x - 60)
 	elif coop:
@@ -1919,7 +1981,7 @@ func _result_ui(anim := false) -> void:
 				_again
 			)
 		)
-		if mode == "solo" and win and at != Vector2i(7, 3):
+		if mode == "solo" and win and at != Vector2i(7, Data.BOSS):
 			var go_on := func():
 				_step_on()
 				market()
@@ -1990,7 +2052,12 @@ func _result_facing(anim: bool) -> void:
 
 
 func _step_on() -> void:
-	at = Vector2i(at.x, at.y + 1) if at.y < 3 else Vector2i(mini(at.x + 1, 7), 0)
+	if at.y < Data.BOSS:
+		at.y += 1
+	elif at.y == Data.BOSS and at.x < 7:
+		at = Vector2i(at.x + 1, 0)
+	else:
+		at = _next_node()
 
 
 # 收服了掌柜：先演一段，再往下走
@@ -2003,7 +2070,7 @@ func _scene_next() -> void:
 		id,
 		func():
 			if id.begins_with("join"):
-				at = Vector2i(int(id.substr(4)), 3)
+				at = Vector2i(int(id.substr(4)), Data.BOSS)
 				_step_on()
 				market()
 			else:
@@ -2055,10 +2122,12 @@ func _advice() -> String:
 			k = "wave_low" if log.combo < 4 else "wave_full"
 		"serve":
 			k = "serve_burst" if _popped() else "serve_late" if log.miss else "serve_far"
-		"ball", "scale", "bomb", "ring":
+		"ball", "scale", "bomb", "ring", "rally":
 			k = opt.o.mode
 		_:
-			if log.ult == 0 and log.t > 25:
+			if opt.o.get("boss", false) and log.catch == 0:
+				k = "boss"
+			elif log.ult == 0 and log.t > 25:
 				k = "ult"
 			elif log.shots < 14:
 				k = "more"
@@ -2082,6 +2151,7 @@ func _pause() -> void:
 func _pause_ui() -> void:
 	if is_instance_valid(pause_box):
 		pause_box.queue_free()
+		pause_box.hide()
 	var keep := root
 	pause_box = Control.new()
 	pause_box.position = Vector2(inset.x, inset.y)
@@ -2098,6 +2168,9 @@ func _pause_ui() -> void:
 		Vector2(c.x, view.y * 0.13 if port() else 86.0)
 	)
 	pages.knobs(Vector2(c.x, view.y * 0.45), view.x)
+	var how := UI.btn(Lang.t("keys.title"), 42, UI.PAPER, show_keys)
+	how.custom_minimum_size = Vector2(206, 92)
+	put(how, Vector2(34 + how.custom_minimum_size.x * 0.5, 80), root, 260)
 	var a := UI.btn(Lang.t("word.go_on"), 60, UI.YOLK, _resume)
 	var b := UI.btn(
 		Lang.t("pause.quit" if mode != "run" else "pause.give"),
@@ -2119,6 +2192,27 @@ func _pause_ui() -> void:
 	put(b, Vector2(c.x - 180, view.y * 0.84))
 	put(a, Vector2(c.x + 180, view.y * 0.84))
 	root.set_meta("main", a)
+	root = keep
+	hand = null
+
+
+# 操作一览。暂停时翻开，看完回暂停；从设置里翻开，看完回设置
+func show_keys() -> void:
+	if not paused:
+		page("keys")
+		keys.show(pages.options)
+		return
+	var keep := root
+	pause_box.queue_free()
+	pause_box.hide()
+	pause_box = Control.new()
+	pause_box.position = Vector2(inset.x, inset.y)
+	pause_box.size = view
+	pause_box.set_meta("keys", true)
+	layer.add_child(pause_box)
+	root = pause_box
+	shade_bg(0.86)
+	keys.show(_pause_ui)
 	root = keep
 	hand = null
 
@@ -2153,7 +2247,9 @@ func _away() -> void:
 
 
 func _esc() -> void:
-	if paused:
+	if paused and pause_box.has_meta("keys"):
+		_pause_ui()
+	elif paused:
 		_resume()
 	elif screen == "fight":
 		_pause()
@@ -2163,7 +2259,7 @@ func _esc() -> void:
 		story.skip()
 	elif screen == "closet":
 		pages.book()
-	elif screen == "place":
+	elif screen in ["place", "keys"]:
 		pages.options()
 	elif screen == "wait":
 		_unhold()
@@ -2276,6 +2372,7 @@ func _input(e: InputEvent) -> void:
 		skip = true
 	if e is InputEventMouseMotion and e.relative.length() > 2 or e is InputEventScreenTouch:
 		nav = false
+	secret.input(e)
 	# 左右一划就换摊
 	if screen == "market" and e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		if e.pressed:
@@ -2295,6 +2392,9 @@ func _unhandled_key_input(e: InputEvent) -> void:
 	if not e.pressed:
 		return
 	var busy := screen == "fight" and not paused
+	if CODE_KEYS.has(e.physical_keycode) and not e.is_echo():
+		if secret.feed(CODE_KEYS[e.physical_keycode]):
+			return
 	match e.physical_keycode:
 		KEY_ESCAPE, KEY_P:
 			if not e.is_echo():
@@ -2339,6 +2439,8 @@ func _unhandled_input(e: InputEvent) -> void:
 	if not e is InputEventJoypadButton or not e.pressed:
 		return
 	var busy := screen == "fight" and not paused
+	if CODE_PAD.has(e.button_index) and secret.feed(CODE_PAD[e.button_index]):
+		return
 	match e.button_index:
 		JOY_BUTTON_A:
 			if not busy:

@@ -70,8 +70,8 @@ func go() -> void:
 	# 假装已经打到第 s 摊第 k 关
 	var upto := func(s: int, k: int) -> void:
 		save.d.map.clear()
-		for i in s * 4 + k:
-			save.d.map["%d-%d" % [i / 4, i % 4]] = [7, 3, 5, 7, 1][i % 5]
+		for i in s * 5 + k:
+			save.d.map["%d-%d" % [i / 5, i % 5]] = [7, 3, 5, 7, 1][i % 5]
 		save.d.at = "%d-%d" % [s, k]
 	save.d.lang = OS.get_environment("BUN_LANG") if OS.get_environment("BUN_LANG") else "zh"
 	upto.call(2, 1)
@@ -86,6 +86,10 @@ func go() -> void:
 		for i in m.stage.sim.blobs.size():
 			if m.stage.brains[i] == null:
 				m.stage.brains[i] = Brain.new(i, sk)
+	# 假装是用键盘、手指或手柄在玩
+	var hold_way := func(k: String) -> void:
+		m.ctl.by_hand = k == "hand"
+		m.ctl.pad_used = k == "pad"
 	match a[0]:
 		"menus":  # 所有菜单页各拍一张
 			await wait(2.5)
@@ -325,6 +329,38 @@ func go() -> void:
 			await until(func(): return m.stage.state == "ko", 900)
 			await wait(0.4)
 			await snap(tag + "_%d_ko" % n)
+		"gold":  # gold 目录 尺寸 第几摊：掌柜的看家炮，瞄、飞、被接住、被还回去各一张
+			var n := int(a[3])
+			upto.call(n, 3)
+			m.at = Vector2i(n, 3)
+			save.d.who = mini(n, 6)
+			m._go_solo()
+			await play.call(0.45)
+			await wait(1.0)
+			var s: Sim = m.stage.sim
+			var me := s.blobs[0]
+			s.fury_t = 99.0
+			me.m = 90.0
+			s.gold.t = 0.0
+			await until(func(): return Fury.aiming(s), 900)
+			await wait(0.6)
+			await snap(tag + "_aim")
+			await until(func(): return s.doughs.any(func(d): return d.gold), 300)
+			await wait(0.25)
+			await snap(tag + "_fly")
+			m.stage.brains[0] = null
+			await until(
+				func():
+					me.gape = 0.2
+					me.pos = s.size * Vector2(0.3, 0.5)
+					return me.golden,
+				600
+			)
+			await wait(0.1)
+			await snap(tag + "_got")
+			Fury.daze(s)
+			await wait(0.5)
+			await snap(tag + "_daze")
 		"ult":  # ult 目录 尺寸 谁
 			var w := int(a[3])
 			m.mode = "duo"
@@ -375,13 +411,43 @@ func go() -> void:
 			await snap(tag)
 		"learn":
 			m.lesson()
+			hold_way.call(a[3] if a.size() > 3 else "hand")
 			await wait(1.0)
 			await snap(tag + "_0")
 			var study = m.study
-			for k in range(1, 8):
+			for k in range(1, study.STEPS.size()):
 				study._go(k)
-				await wait(1.9 if k == 3 else 0.8)
+				await wait(1.9 if study.at() == "catch" else 1.2)
 				await snap(tag + "_%d" % k)
+		"keys":  # 操作一览：三种设备，设置里翻开的和暂停里翻开的
+			for k in 3:
+				m.keys.dev = m.keys.DEVS[k]
+				m.show_keys()
+				await wait(0.4)
+				await snap(tag + "_" + m.keys.dev)
+			m.lesson()
+			await wait(1.0)
+			m._pause()
+			await wait(0.3)
+			await snap(tag + "_pause")
+			m.show_keys()
+			await wait(0.3)
+			await snap(tag + "_over")
+		"cook":  # 秘技按到一半、后厨、开着后厨的标题
+			m.title()
+			for k in "ududlrlrb":
+				m.secret.feed(k)
+			await wait(0.6)
+			await snap(tag + "_code")
+			for k in "aba":
+				m.secret.feed(k)
+			m.secret._flip(true, "open")
+			m.secret._flip(true, "iron")
+			await wait(0.6)
+			await snap(tag)
+			m.title(true)
+			await wait(0.6)
+			await snap(tag + "_door")
 		"vs":
 			m.mode = "run"
 			save.d.run = {

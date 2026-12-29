@@ -50,10 +50,10 @@ So every shot is a trade. Fire too much and you're skinny. Eat too much and you'
 
 FEATURES
 - Eight dim sum snacks, each with their own shot and special move
-- Night Market: 32 stages, eight bosses with their own rage moves, and a story with an ending
+- Night Market: 40 stages, eight bosses with their own rage moves, and a story with an ending
 - Endless Feast: win a table and pick a topping, lose one and they eat it
 - Daily Feast: the same feast for everyone, once a day
-- Versus: six modes for two on one screen, or against the CPU
+- Versus: seven modes for two on one screen, or against the CPU
 - 72 feats, 19 hats, and plenty of ways to burst
 
 Plays on phones and computers, upright or sideways. English and Chinese.
@@ -83,5 +83,6 @@ Left stick: move. Right stick: aim. RT or A: fire. B or LB: take the shot back
 
 TIPS
 Take the shot back just as theirs reaches you and you catch it. Let go to send it back bigger.
+Bosses fire a golden shot you can't dodge. Catch it and send it back to stun them.
 Dough that misses stays on the floor. Eat it.
 ```

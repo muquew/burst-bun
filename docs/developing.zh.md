@@ -29,12 +29,13 @@ engine/              瘦身过的网页版引擎，重编它的脚本，Godot �
 |---|---|
 | 文案 | `lang/text.txt`。改完跑 `python3 tools/check_text.py` |
 | 加一种语言 | 见 [translating.zh.md](translating.zh.md) |
-| 角色、场地、配料、行头、花色、三十二关 | `scripts/rules/data.gd`，名字和说明在 `lang/text.txt` |
+| 角色、场地、配料、行头、花色、四十关 | `scripts/rules/data.gd`，名字和说明在 `lang/text.txt` |
 | 规则和节奏 | `scripts/rules/sim.gd` 开头几行常量 |
 | 绝活 | `scripts/rules/ult.gd`（规则）、`scripts/stage/cutin.gd`（特写） |
 | 小怪、一波一波怎么来、上菜的客人 | `scripts/rules/horde.gd` |
 | 压秤、传炮仗、滚锅：规则、画面 | `scripts/rules/games.gd`、`scripts/stage/games_art.gd` |
-| 掌柜发飙的八招：规则、画面 | `scripts/rules/fury.gd`、`scripts/stage/fury_art.gd` |
+| 打来回：规则、画面 | `scripts/rules/rally.gd`、`scripts/stage/games_art.gd` |
+| 掌柜的金炮和发飙的八招：规则、画面 | `scripts/rules/fury.gd`、`scripts/stage/fury_art.gd` |
 | 电脑怎么打 | `scripts/rules/brain.gd` |
 | 流水席一轮怎么排、怎么越来越难、加注 | `scripts/rules/feast.gd` |
 | 成就 | `scripts/rules/feats.gd`（名目）、`scripts/pages/wall.gd`（页面） |
@@ -43,7 +44,9 @@ engine/              瘦身过的网页版引擎，重编它的脚本，Godot �
 | 夜市的街景 | `scripts/pages/street.gd` |
 | 作者页、二维码、署名 | `scripts/pages/about.gd` |
 | 对外的网址 | `scripts/rules/data.gd` 的 `SITE`。换了要重新生成二维码，做法写在 `about.gd` 开头 |
-| 教学 | `scripts/pages/lesson.gd` |
+| 教学 | `scripts/pages/lesson.gd`。每一步按电脑、手机、手柄各有一套说法和按键图 |
+| “操作”那一页 | `scripts/pages/keys.gd`，哪种设备有哪几行在 `ROWS` |
+| 老秘技和“后厨” | `scripts/pages/secret.gd`。开着开关玩的是存档的草稿，见 `save.gd` 的 `trick()` |
 | 切磋页 | `scripts/pages/versus.gd` |
 | 音效和音乐 | `tools/make_audio.py`（要 `numpy` 和 `ffmpeg`） |
 | 画面里的图：摊子、台面、小怪、行头、配料、图标 | `tools/art/` 里的脚本，见下面“怎么改图” |

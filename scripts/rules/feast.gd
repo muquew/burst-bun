@@ -102,7 +102,7 @@ static func table(run: Dictionary) -> Dictionary:
 		2:
 			o.merge(_crowd(_g(run, 4000 + n), n, bet), true)
 		4:
-			for k in ["fury", "split", "lives"]:
+			for k in ["fury", "split", "lives", "golden"]:
 				if boss.has(k):
 					o[k] = boss[k]
 			o.limit += boss.limit * 0.6

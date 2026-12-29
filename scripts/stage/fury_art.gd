@@ -29,6 +29,33 @@ static func mark(n: Node2D, s: Sim, time: float) -> void:
 		_lane(n, s, time)
 
 
+# 看家炮。瞄你的时候身上一圈圈金光往里收，收拢就打出来
+static func gild(n: Node2D, s: Sim, time: float) -> void:
+	var b := s.blobs[1]
+	var u: float = 1 - s.gold.aim / Fury.GOLD_AIM
+	var r := b.r()
+	Ink.dot(n, b.pos, r + 34 + 10 * sin(time * 30), Color(1, 0.8, 0.2, 0.25 + 0.3 * u))
+	for k in 3:
+		var t := fposmod(u * 2.4 + k / 3.0, 1.0)
+		Ink.ring(n, b.pos, r + 16 + 190 * (1 - t), 11, Color(1, 0.84, 0.25, t))
+	var to := s.blobs[0].pos
+	var way := (to - b.pos).normalized()
+	var l := b.pos.distance_to(to) - r - s.blobs[0].r() - 40
+	var x := fposmod(time * 420, 56.0)
+	while x < l:
+		Ink.dot(n, b.pos + way * (r + 20 + x), 9, Color(1, 0.82, 0.25, 0.35 + 0.6 * u))
+		x += 56
+
+
+# 被自己的金炮打懵，头上转星星
+static func daze(n: Node2D, s: Sim, at: Vector2, rd: float, time: float) -> void:
+	var a := clampf(s.gold.daze * 4, 0, 1) as float
+	for k in 4:
+		var w := time * 5.5 + k * TAU / 4
+		var p := at + Vector2(cos(w) * rd * 1.05, sin(w) * rd * 0.34 - rd * 0.95)
+		Bits.spin(n, "things_star1", p, time * 3 + k, 0.36, Color(1, 1, 1, a))
+
+
 # 冲撞的道儿：方向定死了才变实
 static func _lane(n: Node2D, s: Sim, time: float) -> void:
 	var b := s.blobs[1]

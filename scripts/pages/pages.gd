@@ -1291,10 +1291,13 @@ func options() -> void:
 				m.toast("", Lang.t("set.wiped"))
 			options()
 	)
-	var l := [a, c, b]
-	for k in 3:
-		l[k].custom_minimum_size = Vector2(270, 104)
-		m.put(l[k], Vector2(view.x / 2 + (k - 1) * 288, y))
+	var d := UI.btn(Lang.t("keys.title"), 46, UI.PAPER, func(): m.show_keys())
+	var l := [d, a, c, b]
+	var cols := 2 if p else 4
+	for k in 4:
+		l[k].custom_minimum_size = Vector2(400 if p else 270, 104)
+		var at := Vector2(k % cols - (cols - 1) * 0.5, k / cols)
+		m.put(l[k], Vector2(view.x / 2, y) + at * Vector2(418 if p else 288, 122))
 
 
 # ---------------- 存档搬家：换手机、换浏览器，进度带着走 ----------------
@@ -1316,13 +1319,10 @@ func move() -> void:
 			UI.label(Lang.t(from, [o.stars, o.feats, o.coin]), 42 if not p else 36),
 			Vector2(view.x / 2, y)
 		)
+		var mine := Save.peek(Save.pack())  # 开着后厨时，手里的是草稿，得报真的那份
 		m.put(
 			UI.label(
-				Lang.t(
-					"move.mine", [Save.stars() + Save.stars(true), Save.d.feats.size(), Save.d.coin]
-				),
-				42 if not p else 36,
-				SUB
+				Lang.t("move.mine", [mine.stars, mine.feats, mine.coin]), 42 if not p else 36, SUB
 			),
 			Vector2(view.x / 2, y + 80)
 		)

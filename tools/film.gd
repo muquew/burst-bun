@@ -194,8 +194,8 @@ func go() -> void:
 		save.d.seen[k] = true
 	for i in 7:
 		save.d.seen["join%d" % i] = true
-	for i in 32:
-		save.d.map["%d-%d" % [i / 4, i % 4]] = 7
+	for i in 40:
+		save.d.map["%d-%d" % [i / 5, i % 5]] = 7
 	save.d.merge({hats = ["duck", "chef"], hat = "duck", pic = 2, lang = "en"}, true)
 	m = load("res://main.tscn").instantiate()
 	root.add_child(m)

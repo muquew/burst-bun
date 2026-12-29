@@ -5,7 +5,10 @@ extends SceneTree
 #       hands 手指怎么翻译成走和打，松手停不停得住
 #       versus 切磋页和流水席  games 三种新玩法的死角
 #       street 水平 从 到 [hot] 夜市  run 水平 次数 [种子 最多几桌] 流水席  combo 角色 双人组合  spar 次数 切磋打电脑
+#       secret 秘技和后厨  gold 金炮、对打、滚锅的蒸汽、没子弹了怎么办
 # 每条结果“过”或“没过”开头；有一条没过，退出码就是 1
+const PER := 5  # 一摊几关
+
 var m: Node
 var save: Node
 var code := 0
@@ -400,19 +403,19 @@ func go() -> void:
 			var t0 := 0.0
 			var all := 0
 			var died := ""
-			for i in 32 if hot else from * 4:
-				save.d.map["%d-%d" % [i / 4, i % 4]] = 1
+			for i in 8 * PER if hot else from * PER:
+				save.d.map["%d-%d" % [i / PER, i % PER]] = 1
 			if hot:
 				save.d.spicy = true
-				for i in from * 4:
-					save.d.hot["%d-%d" % [i / 4, i % 4]] = 1
+				for i in from * PER:
+					save.d.hot["%d-%d" % [i / PER, i % PER]] = 1
 			m.at = Vector2i(from, 0)
 			m.market()
 			var tries := 0
 			while m.at.x < to:
 				save.d.who = (
-					(m.at.x * 4 + m.at.y + tries) % 8
-					if save.has_char((m.at.x * 4 + m.at.y + tries) % 8)
+					(m.at.x * PER + m.at.y + tries) % 8
+					if save.has_char((m.at.x * PER + m.at.y + tries) % 8)
 					else 0
 				)
 				m._go_solo()
@@ -534,7 +537,8 @@ func go() -> void:
 				m.stage.state = "off"
 				m.versus()
 			print("组合 %s 跑完，%.0f 分钟游戏时间，超时 %d" % [a[1], n / 3600.0, bad])
-		"learn":  # 机器人照着提示把教学走完
+		"learn":  # 机器人照着提示把教学走完。learn [hand|key|pad] 是假装用什么在玩
+			var dev: String = a[1] if a.size() > 1 else "hand"
 			save.d.seen.clear()
 			m._first(m.pages.feast)
 			var seen := []
@@ -544,7 +548,9 @@ func go() -> void:
 			var glow := []
 			var again := [0]
 			var fat := [0.0, 0.0]
-			m.ctl.by_hand = true
+			m.ctl.by_hand = dev == "hand"
+			m.ctl.pad_used = dev == "pad"
+			var wrong := [0]  # 换一种瞄法那步，用老办法打的不算
 			var calm := [0]
 			var burst := [false]
 			var bite := [0]  # 上一回挨打、接炮、吃东西是第几帧，那时胖一截是应该的
@@ -569,7 +575,7 @@ func go() -> void:
 							hop.append("换到第 %d 步体重跳了" % study.step)
 				fat[0] = b.m
 				fat[1] = f.m
-				if study.step == 6 and study.n == 0 and b.heat >= 1 and f.heat < 1:  # 哪根手指该变橙
+				if study.at() == "ult" and study.n == 0 and b.heat >= 1 and f.heat < 1:  # 哪根手指该变橙
 					glow.clear()
 					for w in [[false, false], [true, false], [true, true]]:
 						m.hud.duo = w[0]
@@ -584,7 +590,7 @@ func go() -> void:
 					hop.append("第 %d 步 %.0f" % [study.step, at[0].distance_to(f.pos)])
 				at[0] = f.pos
 				# 最后一步先一炮不打，还往他脚下扔面团：没人打他就不许爆
-				if study.step == 7 and m.stage.state == "fight" and calm[0] < 600:
+				if study.at() == "burst" and m.stage.state == "fight" and calm[0] < 600:
 					calm[0] += 1
 					if calm[0] % 60 == 30:
 						s.add_dough(f.pos, 9.0, 0.0)
@@ -596,41 +602,52 @@ func go() -> void:
 						{move = Vector2.ZERO, aim = Vector2.UP, hold = false}
 					)
 					return false
-				if study.step == 5 and b.dead:
+				if study.at() == "over" and b.dead:
 					again[0] = 1
-				elif study.step == 5 and again[0] == 1 and m.stage.state == "fight":
+				elif study.at() == "over" and again[0] == 1 and m.stage.state == "fight":
 					again[0] = 2
 				if m.stage.state != "fight":
 					return false
-				if study.step == 5 and again[0] == 0:  # 头一回故意不吐，爆给他看
+				if study.at() == "over" and again[0] == 0:  # 头一回故意不吐，爆给他看
 					m.stage.brains[0] = Puppet.new(
 						{move = Vector2.ZERO, aim = Vector2.UP, hold = false}
 					)
 					return false
 				var o := {move = Vector2.ZERO, aim = f.pos - b.pos, hold = false}
-				match study.step:
-					0:
+				match study.at():
+					"move":
 						if m.stage.marks.size():
 							o.move = (m.stage.marks[0] - b.pos).normalized()
-					1, 7:
+					"fire", "burst":
 						o.hold = b.charge < 0.8
-					6:
+					"aim":
+						o.hold = b.charge < 0.8
+						if o.hold:  # 头一炮故意用错的瞄法
+							m.ctl.own = (dev != "key") == (wrong[0] > 0)
+						elif study.n == 0 and wrong[0] == 0:
+							wrong[0] = 1
+						elif study.n and not m.ctl.own == (dev != "key"):
+							wrong[0] = 2
+					"drop":
+						o.hold = true
+						o.tuck = b.charge > 0.4
+					"ult":
 						o.hold = b.charge < 1.0
-					2:
+					"eat":
 						for d in s.doughs:
 							if not d.hot:
 								o.move = (d.pos - b.pos).normalized()
-					3:
+					"catch":
 						var d := Brain._incoming(s, b)
 						o.hold = (
 							b.charge >= 0 and b.charge < 0.95
 							or d != null and Brain._eta(b, d) < 0.1
 						)
-					4:
+					"tuck":
 						var d := Brain._incoming(s, b)
-						o.hold = not b.caught
+						o.hold = not b.caught and not b.tucked
 						o.tuck = d != null and Brain._eta(b, d) < 0.12
-					5:
+					"over":
 						o.hold = b.charge < 0.3
 				m.ctl.enabled = false
 				m.stage.brains[0] = Puppet.new(o)
@@ -641,11 +658,14 @@ func go() -> void:
 			print("过   没吐出来就从这一步重来" if again[0] == 2 else "没过 没从这一步重来")
 			var lit := glow == [[1], [0], [2]]
 			print("过   绝活满了，开炮那根手指变橙" if lit else "没过 手指没变橙 ", glow)
-			var hands: bool = show == [0, 1, 2] and again[0] == 2 and lit
-			print("过   走、打、收都比划过" if hands else "没过 没比划手势 ", show)
+			var hands: bool = (
+				show == ([0, 1, 3, 2] if dev == "hand" else []) and again[0] == 2 and lit
+			)
+			print("过   该比划的手势都比划过" if hands else "没过 没比划手势 ", show)
 			var fine: bool = calm[0] >= 600 and not burst[0]
 			print("过   没人打他就不会爆" if fine else "没过 没人打他就爆了 %d" % calm[0])
-			code = 0 if ok and hop.is_empty() and fine and hands else 1
+			print("过   换瞄法那步要真换了才算" if wrong[0] == 1 else "没过 换瞄法那步没管")
+			code = 0 if ok and hop.is_empty() and fine and hands and wrong[0] == 1 else 1
 			print("过   教学走完 " if ok else "没过 教学卡住 ", seen, " 到了 ", m.screen, " 行头 ", save.d.hats)
 		"nav":  # 只用方向键和回车走遍菜单
 			var key := func(k: int) -> void:
@@ -656,7 +676,7 @@ func go() -> void:
 				await process_frame
 				await process_frame
 			for i in 9:
-				save.d.map["%d-%d" % [i / 4, i % 4]] = 1
+				save.d.map["%d-%d" % [i / PER, i % PER]] = 1
 			m.at = Vector2i(2, 1)
 			m.title()
 			var ok := []
@@ -814,14 +834,14 @@ func go() -> void:
 					await look.call("设置")
 					m.pages.move()
 					await look.call("搬家")
-					for i in 32:
-						save.d.map["%d-%d" % [i / 4, i % 4]] = 7
+					for i in 8 * PER:
+						save.d.map["%d-%d" % [i / PER, i % PER]] = 7
 					for hot in [false, true]:
 						save.d.spicy = hot
-						for i in 32:
-							m.at = Vector2i(i / 4, i % 4)
+						for i in 8 * PER:
+							m.at = Vector2i(i / PER, i % PER)
 							m.market()
-							await look.call("夜市 %d-%d" % [i / 4 + 1, i % 4 + 1])
+							await look.call("夜市 %d-%d" % [i / PER + 1, i % PER + 1])
 					save.d.spicy = false
 					m.at = Vector2i.ZERO
 					for k in 6:
@@ -1150,11 +1170,11 @@ func go() -> void:
 					continue
 				match f.key:
 					"stars", "full", "ladder":
-						for i in 32:
-							save.d.map["%d-%d" % [i / 4, i % 4]] = 7
+						for i in 8 * PER:
+							save.d.map["%d-%d" % [i / PER, i % PER]] = 7
 					"hot", "hotstars":
-						for i in 32:
-							save.d.hot["%d-%d" % [i / 4, i % 4]] = 7
+						for i in 8 * PER:
+							save.d.hot["%d-%d" % [i / PER, i % PER]] = 7
 					"cast":
 						save.d.cast = range(8)
 					"skins":
@@ -1195,7 +1215,7 @@ func go() -> void:
 			ok.append(
 				[
 					"先看后换",
-					save.peek(code) == {stars = save.count(7) * 64, feats = 72, coin = c0 + sum}
+					save.peek(code) == {stars = save.count(7) * 80, feats = 72, coin = c0 + sum}
 				]
 			)
 			ok.append(
@@ -1273,6 +1293,110 @@ func go() -> void:
 		"hands":  # 手指怎么翻译成走和打：不抖、不抢、不误开炮，松手停得住
 			show(hands(false))
 			show(hands(true))
+		"secret":  # 老秘技和后厨：键盘、手柄、划屏都按得出来；开着开关玩的不进存档，关掉就回来
+			var ok := []
+			var feed := func(keys: Array, pad := false) -> void:
+				for k in keys:
+					var e: InputEvent
+					if pad:
+						e = InputEventJoypadButton.new()
+						e.button_index = k
+					else:
+						e = InputEventKey.new()
+						e.physical_keycode = k
+					e.pressed = true
+					root.push_input(e)
+					await process_frame
+			var arrow := {
+				u = KEY_UP, d = KEY_DOWN, l = KEY_LEFT, r = KEY_RIGHT, b = KEY_B, a = KEY_A
+			}
+			var pads := {
+				u = JOY_BUTTON_DPAD_UP,
+				d = JOY_BUTTON_DPAD_DOWN,
+				l = JOY_BUTTON_DPAD_LEFT,
+				r = JOY_BUTTON_DPAD_RIGHT,
+				b = JOY_BUTTON_B,
+				a = JOY_BUTTON_A
+			}
+			var way := func(s: String, by: Dictionary) -> Array:
+				return Array(s.split("")).map(func(c): return by[c])
+			m.title()
+			await feed.call(way.call("ududlrlrab", arrow))
+			ok.append(["按错了不开", m.screen == "title"])
+			await feed.call(way.call("uudududlrlrbaba", arrow))
+			ok.append(["上下上下左右左右BABA，前面多按几下也认", m.screen == "cook"])
+			m.title()
+			await feed.call(way.call("uuddlrlrba", arrow))
+			ok.append(["上上下下左右左右BA 也行", m.screen == "cook"])
+			m.title()
+			await feed.call(way.call("ududlrlrbaba", pads), true)
+			ok.append(["手柄也行", m.screen == "cook"])
+			m.title()
+			var to := {u = Vector2.UP, d = Vector2.DOWN, l = Vector2.LEFT, r = Vector2.RIGHT}
+			for c in "ududlrlr":
+				for on in [true, false]:
+					var e := InputEventScreenTouch.new()
+					e.index = 7  # 网页里手指的编号不从零数起
+					e.position = Vector2(500, 400) + (Vector2.ZERO if on else to[c] * 120)
+					e.pressed = on
+					root.push_input(e)
+					await process_frame
+			var word: Array = m.secret.row.get_children().map(func(b): return b.text)
+			ok.append(["手机上划对了，冒出 BABA", word == ["B", "A", "B", "A"]])
+			for i in 4:
+				m.secret.row.get_child(i).pressed.emit()
+				await process_frame
+			ok.append(["点完就进后厨", m.screen == "cook"])
+			m.title()
+			await feed.call(way.call("ududlrlr", arrow))
+			for i in 300:
+				await process_frame
+			ok.append(["半天没动静就收起来", m.secret.got == "" and not is_instance_valid(m.secret.row)])
+			save.wipe()
+			save.d.map = {"0-0": 3}
+			save.d.coin = 12
+			save.d.at = "0-1"
+			var before: String = save.pack()
+			for id in m.secret.PERKS:
+				m.secret._flip(true, id)
+			ok.append(["摊子点心全开", save.open(7, 4) and save.has_char(7) and save.d.coin > 9000])
+			ok.append(["备份出去的还是真进度", save.pack() == before])
+			for s in [["duel", 0], ["spar", 1]]:
+				m.at = Vector2i(5, 2)
+				if s[1]:
+					save.d.versus = 3
+					save.d.duo = 0
+					m._go_duo()
+				else:
+					m._go_solo()
+				m.skip = true
+				await until(func(): return m.stage.state == "fight", 600)
+				var b: Sim.Blob = m.stage.sim.blobs[0]
+				for i in 3:
+					await process_frame
+				ok.append(["开局就快撑爆", b.fat > 0.7 and m.stage.sim.blobs[1].fat > 0.7])
+				b.m = 900.0
+				for i in 200:
+					await process_frame
+				var fine: bool = not b.dead and b.over == 0 and b.heat == 1
+				ok.append(["撑不爆，火候满着", fine])
+				for i in 60 * 40:
+					if m.screen == "result":
+						break
+					if m.stage.state == "fight":
+						m.stage.sim.blobs[1].lives = 1
+						m.stage.sim.blobs[1].m = 900.0
+					await process_frame
+				ok.append(["打完了", m.screen == "result"])
+			save.d.fps = true
+			m.secret._off()
+			save.d.fps = false
+			ok.append(["关掉就回到原来的进度", save.pack() == before and save.real.is_empty()])
+			ok.append(["图鉴、战绩也没多记", save.num("rounds") == 0 and save.d.coin == 12])
+			m.secret._flip(true, "rich")
+			save.wipe()
+			ok.append(["开着后厨清空存档，清的是真的", save.d.coin == 0 and save.tricks.is_empty()])
+			show(ok)
 		"versus":  # 切磋页：点什么人都不抖；六种玩法都打得完，流水席花样够多，全屏键到处都有
 			var ok := []
 			save.d.versus = 2
@@ -1340,6 +1464,149 @@ func go() -> void:
 					return all
 				if sum.call(b0) <= sum.call(a0) or a0.mode != b0.mode:
 					ok.append(["加注没变难：%s" % a0.mode, false])
+			show(ok)
+		"gold":  # 掌柜的金炮、对打、滚锅的蒸汽，没子弹了怎么办，分身不留在台上
+			var ok := []
+			var still := {move = Vector2.ZERO, aim = Vector2.RIGHT, hold = false}
+			var boss: Dictionary = Data.street[4].nodes[3].duplicate(true)
+			boss.merge({mode = "duel", boss = true}, true)
+			var hits := {}  # 站着挨、空手接、收炮接，各挨了几克，他晕了几回
+			for how in ["stand", "catch", "tuck"]:
+				var s := Sim.new()
+				s.setup(0, [0, 5], false, 5, [{}, {}], boss)
+				var dazed := 0
+				var n := 0
+				var fat := 0.0
+				while n < 6 and s.t < 120:
+					var b := s.blobs[0]
+					b.m = 100.0
+					s.blobs[1].m = 100.0
+					s.raged = true
+					var act := still.duplicate()
+					act.aim = s.blobs[1].pos - b.pos
+					var near := INF
+					for d in s.doughs:
+						if d.gold and d.hot and not d.back:
+							near = minf(near, Brain._eta(b, d))
+					if how == "catch":
+						act.hold = near < 0.1 or b.caught and b.charge < 0.9
+					elif how == "tuck":
+						act.hold = not b.tucked and not (b.caught and b.charge >= 0.9)
+						act.tuck = near < 0.12
+					s.step(1 / 60.0, [act, still])
+					fat = maxf(fat, b.m - 100)
+					for e in s.events:
+						n += int(e.k == "golden")
+						dazed += int(e.k == "daze")
+					s.events.clear()
+				hits[how] = [fat, dazed]
+			var mean := 0  # 火候满着接住金炮，先还回去，不放绝活；汤圆滚着撞上，也算还回去。撞墙弹回来误伤自己是正常的，不算
+			var sent := 0
+			for who in [0, 1, 3]:
+				var s := Sim.new()
+				s.setup(0, [who, 5], false, 5, [{}, {}], boss)
+				s.fury_t = INF
+				while sent < 3 * (1 + [0, 1, 3].find(who)) and s.t < 60:
+					var b := s.blobs[0]
+					b.m = 100.0
+					s.blobs[1].m = 100.0
+					b.heat = 1.0
+					var act := still.duplicate()
+					act.aim = s.blobs[1].pos - b.pos
+					for d in s.doughs:
+						if d.gold and d.hot and not d.back and Brain._eta(b, d) < 0.1:
+							act.hold = true
+							if who == 1:
+								b.ult_t = 0.3
+					act.hold = act.hold or b.caught and b.charge < 1
+					s.step(1 / 60.0, [act, still])
+					for e in s.events:
+						mean += int(e.k == "hit" and e.b == 0 and e.by == 0 and e.bounced == 0)
+						sent += int(e.k == "daze")
+					s.events.clear()
+			ok.append(
+				["火候满着接金炮，还得回去，不会掉头追自己（还了 %d 回，追了 %d 回）" % [sent, mean], sent == 9 and mean == 0]
+			)
+			ok.append(["金炮站着躲不掉 %s" % str(hits.stand), hits.stand[0] > 8 and hits.stand[1] == 0])
+			ok.append(["空手接住还回去，他会晕 %s" % str(hits.catch), hits.catch[1] >= 3])
+			ok.append(["收炮接也行 %s" % str(hits.tuck), hits.tuck[1] >= 3])
+			for port in [false, true]:  # 对打：站着不接就输，两个会接的也打得完
+				var s := Sim.new()
+				s.setup(0, [0, 1], port, 3, [{}, {}], {mode = "rally", goals = Rally.WIN})
+				var c := Brain.new(1, 0.5, 4)
+				while not s.over and s.t < 300:
+					s.step(1 / 60.0, [still, c.act(s, 1 / 60.0)])
+					s.events.clear()
+				ok.append(["对打站着不接就输（%d 秒）" % s.t, s.over and s.winner == 1])
+				s = Sim.new()
+				s.setup(0, [0, 1], port, 3, [{}, {}], {mode = "rally", goals = Rally.WIN})
+				var bs := [Brain.new(0, 0.8, 9), Brain.new(1, 0.8, 4)]
+				while not s.over and s.t < 400:
+					s.step(1 / 60.0, bs.map(func(q): return q.act(s, 1 / 60.0)))
+					s.events.clear()
+				ok.append(["两个会接的也打得完（%d 秒）" % s.t, s.over])
+				# 自己打出去的弹回来碰到自己，穿过去；天上也不掉配料
+				s = Sim.new()
+				s.setup(0, [0, 1], port, 3, [{}, {}], {mode = "rally", dishes = true})
+				var lost := 0
+				var ate := 0
+				while s.t < 40 and not s.over:
+					var act := still.duplicate()
+					var b := s.blobs[0]
+					act.aim = s.gate(900, 890) - s.gate(800, 450)
+					for d in s.doughs:
+						if d.own == 0:
+							b.pos = d.pos
+					s.step(1 / 60.0, [act, still])
+					lost += s.dishes.size()
+					for e in s.events:
+						ate += int(e.k == "deal")
+						ate -= int(e.k == "point")
+					s.events.clear()
+				ok.append(["对打时自己的球碰不掉，也不掉配料", lost == 0 and absi(ate) <= 1])
+			var out := 0  # 滚锅：站在正中间，不停往汤里倒
+			var won := 0
+			var dry := 0.0
+			for i in 8:
+				var s := Sim.new()
+				var pair := [i, 2]
+				s.setup(8, pair, i % 2 == 1, i * 17 + 3, [{}, {}], {mode = "ring", goals = 3})
+				var c := Brain.new(1, 0.5, i)
+				var quiet := 0.0
+				while not s.over and s.t < 300:
+					var b := s.blobs[0]
+					var home := s.size * 0.5 - b.pos
+					var act := {
+						move = Vector2.ZERO if home.length() < 60 else home.normalized(),
+						aim = b.pos - s.blobs[1].pos,
+						hold = fmod(s.t, 1.0) < 0.85 and b.m > 45
+					}
+					s.step(1 / 60.0, [act, c.act(s, 1 / 60.0)])
+					quiet += 1 / 60.0
+					for e in s.events:
+						if e.k == "shoot" and e.b == 1 or e.k == "point":
+							quiet = 0.0
+						out += int(e.k == "vent")
+					dry = maxf(dry, quiet)
+					s.events.clear()
+				won += int(s.winner == 0)
+			ok.append(["滚锅站中间倒汤赢不了（8 场赢 %d，蒸汽 %d 回）" % [won, out], won <= 2 and out > 8])
+			ok.append(["他不会一直干站着（最久 %.0f 秒没开炮）" % dry, dry < 12])
+			for i in 7 * PER:
+				save.d.map["%d-%d" % [i / PER, i % PER]] = 1
+			m.at = Vector2i(6, 3)
+			m._go_solo()
+			m.skip = true
+			await until(func(): return m.stage.state == "fight", 600)
+			m.stage.sim.fury_t = 0.0
+			var twins := await until(func(): return m.stage.fakes.size() > 0, 900)
+			m.at = Vector2i(0, 0)
+			m._go_solo()
+			m.skip = true
+			await until(func(): return m.stage.state == "fight", 600)
+			await process_frame
+			var on: Array = m.stage.actors.get_children().filter(func(v): return v is BlobView)
+			ok.append(["影子掌柜的分身没跟到下一局", twins and on.size() == 2])
 			show(ok)
 		"games":  # 三种新玩法的死角：传不完的炮仗、光站着也能赢的秤、撑爆不算掉锅里
 			var ok := []
@@ -1466,8 +1733,8 @@ func go() -> void:
 			print("回到切磋页：", m.screen == "versus")
 		"fury":  # 八个掌柜挨个发飙：招出得来，中途转屏不乱，爆了以后收拾干净
 			var ok := []
-			for i in 28:
-				save.d.map["%d-%d" % [i / 4, i % 4]] = 1
+			for i in 7 * PER:
+				save.d.map["%d-%d" % [i / PER, i % PER]] = 1
 			for k in 8:
 				m.at = Vector2i(k, 3)
 				m._go_solo()
@@ -1577,11 +1844,11 @@ func go() -> void:
 				)
 				m.stage.state = "off"
 				m.versus()
-			for i in 28:
-				save.d.map["%d-%d" % [i / 4, i % 4]] = 1
-			for k in 32:  # 每一关都能开，一上来就把自己撑爆，也能收场
-				save.d.map["%d-%d" % [k / 4, k % 4]] = 1
-				m.at = Vector2i(k / 4, k % 4)
+			for i in 7 * PER:
+				save.d.map["%d-%d" % [i / PER, i % PER]] = 1
+			for k in 8 * PER:  # 每一关都能开，一上来就把自己撑爆，也能收场
+				save.d.map["%d-%d" % [k / PER, k % PER]] = 1
+				m.at = Vector2i(k / PER, k % PER)
 				m._go_solo()
 				m.skip = true
 				var a1 := await until(func(): return m.stage.state == "fight", 600)
@@ -1598,7 +1865,7 @@ func go() -> void:
 				var a2 := await until(func(): return m.screen == "result", 60 * 60)
 				if not a1 or not a2:
 					ok.append(["第 %d 关收不了场" % k, false])
-			ok.append(["32 关都开得了、输得掉", true])
+			ok.append(["%d 关都开得了、输得掉" % (8 * PER), true])
 			m.lesson()
 			await create_timer(0.5).timeout
 			m._resize()
@@ -1747,9 +2014,9 @@ func go() -> void:
 			m.stage.sim.blobs[0].m = 400.0
 			await until(func(): return m.screen == "result", 60 * 30)
 			ok.append(["上菜时自己爆了，不赖客人", m._popped() and texts().has(Lang.t("end.popped"))])
-			for i in 32:  # 找一关抢丸子
-				if Data.street[i / 4].nodes[i % 4].t == "ball":
-					m.at = Vector2i(i / 4, i % 4)
+			for i in 8 * PER:  # 找一关抢丸子
+				if Data.street[i / PER].nodes[i % PER].t == "ball":
+					m.at = Vector2i(i / PER, i % PER)
 			m._go_solo()
 			m.skip = true
 			await until(func(): return m.stage.state == "fight", 600)
@@ -1784,10 +2051,10 @@ func go() -> void:
 			for k in 6:  # 接完炮就撒手：保命那一步不能被上一步的炮打死
 				m.lesson()
 				await until(func(): return m.stage.state == "fight", 300)
-				m.study._go(4)
+				m.study._go(m.study.STEPS.find("tuck"))
 				await create_timer(1.2 + k * 0.35).timeout
 				m.study.rest = 0.9
-				await until(func(): return m.study.step == 5, 200)
+				await until(func(): return m.study.at() == "over", 200)
 				var was: Sim = m.stage.sim
 				await create_timer(2.2).timeout
 				died += int(was.blobs[0].dead or m.stage.sim != was)

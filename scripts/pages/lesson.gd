@@ -1,7 +1,39 @@
 class_name Lesson
 extends RefCounted
 
-# 边玩边学：走、打、捡、接、收炮再接、吐、绝活、撑爆。每一步都要真做到才往下走，做错了就再来，不会输。
+# 边玩边学，每一步都要真做到才往下走，做错了就再来，不会输。
+# 电脑、手机、手柄的按法不一样，话和小图都跟着眼下在用的那样换。
+
+# 走、开炮、换一种瞄法、捡、空手接、收炮、收炮接、保命、绝活、撑爆
+const STEPS := ["move", "fire", "aim", "eat", "catch", "drop", "tuck", "over", "ult", "burst"]
+const NEED := {move = 3, fire = 2, aim = 1, eat = 4, catch = 2}
+# 键盘鼠标和手柄，每步该按什么
+const KEYS := {
+	key =
+	{
+		move = ["wasd", "", "arrows"],
+		fire = ["mouse1"],
+		aim = ["Space"],
+		catch = ["mouse1", "", "Space"],
+		drop = ["mouse2", "", "E"],
+		tuck = ["mouse2", "", "E"],
+		over = ["mouse1", "", "Space"],
+		ult = ["mouse1", "", "Space"],
+		burst = ["mouse1", "", "Space"],
+	},
+	pad =
+	{
+		move = ["L"],
+		fire = ["A"],
+		aim = ["R"],
+		catch = ["A"],
+		drop = ["B", "", "LB"],
+		tuck = ["B", "", "LB"],
+		over = ["A"],
+		ult = ["A"],
+		burst = ["A"],
+	},
+}
 
 var m: Node
 var step := -1
@@ -13,6 +45,7 @@ var beat := 0  # 接炮那步连着挨了几下
 var tucked := 0.0  # 刚收过炮：这时挨打就是收早了
 var nag := 0.0  # 收完一直不松手，多久提醒一回
 var idle := 0.0  # 多久没进展了
+var aimed := -1  # 这一步里刚打出去那炮：1 自己瞄的，0 替他瞄的，-1 还没打
 var to := [0.0, 0.0]  # 换步骤时两个人各该变到多重，慢慢变过去；0 是不用变
 var way := [0.0, 0.0]
 
@@ -65,30 +98,21 @@ func start() -> void:
 	_go(maxi(step, 0))
 
 
-func _touch() -> bool:
-	return m.ctl.by_hand
+# 眼下是第几步，叫什么
+func at() -> String:
+	return STEPS[step]
 
 
+# 该说的话、该按的键
 func _text() -> Array:
-	var move := "l" if not Save.d.swap else "r"
-	var fire := "r" if not Save.d.swap else "l"
-	if m.ctl.pad_used:
-		move = "pad"
-		fire = "pad"
-	elif not _touch():
-		move = "key"
-		fire = "key"
-	var k: Array = [
-		["move." + move, 3],
-		["fire." + fire, 2],
-		["eat", 4],
-		["catch", 2],
-		["tuck." + ("pad" if fire == "pad" else "key" if fire == "key" else "hand"), 1],
-		["over", 1],
-		["ult", 1],
-		["burst", 1],
-	][step]
-	return [Lang.t("learn." + k[0]), k[1]]
+	var dev: String = m.ctl.way()
+	var id := at()
+	var k := "learn." + id
+	if id in ["move", "fire"]:  # 手机要说清是哪只手
+		k += "." + (dev if dev != "hand" else "l" if (id == "move") != Save.d.swap else "r")
+	elif id in ["aim", "drop", "tuck"]:
+		k += "." + dev
+	return [Lang.t(k), KEYS[dev].get(id, []) if KEYS.has(dev) else []]
 
 
 func _go(k: int) -> void:
@@ -98,6 +122,7 @@ func _go(k: int) -> void:
 	late = 0
 	beat = 0
 	idle = 0
+	aimed = -1
 	to = [0.0, 0.0]
 	var s: Sim = m.stage.sim
 	var a := s.blobs[0]
@@ -106,54 +131,65 @@ func _go(k: int) -> void:
 	foe.lob = false
 	foe.bait = false
 	b.limit = b.ch.limit
-	match step:
-		0:
+	match at():
+		"move":
 			for p in [Vector2(520, 220), Vector2(420, 690), Vector2(760, 450)]:
 				m.stage.marks.append(p if not s.portrait else Vector2(p.y, 1600 - p.x))
-		2:
+		"eat":
 			a.m = minf(a.m, 62)
-		3:
+		"catch":
 			foe.lob = true
 			foe.gap = 1.6
 			a.window = 0.24
-		4:
+		"tuck":
 			foe.lob = true
 			foe.bait = true
 			foe.gap = 0.6
 			a.window = 0.24
-		5:
+		"over":
 			to = [a.limit + 3, minf(b.m, 80)]
 			a.hold_t = 2.6
-		6:
+		"ult":
 			to = [100.0, 60.0]
 			a.heat = 1.0
 			for i in 7:
 				s.add_dough(a.pos + Vector2.from_angle(TAU * i / 7) * 210, 6.0, 300.0)
-		7:
+		"burst":
 			a.heat = 0.0
 			s.doughs.assign(s.doughs.filter(func(d): return not d.hot))
 			to = [minf(a.m, 110), b.limit * 0.93]
 	for i in 2:
 		way[i] = signf(to[i] - s.blobs[i].m)
 	var t := _text()
-	m.hud.task = {s = t[0], n = 0, need = t[1]}
+	m.hud.task = {
+		s = t[0], keys = t[1], n = 0, need = NEED.get(at(), 1), at = "%d/%d" % [k + 1, STEPS.size()]
+	}
 
 
 # 舞台把每件事都告诉我一声
 func event(e: Dictionary) -> void:
-	match step:
-		1:
+	if e.k == "shoot" and e.b == 0:
+		aimed = int(m.ctl.own)
+	match at():
+		"fire":
 			if e.k == "hit" and e.b == 1 and e.by == 0:
 				if e.m > 9:
 					_tick()
 				else:
-					var q: Vector2 = m.stage.sim.blobs[1].pos - Vector2(0, 130)
-					m.stage.fx.say(q, Lang.t("learn.longer"), Color("ffd84d"), 46)
-		2:
+					_above(1, Lang.t("learn.longer"))
+		"aim":  # 电脑上学的是空格自动瞄，手机和手柄学的是自己瞄
+			var dev: String = m.ctl.way()
+			var want := int(dev != "key")
+			if e.k == "shoot" and e.b == 0 and aimed != want:
+				_tell(Lang.t("learn.aim.no." + dev))
+			elif e.k == "hit" and e.b == 1 and e.by == 0 and aimed == want:
+				_tick()
+		"eat":
 			if e.k == "eat" and e.b == 0:
 				_tick()
-		3:
+		"catch":
 			if e.k == "catch" and e.b == 0:
+				_tell(Lang.t("learn.back"))
 				_tick()
 			elif e.k == "hit" and e.b == 0:  # 早了、晚了、没按，说的话不一样；老接不住就放宽一点
 				var a: Sim.Blob = m.stage.sim.blobs[0]
@@ -166,12 +202,19 @@ func event(e: Dictionary) -> void:
 			elif e.k == "charge" and e.b == 0 and late > 0:
 				late = 0
 				_tell(Lang.t("learn.close"))
-		4:
+		"drop":
+			if e.k == "tuck" and e.b == 0:
+				_tell(Lang.t("learn.drop.yes"))
+				_tick()
+			elif e.k == "shoot" and e.b == 0 and n == 0:
+				_tell(Lang.t("learn.drop.no"))
+		"tuck":
 			if rest > 0:
 				return
 			var a: Sim.Blob = m.stage.sim.blobs[0]
 			if e.k == "catch" and e.b == 0:
 				if e.tuck:
+					_tell(Lang.t("learn.back2"))
 					_tick()
 				else:
 					_tell(Lang.t("learn.tuck.first"))
@@ -189,23 +232,23 @@ func event(e: Dictionary) -> void:
 				if beat >= 6:  # 这一招难，学不会也不拦着
 					_tell(Lang.t("learn.tuck.later"))
 					_tick()
-		5:
+		"over":
 			if e.k == "over" and e.b == 0:  # 鼓到头了，再往后全看他自己
 				to[0] = 0.0
 				m.stage.sim.blobs[0].m += 3
 			elif e.k == "saved" and e.b == 0:
 				_tick()
-		6:
+		"ult":
 			if e.k == "ult" and e.b == 0:
 				_tick()
 				rest = 2.2
 			elif e.k == "shoot" and e.b == 0 and n == 0:
-				m.stage.fx.say(
-					m.stage.sim.blobs[0].pos - Vector2(0, 130),
-					Lang.t("learn.full"),
-					Color("ffd84d"),
-					46
-				)
+				_above(0, Lang.t("learn.full"))
+
+
+# 在谁头上冒一句
+func _above(who: int, s: String) -> void:
+	m.stage.fx.say(m.stage.sim.blobs[who].pos - Vector2(0, 130), s, Color("ffd84d"), 46)
 
 
 func _tell(s: String) -> void:
@@ -232,24 +275,27 @@ func tick(dt: float) -> void:
 	late -= dt
 	tucked -= dt
 	idle += dt
-	m.hud.task.s = _text()[0]
+	var id := at()
+	var say := _text()
+	m.hud.task.s = say[0]
+	m.hud.task.keys = say[1]
 	_swell(dt)
 	_demo()
 	# 学保命时，上一步还在飞的炮不算
-	if step == 5 or step in [3, 4] and rest > 0:
+	if id in ["drop", "over"] or id in ["catch", "tuck"] and rest > 0:
 		s.doughs.assign(s.doughs.filter(func(d): return not d.hot or d.own != 1))
 	if rest > 0:
 		rest -= dt
 		if rest <= 0:
 			_go(step + 1)
 		return
-	match step:
-		0:
+	match id:
+		"move":
 			for i in range(m.stage.marks.size() - 1, -1, -1):
 				if a.pos.distance_to(m.stage.marks[i]) < 66 + a.r() * 0.4:
 					m.stage.marks.remove_at(i)
 					_tick()
-		2:
+		"eat":
 			if s.doughs.filter(func(d): return not d.hot).size() < 3:
 				s.add_dough(
 					(
@@ -260,23 +306,23 @@ func tick(dt: float) -> void:
 					8.0,
 					500.0
 				)
-		3, 4, 6, 7:
+		"catch", "drop", "tuck", "ult", "burst":
 			if a.m > 135:
 				a.m -= dt * 40
-	if step == 4 and a.tucked and a.cool <= 0:  # 收空了还按着，是蓄不了力的，陪练也在等他
+	if id == "tuck" and a.tucked and a.cool <= 0:  # 收空了还按着，是蓄不了力的，陪练也在等他
 		nag -= dt
 		if nag <= 0:
 			nag = 2.0
 			_tell(Lang.t("learn.tuck.again"))
-	if step == 6:
+	if id == "ult":
 		a.heat = 1.0 if n == 0 else a.heat
 	# 没教到最后一步，先不许他爆
-	if step != 7 and b.m > 112:
+	if id != "burst" and b.m > 112:
 		b.m = minf(b.m - dt * 60, 130)
-	if step in [1, 4, 6, 7]:
+	if id in ["fire", "aim", "drop", "tuck", "ult", "burst"]:
 		if a.m < 45:
 			a.m += dt * 12
-	if step == 7 and to[1] == 0 and b.fat < 0.85:
+	if id == "burst" and to[1] == 0 and b.fat < 0.85:
 		b.m += dt * 10
 
 
@@ -292,21 +338,27 @@ func _swell(dt: float) -> void:
 			b.m = move_toward(b.m, to[i], dt * 110)
 
 
-# 用手指玩的，头两步比划给他看；后面哪一步卡住了再比划
+# 用手指玩的，新动作先比划给他看；后面哪一步卡住了再比划
 func _demo() -> void:
-	var walk := step == 0
-	var stuck := idle > 6 and step != 2 and step != 3
-	var show: bool = _touch() and rest <= 0 and (n == 0 and step in [0, 1, 4] or stuck)
+	var id := at()
+	var walk := id == "move"
+	var stuck := idle > 6 and id != "eat" and id != "catch"
+	var new := n == 0 and id in ["move", "fire", "aim", "drop", "tuck"]
+	var show: bool = m.ctl.way() == "hand" and rest <= 0 and (new or stuck)
 	if m.ctl.stick(0 if walk else 1) != null:
 		show = false
-	m.hud.demo = -1 if not show else 0 if walk else 2 if step == 4 else 1
+	var kind := 0 if walk else 2 if id in ["drop", "tuck"] else 3 if id == "aim" else 1
+	m.hud.demo = kind if show else -1
+	var bs: Array = m.stage.sim.blobs
 	if walk and m.stage.marks.size():
-		m.hud.demo_to = (m.stage.marks[0] - m.stage.sim.blobs[0].pos).normalized()
+		m.hud.demo_to = (m.stage.marks[0] - bs[0].pos).normalized()
+	elif id == "aim":
+		m.hud.demo_to = (bs[1].pos - bs[0].pos).normalized()
 
 
 # 撑爆他就毕业；自己爆了就从这一步重来
 func over(w: int) -> bool:
-	if w == 0 and step >= 5:
+	if w == 0 and step >= STEPS.find("over"):
 		return true
 	start()
 	return false

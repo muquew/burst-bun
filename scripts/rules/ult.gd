@@ -36,6 +36,8 @@ static func _shot(
 	d.maxb = maxb
 	d.pos = b.pos + dir * (b.r() + d.r() * 0.6)
 	d.vel = dir * v
+	if s.lid > 0:  # 滚锅里比的是谁先掉下去，喷小颗粒的绝活也得顶得动人
+		d.kick = {takoyaki = 6.0, maqiu = 6.0, qingtuan = 2.5}.get(b.ch.id, 1.0)
 	s._spawn.append(d)
 	return d
 
@@ -50,6 +52,7 @@ static func fire(s: Sim, b: Sim.Blob) -> void:
 	b.cool = 0.3
 	b.m -= (b.m - Sim.MINM) * 0.14
 	b.caught = false
+	b.golden = false
 	s.events.append({k = "ult", b = b.id, pos = b.pos})
 	var f := s.foe(b)
 	match id:

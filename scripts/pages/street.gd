@@ -308,10 +308,9 @@ func hero(v: Dictionary, hat: String, at: Vector2) -> void:
 
 # 第 s 摊第 n 关的盘子在街上的位置
 func node_at(s: int, n: int) -> Vector2:
-	var u := 158.0 if wide else 200.0
+	var u := 128.0 if wide else minf(148, (size.x - 160) / 4)
 	return Vector2(
-		size.x / 2 + s * gap + (n - 1.5) * u,
-		gy + (78.0 if wide else 150.0) + (10 if n % 2 else -10)
+		size.x / 2 + s * gap + (n - 2) * u, gy + (78.0 if wide else 150.0) + (10 if n % 2 else -10)
 	)
 
 

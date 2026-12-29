@@ -26,6 +26,11 @@ const DIZZY := 1.15
 const SPIKE_R := 40.0
 const NOODLE_V := 470.0
 const HOLE := 160.0  # 面条的缺口，半宽
+const GOLD_AIM := 1.0  # 金炮瞄多久
+const GOLD_V := 700.0
+const GOLD_TURN := 2.6  # 一秒能拐多少弯
+const GOLD_G := 2.1
+const DAZE := 1.6
 
 
 # 发飙那一下
@@ -46,6 +51,9 @@ static func clear(s: Sim) -> void:
 	s.zones = s.zones.filter(func(z): return not z.has("goo"))
 	s.tilt = Vector2.ZERO
 	s.dash = {}
+	if s.gold.size():
+		s.gold.aim = 0.0
+		s.gold.t = maxf(s.gold.t, 4.0)
 	for q in s.mobs:
 		if q.kind == "ying" and not q.dead:
 			q.dead = true
@@ -58,7 +66,16 @@ static func step(s: Sim, dt: float) -> void:
 	var p := s.blobs[0]
 	if b.dead:
 		return
-	if s.raged and s.dash.is_empty() and b.ult_t <= 0 and b.air <= 0 and b.over <= 0:
+	if s.gold.size():
+		_gold(s, b, p, dt)
+	if (
+		s.raged
+		and not aiming(s)
+		and s.dash.is_empty()
+		and b.ult_t <= 0
+		and b.air <= 0
+		and b.over <= 0
+	):
 		s.fury_t -= dt
 		if s.fury_t <= 0:
 			s.fury_t = EVERY[s.fury] * s.fury_k
@@ -90,6 +107,65 @@ static func step(s: Sim, dt: float) -> void:
 				"noodle":
 					_noodle(s, p, q, dt)
 		s.props = s.props.filter(func(q): return q.t > 0)
+
+
+# 掌柜的看家炮：金的，先瞄你一秒，出来以后追着你拐弯。躲不掉，但是慢，看得清，正好接
+static func _gold(s: Sim, b: Sim.Blob, p: Sim.Blob, dt: float) -> void:
+	var q := s.gold
+	q.daze -= dt
+	if q.aim > 0:
+		b.aim = (p.pos - b.pos).normalized()
+		q.aim -= dt
+		if p.dead or b.air > 0 or b.ult_t > 0:
+			q.aim = 0.0
+		elif q.aim <= 0:
+			var d := Ult._shot(s, b, b.aim, q.m, GOLD_G, GOLD_V)
+			d.gold = true
+			b.vel -= b.aim * 300
+			s.events.append({k = "golden", pos = d.pos, dir = b.aim, b = 1})
+		return
+	q.t -= dt
+	var busy: bool = s.dash.size() > 0 or b.ult_t > 0 or b.air > 0 or b.over > 0 or q.daze > 0
+	if q.t > 0 or busy or p.dead or p.air > 0:
+		return
+	q.t = q.every * s.fury_k
+	q.aim = GOLD_AIM
+	b.charge = -1.0
+	s.events.append({k = "gild", b = 1, pos = b.pos})
+
+
+static func aiming(s: Sim) -> bool:
+	return s.gold.size() > 0 and s.gold.aim > 0
+
+
+static func dazed(s: Sim) -> bool:
+	return s.gold.size() > 0 and s.gold.daze > 0
+
+
+static func chase(s: Sim, d: Sim.Dough, dt: float) -> void:
+	var p := s.blobs[0]
+	if d.age > 5.0 or p.dead:
+		d.gold = false
+		return
+	if p.air > 0:
+		return
+	var v := d.vel.length()
+	var a := d.vel.angle_to(p.pos - d.pos)
+	d.vel = (d.vel / maxf(v, 1)).rotated(clampf(a, -GOLD_TURN * dt, GOLD_TURN * dt)) * GOLD_V
+
+
+# 自己的金炮被还回来：晕头转向，什么都干不了
+static func daze(s: Sim) -> void:
+	if dazed(s) or s.gold.is_empty():
+		return
+	var b := s.blobs[1]
+	b.charge = -1.0
+	s.gold.daze = DAZE
+	s.gold.aim = 0.0
+	s.fury_t = maxf(s.fury_t, 2.5)
+	s.dash = {}
+	s.tilt = Vector2.ZERO
+	s.events.append({k = "daze", b = 1, pos = b.pos})
 
 
 static func _go(s: Sim, b: Sim.Blob, p: Sim.Blob) -> void:
@@ -369,6 +445,10 @@ static func orbit(s: Sim, q: Sim.Mob, dt: float) -> void:
 
 # 掌柜这会儿自己做不了主：冲撞、发晕、压着桌子
 static func grip(s: Sim, inp: Dictionary) -> Dictionary:
+	if aiming(s):
+		return {move = inp.move * 0.25, aim = s.blobs[1].aim, hold = false}
+	if dazed(s):
+		return {move = Vector2.ZERO, aim = inp.aim, hold = s.blobs[1].over > 0 and inp.hold}
 	if s.dash.is_empty():
 		return inp
 	if s.fury == "tilt" or s.dash.p != 1 and s.blobs[1].over > 0:  # 快撑爆了总得让他吐

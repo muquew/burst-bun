@@ -29,6 +29,8 @@ var no := 0  # 第几次存。同一份存档有好几处，读的时候认最�
 var loose := false  # 这个浏览器哪儿都不让存，关掉就没了
 var cloud := false  # 进度存在游戏平台的账号里，见 tools/crazy.js
 var d := fresh()
+var tricks := {}  # 后厨里开着的开关，见 secret.gd。关掉游戏就没了
+var real := {}  # 开着开关时，真进度收在这，d 是一份草稿
 
 
 static func fresh() -> Dictionary:
@@ -173,7 +175,7 @@ func _sane() -> void:
 	for b in ["map", "hot"]:
 		var o := {}
 		for i in 8:
-			for k in 4:
+			for k in Data.EXTRA + 1:
 				var q := "%d-%d" % [i, k]
 				if d[b].get(q) is int and d[b][q] > 0:
 					o[q] = d[b][q] & 7
@@ -238,7 +240,7 @@ func mend() -> void:
 	if d.spot.size() != 4 or not d.spot.all(func(x): return x is float and x > 0 and x < 1):
 		d.spot = Controls.SPOT.duplicate()
 	d.cap = int(d.cap) if int(d.cap) in [0, 30, 60, 90, 120, 144] else 0
-	d.duo = clampi(d.duo, 0, 5)
+	d.duo = clampi(d.duo, 0, 6)
 	d.coin = maxi(0, d.coin)
 	d.kept = maxi(0, d.kept)
 	# 空着就是跟系统走
@@ -254,7 +256,7 @@ func mend() -> void:
 		a.size() != 2
 		or not a[0].is_valid_int()
 		or not a[1].is_valid_int()
-		or not open(clampi(int(a[0]), 0, 7), clampi(int(a[1]), 0, 3))
+		or not open(clampi(int(a[0]), 0, 7), clampi(int(a[1]), 0, Data.EXTRA))
 	):
 		d.at = "0-0"
 	d.seen.erase("lite")
@@ -270,14 +272,15 @@ func mend() -> void:
 func put() -> void:
 	if not disk:
 		return
+	var o := truth()
 	# 同一个浏览器里又开了一个页面，这一页就不再写了，免得拿旧的盖掉新的
-	if OS.has_feature("web") and not JavaScriptBridge.eval('burstStore(%d,"%s")' % [no, _seal(d)]):
+	if OS.has_feature("web") and not JavaScriptBridge.eval('burstStore(%d,"%s")' % [no, _seal(o)]):
 		return
 	no += 1
 	var c := ConfigFile.new()
 	c.set_value("s", "no", no)
-	for k in d:
-		c.set_value("s", k, d[k])
+	for k in o:
+		c.set_value("s", k, o[k])
 	c.set_value("s", "end", true)
 	# 先写新本再换上去。写到一半断了电，原来那本还在
 	if c.save(path + ".new") != OK:
@@ -287,12 +290,42 @@ func put() -> void:
 	DirAccess.rename_absolute(path + ".new", path)
 
 
+# 真正的进度。开着后厨时设置照样跟着改，别的不动
+func truth() -> Dictionary:
+	if real.is_empty():
+		return d
+	for k in KEEP:
+		if not k in ["kept", "was"]:
+			real[k] = d[k]
+	return real
+
+
+# 后厨的开关。开了哪个都只在草稿上玩，全关掉就把真进度换回来
+func trick(id: String, on: bool) -> void:
+	if tricks.has(id) == on:
+		return
+	if on and tricks.is_empty():
+		real = d
+		d = d.duplicate(true)
+	if on:
+		tricks[id] = true
+	else:
+		tricks.erase(id)
+	if id == "rich":
+		d.coin = 99999 if on else real.coin
+	if tricks.is_empty():
+		d = truth()
+		real = {}
+
+
 func wipe() -> void:
 	_swap(fresh())
 
 
 # 换成另一份进度。原来的留着，还能换回来；设置跟着设备走，不动
 func _swap(o: Dictionary) -> void:
+	for id in tricks.keys():
+		trick(id, false)
 	var old := pack() if any() else str(d.was)
 	var n := fresh()
 	for k in n:
@@ -342,6 +375,8 @@ static func count(v: int) -> int:
 
 # 前一关过了才开
 func open(s: int, k: int) -> bool:
+	if tricks.has("open"):
+		return true
 	if k > 0:
 		return got(s, k - 1) > 0
 	return s == 0 or got(s - 1, 3) > 0
@@ -370,7 +405,7 @@ func at() -> Vector2i:
 
 # 打赢哪个掌柜，他就入伙
 func has_char(i: int) -> bool:
-	if i == 0:
+	if i == 0 or tricks.has("open"):
 		return true
 	for k in 8:
 		if Data.street[k].who == i:
@@ -427,7 +462,9 @@ func num(k: String) -> int:
 			n = stars(true)
 		"full":
 			var full := func(i):
-				return range(4).all(func(k): return count(int(d.map.get("%d-%d" % [i, k], 0))) == 3)
+				return range(Data.EXTRA + 1).all(
+					func(k): return count(int(d.map.get("%d-%d" % [i, k], 0))) == 3
+				)
 			n = range(8).filter(full).size()
 		"ults":
 			n = d.by.values().filter(func(a): return a[2] > 0).size()
@@ -470,9 +507,10 @@ func claim(f: Dictionary) -> void:
 # ---- 存档搬家：整份进度压成一串字，换个设备贴回来 ----
 func pack() -> String:
 	var o := {}
-	for k in d:
+	var t := truth()
+	for k in t:
 		if not k in KEEP:
-			o[k] = d[k]
+			o[k] = t[k]
 	return _seal(o)
 
 

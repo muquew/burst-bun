@@ -9,8 +9,8 @@ config/name_localized={
 "zh_HK": "撑爆",
 "zh_TW": "撑爆"
 }
-config/version="1.4.3"
-config/date="2026-12-28"
+config/version="1.5.0"
+config/date="2026-12-29"
 config/icon="res://assets/icon/icon.png"
 config/quit_on_go_back=false
 run/main_scene="res://main.tscn"

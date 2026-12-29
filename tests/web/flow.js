@@ -821,6 +821,76 @@ const check = (ok, name, more = '') => {
       await wait(900);
       check(!(await full()), '再点一下退出来');
     },
+    async keys() {
+      // “操作”那一页：设置里和暂停时都翻得开，看完回到原来的地方
+      await press('gear');
+      await press(T('keys.title'));
+      await on('keys', '设置里翻开操作');
+      for (const d of ['key', 'hand', 'pad']) await press(T('keys.' + d));
+      await press('back');
+      await on('options', '回设置');
+      await press('back');
+      await press(T('title.versus'));
+      await press(T('market.fight'));
+      await fighting();
+      await press('pause');
+      await until((s) => s.paused, '暂停');
+      await press(T('keys.title'));
+      check(await has(T('keys.pad')), '暂停时翻开操作');
+      await press('back');
+      check((await has(T('word.go_on'))) && (await st()).paused, '看完还停着');
+      await press(T('word.go_on'));
+      await until((s) => !s.paused && s.state === 'fight', '接着打');
+      check(true, '接着打');
+    },
+    async cook() {
+      // 老秘技：电脑用方向键和 B、A，手机往八个方向划，再点冒出来的 B、A
+      const way = 'ududlrlr',
+        key = {
+          u: 'ArrowUp',
+          d: 'ArrowDown',
+          l: 'ArrowLeft',
+          r: 'ArrowRight',
+          b: 'KeyB',
+          a: 'KeyA',
+        },
+        to = { u: [0, -1], d: [0, 1], l: [-1, 0], r: [1, 0] };
+      const coin = (await st()).coin;
+      if (pc) {
+        for (const k of way + 'baba') {
+          await p.keyboard.press(key[k]);
+          await wait(90);
+        }
+      } else {
+        for (const k of way) {
+          const a = [W / 2, H * 0.42];
+          await touch('touchStart', [[...a, 1]]);
+          for (let i = 1; i < 5; i++) {
+            await touch('touchMove', [[a[0] + to[k][0] * i * 22, a[1] + to[k][1] * i * 22, 1]]);
+            await wait(16);
+          }
+          await touch('touchEnd', []);
+          await wait(120);
+        }
+        check((await has('B')) && (await has('A')), '划对了冒出 B、A');
+        for (const k of 'BABA') await press(k);
+      }
+      await wait(500);
+      await on('cook', '进后厨');
+      await press('rich');
+      await wait(300);
+      check((await st()).coin > coin + 1000, '铜板管够', (await st()).coin);
+      await open(true);
+      check((await st()).coin === coin, '刷新后还是原来的进度', (await st()).coin);
+      check(await has('cook'), '标题页多了后厨的入口');
+      await press('cook');
+      await on('cook', '点它就能再进');
+      await press('back');
+      await on('title', '回标题');
+    },
+    async pccook() {
+      await flows.cook();
+    },
     async move() {
       // 存档搬家
       await press('gear');

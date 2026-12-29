@@ -17,6 +17,10 @@ const TUCK := 0.15  # 蓄到这么多才能收炮
 const TUCK_GAPE := 0.06  # 收炮时嘴多张这么一会儿
 const TUCK_COOL := 0.5  # 收了没接着，这么久不能再蓄
 const MOUTH := 160.0  # 碗口的一半宽
+const THICK := 0.7
+const PEACH := 340.0
+const GILT := 1.5  # 金炮还回去，再疼这么多
+const FAN := 0.13  # 章鱼烧三颗之间岔开多少
 const STILL := {move = Vector2.ZERO, aim = Vector2.ZERO, hold = false}
 const DISH := ["chili", "fire", "shell", "haw", "pepper"]
 
@@ -67,6 +71,8 @@ var slips := [0, 0]  # 各被炸了、掉锅里几回，自己撑爆的不算
 var scale := {}  # 压秤：{at}，1 是自己这头沉到底。这三样见 games.gd
 var bomb := {}  # 传炮仗：{on 在谁头上, t 还剩几秒, full, lock}
 var lid := 0.0  # 滚锅：锅盖现在多大，0 就是没有
+var puff := {}  # 锅盖正中的气孔：{t 还有多久喷, on 正在喷, r 多大}
+var soup: Array = []  # 掉进汤里正煮着的：[还煮多久, 几克]
 var soft := 1.0  # 挨打长多少肉。不靠撑爆定输赢的玩法里打折
 var round_t := 0.0  # 上次得分到现在多久
 var zones: Array = []  # 榴莲酥的臭气
@@ -82,12 +88,15 @@ var fixed := false  # 天上掉面团的快慢不随时间变
 var tick := 0
 var ghost := Blob.new()  # 场上没人时瞄这儿
 var raging := false  # 这个掌柜会发飙
+var thick := 1.0  # 掌柜皮厚，普通的炮打在他身上打几折。接住了再还回去的、绝活，都不打折
 var fury := ""  # 发飙用哪一招，见 fury.gd
 var fury_t := 0.0  # 离下一回还有多久
 var fury_k := 1.0  # 连输了就隔久一点
 var props: Array = []  # 发飙带出来的：章鱼腿、刺、面条
 var tilt := Vector2.ZERO  # 桌子正往哪边歪，长度 0~1
 var dash := {}  # 正在冲撞或者掀桌
+var gold := {}  # 掌柜的金炮：{every 隔多久, m 多重, t 离下一炮多久, aim 正在瞄，还剩多久}，见 fury.gd
+var rally := {}  # 打来回：{n 这一球接了几下, v 飞多快, on 在谁嘴里, hold 还能含多久}，见 rally.gd
 
 var _spawn: Array[Dough] = []
 
@@ -119,11 +128,13 @@ class Blob:
 	var tuck_on := false  # 收炮的键还按着，按一下只算一回
 	var tuck_t := 0.0  # >0 时这一口是收炮张的
 	var caught := false  # 嘴里是刚接住的，下一炮几乎不费自己的肉
+	var golden := false  # 接住的是金炮，还回去他会晕
 	var numb := 0.0
 	var stunk := -9.0  # 上一回被臭气熏着是什么时候
 	var shell := false
 	# 角色底子加配料，开局由 dress() 算好
 	var adds := {}
+	var perks := {}  # 后厨给的：iron 撑不爆、heat 火候常满、quick 蓄力快，见 secret.gd
 	var speed := 1.0
 	var charge_t := 1.0
 	var gain := 1.0
@@ -200,6 +211,7 @@ class Dough:
 	var vel := Vector2.ZERO
 	var m := 8.0
 	var g := 1.0  # 打进身体后胖几倍
+	var kick := 1.0  # 顶人的劲，几倍
 	var hot := true  # 还在飞，会打疼人
 	var own := 0
 	var bounced := 0
@@ -210,6 +222,7 @@ class Dough:
 	var back := false  # 接住后还回来的
 	var magic := false  # 青团的绝活：越弹越多
 	var peach := false
+	var gold := false  # 掌柜的金炮：追着人拐弯，躲不掉，只能接。接住还回去的也是金的
 	var volley := 0  # 哪一炮打出来的，一炮几颗也只算一炮
 	var off := false  # 吃掉或者化了，这一步算完就拿走
 	var was := Vector2.ZERO  # 舞台借去补画半步时，真正的位置存在这，见 Stage._ahead
@@ -229,7 +242,7 @@ func dress(b: Blob) -> void:
 	var n := func(k: String) -> float: return float(b.adds.get(k, 0))
 	b.limit = c.limit + 18.0 * n.call("yeast")
 	b.speed = c.speed * (1.0 + 0.11 * n.call("chili"))
-	b.charge_t = pow(0.76, n.call("fire"))
+	b.charge_t = pow(0.76, n.call("fire")) * (0.4 if b.perks.has("quick") else 1.0)
 	b.gain = pow(0.87, n.call("vinegar"))
 	b.power = 1.0 + 0.16 * n.call("leaven")
 	b.shot_v = 1.0 + 0.17 * n.call("sugar")
@@ -265,6 +278,7 @@ func setup(a: int, c: Array, port := false, seed_v := 0, adds: Array = [{}, {}],
 		b.id = i
 		b.ch = Data.chars[c[i]]
 		b.adds = adds[i]
+		b.perks = o.get("perks", [{}, {}])[i]
 		dress(b)
 		b.pos = seat(i, c.size())
 		blobs.append(b)
@@ -273,6 +287,8 @@ func setup(a: int, c: Array, port := false, seed_v := 0, adds: Array = [{}, {}],
 	for b in blobs:
 		b.pos = seat(b.id, blobs.size())
 		b.aim = (foe(b).pos - b.pos).normalized()
+		if b.perks.has("full") and rally.is_empty():  # 打来回吐不了肉，一开局就快爆的话没法玩
+			b.m = lerpf(START, b.limit, 0.85)
 	match arena.id:
 		"board":
 			for p in [[560, 250], [1040, 250], [560, 650], [1040, 650]]:
@@ -284,9 +300,11 @@ func setup(a: int, c: Array, port := false, seed_v := 0, adds: Array = [{}, {}],
 			for p in [[500, 270], [1100, 630], [1100, 270], [500, 630]]:
 				vents.append({pos = spot(p[0], p[1]), t = 3.0 + vents.size() * 1.3, on = 0.0})
 	# 踢丸子、压秤、滚锅时场子得空着
-	if ball or lid > 0 or scale.size():
+	if ball or lid > 0 or scale.size() or rally.size():
 		posts.clear()
-	for i in 4:  # 开局地上就有几块，先给手感
+	if rally.size():
+		vents.clear()
+	for i in 4 if rally.is_empty() else 0:  # 开局地上就有几块，先给手感
 		add_dough(spot(800, 170 + i * 187), 7.0)
 
 
@@ -352,6 +370,8 @@ func _rules(o: Dictionary) -> void:
 			fixed = true
 		"scale", "bomb", "ring":
 			Games.setup(self, o)
+		"rally":
+			Rally.setup(self, o)
 	# 上菜时顺便来捣乱的
 	if o.has("mix"):
 		waves = o.mix.duplicate()
@@ -387,6 +407,10 @@ func _rules(o: Dictionary) -> void:
 		help_t = 7.0
 		split = o.get("split", 0)
 		raging = true
+		thick = o.get("thick", THICK)
+		if o.get("gold", true):
+			gold = {every = 8.0, m = 14.0, t = 6.0, aim = 0.0, daze = 0.0}
+			gold.merge(o.get("golden", {}), true)
 		fury = o.get("fury", "noodle")
 		fury_k = o.get("fury_k", 1.0)
 		fury_t = 11.0
@@ -428,6 +452,10 @@ func mark(b: Blob) -> Blob:
 		ghost.pos = ball.pos
 		ghost.vel = ball.vel
 		return ghost
+	if rally.size():
+		ghost.pos = Rally.gap(self, b)
+		ghost.vel = Vector2.ZERO
+		return ghost
 	var f := foe(b)
 	if mobs.size() and not f.mob():
 		var q := near(b.pos)
@@ -453,6 +481,9 @@ func add_dough(p: Vector2, m: float, z := 0.0) -> Dough:
 
 
 func shoot(b: Blob, c: float) -> void:
+	if rally.size():
+		Rally.shoot(self, b)
+		return
 	var big: float = 1.09 if b.ch.shot == "heavy" else 1.0
 	var mass: float = minf(
 		b.m * lerpf(0.055, 0.235, c) * big * (0.35 if b.caught else 1.0), b.m - MINM
@@ -460,6 +491,8 @@ func shoot(b: Blob, c: float) -> void:
 	# 接住再还回去的，又快又撑人
 	var back := b.caught
 	b.caught = false
+	var gild := b.golden
+	b.golden = false
 	if mass + b.ammo < 1.5:
 		events.append({k = "empty", b = b.id})
 		b.cool = 0.18
@@ -469,6 +502,7 @@ func shoot(b: Blob, c: float) -> void:
 	mass += b.ammo
 	b.ammo = 0.0
 	var n := 3 if b.ch.shot == "triple" else 1
+	var fan := FAN if ball == null and lid <= 0 else FAN * 0.4  # 顶丸子、往锅外推，得三颗一起使劲
 	volley += 1
 	for i in n:
 		var d := Dough.new()
@@ -478,7 +512,8 @@ func shoot(b: Blob, c: float) -> void:
 		d.m = mass / n
 		d.g = lerpf(GAIN_TAP, GAIN_FULL * b.power, c) * (1.2 if back else 1.0)
 		d.back = back
-		var dir := b.aim.rotated((i - (n - 1) * 0.5) * 0.2)
+		d.gold = gild
+		var dir := b.aim.rotated((i - (n - 1) * 0.5) * fan)
 		d.pos = b.pos + dir * (b.r() + d.r() * 0.6)
 		d.vel = (
 			(
@@ -537,6 +572,8 @@ func step(dt: float, inputs: Array) -> void:
 	_bodies()
 	if scale.size() or bomb.size() or lid > 0:
 		Games.step(self, dt)
+	if rally.size():
+		Rally.step(self, dt)
 	if raging:
 		Fury.step(self, dt)
 	_doughs(dt)
@@ -551,6 +588,8 @@ func step(dt: float, inputs: Array) -> void:
 	for b in blobs:
 		if b.dead:
 			continue
+		if b.perks.has("iron"):
+			b.m = minf(b.m, b.limit - 1.0)
 		b.fat = clampf((b.m - START) / (b.limit - START), 0, 1)
 		if raging and not raged and b.id == 1:  # 挨了几下，或者打了一阵，就发飙，见 fury.gd
 			fury_t -= dt
@@ -673,6 +712,8 @@ func _blob(b: Blob, inp: Dictionary, dt: float) -> void:
 	if inp.aim.length_squared() > 0.01:
 		b.aim = inp.aim.normalized()
 	b.heat = minf(1, b.heat + dt * (0.007 + b.rush) * heat_k)
+	if b.perks.has("heat") and rally.is_empty():
+		b.heat = 1.0
 	for k in b.buff.keys():
 		b.buff[k] -= dt
 		if b.buff[k] <= 0:
@@ -696,6 +737,8 @@ func _blob(b: Blob, inp: Dictionary, dt: float) -> void:
 	if hold and b.charge < 0 and b.cool <= 0:
 		b.charge = 0.0
 		b.gape = b.window if b.idle >= REST and not inp.get("mum", false) else 0.0
+		if b.gape > 0 and _golden(b):  # 金炮又大又亮，容得人早一点点
+			b.gape *= 1.4
 		b.idle = 0.0
 		events.append({k = "charge", b = b.id})
 	elif hold and b.charge >= 0:
@@ -706,7 +749,7 @@ func _blob(b: Blob, inp: Dictionary, dt: float) -> void:
 	elif not hold and b.charge >= 0:
 		var c := b.charge
 		b.charge = -1.0
-		if c >= 1.0 and b.heat >= 1.0:
+		if c >= 1.0 and b.heat >= 1.0 and not b.golden:  # 嘴里含着金炮就先还回去，绝活留着
 			Ult.fire(self, b)
 		else:
 			shoot(b, c)
@@ -757,10 +800,15 @@ func _tuck(b: Blob) -> void:
 	events.append({k = "tuck", b = b.id, c = b.charge, pos = b.pos})
 	b.charge = -1.0
 	b.tucked = true
-	b.gape = b.window + TUCK_GAPE
+	b.gape = (b.window + TUCK_GAPE) * (1.4 if _golden(b) else 1.0)
 	b.tuck_t = b.gape
 	b.cool = TUCK_COOL
 	b.idle = b.gape - REST  # 收完马上又按，嘴是闭着的
+
+
+# 有没有金炮正冲我来
+func _golden(b: Blob) -> bool:
+	return doughs.any(func(d: Dough) -> bool: return d.gold and d.hot and d.own != b.id)
 
 
 # 眼下最快能跑多快。电脑算自己躲不躲得开也用它
@@ -768,7 +816,7 @@ func top_speed(b: Blob) -> float:
 	return (
 		430.0
 		* pow(100.0 / b.m, 0.42)
-		* b.speed
+		* (b.speed if lid <= 0 else sqrt(b.speed))  # 锅盖小，跑得快的太占便宜
 		* (1.0 - 0.52 * maxf(b.charge, 0))
 		* (0.5 if b.numb > 0 else 1.0)
 		* (0.5 if b.stuck else 1.0)
@@ -854,7 +902,7 @@ func _pair(a: Blob, b: Blob) -> void:
 				var o: Blob = b if q == a else a
 				var w := n if q == a else -n
 				q.ult_c = 0.4
-				o.vel += w * 950
+				o.vel += w * (950.0 if lid <= 0 else 200.0)  # 锅盖那么小，照原样撞谁都得下锅
 				q.vel = q.vel.bounce(w)
 				_gain(o, 24.0, q.id, o.pos - w * o.r(), w)
 
@@ -888,6 +936,8 @@ func _doughs(dt: float) -> void:
 						continue
 					if b.pos.distance_to(d.pos) < b.r() + d.r() * 0.5:
 						_hit(b, d, Vector2.ZERO)
+						if d.peach and lid > 0:  # 滚锅里天降寿桃也得顶得动人
+							b.vel += (b.pos - blobs[d.own].pos).normalized() * PEACH
 						d.m = 0
 						br[b.id] = b.r()
 				if d.own >= 0 and mobs.size():
@@ -903,7 +953,9 @@ func _doughs(dt: float) -> void:
 				d.off = true
 				lost = true
 			continue
-		if not d.magic:
+		if d.gold and d.hot and not d.back:
+			Fury.chase(self, d, dt)
+		elif not d.magic:
 			d.vel *= hot_k if d.hot else cold_k
 		elif d.age > 6.0:
 			d.magic = false
@@ -925,7 +977,7 @@ func _doughs(dt: float) -> void:
 				q = c
 			else:
 				d.pos = q
-			if pn:
+			if pn and posts.size() == pn:  # 掌柜就在这一步爆了的话，章鱼腿已经收走了
 				for i in pn:
 					var v := q - pp[i]
 					var l := v.length()
@@ -954,6 +1006,8 @@ func _doughs(dt: float) -> void:
 					continue
 				if i == d.own and d.hot and (d.bounced == 0 and d.age < 0.5 or d.magic):
 					continue
+				if i == d.own and rally.size():  # 打来回：自己打出去的，碰到自己就穿过去
+					continue
 				# 自己人的炮不伤自己人
 				if coop and d.hot and d.own >= 0 or raging and i == 1 and d.own == -2 and d.hot:
 					continue
@@ -965,6 +1019,12 @@ func _doughs(dt: float) -> void:
 				if Ult.rolling(b):
 					if d.hot:
 						d.vel = d.vel.bounce((d.pos - b.pos).normalized())
+						if d.gold and d.own != b.id:  # 玩家把金炮撞回去，直奔他，也算还给他；掌柜撞开的就不金了
+							d.back = b.id == 0
+							d.gold = d.back
+							if d.back:
+								# 得比滚着的自己快，不然马上又追上它
+								d.vel = (blobs[1].pos - d.pos).normalized() * Ult.ROLL * 1.15
 						d.own = b.id
 						d.age = 0.0
 					continue
@@ -1054,13 +1114,14 @@ func _bounce(d: Dough, k: float) -> void:
 	if d.bounced > d.maxb:
 		d.vel *= 0.3
 		d.hot = false
+		d.gold = false
 		d.age = 0.0
 	else:
 		d.vel *= 1.0 if d.maxb > 1 else k
 
 
 func _hit(b: Blob, d: Dough, v: Vector2) -> void:
-	if b.gape > 0 and d.own != b.id:  # 接住了：不长肉，含在嘴里，下一炮连本带利顶回去
+	if b.gape > 0 and d.own != b.id and not (d.gold and d.back):  # 接住了：不长肉，含在嘴里，下一炮连本带利顶回去
 		var tuck := b.tuck_t > 0
 		b.gape = 0
 		b.tuck_t = 0.0
@@ -1068,10 +1129,16 @@ func _hit(b: Blob, d: Dough, v: Vector2) -> void:
 		b.tuck_on = true  # “收”还按着呢，别把刚接住的又收了
 		b.cool = 0.0
 		b.caught = true
+		b.golden = d.gold and d.own != b.id
 		b.ammo = minf(b.ammo + d.m, 60.0)
 		b.charge = maxf(b.charge, 0.8)
 		b.heat = minf(1, b.heat + 0.2 * heat_k)
-		events.append({k = "catch", b = b.id, m = d.m, pos = d.pos, tuck = tuck})
+		events.append({k = "catch", b = b.id, m = d.m, pos = d.pos, tuck = tuck, gold = d.gold})
+		if rally.size():
+			Rally.got(self, b, tuck)
+		return
+	if rally.size():
+		Rally.miss(self, b, d.pos, "burn")
 		return
 	if b.shell and d.m > 3:
 		b.shell = false
@@ -1080,7 +1147,9 @@ func _hit(b: Blob, d: Dough, v: Vector2) -> void:
 	var foul := d.own >= 0 and d.own != b.id
 	if foul and (blobs[d.own].pepper or blobs[d.own].buff.has("pepper")):
 		b.numb = 0.5
-	b.vel += v * d.m / b.m * 2.2 * (1.6 if lid > 0 else 1.0)
+	b.vel += v * d.m / b.m * 2.2 * d.kick * (1.6 if lid > 0 else 1.0)
+	if d.gold and d.back and raging and b.id == 1:  # 自己的金炮被还回来，打懵了
+		Fury.daze(self)
 	_gain(
 		b,
 		(
@@ -1092,6 +1161,8 @@ func _hit(b: Blob, d: Dough, v: Vector2) -> void:
 			)
 			* (d.g + (0.0 if calm else t * 0.016))
 			* b.gain
+			* (thick if b.id == 1 and not d.back and d.volley > 0 and not Fury.dazed(self) else 1.0)
+			* (GILT if d.gold and d.back else 1.0)
 		),
 		d.own,
 		d.pos,
@@ -1307,6 +1378,17 @@ func _arena(dt: float) -> void:
 	if t > 30 and not lit and not calm and not fixed:
 		lit = true
 		events.append({k = "fire"})
+	# 谁瘦得打不动了、身边又没得捡，天上就先给他掉一块
+	var poor := _broke() if sky > 0.0 and not calm else null
+	if poor:
+		sky = minf(sky, 0.9)
+		if sky <= dt:
+			var at := poor.pos + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(110, 190)
+			var mid := size * 0.5
+			if lid > 0:
+				at = mid + (at - mid).limit_length(lid * 0.75)
+			add_dough(_wall(at, 60), 14.0, 620.0)
+			sky = 2.0
 	if sky <= 0:
 		sky = (
 			clampf(4.6 - t * 0.085, 0.7, 4.0)
@@ -1369,6 +1451,20 @@ func _arena(dt: float) -> void:
 							d.bounced = 0
 							d.maxb = 1
 							d.age = 0.0
+
+
+func _broke() -> Blob:
+	for b in blobs:
+		if b.dead or b.m >= 40 or b.charge >= 0:
+			continue
+		var near := func(d: Dough) -> bool:
+			if d.hot or d.m < 4 or d.pos.distance_squared_to(b.pos) > 90000:
+				return false
+			# 滚锅时压在盖子边上的够不着，去捡就掉汤里，不算有得吃
+			return lid <= 0 or d.pos.distance_to(size * 0.5) < lid * 0.85
+		if not doughs.any(near):
+			return b
+	return null
 
 
 func _belt(p: Vector2) -> Vector2:

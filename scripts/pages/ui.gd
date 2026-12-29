@@ -10,6 +10,7 @@ const LEAF := Color("4f9d4a")
 const WOOD := Color("4a231c")
 
 static var font := FontVariation.new()  # 里面的字体跟着语言换，拿着它的地方不用管
+static var caps := FontVariation.new()  # 键帽上的字母：快乐体的 B 认不出来，两种语言都先用英文那种
 static var tiny: Variant = null  # 测试时给个字典，缩得看不清的字会记在里面（tests/play.gd 的 text）
 
 
@@ -17,13 +18,18 @@ static var tiny: Variant = null  # 测试时给个字典，缩得看不清的字
 static func speak(code: String) -> void:
 	Lang.use(code)
 	var f: Array = [load("res://assets/fonts/kuaile.ttf"), load("res://assets/fonts/lilita.ttf")]
+	_mix(caps, f[1], f[0])
 	if not Lang.cjk():
 		f.reverse()
-	font.base_font = f[0]
-	var spare: Array[Font] = [f[1]]
-	font.fallbacks = spare
+	_mix(font, f[0], f[1])
 	Data.speak()
 	Feats.speak()
+
+
+static func _mix(to: FontVariation, a: Font, b: Font) -> void:
+	var spare: Array[Font] = [b]
+	to.base_font = a
+	to.fallbacks = spare
 
 
 static func wide(s: String, sz: int) -> float:
@@ -352,7 +358,9 @@ static func _icon(n: CanvasItem, k: String, c: Vector2, r: float) -> void:
 	if id == "back":
 		id = "left"
 	var s := r / 92
-	if off and id == "sfx":  # 关了声音，喇叭里也没有声
+	if id == "cook":  # 后厨借厨师帽的画
+		Bits.put(n, "things_hat_chef", c + Vector2(0, 178 * s), s * 1.5)
+	elif off and id == "sfx":  # 关了声音，喇叭里也没有声
 		Bits.put(n, "things_icon_sfx_off", c, s)
 	else:
 		Bits.put(n, "things_icon_" + id, c, s, Color(1, 1, 1, 0.45 if off else 1.0))
@@ -392,6 +400,15 @@ static func text(
 	if ol > 0:
 		n.draw_string_outline(font, q, s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, int(sz * ol), INK)
 	n.draw_string(font, q, s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, c)
+
+
+# 键帽上的字，写在 p 正中
+static func key(n: CanvasItem, p: Vector2, s: String, sz: int, most := 0.0) -> void:
+	var w := caps.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+	if most > 0 and w > most:
+		sz = int(sz * most / w)
+		w = most
+	n.draw_string(caps, p + Vector2(-w * 0.5, sz * 0.36), s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, INK)
 
 
 # 成就的小牌子：一只盘子，里面画点什么。没到手的压暗

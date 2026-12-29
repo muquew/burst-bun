@@ -31,12 +31,13 @@ Comments in the code are in Chinese.
 |---|---|
 | Words | `lang/text.txt`, then run `python3 tools/check_text.py` |
 | Add a language | See [translating.md](translating.md) |
-| Snacks, arenas, toppings, hats, flavors, the 32 stages | `scripts/rules/data.gd`; names and descriptions are in `lang/text.txt` |
+| Snacks, arenas, toppings, hats, flavors, the 40 stages | `scripts/rules/data.gd`; names and descriptions are in `lang/text.txt` |
 | Rules and pacing | The constants at the top of `scripts/rules/sim.gd` |
 | Specials | `scripts/rules/ult.gd` (rules), `scripts/stage/cutin.gd` (close-up) |
 | Small foes, their waves, and the guests in Serving | `scripts/rules/horde.gd` |
 | Heavyweight, Firecracker, Hot Pot: rules and pictures | `scripts/rules/games.gd`, `scripts/stage/games_art.gd` |
-| The eight boss rage moves: rules and pictures | `scripts/rules/fury.gd`, `scripts/stage/fury_art.gd` |
+| Rally: rules and pictures | `scripts/rules/rally.gd`, `scripts/stage/games_art.gd` |
+| Golden shots and the eight boss rage moves: rules and pictures | `scripts/rules/fury.gd`, `scripts/stage/fury_art.gd` |
 | How the CPU plays | `scripts/rules/brain.gd` |
 | How a round of Endless Feast is laid out, how it gets harder, raising | `scripts/rules/feast.gd` |
 | Feats | `scripts/rules/feats.gd` (list), `scripts/pages/wall.gd` (page) |
@@ -45,7 +46,9 @@ Comments in the code are in Chinese.
 | The night market street | `scripts/pages/street.gd` |
 | The About page, its QR code and the credits | `scripts/pages/about.gd` |
 | The public address | `SITE` in `scripts/rules/data.gd`. After changing it, make a new QR code as described at the top of `about.gd` |
-| Tutorial | `scripts/pages/lesson.gd` |
+| Tutorial | `scripts/pages/lesson.gd`. Every step has its own words and button pictures for computers, phones and gamepads |
+| The Controls page | `scripts/pages/keys.gd`; `ROWS` lists the lines for each device |
+| The secret code and the Back Kitchen | `scripts/pages/secret.gd`. While a switch is on, play happens on a draft of the save; see `trick()` in `save.gd` |
 | Versus page | `scripts/pages/versus.gd` |
 | Sound effects and music | `tools/make_audio.py` (needs `numpy` and `ffmpeg`) |
 | Pictures in the game: stalls, tables, mobs, hats, ingredients, icons | The scripts in `tools/art/`, see "Changing a picture" below |
