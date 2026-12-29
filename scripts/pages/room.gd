@@ -39,6 +39,7 @@ func enter(back_to: Callable) -> void:
 # 点朋友发来的链接进来
 func arrive(code: String) -> void:
 	from = m.title.bind(true)
+	unspin()
 	why = ""
 	typing = false
 	_hello()
