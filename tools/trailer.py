@@ -1,10 +1,11 @@
 """剪短片：把 film.gd 录的镜头按拍子接起来，配上音乐和音效
 
-python tools/trailer.py <录像目录> <封面图> <出哪儿.mp4>
+python tools/trailer.py <录像目录> <封面图> <出哪儿.mp4> [<动图.webp>]
 
 曲子是掌柜战那首，一分钟 144 拍，一拍正好 25 帧，所以每一刀、每一下爆都卡在拍子上。
 音效不是另配的：录像时记了每一声在第几帧响、多高多响，这里照单放回去。
 同时出两份：带声音的，结尾再亮一次封面；去掉声音、大字和结尾的，名字多个 -silent，给 CrazyGames 当预览（它不收声音，也不要宣传字样）。
+写了动图的话，再从里面挑几段接成一张循环的，放在仓库首页，见 tools/docs_loops.sh。
 整套怎么录、怎么剪，跑 tools/trailer.sh。
 """
 
@@ -52,6 +53,7 @@ STILLS = [
     ("chain", "pop", 48, "3-chain"),
     ("rage5", "fury", 18, "4-rage"),
 ]
+DEMO = ("fire", "burst", "catch", "chain", "last")  # 动图用哪几段
 END, TAIL = 44, 3  # 正片几拍，封面再亮几拍
 LOUD = {"over": -8, "cheer": -3}  # 在游戏里合适、跟音乐一起放就太抢的，压低几分贝
 SONG = 20  # 曲子从第几拍放起，正好在正片结束时转回开头那一重拍
@@ -276,7 +278,7 @@ def main():
         cuts.append(
             (name, log, first, round(start * BEAT), round(stop * BEAT) - round(start * BEAT))
         )
-    for name, key, after, pic in STILLS if w > h else []:
+    for name, key, after, pic in STILLS if w >= 1920 else []:
         f = next(e["f"] for e in heard(f"{where}/{name}.json") if e.get("k") == key)
         im = Image.fromarray(clip(f"{where}/{name}.mkv", f + after, 1, w, h)[0])
         im.save(f"{ROOT}/submission/web/itch/screenshots/{pic}.jpg", quality=92)
@@ -300,6 +302,14 @@ def main():
             [*raw, *look, "-an", silent],
         )
     ]
+    demo = None
+    if len(sys.argv) > 4:
+        small = ["-vf", "fps=16,scale=800:-1:flags=lanczos", "-c:v", "libwebp_anim", "-loop", "0"]
+        small += ["-q:v", "45", "-compression_level", "5", "-preset", "drawing", sys.argv[4]]
+        demo = subprocess.Popen(
+            ["ffmpeg", "-y", "-v", "error", *raw, *small], stdin=subprocess.PIPE
+        )
+        pipes.append(demo)
     n = 0
 
     def write(im, plain=None):  # plain 是没有大字的那一份
@@ -324,6 +334,8 @@ def main():
                 if 0 <= i - b < 3:
                     im = flash(im, [0.55, 0.3, 0.12][i - b])
             write(stick(im, text, i) if text else im, im)
+            if demo and name in DEMO:
+                demo.stdin.write(np.asarray(im).tobytes())
     for im in cover(face, TAIL * BEAT, False):
         write(im)
     for p in pipes:

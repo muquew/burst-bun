@@ -1,6 +1,6 @@
-"""图标和分享图：一只胖到快撑爆的包子。
+"""图标：一只胖到快撑爆的包子。首页的横幅和分享图也用它，见 readme.py。
 
-python cover.py          图标进 assets/icon，分享图和两份说明最上面那张进 docs/images
+python cover.py          写进 assets/icon
 各平台的图标，圆角、留边、分不分层都不一样，全从这里出。
 """
 
@@ -279,37 +279,6 @@ def thin(d, x, y, r):
     d.draw(circle(x + 0.28 * r, y + 0.36 * r, 0.14 * r, 0.16 * r), "#c4323c", 5, None)
 
 
-def card(file, lang):
-    d = Pad(1280, 640, 2, seed=11)
-    big = (952, 420)
-    rays(d, (big[0], big[1] - 230), 18, TAU / 36)
-    bun(d, *big, 292)
-    k = ((246, 536, 15), (322, 512, 21), (410, 494, 27), (512, 482, 34), (622, 480, 41))
-    for x, y, r in k:  # 一炮比一炮近、一炮比一炮大
-        for i in range(3):
-            X, Y = x - r * 1.5 - i * 3, y + (i - 1) * r * 0.62
-            d.ink(poly((X, Y), (X - r * (0.7 + i % 2 * 0.5), Y)), 5, color="#ffe6b4", a=0.9)
-    for x, y, r in k:
-        ball(d, x, y, r)
-    thin(d, 142, 532, 62)
-    if lang == "en":
-        word(d, "BURST", "lilita.ttf", (330, 130), 176, CREAM, -0.05)
-        word(d, "BUN", "lilita.ttf", (356, 290), 196, YOLK, 0.04)
-        word(d, "Stuff them till they burst", "lilita.ttf", (330, 420), 44, CREAM)
-    else:
-        z, y = (230, 172) if lang == "zh" else (204, 150)
-        word(d, "撑", "kuaile.ttf", (330 - z * 0.5, y), z, CREAM, -0.07)
-        word(d, "爆", "kuaile.ttf", (330 + z * 0.5, y), z * 1.08, YOLK, 0.07)
-        if lang == "zh":
-            word(d, "子弹是你身上的肉", "kuaile.ttf", (330, 346), 50, CREAM)
-            word(d, "喂胖他，撑爆他", "kuaile.ttf", (330, 416), 50, CREAM)
-        else:
-            word(d, "BURST BUN", "lilita.ttf", (330, 318), 88, CREAM)
-            word(d, "喂胖他，撑爆他", "kuaile.ttf", (330, 410), 44, CREAM)
-    im = image(d).convert("RGB").resize((1280, 640), Image.LANCZOS)
-    im.save(f"{ROOT}/docs/images/{file}", optimize=True)
-
-
 if __name__ == "__main__":
     icon("icon", 512, corner=0.2)  # Windows、浏览器标签、安卓 7
     icon("full", 512)  # 苹果桌面，圆角由系统切
@@ -317,6 +286,3 @@ if __name__ == "__main__":
     icon("fore", 432, 292, (512, 566), bg=False)  # 安卓 8 起分两层，只看得见中间三分之二
     icon("back", 432, 292, (512, 566), top=False)
     icon("mono", 432, 292, (512, 566), bg=False, flat=True)  # 安卓 13 的单色主题图标
-    card("share.png", "")
-    card("zh/banner.png", "zh")
-    card("en/banner.png", "en")

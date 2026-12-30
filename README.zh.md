@@ -1,115 +1,93 @@
-# 撑爆（Burst Bun）
+<p align="center">
+  <a href="https://bun.muquew.com/"><img src="docs/images/zh/banner.webp" width="100%" alt="撑爆：八个点心围着一只快要撑爆的包子"></a>
+</p>
 
-![撑爆](docs/images/zh/banner.png)
+<h3 align="center">子弹是你身上的肉。喂胖他，撑爆他。</h3>
 
-[English](README.md)
+<p align="center">
+  点心对打，手机电脑点开就能玩。<br>
+  免费，不用装，不用注册。
+</p>
 
-子弹是你身上的肉。喂胖他，撑爆他。
+<p align="center">
+  <a href="https://bun.muquew.com/"><img src="docs/images/zh/play.png" height="56" alt="点开就玩"></a>&nbsp;&nbsp;
+  <a href="https://muquew.itch.io/burst-bun"><img src="docs/images/zh/itch.png" height="56" alt="itch.io"></a>
+</p>
 
-两个点心对打：每一炮都是从自己身上吐出去的肉，打中了，对面就更大，也更难惹。用 [Godot](https://godotengine.org) 做的。
+<p align="center"><a href="README.md">English</a> · 简体中文</p>
 
-**[点开就玩](https://bun.muquew.com/)**：手机电脑都行，中文英文都有。第一次下大约 9 MB 就能开玩，剩下的 4 MB 边玩边下，下完断网也能玩。
+<p align="center">
+  <img src="docs/images/zh/demo.webp" width="100%" alt="开炮、喂胖、撑爆、接炮、连爆">
+</p>
 
-| | |
-|---|---|
-| ![标题](docs/images/zh/title.jpg) | ![绝活](docs/images/zh/ult.jpg) |
-| ![群殴](docs/images/zh/wave.jpg) | ![夜市地图](docs/images/zh/market.jpg) |
-| ![成就](docs/images/zh/feats.jpg) | ![烟花爆法](docs/images/zh/boom.jpg) |
+## 每一炮，都是身上掉下来的肉
 
-## 安装
+打出去，你就瘦。打中了，他就胖。胖过了头，他只剩一秒，吐不出来就爆。
 
-只是想玩的话，什么都不用装，点上面的链接。
+- **瘦了跑得快。** 可一直打，肉就打光了。
+- **胖了火力猛。** 你喂他的每一口，也都是他的弹药。
+- **打空也不浪费。** 面团掉在地上，谁捡到归谁。
+- **喂来的能还回去。** 炮飞到眼前那一下按住，一口接住，还给他的更快、更撑。
 
-想跑源码，要先装 [Godot 4.8](https://godotengine.org/download)（标准版，不是 .NET 版）：
+## 八个点心，八种炮
 
-```bash
-git clone https://github.com/muquew/burst-bun.git
-cd burst-bun
-godot --editor --path .
-```
+<p align="center">
+  <img src="docs/images/zh/shots/tuanzi.webp" width="170" alt="白团子：又快又直">
+  <img src="docs/images/zh/shots/tangyuan.webp" width="170" alt="汤圆：拐着弯绕过木桩">
+  <img src="docs/images/zh/shots/baozi.webp" width="170" alt="肉包：溅你一身汤">
+  <img src="docs/images/zh/shots/takoyaki.webp" width="170" alt="章鱼烧：一炮三颗"><br>
+  <img src="docs/images/zh/shots/qingtuan.webp" width="170" alt="青团：弹一次墙，亮一次">
+  <img src="docs/images/zh/shots/maqiu.webp" width="170" alt="麻球：一碰就崩芝麻">
+  <img src="docs/images/zh/shots/liulian.webp" width="170" alt="榴莲酥：越滚越大">
+  <img src="docs/images/zh/shots/shoutao.webp" width="170" alt="大寿桃：从天上砸下来">
+</p>
 
-打开后按 F5。网页版、Windows 版和安卓版怎么打包，见[开发说明](docs/developing.zh.md)。
+每个点心还各有一手绝活。
 
-## 怎么玩
+## 找张桌子坐下
 
-### 规则
+<p align="center">
+  <img src="docs/images/zh/market.webp" width="380" alt="夜市：八个摊、四十关，每摊一个掌柜，有头有尾一个故事">
+  <img src="docs/images/zh/feast.webp" width="380" alt="流水席：赢一桌，挑一样配料；输一桌，被他吃掉一样">
+  <img src="docs/images/zh/versus.webp" width="380" alt="切磋：七种玩法，两个人挤一块屏幕">
+  <img src="docs/images/zh/online.webp" width="380" alt="联机：开个房，把链接发给朋友">
+</p>
 
-- 开炮吐的是自己的肉：打出去你就瘦，打中他他就胖。
-- 胖过头还有一秒能憋住。赶紧吐肉就能活，这时再挨一下就炸。
-- 没打中的面团留在地上，谁都能捡回来吃。
-- 八个点心八种炮，飞着的时候一眼认得出是谁打的：
+每摊一个掌柜，发起飙来各有一招，故事有头有尾。今日席天天换，人人同一席。朋友不在就找电脑练，最狠的那档一点都不让你。联机时，手机打电脑也行。
 
-  | | |
-  |---|---|
-  | 白团子 | 又快又直 |
-  | 汤圆 | 边跑边打会拐弯，绕得过木桩 |
-  | 肉包 | 又大又慢，溅一圈汤把人推开 |
-  | 章鱼烧 | 一炮三颗，贴近了最疼 |
-  | 青团 | 能弹三次墙，越弹越亮，越亮越撑人 |
-  | 麻球 | 打中、撞墙都崩芝麻 |
-  | 榴莲酥 | 一路粘上地上的面团，越滚越大 |
-  | 大寿桃 | 高高抛过去，越过障碍砸下来 |
+## 怎么操作
 
-- 炮飞到眼前那一下按住，能一口接住。还回去的更快，也更撑人。
-- 蓄着力也能反悔：按“收”，这一炮不打了，肉和绝活都留着。收的那一下嘴是张开的，正好有炮飞来就接住，松手还回去。
-- 火候攒满以后，蓄到底再松手，放绝活。八个角色八样。
-
-### 操作
-
-| | 走 | 打（按住蓄力，松手开炮） | 收炮（蓄力时） |
+| | 走 | 按住蓄力，松手开炮 | 收炮 |
 |---|---|---|---|
-| 电脑，一个人 | WASD | 鼠标瞄准，按住左键；或者按空格，自动瞄准 | 右键或 E |
-| 电脑，两个人 | WASD / 方向键 | 空格 / 回车，自动瞄准 | E / 句号 |
-| 手机，一个人 | 左拇指 | 右拇指，拖着瞄准，不拖就自动瞄 | 右拇指滑到“收” |
-| 手机，两个人 | 一人一根拇指，按住走 | 松手打 | 没有 |
-| 手柄 | 左摇杆 | 右摇杆瞄准，RT 或 A | B 或 LB |
+| 电脑 | WASD | 鼠标左键；或者按空格，自动瞄准 | 右键或 E |
+| 手机 | 左拇指 | 右拇指 | 滑到“收” |
+| 手柄 | 左摇杆 | RT 或 A | B 或 LB |
 
-菜单用键盘和手柄也能操作。忘了怎么按，标题上的问号和暂停时的“怎么玩”都能翻开看。
+剩下的，一进游戏就会教你。两个人用一副键盘、设置、存档、联机，都在[玩家手册](docs/manual.zh.md)里。
 
-### 玩法
+## 怎么做出来的
 
-| 模式 | |
-|---|---|
-| 夜市 | 八个摊、四十关，一路打一路收伙伴，有头有尾有故事。九种关：对打、打来回、群殴、上菜、抢丸子、压秤、传炮仗、滚锅、掌柜。八个掌柜发起飙来各有一招，还会放躲不掉的金炮，接住还给他就能打晕他。每摊最后一关是加菜，跳过也不耽误往前走。全过之后可以加辣再来一遍，另有一个结局 |
-| 流水席 | 赢一桌，挑一样配料；输一桌，被对手吃掉一样。每桌玩的都不一样，每五桌来一个掌柜。胆子大可以加注，赢了多挑一样 |
-| 今日席 | 每天一套，所有人的角色、对手和手气都一样，吃完能复制战绩找朋友比 |
-| 切磋 | 对打、打来回、抢丸子、压秤、传炮仗、滚锅、一起扛。两个人用同一块屏幕或同一副键盘，也可以联机，或者找电脑陪，分易、中、难、狠 |
-| 联机 | 首页点“联机”。开房拿到四位房号，把链接或二维码发给朋友，朋友点开就进来。两台设备直接连着打，不用注册，手机和电脑也能互相打。要连着网，双方都得是最新版 |
-| 收藏 | 点心谱：八个角色的本事、绝活、花色和故事。行头：二十三样靠战绩解锁的行头。成就：十组八十个，能领铜板、换行头，攒够数还能换爆开的样子。最后一页是战绩 |
+- **图、声音、曲子，全是代码。** 画面由[脚本](tools/art/)画，音乐和音效由[另一个脚本](tools/make_audio.py)奏。从外面拿来的只有引擎和两种字体。
+- **下大约 9 MB 就能开打。** [瘦过身的引擎](engine/)只比 [Godot](https://godotengine.org) 官方那份的一半大一点，后面几摊的东西，在你打第一摊的时候接着下。
+- **联机不用游戏服务器。** 两台设备直接连着，各算各的，算出来一模一样，路上只递按键。
+- **规则不靠画面也能跑。** 所以能让电脑自己跟自己打上几千局，把八个点心的强弱拉平。
 
-### 设置
-
-- **语言**：中文、英文。第一次打开跟着系统走。
-- **帧率**：跟屏幕走，或者 30、60、90、120、144。超过屏幕上限的档位颜色会淡，选了也只能跑到上限。iPhone 的 Safari 默认把网页锁在 60 帧。
-- **画质**：流畅、自动、高清。“自动”照屏幕最清楚的画，显卡画不到你要的帧数才少画一点；“高清”一直画到最清楚。
-- **摇杆**（手机）：固定在你摆的地方，手指按哪就在哪，或者跟着手指走。两人面对面时，固定的摇杆在各自跟前。
-- **同屏两个人**（在“切磋”里选）：每人一根手指，拖着走、松手打；或者每人两根，左手走、右手打。
-- **存档备份**：进度只存在你自己的设备上。可以复制成一串码，或者存成文件，换手机、清了浏览器都能贴回来。清空或换了存档，还能换回上一份。
-- **全屏**：右上角的方框图标。iPhone 不让网页全屏，用 Safari 把它添加到主屏幕，从桌面图标打开就是全屏。
-- **转屏**（手机）：右上角斜着的手机图标。手机锁着方向，也能把画面横过来或竖过来。
-- 音乐和音效的音量、震动、画面晃动、左右手对调。
+来龙去脉见[它是怎么转起来的](docs/architecture.zh.md)。
 
 ## 文档
 
-- [开发说明](docs/developing.zh.md)：代码怎么分的、想改什么去哪改、怎么打包、怎么测
-- [加一种语言](docs/translating.zh.md)
-- [更新记录](CHANGELOG.zh.md)
-- [待办](TODO.zh.md)：排行榜、云存档这些还没做的
+| 玩的人看 | 好奇的人看 | 想动手的人看 |
+|---|---|---|
+| [玩家手册](docs/manual.zh.md) | [它是怎么转起来的](docs/architecture.zh.md) | [参与说明](docs/CONTRIBUTING.zh.md) |
+| [更新记录](CHANGELOG.zh.md) | [画和声音](docs/art.zh.md) | [开发指南](docs/developing.zh.md) |
+| [接下来做什么](docs/roadmap.zh.md) | [打包和发布](docs/releasing.zh.md) | [加一种语言](docs/translating.zh.md) |
 
-## 维护者
-
-[@muquew](https://github.com/muquew)
+有毛病、有主意，[开个 issue](https://github.com/muquew/burst-bun/issues) 说一声。
 
 ## 致谢
 
-- 引擎：[Godot](https://godotengine.org)，[MIT 许可](https://godotengine.org/license)。许可全文和它里面各个库的声明在 [`engine/`](engine/GODOT_LICENSE.txt)。
-- 字体：[站酷快乐体](https://github.com/googlefonts/zcool-kuaile)（中文）和 [Lilita One](https://fonts.google.com/specimen/Lilita+One)（英文），都是 SIL Open Font License 1.1，许可全文在 [`assets/fonts/`](assets/fonts/)。
-- 画面全由 [`tools/art/`](tools/art/) 里的脚本和游戏自己的代码画出来，音乐和音效全由 [`tools/make_audio.py`](tools/make_audio.py) 生成。
-
-## 参与
-
-有问题、有毛病、有主意，都欢迎到 [issues](https://github.com/muquew/burst-bun/issues) 里说。想提交代码，请先看 [CONTRIBUTING.zh.md](CONTRIBUTING.zh.md)。
+[@muquew](https://github.com/muquew) 用 [Godot](https://godotengine.org) 做的（[MIT 许可](engine/GODOT_LICENSE.txt)，里面各个库的[声明](engine/GODOT_COPYRIGHT.txt)也在）。字体是[站酷快乐体](https://github.com/googlefonts/zcool-kuaile)和 [Lilita One](https://fonts.google.com/specimen/Lilita+One)，都是 [SIL 开放字体许可](assets/fonts/)。
 
 ## 许可证
 
-UNLICENSED © [muquew](https://github.com/muquew)。保留所有权利，全文见 [LICENSE](LICENSE)。欢迎玩、分享视频、看代码；没有书面同意，请不要复制、修改、发布或出售其中任何部分。引擎和字体各有自己的许可，见[致谢](#致谢)。
+© 2026 [muquew](https://github.com/muquew)，保留所有权利，这不是开源许可证。欢迎玩、直播、分享视频、看代码；没有书面同意，请不要复制、修改、发布或出售其中任何部分。细则见 [LICENSE](LICENSE)。

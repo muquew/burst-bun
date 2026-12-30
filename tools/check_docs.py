@@ -1,5 +1,5 @@
 # 查说明文档：python3 tools/check_docs.py。有问题就列出来，并以 1 退出
-# 查什么：链接和锚点、提到的文件在不在、中英文两份的章节和命令一不一样、数字和游戏对不对得上
+# 查什么：链接、锚点、图片、提到的文件在不在，中英文两份的章节和命令一不一样，数字和游戏对不对得上，首页的图有没有没人用的
 import glob
 import os
 import re
@@ -15,7 +15,7 @@ def read(p):
 
 docs = {
     p: read(p)
-    for p in sorted(glob.glob("*.md") + glob.glob("docs/*.md") + glob.glob(".github/*.md"))
+    for p in sorted(sum((glob.glob(d + "*.md") for d in ("", "docs/", "server/", ".github/")), []))
 }
 
 
@@ -35,7 +35,8 @@ def slug(t):
 
 for p, s in docs.items():
     here = os.path.dirname(p)
-    for link in re.findall(r"\]\(([^)\s]+)\)", bare(s)):
+    links = re.findall(r"\]\(([^)\s]+)\)", bare(s))
+    for link in links + re.findall(r'(?:src|href)="([^"]+)"', bare(s)):
         if re.match(r"https?:", link):
             continue
         to, _, at = link.partition("#")
@@ -71,7 +72,12 @@ for p in docs:  # 每份文档都有两种语言
     if a.count("\n|") != b.count("\n|"):
         bad.append(f"{p} 和 {z} 的表格行数不一样")
 
-# 数字从代码里数出来，再看 README 是不是这么写的
+used = "".join(docs.values()) + read("tools/pages_site.py")
+for f in glob.glob("docs/images/**/*.*", recursive=True):  # 换下来的图别留着
+    if os.path.relpath(f, "docs") not in used:
+        bad.append(f"{f}：没有哪份文档用它")
+
+# 数字从代码里数出来，再看首页和手册是不是这么写的
 data, feats = read("scripts/rules/data.gd"), read("scripts/rules/feats.gd")
 
 
@@ -87,6 +93,7 @@ n = {
     "feats": len(re.findall(r"\bid = ", feats)),
     "groups": len(set(re.findall(r"\bg = (\d+)", feats))),
     "snacks": len(re.findall(r"\bid = ", part("chars"))),
+    "duo": len(re.search(r"const DUO := \[(.*?)\]", read("scripts/main.gd"))[1].split(",")),
 }
 en = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
 digit = "零一二三四五六七八九"
@@ -111,6 +118,16 @@ caps = [
 ]
 for p, want in {
     "README.md": [
+        f"{word(n['snacks'])} snacks, {word(n['snacks'])} kinds of shot",
+        f"{word(n['stalls'])} stalls, {word(n['stages'])} stages",
+        f"{word(n['duo'])} modes",
+    ],
+    "README.zh.md": [
+        f"{cn(n['snacks'])}个点心，{cn(n['snacks'])}种炮",
+        f"{cn(n['stalls'])}个摊、{cn(n['stages'])}关",
+        f"{cn(n['duo'])}种玩法",
+    ],
+    "docs/manual.md": [
         f"{word(n['stalls'])} stalls, {word(n['stages'])} stages",
         f"{word(n['kinds'])} kinds of stage",
         f"{word(n['hats'])} hats",
@@ -118,7 +135,7 @@ for p, want in {
         f"{word(n['snacks'])} snacks, {word(n['snacks'])} specials",
         ", ".join(caps),
     ],
-    "README.zh.md": [
+    "docs/manual.zh.md": [
         f"{cn(n['stalls'])}个摊、{cn(n['stages'])}关",
         f"{cn(n['kinds'])}种关",
         f"{cn(n['hats'])}样靠战绩解锁的行头",

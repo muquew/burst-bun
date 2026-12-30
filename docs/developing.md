@@ -1,164 +1,135 @@
-# Developer notes
+# Developer guide
 
-[简体中文](developing.zh.md)
+[中文](developing.zh.md)
+
+How to run the source, where to change what, and how to know nothing broke. For the ideas behind the code, read [How it works](architecture.md) first.
+
+## Getting started
+
+You need [Godot 4.8](https://godotengine.org/download), the standard build, not .NET:
+
+```bash
+git clone https://github.com/muquew/burst-bun.git
+cd burst-bun
+godot --editor --path .
+```
+
+Then press F5.
 
 ## Layout
 
 ```
-main.tscn            entry point; it only holds scripts/main.gd
-lang/text.txt        every word in the game, one entry per line
+main.tscn            the entry point; it only holds scripts/main.gd
+lang/text.txt        every word in the game, one line each
 scripts/
-  main.gd            the flow: title, map, fights, results, switching pages
-  rules/             rules and numbers; no drawing, so thousands of rounds can run on the command line
-  stage/             everything you see during a fight
-  pages/             menus, the night market street, story, tutorial
-  base/              saves, sound, languages, controls
+  main.gd            the flow: title, map, match, results, switching pages
+  rules/             rules and numbers; never touches the picture
+  stage/             everything you see during a match
+  pages/             menus, the night street, story, tutorial
+  base/              saves, sound, languages, controls, network
 shaders/             shaders for the snacks, the floor and small shapes
-assets/              fonts, icons, sound effects, music; art/ holds the doodle pictures
-tools/               building, publishing, screenshots, text and docs checks, asset generators
+assets/              fonts, icons, sounds, music; the pictures are in art/
+tools/               building, publishing, screenshots, checks, art and sound
 tests/               automated tests and balancing
-server/              introduces two devices for online play; runs on Cloudflare
-submission/          covers, screenshots, texts and steps for the stores, one folder each
-engine/              the slimmed-down web engine, the script that builds it, Godot's license
+server/              the matchmaker for online play, on Cloudflare
+submission/          covers, screenshots, texts and steps for the stores
+engine/              the trimmed web engine, the script that builds it, Godot's license
 ```
-
-`Sim` in `rules/` holds the rules of a whole match and runs 120 steps a second. `Stage` in `stage/` pushes it forward every frame, then draws what it finds. The rules never ask the screen anything, so the computer can play itself and tests need no window.
-
-Comments in the code are in Chinese.
 
 ## Where to change things
 
-| To change | Look in |
+### Words and numbers
+
+| To change | Go to |
 |---|---|
-| Words | `lang/text.txt`, then run `python3 tools/check_text.py` |
-| Add a language | See [translating.md](translating.md) |
-| Snacks, arenas, toppings, hats, flavors, the 40 stages | `scripts/rules/data.gd`; names and descriptions are in `lang/text.txt` |
-| Rules and pacing | The constants at the top of `scripts/rules/sim.gd` |
-| The eight kinds of shot: flight, impact, pictures | `scripts/rules/shots.gd`, `scripts/stage/shots_art.gd`; the drawings come from `tools/art/shots.py`. If you change how one flies, keep `where()`, `eta()` and `trace()` in step: the CPU and the aiming line rely on them |
+| Any text | `lang/text.txt`, then run `python3 tools/check_text.py` |
+| A new language | [Adding a language](translating.md) |
+| Snacks, arenas, toppings, hats, flavors, the forty stages | `scripts/rules/data.gd`; names and descriptions are in `lang/text.txt` |
+| Rules and pace | the constants at the top of `scripts/rules/sim.gd` |
+| Feats | `scripts/rules/feats.gd` (the list), `scripts/pages/wall.gd` (the page) |
+| Public web address | `SITE` in `scripts/rules/data.gd`. The QR code has to be made again; how is written at the top of `scripts/pages/about.gd` |
+
+### Fighting
+
+| To change | Go to |
+|---|---|
+| The eight shots | `scripts/rules/shots.gd` (flight and hits), `scripts/stage/shots_art.gd` (looks). If the flight changes, `where()`, `eta()` and `trace()` must follow: the CPU and the aiming line rely on them |
 | Specials | `scripts/rules/ult.gd` (rules), `scripts/stage/cutin.gd` (close-up) |
-| Small foes, their waves, and the guests in Serving | `scripts/rules/horde.gd` |
-| Heavyweight, Firecracker, Hot Pot: rules and pictures | `scripts/rules/games.gd`, `scripts/stage/games_art.gd` |
-| Rally: rules and pictures | `scripts/rules/rally.gd`, `scripts/stage/games_art.gd` |
-| Golden shots and the eight boss rage moves: rules and pictures | `scripts/rules/fury.gd`, `scripts/stage/fury_art.gd` |
-| How the CPU plays | `scripts/rules/brain.gd` |
-| How a round of Endless Feast is laid out, how it gets harder, raising | `scripts/rules/feast.gd` |
-| Feats | `scripts/rules/feats.gd` (list), `scripts/pages/wall.gd` (page) |
-| The closing circle between scenes: where it plays and how fast | `later()`, `_change()` and `_lid()` in `scripts/main.gd`. It only plays on the way in and out of the Night Market, matches, stories and the tutorial. Between menus the background just dims, and tabs switch at once |
-| The four tabs at the top of Collection | `tabs()` in `scripts/pages/pages.gd`, which also holds the Snack Book and Hats |
+| Critters, waves, guests | `scripts/rules/horde.gd` |
+| Heavyweight, Firecracker, Hot Pot | `scripts/rules/games.gd`, `scripts/stage/games_art.gd` |
+| Rally | `scripts/rules/rally.gd`, `scripts/stage/games_art.gd` |
+| Golden shots and the eight rage moves | `scripts/rules/fury.gd`, `scripts/stage/fury_art.gd` |
+| The CPU player | `scripts/rules/brain.gd` |
+| How an Endless Feast unfolds | `scripts/rules/feast.gd` |
 | What a burst looks like | `scripts/stage/fx.gd` |
+| The freeze at the winning hit | `_kill`, `_pop` and `_comic` in `scripts/stage/stage.gd` |
+
+### Pages
+
+| To change | Go to |
+|---|---|
+| Collection: the four tabs, Snack Book, Hats | `scripts/pages/pages.gd` |
+| Versus | `scripts/pages/versus.gd` |
+| Online rooms | `scripts/pages/room.gd`; the QR code is drawn on the spot by `scripts/pages/qr.gd` |
+| Tutorial | `scripts/pages/lesson.gd`. Each step has its own words and key pictures for computer, touch and gamepad |
+| How to Play | `scripts/pages/keys.gd`; which device shows which rows is in `ROWS`. If a rule about shots changes, change the Rules tab and the `rules` test in `tests/play.gd` with it |
 | Story | `scripts/pages/story.gd` (who speaks, what happens); the lines are under `story.` in `lang/text.txt` |
-| The night market street | `scripts/pages/street.gd` |
-| The About page, its QR code and the credits | `scripts/pages/about.gd` |
-| The public address | `SITE` in `scripts/rules/data.gd`. After changing it, make a new QR code as described at the top of `about.gd` |
-| Tutorial | `scripts/pages/lesson.gd`. Every step has its own words and button pictures for computers, phones and gamepads |
-| The How to Play page and the rules for shots | `scripts/pages/keys.gd`; `ROWS` lists the lines for each device. If you change how shots work, change its Rules tab and `rules` in `tests/play.gd` too |
-| The freeze on the finishing blow, speed lines, hit stops | `_kill`, `_pop` and `_comic` in `scripts/stage/stage.gd` |
-| The secret code and the Back Kitchen | `scripts/pages/secret.gd`. While a switch is on, play happens on a draft of the save; see `trick()` in `save.gd` |
-| Matchmaking for online play: how two devices meet and connect | `server/`. `rooms.js` holds the rules, `worker.js` runs on Cloudflare and `page/` is a connection test page. `server/README.md` (in Chinese) says how to deploy it. The test page gets its pictures and fonts from the game through `tools/link_art.sh` |
-| Online room page | `scripts/pages/room.gd`; the QR code is drawn on the spot by `scripts/pages/qr.gd` |
-| What the two sides tell each other online: who is there, who they play, when to start, how long a silence means they left | `scripts/base/net.gd`; the browser half is `burstNet`, the last part of `tools/shell.html` |
-| How an online match stays the same on both sides | `scripts/rules/pair.gd`. Only inputs are sent, and each beat waits for both. Your own inputs take effect a few beats late; how many depends on the ping |
-| Versus page | `scripts/pages/versus.gd` |
-| Sound effects and music | `tools/make_audio.py` (needs `numpy` and `ffmpeg`) |
-| Pictures in the game: stalls, tables, mobs, hats, ingredients, icons | The scripts in `tools/art/`, see "Changing a picture" below |
-| App icon, share image and the banner of the README | `tools/art/cover.py`, which makes every size and margin the platforms ask for |
-| The frames of buttons and panels | `scripts/base/doodle.gd` |
-| Screenshots in the README and on itch.io | `tools/docs_images.sh`, which retakes them in both languages |
-| FPS choices | `CAPS`, `cap_to()` and `pace_to()` in `scripts/main.gd`. The web limiter is `burstRaf` in `tools/shell.html` |
-| Quality choices | `apply_pic()` and `_sharp()` in `scripts/main.gd`. How many pixels the web version draws is `burstPic` in `tools/shell.html`; when Auto eases off is `gauge` in the same file |
-| The three joystick styles | `FIXED`, `HERE` and `FOLLOW` in `scripts/base/controls.gd`; the page for placing the stick is `place()` in `scripts/pages/pages.gd`. The dead zone and the push for full speed are the numbers at the top of `controls.gd` |
-| Rotating the picture | `_turn()` and `apply_turn()` in `scripts/main.gd`; on the web, `burstTurn` in `tools/shell.html` |
+| The night street | `scripts/pages/street.gd` |
+| About | `scripts/pages/about.gd` |
+| The old cheat code and the kitchen behind it | `scripts/pages/secret.gd`. With a switch on, you play on a draft of the save; see `trick()` in `save.gd` |
+| Transitions | `later()`, `_change()` and `_lid()` in `scripts/main.gd`. The lid only closes on the way in and out of the market, a match, the story and the tutorial. Menus just dim, and tabs switch at once |
+
+### Online
+
+| To change | Go to |
+|---|---|
+| How a match stays in step | `scripts/rules/pair.gd` |
+| Who's here, who's ready, when someone counts as gone | `scripts/base/net.gd`, with `burstNet` at the end of `tools/shell.html` talking to the browser |
+| How two devices meet, and the connection test page | `server/`; see its [README](../server/README.md) |
+
+### Screen and input
+
+| To change | Go to |
+|---|---|
+| Frame rates | `CAPS`, `cap_to()` and `pace_to()` in `scripts/main.gd`; `burstRaf` in `tools/shell.html` for the web |
+| Quality | `apply_pic()` and `_sharp()` in `scripts/main.gd`; `burstPic` in `tools/shell.html` decides how many pixels the web draws, and `gauge` next to it when Auto draws fewer |
+| Rotating | `_turn()` and `apply_turn()` in `scripts/main.gd`; `burstTurn` in `tools/shell.html` for the web |
+| The stick | `FIXED`, `HERE` and `FOLLOW` in `scripts/base/controls.gd`; the dead zone and reach are the first numbers in that file |
+| Buttons and panels | `scripts/base/doodle.gd` |
+
+Pictures, music and trailers are in [Art and sound](art.md); builds and stores are in [Releasing](releasing.md).
 
 ## House rules
 
-- **Code follows each language's usual style.** GDScript follows Godot's [style guide](https://docs.godotengine.org/en/stable/tutorials/scripting/gdscript/gdscript_styleguide.html). `gdformat` lays it out and `gdlint` checks names, order and line length; both come with `gdtoolkit`. Python uses `ruff`, shell scripts use `shfmt`, JavaScript and HTML use `prettier`.
-- **No player-facing words in code.** Put them in `lang/text.txt` and fetch them with `Lang.t("key")`. There are only three exceptions, listed in `tools/check_text.py`. One of them, `hash(day + "撑爆")`, is the seed of the Daily Feast: translate it and players no longer share the same feast.
-- **Shapes that change every frame go through `scripts/stage/ink.gd`.** It draws hundreds of small shapes in one batch. Using `draw_circle`, `draw_arc` or `StyleBoxFlat` in something redrawn every frame makes the web and phones stutter.
-- **Things that keep their look are pictures.** Place them with `Bits.put(node, name, position, scale)` from `scripts/base/bits.gd`; several in a row from the same sheet cost one draw. Pictures carry no words, since words change with the language. The two big words of the title are the only exception and exist in both languages.
-- **At high frame rates small motions are drawn every other frame.** Above 80 FPS, faces, weight bars and the crowd take turns being redrawn; see `_split` in `stage.gd`. Keep anything that must follow the hand, such as movement and shots, out of it.
-- **FPS and quality are separate.** The FPS choice only limits how often a frame is drawn and must never touch sharpness; sharpness follows the Quality setting alone. Low and High are fixed. Auto draws fewer pixels when the graphics chip can't reach the FPS asked for, and goes back if that doesn't help; see `gauge` in `tools/shell.html`. If a fight drops below 45 FPS the game suggests a lower quality once (`_watch` in `main.gd`) and leaves the setting alone. The one thing it does by itself: when menus stay slow, the street behind them is redrawn less often.
-- **It must run without a graphics chip.** On such computers the processor works out every pixel, so don't stack layers for nothing: even a full-screen rectangle at zero opacity costs time. The street behind the menus is first drawn into a half-size picture that changes a few times a second, see `_shoot` in `street.gd`; the web page notices a missing graphics chip and draws fewer pixels on Low and Auto, see `burstSoft` in `tools/shell.html`.
-- **Touch distances are in real finger size.** The numbers in `scripts/base/controls.gd` are finger units of about a sixth of a millimetre; multiplied by `unit` they become lengths in the picture. Write picture lengths directly and the feel changes with every screen.
-- **The picture may be drawn sideways.** Safari on iPhone doesn't let a page lock the orientation, so rotating turns the canvas by 90 degrees and maps the fingers back. When web code needs the screen size, ask `burstBox()` instead of `innerWidth`.
-- **Don't redraw what stands still.** Dough at rest, the plates behind the weight bars and the names are drawn once, when they change; see `_settle` in `stage.gd` and `_redo` in `hud.gd`.
-- **Call `stage._back()` before moving things from outside the stage.** On fast screens the picture is placed in between two rule steps.
-- **The web version downloads its pack in two parts.** The first is enough to open the game, learn it and play the first stall; the rest follows in the background, tables and stalls first and music after, as listed in `tools/split_pack.py`. The ring in the top right corner (`_ring` in `main.gd`) shows how far the tables and stalls have come. Ask `Bits.has(name)` before using a picture from the second part, and start fights through `_match()` in `main.gd`, which waits until the part is there. Add new big pictures or music to that list unless the first stall needs them.
-- **Import sounds as Quite OK Audio.** The web page decodes them itself, see `qoa` in `tools/shell.html`. Pure noise, such as the sound of a burst, turns muddy when compressed; import that one uncompressed.
-- **Don't use classes the slim engine lacks.** `engine/profile.json` lists what is switched off. Such a class works in the editor but not in the web version.
+**Code style**
 
-## Changing a picture
+- Each language follows its common style: `gdformat` and `gdlint` for GDScript, `ruff` for Python, `shfmt` for shell scripts, `prettier` for JavaScript and HTML.
+- No player-facing words in the code. Put them in `lang/text.txt` and fetch them with `Lang.t("key")`. The three exceptions are listed in `tools/check_text.py`. One of them, `hash(day + "撑爆")`, is the seed of the Daily Feast; translate it and people would no longer share the same feast.
 
-Every picture in the game is drawn by a script in `tools/art/`, with wobbly lines and marker colours. The strokes themselves are in `doodle.py`; change them there and everything follows. Install three packages first:
+**Drawing**
 
-```bash
-pip install skia-python numpy Pillow
-```
+- Shapes that change every frame go through `scripts/stage/ink.gd`. Using `draw_circle`, `draw_arc` or `StyleBoxFlat` in something redrawn every frame makes phones and the web stutter.
+- Shapes that don't change are pictures. Place them with `Bits.put(node, name, position, scale)`; a run of pictures from the same sheet costs one draw. No words in pictures, except the two logos.
+- Don't redraw what hasn't changed. Resting dough, the weight bars and names are drawn when they change; see `_settle` in `stage.gd` and `_redo` in `hud.gd`.
+- Small movements can skip frames at 80 FPS and above; see `_split` in `stage.gd`. Never put anything there that has to follow the player's hand.
+- Before moving anything on stage from outside, call `stage._back()`. On fast screens the picture sits between two steps of the rules.
 
-| Script | Draws | Writes |
-|---|---|---|
-| `stalls.py` | The eight stalls | `stall0` to `stall7` |
-| `street.py` | Distant houses, paving, the moon | `roof_far`, `roof_near`, `pave`, `moon` |
-| `tables.py` | The eight tables, their cloths, the turntable, the belt | `top*`, `cloth*`, `disc`, `belt` |
-| `bits.py` | Dishes, the crowd, lanterns, posts, the flames of a ready special | `bits` |
-| `things.py` | Mobs, hats, ingredients, icons | `things` |
-| `fury.py` | What the raging bosses bring: tentacles, sticky rice, durian spikes, noodles | `fury` |
-| `shots.py` | The eight kinds of shot: in flight, trailing, bursting | `shots` |
-| `logo.py` | The big words of the title | `logo` |
-| `arenas.py` | The nine small table pictures on the Versus page, cropped from the `tops` shots of `tools/capture.gd` | `arenas` |
-| `cover.py` | App icon, share image | `assets/icon`, `docs/images` |
-| `store.py` | Covers for itch.io and CrazyGames | `submission/web` |
+**Screens**
 
-Run them inside `tools/art/`. After changing a mob, for example:
+- FPS and quality are separate. Choosing FPS must never change sharpness, and nothing changes a player's settings behind their back.
+- It has to run without a graphics chip. There every pixel costs, even a fully transparent sheet across the screen.
+- Finger distances are real distances. The numbers in `scripts/base/controls.gd` are about a sixth of a millimeter each and are multiplied by `unit`.
+- The picture may be turned. In the web page ask `burstBox()` for the screen size, never `innerWidth`.
 
-```bash
-python3 things.py ../../assets/art
-```
+**The web build**
 
-Where each thing sits on its sheet is written to `scripts/base/bits_map.gd` for you; don't edit that by hand. `stalls.py`, `bits.py`, `things.py`, `fury.py`, `shots.py` and `logo.py` all update that record, so run them one after another. A new sheet needs an `.import` file next to it saying `importer="keep"`, like its neighbours, or it will be missing from the build.
-
-## Building
-
-Web version. You need Godot's export templates, the `godot` command, and Python with `fonttools` and `Pillow`:
-
-```bash
-tools/build_web.sh
-```
-
-The result is in `build/site`; put that folder on any static host.
-
-Publishing. The finished site goes to the `gh-pages` branch, and Cloudflare Pages ([bun.muquew.com](https://bun.muquew.com/), the address to give out) and GitHub Pages each update from it. The live site only shows what was published; pushing code alone does not change it. Give every release its own version first: change `config/version` and `config/date` in `project.godot`, add the same heading to the changelog, then build again. The About page shows both. The copy on itch.io follows by itself: `tools/publish_itch.sh` pushes it to the `itch` branch and `.github/workflows/itch.yml` uploads it:
-
-```bash
-tools/publish_web.sh
-```
-
-Windows and Android versions. Android needs the paths of the Android SDK and Java in Godot's editor settings, and your own signing key; the variables to set are at the top of the script. The version comes from `project.godot` too, so there is nothing else to change:
-
-```bash
-tools/build_apps.sh
-```
-
-The zips for itch.io and CrazyGames. Run `tools/build_web.sh` first, then this; they land in `build/portal`. It is the same game without the links that lead away from the site, with the big files already compressed and the full licences inside. The CrazyGames one has no full-screen button either, because the site forbids them; it saves and mutes through their SDK (`tools/crazy.js`) and opens in English. How to submit is in `submission/README.md` (in Chinese):
-
-```bash
-python3 tools/portal.py
-```
-
-The trailers for the stores, upright and sideways, two of each, in `build/trailer`. `tools/film.gd` stages and films the shots; `tools/trailer.py` cuts them on the beat of the music and puts every sound back where it was heard during filming. It needs `ffmpeg`, `numpy` and `Pillow`, and takes about ten minutes on four cores without a graphics card:
-
-```bash
-tools/trailer.sh
-```
-
-Rebuilding the slim engine. It carries four changes of ours: `engine/direct.patch` draws straight to the screen, and with the official engine the web version is upside down; `engine/members.patch` saves lookups when scripts read and write variables; `engine/start.patch` skips a batch of unneeded shaders at start; `engine/letters.patch` sends new letters to the graphics chip in one go. Rebuilding is only needed for a new Godot version, or to use a class that `engine/profile.json` switches off. Compiling takes about five minutes on four cores, and the first run also downloads the source and the compiler:
-
-```bash
-engine/build.sh
-```
+- Ask `Bits.has(name)` before using a picture from the second pack, and start matches through `_match()` in `main.gd`, which waits for it. New large pictures or songs that the first stall doesn't need go on the list in `tools/split_pack.py`.
+- Import sounds as Quite OK Audio. Pure noise, like the burst, goes fuzzy that way and stays uncompressed.
+- Classes switched off in `engine/profile.json` work in the editor but fail on the web with "class not found".
 
 ## Testing
 
-Install the style tools once. Without them the tests skip the style check and say so:
+Install the format checkers once. Without them the tests skip that check and say so:
 
 ```bash
 pip install "gdtoolkit==4.*" ruff shfmt-py
@@ -170,35 +141,31 @@ Format everything:
 tools/format.sh
 ```
 
-The style check, the text check, the docs check and all scenes in one go, about a minute on four cores:
+Run the format, text and document checks and every scenario, about a minute on four cores:
 
 ```bash
 tests/run.sh
 ```
 
-A walk through the phone and computer flows in a real browser, in both languages, plus both store zips embedded in another page, about five minutes on four cores. Install [Playwright](https://playwright.dev) first:
+Walk through the game in real browsers, on phone and computer sizes and in both languages, and try both store builds inside another page. It needs [Playwright](https://playwright.dev) and takes about ten minutes:
 
 ```bash
 tests/web/run.sh
 ```
 
-A single scene:
+Run one scenario. This one has a CPU of skill 0.4 play the whole Night Market and reports tries and stars for every stage. The others are listed at the top of `tests/play.gd`. Put `BUN_LANG=en` in front to play in English, and after touching the picture or the tutorial run it again with `144` instead of `60`, because some bugs only show on fast screens:
 
 ```bash
 godot --headless --fixed-fps 60 --path . -s tests/play.gd -- street .4 0 8
 ```
 
-This one has a CPU of skill 0.4 play the night market from start to end and reports how many tries and stars each stage took. The other scenes are listed at the top of `tests/play.gd`. Put `BUN_LANG=en` in front to run it in English. After changing visuals or the tutorial, run it again with `144` in place of `60`; some faults only show on fast screens.
-
-Balancing:
+Check the balance. This one reports how long matches last and how often the lead changes. Snacks, toppings, stalls and stages count from 0: `chars 10 3` gives Takoyaki's win rate, and `street 16 7 3 .4` how often stage 8-4 is cleared:
 
 ```bash
 godot --headless --path . -s tests/balance.gd -- len 24 .5
 ```
 
-This one shows how long a round lasts and how often the lead changes. Snacks, toppings, stalls and stages count from 0: `chars 10 3` gives Takoyaki's win rate, `adds 40 0 1 2` tells whether the first three toppings are worth it, and `street 16 7 3 .4` gives the clear rate of stage 8-4 alone.
-
-Pictures of every menu page. `tools/capture.gd` lists the other scenes; the folder must already exist:
+Photograph every menu page into a folder that already exists. Other scenes are in `tools/capture.gd`:
 
 ```bash
 xvfb-run godot --rendering-driver opengl3 --fixed-fps 60 --path . -s tools/capture.gd -- menus /tmp 1600x900

@@ -188,6 +188,8 @@ func go() -> void:
 	var wh := arg[1].split("x")
 	root.size = Vector2i(int(wh[0]), int(wh[1]))
 	await process_frame
+	var tongue := OS.get_environment("BUN_LANG")
+	tongue = tongue if tongue else "en"
 	var save := root.get_node("/root/Save")
 	save.disk = false
 	save.d = save.fresh()
@@ -197,7 +199,7 @@ func go() -> void:
 		save.d.seen["join%d" % i] = true
 	for i in 40:
 		save.d.map["%d-%d" % [i / 5, i % 5]] = 7
-	save.d.merge({hats = ["duck", "chef"], hat = "duck", pic = 2, lang = "en"}, true)
+	save.d.merge({hats = ["duck", "chef"], hat = "duck", pic = 2, lang = tongue}, true)
 	m = load("res://main.tscn").instantiate()
 	root.add_child(m)
 	st = m.stage
@@ -334,7 +336,7 @@ func _burst() -> Callable:
 		return fr < 230
 
 
-# ---- 五种炮挨个亮相，一人一刀 ----
+# ---- 八种炮挨个亮相：短片里用五种，仓库首页的动图八种都用 ----
 # 摆两个人，中间爱放什么放什么；按住 c 帧就松手。aim 不写就瞄着他
 func _show(who: int, foe: int, arena: int, la: Vector2, lb: Vector2, c: int, run := 0.0) -> void:
 	await table([who, foe], arena)
@@ -374,6 +376,21 @@ func _track(mid: float, far: float, close: float) -> Callable:
 			eye.to_z = close
 			eye.to_tilt = 0.05
 		return fr < 190
+
+
+func _plain() -> Callable:
+	await _show(0, 3, 0, Vector2(-330, 30), Vector2(300, 0), 46)
+	return _track(0.8, 2.3, 2.9)
+
+
+func _triple() -> Callable:
+	await _show(3, 1, 3, Vector2(-190, 0), Vector2(170, 0), 46)
+	return _track(0.6, 2.7, 3.0)
+
+
+func _seed() -> Callable:
+	await _show(5, 4, 1, Vector2(-300, 0), Vector2(270, 0), 46)
+	return _track(0.8, 2.4, 2.9)
 
 
 func _curl() -> Callable:

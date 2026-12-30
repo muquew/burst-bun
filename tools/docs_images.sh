@@ -1,37 +1,40 @@
 #!/bin/bash
-# 重拍说明文档里的配图，两种语言各六张，放进 docs/images/；英文的另存两张大的，给 itch.io 当截图（另外四张由 trailer.sh 出）。改了界面或文案就跑一次，要 xvfb 和 Pillow
+# 重拍仓库首页那四张玩法卡片，中英文各一套，放进 docs/images；英文的另拍两张大的，给 itch.io 当截图（另外四张由 trailer.sh 出）
+# 改了界面或文案就跑一次，要 xvfb 和 Pillow。会动的图见 docs_loops.sh，横幅和按钮见 art/readme.py
 #   tools/docs_images.sh [语言]
 set -e
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
-size=1920x1080
-shot() {
-  local l=$1
-  shift
+trap 'rm -rf "$tmp"' EXIT
+shot() { # 语言 尺寸 场景 参数…
+  local l=$1 size=$2 s=$3
+  shift 3
   mkdir -p "$tmp/$l"
-  BUN_LANG=$l timeout 110 xvfb-run -a -s "-screen 0 2000x1200x24" godot --rendering-driver opengl3 --audio-driver Dummy --fixed-fps 60 --path . -s tools/capture.gd -- "$1" "$tmp/$l" $size "${@:2}" >/dev/null 2>&1 || true
+  BUN_LANG=$l timeout 110 xvfb-run -a -s "-screen 0 2000x1200x24" godot --rendering-driver opengl3 --audio-driver Dummy --fixed-fps 60 --path . -s tools/capture.gd -- "$s" "$tmp/$l" "$size" "$@" >/dev/null 2>&1 || true
 }
 export -f shot
-export tmp size
-for l in ${1:-zh en}; do for s in cover "wall" "ult 3" "boom 5" "chain"; do echo "$l $s"; done; done | xargs -P 4 -I{} bash -c 'shot {}'
+export tmp
+for l in ${1:-zh en}; do
+  echo "$l 1600x900 modes"
+  [ "$l" = en ] && printf '%s\n' "en 1920x1080 cover" "en 1920x1080 ult 3"
+done | xargs -P 4 -I{} bash -c 'shot {}'
+# 滚锅连拍了六张，第五张正好打中
+python3 tools/docs_cards.py modes "$tmp" ${1:-zh en}
 python3 - "$tmp" ${1:-zh en} <<'PY'
-import sys, os
+import glob, sys
 from PIL import Image
 tmp, *langs = sys.argv[1:]
-want = {'title': 'cover_title', 'market': 'cover_market', 'ult': 'ult_1920x1080_3_b', 'wave': 'chain_1920x1080', 'feats': 'wall_1920x1080_1', 'boom': 'boom_1920x1080_5c'}
-store = {'ult': '5-ult', 'market': '6-market'}  # 上架用的，名字前面是次序
-for l in langs:
-    os.makedirs(f'docs/images/{l}', exist_ok=True)
-    for to, name in want.items():
-        got = [f for f in os.listdir(f'{tmp}/{l}') if f.startswith(name)]
-        if not got:
-            print('没拍到', l, to)
-            continue
-        im = Image.open(f'{tmp}/{l}/{sorted(got)[0]}').convert('RGB')
-        im.resize((1280, 720), Image.LANCZOS).save(f'docs/images/{l}/{to}.jpg', quality=86)
-        if l == 'en' and to in store:
-            os.makedirs('submission/web/itch/screenshots', exist_ok=True)
-            im.save(f'submission/web/itch/screenshots/{store[to]}.jpg', quality=92)
+
+
+def save(name, to, size, quality):
+    got = sorted(glob.glob(f'{tmp}/{name}'))
+    if not got:
+        return print('没拍到', to)
+    Image.open(got[0]).convert('RGB').resize(size, Image.LANCZOS).save(to, quality=quality)
+
+
+if 'en' in langs:  # 名字前面是次序
+    save('en/ult_*_3_b*.png', 'submission/web/itch/screenshots/5-ult.jpg', (1920, 1080), 92)
+    save('en/cover_market.png', 'submission/web/itch/screenshots/6-market.jpg', (1920, 1080), 92)
 PY
-rm -rf "$tmp"
-ls -la docs/images/*
+ls -la docs/images/*/*.webp

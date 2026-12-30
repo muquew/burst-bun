@@ -1,51 +1,63 @@
-# 联机的牵线
+# The matchmaker
 
-两台设备要直连，得先互相知道对方在哪儿。这里就管这一件事：一个人开房拿到房号，另一个人凭房号进来，互相递几张接头的纸条。直连上以后房间当场删掉，对局的内容不经过这里。
+[中文](README.zh.md)
 
-房间只存到两边连上为止，一直没连上的，最多一小时就删。没有账号，也不记谁来过。直连就是两台设备互相知道对方的 IP 地址，所以只做凭房号进的好友房，不和陌生人配对。只用 Cloudflare 免费版有的东西，超出额度只会报错，不会扣钱。
+Two devices can't link directly until each knows where the other is. That is all this does: one player creates a room and gets a code, the other joins with it, and they pass a few notes on how to reach each other. Once they're linked the room is deleted, and the match itself never comes through here.
 
-| 文件 | |
+- A room with nobody in touch is gone after half an hour. There are no accounts and no records of who came by.
+- A direct link shows each device the other's IP address, so there are only rooms for friends with a code, never matches with strangers.
+- It uses only what Cloudflare's free plan offers. Past the limit it returns errors; it never costs money.
+
+For the whole picture of online play, see [How it works](../docs/architecture.md#online-play).
+
+## Files
+
+| File | |
 |---|---|
-| `rooms.js` | 规矩都在这儿：开房、进房、递纸条、什么时候收掉、什么人挡在外面 |
-| `worker.js` | 放在 Cloudflare 上的那一层，只管收发，还有把房间存着：十秒没人说话，那边就清内存，而开房的切走去发链接时正好没人说话 |
-| `build.mjs` | 部署前把测试页并成一个文件。分开放的话，更新那几分钟里新旧会混着发出来，版面就散了 |
-| `wrangler.toml` | 怎么部署：叫什么、网址是哪个 |
-| `page/link.js` | 浏览器这一头：碰头、直连、说清楚是哪里出的错。游戏里联机用的也是它，打包时由 `tools/tune_web.py` 塞进网页 |
-| `page/index.html`、`style.css`、`early.js`、`test.js` | 连接测试页，两台设备打开，看能不能直连、有多快。中英文都有，字在 `text.js` |
-| `page/scene.js`、`doodle.js`、`qr.js` | 测试页上头那两台手机、手画的框、二维码 |
-| `page/art/` | 测试页的图和字体，由 `tools/link_art.sh` 从游戏里导出来。改了 `text.js` 里的字要跑一次 `tools/link_art.sh font` |
-| `page/_headers` | 网页的安全头：只跑自己的脚本，不许别的网站把它嵌进去 |
+| `rooms.js` | All the rules: creating, joining, passing notes, when a room closes, who is kept out |
+| `worker.js` | The layer on Cloudflare. It receives, replies and stores rooms, because memory there is cleared after ten quiet seconds, and it goes quiet exactly when the host switches apps to send the link |
+| `build.mjs` | Packs the test page into one file before deploying, so an update can't be served half old and half new |
+| `wrangler.toml` | How it is deployed: its name and address |
+| `page/link.js` | The browser's end: meeting, linking, and saying clearly what went wrong. The game uses it too; `tools/tune_web.py` puts it into the web build |
+| `page/index.html`, `style.css`, `early.js`, `test.js` | The connection test page: open it on two devices to see whether they can link and how fast. Its words are in `text.js` |
+| `page/scene.js`, `doodle.js`, `qr.js` | The two phones at the top of the test page, the drawn frames, the QR code |
+| `page/art/` | Pictures and fonts for the test page, exported from the game by `tools/link_art.sh`. After changing words in `text.js`, run `tools/link_art.sh font` |
+| `page/_headers` | Security headers: only its own scripts run, and no other site can embed it |
 
-## 部署
+## Deploying
 
-做一回就行，以后推到 `main` 会自己更新。
+Do this once. After that, every push to `main` updates it.
 
-1. Cloudflare 后台，**Workers & Pages** → **Create application** → **GitHub**，选 `burst-bun`。
-2. 照下面填，点 **Save and Deploy**：
+1. In the Cloudflare dashboard go to **Workers & Pages** → **Create application** → **GitHub** and pick `burst-bun`.
+2. Fill in the form and press **Save and Deploy**:
 
-   | 栏目 | 填什么 |
+   | Field | Value |
    |---|---|
-   | Project name | `burst-link`，要和 `wrangler.toml` 里的一样 |
-   | Build command | 空着 |
-   | Deploy command | `npx wrangler deploy`，本来就是 |
+   | Project name | `burst-link`, the same as in `wrangler.toml` |
+   | Build command | leave empty |
+   | Deploy command | `npx wrangler deploy`, already there |
    | Path | `server` |
-   | Enable Preview builds | 不勾。`gh-pages` 和 `itch` 分支里没有这个文件夹 |
+   | Enable Preview builds | off; the `gh-pages` and `itch` branches don't have this folder |
 
-3. 打开 <https://link.muquew.com>，看到“联机测试”就成了。
+3. Open <https://link.muquew.com>. If you see the connection test, it works.
 
-## 防什么
+To move it to another address, change three places: `routes` in `wrangler.toml`, `URL` in `tools/shell.html`, and the line that swaps the address in `tests/web/online.js`. To get rid of it, delete `burst-link` in the dashboard; nothing stays behind, and everything in the game except online play carries on.
 
-- 只有自家网址的网页能用，名单是 `rooms.js` 里的 `OURS`。游戏放到新的网址，要先把网址加进去，不然那边联不了机。
-- 一个请求最多两万字节，一个地址十分钟里最多开房、试房号六十回，房间数和占的内存都有上限。
-- 防不住的只有一样：有人写脚本一直敲，把一天十万次的免费额度敲光。后果是那天联不了机，到北京时间早上八点恢复，不会扣钱，已经连上的对局也不受影响。所以在 Cloudflare 后台 `muquew.com` 的 **Security → Security rules** 里加了一条限流：路径是 `/open`、`/join`、`/say`、`/hear` 的，同一个 IP 十秒超过一百次就拦十秒。免费版只能有这一条。它能让捣乱的人慢下来，挡不死。
+## What it guards against
 
-不想要了：在后台把 `burst-link` 删掉，什么都不会留下，游戏里点联机会说“这会儿连不上”，别的照玩。换网址要改三处：`wrangler.toml` 的 `routes`、`tools/shell.html` 里的 `URL`、`tests/web/online.js` 里换网址的那一句。
+- Only pages on our own addresses may use it; the list is `OURS` in `rooms.js`. A new address for the game has to be added there first, or online play won't work from it.
+- A request is at most 20,000 bytes, one address can create or try 60 rooms in ten minutes, and the number of rooms and the memory they take are capped.
+- One thing can't be stopped here: a script that keeps knocking until the free 100,000 requests of the day are gone. Online play would then be down until midnight UTC. It costs nothing, and matches already linked aren't affected.
+- To slow that down, `muquew.com` has one rate-limiting rule under **Security → Security rules** in Cloudflare: more than 100 requests in ten seconds from one IP to `/open`, `/join`, `/say` or `/hear` are blocked for ten seconds. The free plan allows only one such rule.
 
-## 测试
+## Testing
 
 ```bash
 node --test server/rooms.test.js
-node tests/web/link.js
 ```
 
-第二条要 `playwright`，会真开两个浏览器连一回；后面跟网址就测那个网址。
+Open two real browsers and link them. It needs `playwright`; add an address to test that one instead:
+
+```bash
+node tests/web/link.js
+```

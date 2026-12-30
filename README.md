@@ -1,115 +1,93 @@
-# Burst Bun
+<p align="center">
+  <a href="https://bun.muquew.com/"><img src="docs/images/en/banner.webp" width="100%" alt="Burst Bun: eight dim sum snacks stuffing one very worried bun"></a>
+</p>
 
-![Burst Bun](docs/images/en/banner.png)
+<h3 align="center">Your ammo is your own dough. Stuff them till they burst.</h3>
 
-[简体中文](README.zh.md)
+<p align="center">
+  A dim sum brawler that opens in any browser, on a phone or a computer.<br>
+  Free. Nothing to install, no sign-up.
+</p>
 
-Your ammo is your own dough. Stuff them till they burst.
+<p align="center">
+  <a href="https://bun.muquew.com/"><img src="docs/images/en/play.png" height="56" alt="Play Now"></a>&nbsp;&nbsp;
+  <a href="https://muquew.itch.io/burst-bun"><img src="docs/images/en/itch.png" height="56" alt="itch.io"></a>
+</p>
 
-A duel between two dim sum snacks: every shot is a piece of yourself, and everything that lands makes the other one bigger and more dangerous. Made with [Godot](https://godotengine.org).
+<p align="center">English · <a href="README.zh.md">简体中文</a></p>
 
-**[Play in your browser](https://bun.muquew.com/)** on a phone or a computer, in English or Chinese. The first visit downloads about 9 MB before you can play and another 4 MB while you do; after that it also works offline.
+<p align="center">
+  <img src="docs/images/en/demo.webp" width="100%" alt="Fire, stuff, burst, catch, chain">
+</p>
 
-| | |
-|---|---|
-| ![Title](docs/images/en/title.jpg) | ![Special move](docs/images/en/ult.jpg) |
-| ![Swarm](docs/images/en/wave.jpg) | ![Night Market map](docs/images/en/market.jpg) |
-| ![Feats](docs/images/en/feats.jpg) | ![Firework burst](docs/images/en/boom.jpg) |
+## Every shot is a bite out of you
 
-## Install
+Fire, and you get thinner. Land it, and they get fatter. Push them past their limit and they have one second to spit it out before they burst.
 
-There is nothing to install for playing: use the link above.
+- **Thin is fast.** But keep firing and soon there's nothing left to fire.
+- **Fat hits hard.** Every mouthful you land loads their cannon too.
+- **Nothing is wasted.** A miss stays on the floor, and anyone can eat it.
+- **Everything comes back.** Press just as a shot reaches you to catch it, then return it faster and heavier.
 
-To run the source you need [Godot 4.8](https://godotengine.org/download) (the standard build, not .NET):
+## Eight snacks, eight kinds of shot
 
-```bash
-git clone https://github.com/muquew/burst-bun.git
-cd burst-bun
-godot --editor --path .
-```
+<p align="center">
+  <img src="docs/images/en/shots/tuanzi.webp" width="170" alt="Bun: fast and straight">
+  <img src="docs/images/en/shots/tangyuan.webp" width="170" alt="Tangyuan: curves around posts">
+  <img src="docs/images/en/shots/baozi.webp" width="170" alt="Big Bao: splashes hot soup">
+  <img src="docs/images/en/shots/takoyaki.webp" width="170" alt="Takoyaki: three at once"><br>
+  <img src="docs/images/en/shots/qingtuan.webp" width="170" alt="Qingtuan: brighter every bounce">
+  <img src="docs/images/en/shots/maqiu.webp" width="170" alt="Sesame Ball: bursts into sesame">
+  <img src="docs/images/en/shots/liulian.webp" width="170" alt="Durian Puff: snowballs as it rolls">
+  <img src="docs/images/en/shots/shoutao.webp" width="170" alt="Grand Peach: drops from the sky">
+</p>
 
-Then press F5. Building the web, Windows and Android versions is covered in the [developer notes](docs/developing.md).
+Each one also has a special move of its own.
 
-## Usage
+## Pull up a chair
 
-### Rules
+<p align="center">
+  <img src="docs/images/en/market.webp" width="380" alt="Night Market: eight stalls, 40 stages, a boss at every stall, and a story with an ending">
+  <img src="docs/images/en/feast.webp" width="380" alt="Endless Feast: win a table, pick a topping; lose one, and they eat it">
+  <img src="docs/images/en/versus.webp" width="380" alt="Versus: seven modes for two on one screen">
+  <img src="docs/images/en/online.webp" width="380" alt="Online: create a room and send the link">
+</p>
 
-- Every shot is a piece of you. Fire and you get thinner; hit someone and they get fatter.
-- Get too fat and you have one second to hold it in. Spit dough out and you live. Take one more hit and you burst.
-- Dough that misses stays on the floor. Anyone can eat it.
-- Eight snacks, eight kinds of shot. You can tell whose it is while it's still in the air:
+Every stall has a boss with a rage move of its own, and the story has an ending. The Daily Feast deals everyone the same hand. No friend around? The CPU goes all the way up to Brutal. Online, phone against computer works too.
 
-  | | |
-  |---|---|
-  | Bun | Fast and straight |
-  | Tangyuan | Curves when fired on the run, around posts too |
-  | Big Bao | Big and slow, splashes soup that shoves people away |
-  | Takoyaki | Three at once, brutal up close |
-  | Qingtuan | Bounces three times. Every bounce makes it glow and fill more |
-  | Sesame Ball | Bursts into sesame on people and walls |
-  | Durian Puff | Picks up dough on the way and grows as it rolls |
-  | Grand Peach | Lobs right over obstacles |
+## Controls
 
-- Press right as a shot reaches you to catch it. What you send back flies faster and fills more.
-- You can take a shot back while charging. Press Gulp: nothing is fired, and you keep your dough and your special. Your mouth opens for a moment, so if a shot arrives right then, you catch it. Let go to send it back.
-- When your heat is full, charge all the way and let go for your special. Eight snacks, eight specials.
-
-### Controls
-
-| | Move | Fire (hold to charge, let go to shoot) | Gulp (while charging) |
+| | Move | Hold to charge, let go to fire | Take it back |
 |---|---|---|---|
-| Computer, one player | WASD | Aim with the mouse and hold the left button, or hold Space to auto-aim | Right mouse button or E |
-| Computer, two players | WASD / arrow keys | Space / Enter, auto-aim | E / Period |
-| Phone, one player | Left thumb | Right thumb: drag to aim, or don't drag to auto-aim | Slide the right thumb to Gulp |
-| Phone, two players | One thumb each: hold to move | Let go to fire | Not available |
-| Gamepad | Left stick | Right stick to aim, RT or A | B or LB |
+| Computer | WASD | Left mouse button, or Space to auto-aim | Right mouse button or E |
+| Phone | Left thumb | Right thumb | Slide to Gulp |
+| Gamepad | Left stick | RT or A | B or LB |
 
-Menus work with a keyboard or a gamepad too. Forgot a button? Open How to Play from the question mark on the title screen or from the pause screen.
+The game teaches you the rest when you start. Two players on one keyboard, settings, saves and online play are in the [player's manual](docs/manual.md).
 
-### Modes
+## How it's made
 
-| Mode | |
-|---|---|
-| Night Market | Eight stalls, 40 stages, a story with an ending, and friends who join along the way. Nine kinds of stage: Duel, Rally, Swarm, Serving, Meatball, Heavyweight, Firecracker, Hot Pot and Boss. Each of the eight bosses has its own rage move, plus a golden shot you can't dodge: catch it, send it back, and the boss is stunned. The last stage at each stall is a bonus you can skip. Finish it and you can walk the street again, Extra Spicy, for another ending |
-| Endless Feast | Win a table and pick a topping. Lose one and they eat a topping. Every table plays differently, with a boss every fifth. Feeling bold? Raise the table, and a win earns an extra topping |
-| Daily Feast | One feast a day with the same snack, the same rivals and the same luck for everyone. Copy your result and compare |
-| Versus | Duel, Rally, Meatball, Heavyweight, Firecracker, Hot Pot or Co-op, for two on one screen or one keyboard, online, or with a CPU on Easy, Medium, Hard or Brutal |
-| Online | Tap Online on the title page. Create a room, get a four-character code and send your friend the link or QR code; opening it brings them straight in. The two devices link up directly, phone or computer, with no sign-up. Both need an internet connection and the latest version |
-| Collection | Snack Book: skills, specials, flavors and stories of all eight snacks. Hats: 23 hats to earn. Feats: 80 feats in ten groups that pay coins, unlock hats and change what a burst looks like. Your records are on the last tab |
+- **Every picture, sound and song is code.** [Scripts](tools/art/) draw the art and [another one](tools/make_audio.py) plays the band. The only things from outside are the engine and two fonts.
+- **You're playing after about 9 MB.** The [trimmed engine](engine/) is a little over half the size of the one [Godot](https://godotengine.org) ships, and the later stalls download while you fight at the first.
+- **Online play with no game server.** Two devices link directly and run the same match in step, trading only button presses.
+- **Rules that don't need a screen.** A match can run with no picture at all, so the CPU plays itself thousands of times to keep eight snacks fair.
 
-### Settings
+The full story is in [How it works](docs/architecture.md).
 
-- **Language**: English or Chinese. The first start follows your system.
-- **FPS**: match the screen, or 30, 60, 90, 120, 144. Choices above what your screen can show are dimmed. Safari on iPhone holds web pages at 60 by default.
-- **Quality**: low, auto or high. Auto draws as sharp as your screen allows and eases off only when the graphics chip can't reach the FPS you asked for. High always draws at its sharpest.
-- **Stick** on phones: fixed where you put it, wherever your thumb lands, or following your thumb. With two players face to face, a fixed stick sits in front of each.
-- **Two on one screen** (chosen on the Versus page): one finger each, drag to move and let go to fire; or two fingers each, left hand moves and right hand fires.
-- **Back Up Save**: progress lives only on your own device. Copy it as a code or save it to a file, and you can load it on a new phone or after clearing the browser. If you erase or switch saves, the previous one can be brought back.
-- **Full screen**: the square icon in the top right corner. iPhones don't let web pages do this; add the page to the Home Screen from Safari and open it from there instead.
-- **Rotate** on phones: the tilted phone in the top right corner turns the picture sideways or upright, even when the phone's own rotation is locked.
-- Music and sound volume, vibration, screen shake, and swapped hands.
+## Documents
 
-## Documentation
+| For players | For the curious | For contributors |
+|---|---|---|
+| [Player's manual](docs/manual.md) | [How it works](docs/architecture.md) | [Contributing](docs/CONTRIBUTING.md) |
+| [Changelog](CHANGELOG.md) | [Art and sound](docs/art.md) | [Developer guide](docs/developing.md) |
+| [Roadmap](docs/roadmap.md) | [Releasing](docs/releasing.md) | [Adding a language](docs/translating.md) |
 
-- [Developer notes](docs/developing.md): how the code is laid out, where to change things, building and testing
-- [Adding a language](docs/translating.md)
-- [Changelog](CHANGELOG.md)
-- [To do](TODO.md): leaderboards, cloud saves and other things not made yet
-
-## Maintainers
-
-[@muquew](https://github.com/muquew)
+Found a bug or have an idea? [Open an issue](https://github.com/muquew/burst-bun/issues).
 
 ## Credits
 
-- Engine: [Godot](https://godotengine.org), under the [MIT license](https://godotengine.org/license). The full text and the notices of the libraries inside it are in [`engine/`](engine/GODOT_LICENSE.txt).
-- Fonts: [ZCOOL KuaiLe](https://github.com/googlefonts/zcool-kuaile) (Chinese) and [Lilita One](https://fonts.google.com/specimen/Lilita+One) (English), both under the SIL Open Font License 1.1. The full texts are in [`assets/fonts/`](assets/fonts/).
-- All graphics are drawn by the scripts in [`tools/art/`](tools/art/) and the game's own code, and all music and sound effects are generated by [`tools/make_audio.py`](tools/make_audio.py).
-
-## Contributing
-
-Questions, bugs and ideas are welcome in the [issues](https://github.com/muquew/burst-bun/issues). Before you send a pull request, please read [CONTRIBUTING.md](CONTRIBUTING.md).
+Made by [@muquew](https://github.com/muquew) with [Godot](https://godotengine.org) ([MIT](engine/GODOT_LICENSE.txt), with the [notices](engine/GODOT_COPYRIGHT.txt) of the libraries inside it). The lettering is [ZCOOL KuaiLe](https://github.com/googlefonts/zcool-kuaile) and [Lilita One](https://fonts.google.com/specimen/Lilita+One), both under the [SIL Open Font License](assets/fonts/).
 
 ## License
 
-UNLICENSED © [muquew](https://github.com/muquew). All rights reserved; see [LICENSE](LICENSE). You are welcome to play the game, share videos of it and read the code. Please don't copy, change, publish or sell any part of it without written permission. The engine and the fonts keep their own licenses, listed under [Credits](#credits).
+© 2026 [muquew](https://github.com/muquew). All rights reserved; this is not an open-source license. Play it, stream it, share clips of it, read the code. Please don't copy, change, publish or sell any part of it without written permission. The details are in [LICENSE](LICENSE).

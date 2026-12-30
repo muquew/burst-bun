@@ -921,14 +921,59 @@ func go() -> void:
 				m.stage.world.get_global_transform() * Rect2(Vector2.ZERO, m.stage.sim.size)
 			)
 			print("台面 ", [b.position.x, b.position.y, b.end.x, b.end.y])
-		"cover":  # 标题和地图，文档配图用
+		"modes":  # 仓库首页那四张玩法图：夜市、流水席、滚锅、联机。modes 目录 尺寸
+			m.at = save.at()
+			m.market()
+			await wait(1.5)
+			await snap("market")
+			save.d.run = {
+				seed = 5,
+				who = 3,
+				n = 4,
+				picks = 5,
+				adds = ["chili", "fire", "yeast", "yeast", "scallion"],
+				taken = {},
+				day = "",
+				pick = true,
+				lost = 1,
+				bet = false,
+				more = 0,
+			}
+			m.pages.pick()
+			await wait(1)
+			await snap("feast")
+			Net.sham = true
+			var n: Net = m.net
+			n.wire = Wire.new()
+			save.d.p1 = 1
+			m.room.enter(m.title.bind(true))
+			m.room._hello()
+			n.open()
+			n._hear("r", "K7Q3")
+			n._hear("o", "0")
+			n._told({me = {v = n.me.v, who = 6, wear = 0, hat = "chef"}})
+			n.rtt = 0.027
+			n._told({ready = true})
+			await wait(1.2)
+			await snap("online")
+			n.leave()
+			save.d.versus = 4
+			save.d.duo = 5
+			save.d.p1 = 4
+			save.d.p2 = 7
+			m._go_duo()
+			await play.call(7.0)
+			for i in 6:
+				await wait(0.8)
+				await snap("versus%d" % i)
+		"cover":  # 标题和地图，上架截图用
 			await wait(2.5)
 			await snap(a[0] + "_title")
 			m.at = save.at()
 			m.market()
 			await wait(1.5)
 			await snap(a[0] + "_market")
-		"chain":  # 群殴时一串全炸，文档配图用
+		"chain":  # 群殴时一串全炸
 			upto.call(3, 0)
 			m.at = Vector2i(
 				3, range(4).filter(func(k): return Data.street[3].nodes[k].t == "wave")[0]

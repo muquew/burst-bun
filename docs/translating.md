@@ -1,6 +1,6 @@
 # Adding a language
 
-[简体中文](translating.zh.md)
+[中文](translating.zh.md)
 
 Every word the game shows is in [`lang/text.txt`](../lang/text.txt), one entry per line, columns split by `|`:
 
