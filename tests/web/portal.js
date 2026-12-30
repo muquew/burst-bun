@@ -319,7 +319,9 @@ style="border:0;display:block;width:${box[0]}px;height:${box[1]}px"></iframe><bu
     }
     // 下到一半没动静：自己刷新一次就好
     trick = true;
+    const before = errors.length;
     const slow = await open();
+    errors.length = before; // 下载是故意卡住的，刷新那一下浏览器会报一句
     check((await st()).screen === 'title', '下载卡住会自己重来', slow);
     // 无痕模式常不许嵌在别家网页里的游戏存东西：进度留不住，但得玩得起来
     await p.addInitScript(() => {
