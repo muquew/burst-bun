@@ -37,6 +37,19 @@ Then press F5. Building the web, Windows and Android versions is covered in the 
 - Every shot is a piece of you. Fire and you get thinner; hit someone and they get fatter.
 - Get too fat and you have one second to hold it in. Spit dough out and you live. Take one more hit and you burst.
 - Dough that misses stays on the floor. Anyone can eat it.
+- Eight snacks, eight kinds of shot. You can tell whose it is while it's still in the air:
+
+  | | |
+  |---|---|
+  | Bun | Fast and straight |
+  | Tangyuan | Curves when fired on the run, around posts too |
+  | Big Bao | Big and slow, splashes soup that shoves people away |
+  | Takoyaki | Three at once, brutal up close |
+  | Qingtuan | Bounces three times. Every bounce makes it glow and fill more |
+  | Sesame Ball | Bursts into sesame on people and walls |
+  | Durian Puff | Picks up dough on the way and grows as it rolls |
+  | Grand Peach | Lobs right over obstacles |
+
 - Press right as a shot reaches you to catch it. What you send back flies faster and fills more.
 - You can take a shot back while charging. Press Gulp: nothing is fired, and you keep your dough and your special. Your mouth opens for a moment, so if a shot arrives right then, you catch it. Let go to send it back.
 - When your heat is full, charge all the way and let go for your special. Eight snacks, eight specials.

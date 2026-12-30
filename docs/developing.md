@@ -34,6 +34,7 @@ Comments in the code are in Chinese.
 | Add a language | See [translating.md](translating.md) |
 | Snacks, arenas, toppings, hats, flavors, the 40 stages | `scripts/rules/data.gd`; names and descriptions are in `lang/text.txt` |
 | Rules and pacing | The constants at the top of `scripts/rules/sim.gd` |
+| The eight kinds of shot: flight, impact, pictures | `scripts/rules/shots.gd`, `scripts/stage/shots_art.gd`; the drawings come from `tools/art/shots.py`. If you change how one flies, keep `where()`, `eta()` and `trace()` in step: the CPU and the aiming line rely on them |
 | Specials | `scripts/rules/ult.gd` (rules), `scripts/stage/cutin.gd` (close-up) |
 | Small foes, their waves, and the guests in Serving | `scripts/rules/horde.gd` |
 | Heavyweight, Firecracker, Hot Pot: rules and pictures | `scripts/rules/games.gd`, `scripts/stage/games_art.gd` |
@@ -101,6 +102,7 @@ pip install skia-python numpy Pillow
 | `bits.py` | Dishes, the crowd, lanterns, posts, the flames of a ready special | `bits` |
 | `things.py` | Mobs, hats, ingredients, icons | `things` |
 | `fury.py` | What the raging bosses bring: tentacles, sticky rice, durian spikes, noodles | `fury` |
+| `shots.py` | The eight kinds of shot: in flight, trailing, bursting | `shots` |
 | `logo.py` | The big words of the title | `logo` |
 | `arenas.py` | The nine small table pictures on the Versus page, cropped from the `tops` shots of `tools/capture.gd` | `arenas` |
 | `cover.py` | App icon, share image | `assets/icon`, `docs/images` |
@@ -112,7 +114,7 @@ Run them inside `tools/art/`. After changing a mob, for example:
 python3 things.py ../../assets/art
 ```
 
-Where each thing sits on its sheet is written to `scripts/base/bits_map.gd` for you; don't edit that by hand. `stalls.py`, `bits.py`, `things.py`, `fury.py` and `logo.py` all update that record, so run them one after another. A new sheet needs an `.import` file next to it saying `importer="keep"`, like its neighbours, or it will be missing from the build.
+Where each thing sits on its sheet is written to `scripts/base/bits_map.gd` for you; don't edit that by hand. `stalls.py`, `bits.py`, `things.py`, `fury.py`, `shots.py` and `logo.py` all update that record, so run them one after another. A new sheet needs an `.import` file next to it saying `importer="keep"`, like its neighbours, or it will be missing from the build.
 
 ## Building
 

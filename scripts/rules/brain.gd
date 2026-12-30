@@ -135,8 +135,7 @@ func act(s: Sim, dt: float) -> Dictionary:
 		"mid":
 			hold = b.charge < 0.5
 		"plain", "rough", "close":  # 像一般人那样玩：站中间距离，自动瞄准，每炮都蓄满，不接炮。rough 是自己瞄，手不准；close 是贴上去打
-			var speed := Sim.SHOT_V * (1.12 - 0.36 * maxf(b.charge, 0))
-			aim = (f.pos + f.vel * dist / speed * 0.55 - b.pos).normalized()
+			aim = (f.pos + f.vel * Shots.time(b, dist) * 0.55 - b.pos).normalized()
 			if habit != "plain":
 				aim = aim.rotated(err)
 			hold = b.charge < 1.0 if b.over <= 0 else b.charge < 0.3
@@ -187,22 +186,15 @@ func _guest(s: Sim, b: Sim.Blob) -> Sim.Blob:
 
 # 瞄他等会儿会在的地方。本事越大越按炮飞过去的时间算，还扣掉自己跑动带歪的
 func _lead(s: Sim, b: Sim.Blob, f: Sim.Blob) -> Vector2:
-	var v := (
-		Sim.SHOT_V
-		* (1.12 - 0.36 * maxf(b.charge, 0))
-		* b.shot_v
-		* (1.3 if b.caught else 1.0)
-		* (0.94 if b.ch.shot == "heavy" else 1.0)
-	)
 	var k := lerpf(0, 1.0, minf(1, skill * 1.15))
 	var p := f.pos
 	var t := 0.0
 	for i in 3:
-		t = maxf(0, p.distance_to(b.pos) - b.r() - f.r() * 0.5) / v
+		t = Shots.time(b, maxf(0, p.distance_to(b.pos) - b.r() - f.r() * 0.5))
 		p = f.pos + f.vel * t * k
 	if not f.mob():
 		p = s._wall(p, f.r() * 0.8)
-	return p - b.vel * 0.15 * t * k
+	return p - (b.vel * 0.15 * t * k if b.ch.shot != "lob" else Vector2.ZERO)
 
 
 # 这会儿该不该开炮。玩法不同，算盘不一样
@@ -263,7 +255,7 @@ func _ready(s: Sim, b: Sim.Blob, f: Sim.Blob, lead: Vector2, dist: float) -> boo
 	var st: Dictionary = b.ch.get("style", {})
 	if b.charge >= 1 and b.heat >= 1:
 		return dist < NEAR_ULT.get(b.ch.id, 9999.0) and f.air <= 0 or skill < 0.2
-	if not st.has("bank") and not _clear(s, b.pos, lead):
+	if not st.has("bank") and not Shots.open(s, b, lead):
 		return false
 	if f.air > 0:
 		return false
@@ -287,6 +279,8 @@ func _ready(s: Sim, b: Sim.Blob, f: Sim.Blob, lead: Vector2, dist: float) -> boo
 
 
 static func _eta(b: Sim.Blob, d: Sim.Dough) -> float:
+	if d.fly > 0:
+		return d.fly
 	return maxf(0, (b.pos.distance_to(d.pos) - b.r() - d.r() * 0.55) / maxf(d.vel.length(), 1))
 
 
@@ -295,24 +289,13 @@ static func _incoming(s: Sim, b: Sim.Blob, within := 0.3) -> Sim.Dough:
 	var best: Sim.Dough = null
 	var at := within
 	for d in s.doughs:
-		if not d.hot or d.own == b.id or d.z > 0 or s.coop and d.own >= 0:
+		if not d.hot or d.own == b.id or d.z > 0 and d.fly <= 0 or s.coop and d.own >= 0:
 			continue
-		var q := b.pos - d.pos
-		var sp := d.vel.length()
-		if sp < 200 or q.dot(d.vel) <= 0 or absf(q.cross(d.vel / sp)) > b.r() + d.r() * 0.4:
-			continue
-		var e := _eta(b, d)
+		var e := Shots.eta(b, d)
 		if e < at:
 			at = e
 			best = d
 	return best
-
-
-func _clear(s: Sim, a: Vector2, b: Vector2) -> bool:
-	for p in s.posts:
-		if Geometry2D.get_closest_point_to_segment(p.pos, a, b).distance_to(p.pos) < p.r + 14:
-			return false
-	return true
 
 
 # ---- 往哪走 ----
@@ -438,20 +421,25 @@ func _wish(s: Sim, b: Sim.Blob, f: Sim.Blob, to: Vector2, dist: float) -> Vector
 
 # 把每个方向都往后推半秒，看会不会撞上飞着的炮，挑又近心意又不挨打的
 func _step(s: Sim, b: Sim.Blob, wish: Vector2) -> Vector2:
-	var hot := []  # [位置, 速度, 碰到算多近, 挨一下多疼]
+	var hot := []  # [后面几个时刻各在哪, 碰到算多近, 挨一下多疼]
 	var ache := 6.0 if b.over > 0 else 1.0 + b.fat
 	for d in s.doughs:
-		if not d.hot or d.own == me or d.z > 0 or d.uid == take and press > 0:
+		if not d.hot or d.own == me or d.z > 0 and d.fly <= 0 or d.uid == take and press > 0:
 			continue
 		if s.coop and d.own >= 0:
 			continue
 		var q := b.pos - d.pos
-		if q.length_squared() > 640000 or q.dot(d.vel) < 0:
+		if q.length_squared() > 640000 or q.dot(d.vel) < 0 and d.fly <= 0:
 			continue
 		# 有的炮就是没看见；看见了也要愣一下
 		if d.age < lerpf(0.24, 0.03, skill) or absi(hash(d.uid * 31 + me)) % 100 > 15 + 85 * skill:
 			continue
-		hot.append([d.pos, d.vel, b.r() + d.r() + 16, clampf(d.m * d.g / 16, 0.25, 2.5) * ache])
+		var at := []
+		for t in AHEAD:  # 抛着的只有落下来那一下要躲
+			at.append(Shots.where(d, t) if d.fly < t + 0.06 else Vector2.INF)
+		if d.fly > AHEAD[-1]:
+			at[-1] = Shots.where(d, d.fly)
+		hot.append([at, b.r() + d.r() + 16, clampf(d.m * d.g / 16, 0.25, 2.5) * ache])
 		if hot.size() >= 5:
 			break
 	if hot.is_empty() and s.lid <= 0:
@@ -473,14 +461,15 @@ func _step(s: Sim, b: Sim.Blob, wish: Vector2) -> Vector2:
 			var p: Vector2 = b.pos + b.vel / g + dir * top * (0.08 + lerpf(0.3, 0.05, skill))
 			sum -= maxf(0, p.distance_to(s.size * 0.5) - s.lid + 60) / 30 * skill
 		for h in hot:
-			for k in a:
+			for j in a.size():
+				var k: Array = a[j]
 				var p: Vector2 = s._wall(b.pos + b.vel * k[1] + dir * k[2], b.r())
-				var l: float = p.distance_to(h[0] + h[1] * k[0])
-				if l < h[2]:
+				var l: float = p.distance_to(h[0][j])
+				if l < h[1]:
 					sum -= (
-						h[3]
+						h[2]
 						* (2.2 - k[0] * 1.6)
-						* (0.4 + 0.6 * (1 - l / h[2]))
+						* (0.4 + 0.6 * (1 - l / h[1]))
 						* (0.5 + skill * 1.6)
 					)
 					break
@@ -561,7 +550,7 @@ func _kick(s: Sim, b: Sim.Blob, dt: float) -> Dictionary:
 	var mine := s.gate(-40 if me == 0 else 1640, 450)
 	var f := s.foe(b)
 	var dist := o.pos.distance_to(b.pos)
-	var ball := o.pos + o.vel * dist / 1000.0 * skill
+	var ball := o.pos + o.vel * Shots.time(b, dist) * skill
 	var danger := ball.distance_to(mine)
 	if think <= 0:
 		think = lerpf(0.28, 0.05, skill)

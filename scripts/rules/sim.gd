@@ -22,6 +22,7 @@ const PEACH := 340.0
 const MILD := 0.75  # 打掌柜时自己也少胖一点：两边都耐打，才看得全他的招
 const GILT := 1.5  # 金炮还回去，再疼这么多
 const FAN := 0.13  # 章鱼烧三颗之间岔开多少
+const BANK := 0.4  # 青团的炮每弹一次多撑人这么多
 const STILL := {move = Vector2.ZERO, aim = Vector2.ZERO, hold = false}
 const DISH := ["chili", "fire", "shell", "haw", "pepper"]
 
@@ -229,11 +230,31 @@ class Dough:
 	var gold := false  # 掌柜的金炮：追着人拐弯，躲不掉，只能接。接住还回去的也是金的
 	var volley := 0  # 哪一炮打出来的，一炮几颗也只算一炮
 	var off := false  # 吃掉或者化了，这一步算完就拿走
+	# 各有各的炮，见 shots.gd
+	var look := -1  # 飞着的时候什么样。落了地都是一块面团
+	var way := ""  # 还剩什么脾气没使，使过就空了
+	var curl := 0.0  # 每走一点距离拐多少
+	var left := 0.0  # 还要拐这么远
+	var fly := 0.0  # 抛在半空，还有多久落下来
+	var span := 1.0  # 一共飞多久
+	var load := 0  # 粘了几块
 	var was := Vector2.ZERO  # 舞台借去补画半步时，真正的位置存在这，见 Stage._ahead
 	var was_z := 0.0
 
 	func r() -> float:
 		return 9.0 + 4.4 * sqrt(m)
+
+	# 躺着的又被踢飞起来
+	func kicked(by: int, fill: float, walls := 0) -> void:
+		hot = true
+		own = by
+		g = fill
+		bounced = 0
+		maxb = walls
+		age = 0.0
+		look = -1
+		way = ""
+		curl = 0.0
 
 
 # 场地用横屏坐标写，竖屏时整体转置
@@ -492,7 +513,7 @@ func shoot(b: Blob, c: float) -> void:
 	if rally.size():
 		Rally.shoot(self, b)
 		return
-	var big: float = 1.09 if b.ch.shot == "heavy" else 1.0
+	var big: float = Shots.BIG.get(b.ch.shot, 1.0)
 	var mass: float = minf(
 		b.m * lerpf(0.055, 0.235, c) * big * (0.35 if b.caught else 1.0), b.m - MINM
 	)
@@ -524,19 +545,12 @@ func shoot(b: Blob, c: float) -> void:
 		d.gold = gild
 		var dir := b.aim.rotated((i - (n - 1) * 0.5) * fan)
 		d.pos = b.pos + dir * (b.r() + d.r() * 0.6)
-		d.vel = (
-			(
-				dir
-				* SHOT_V
-				* (1.12 - 0.36 * c)
-				* (1.3 if back else 1.0)
-				* (0.94 if b.ch.shot == "heavy" else 1.0)
-				* b.shot_v
-			)
-			+ b.vel * 0.15
-		)
+		d.vel = dir * Shots.speed(b, c, back) + b.vel * 0.15
 		d.maxb = b.bounce
 		d.volley = volley
+		b.charge = c  # 抛多远、拐多大还要看蓄了多少
+		Shots.launch(self, b, d)
+		b.charge = -1.0
 		doughs.append(d)
 	if b.side and c > 0.25:  # 葱花：两边各带一粒，不花自己的肉
 		for k in [-1, 1]:
@@ -549,6 +563,7 @@ func shoot(b: Blob, c: float) -> void:
 			d.pos = b.pos + dir * (b.r() + 12)
 			d.vel = dir * SHOT_V * b.shot_v
 			d.maxb = 0
+			d.look = Shots.LOOK[b.ch.id]
 			doughs.append(d)
 	b.vel -= b.aim * mass / b.m * 900.0
 	events.append(
@@ -816,12 +831,7 @@ func _blob(b: Blob, inp: Dictionary, dt: float) -> void:
 				if not d.hot and d.z <= 0 and d.pos.distance_to(b.pos) < (620 if boss else 300):
 					var v := foe(b).pos - d.pos
 					d.vel = v.normalized().rotated(rng.randf_range(-0.3, 0.3)) * 700.0
-					d.hot = true
-					d.own = b.id
-					d.g = 0.6
-					d.bounced = 0
-					d.maxb = 0
-					d.age = 0.0
+					d.kicked(b.id, 0.6)
 
 
 # 蓄着力时能不能收回来。已经撑过头的不行：那会儿只有开炮能保命，误碰一下就完了
@@ -959,7 +969,18 @@ func _doughs(dt: float) -> void:
 	var w := size.x
 	var h := size.y
 	for d in doughs:
+		if d.off:
+			lost = true
+			continue
 		d.age += dt
+		if d.fly > 0:
+			d.fly -= dt
+			d.pos = _wall(d.pos + d.vel * dt, d.r())
+			d.z = Shots.height(d) if d.fly > 0 else 0.0
+			if d.fly <= 0 and _drop(d):
+				d.off = true
+				lost = true
+			continue
 		if d.z > 0:
 			d.z -= dt * 620.0
 			if d.z <= 0:
@@ -993,6 +1014,10 @@ func _doughs(dt: float) -> void:
 			d.vel *= hot_k if d.hot else cold_k
 		elif d.age > 6.0:
 			d.magic = false
+		if d.hot and d.curl != 0:
+			Shots.steer(d, dt)
+		elif d.hot and d.way == "snow" and Shots.roll(self, d):
+			lost = true
 		# 飞得快时分几小步走，免得穿过去
 		var n := maxi(1, ceili(d.vel.length() * dt / 14.0))
 		var gone := false
@@ -1024,6 +1049,7 @@ func _doughs(dt: float) -> void:
 						if not d.hot and d.vel.length() < 90:
 							continue
 						d.vel = d.vel.bounce(nn)
+						d.curl = 0.0
 						if p.k > 1.0:
 							d.vel = d.vel.normalized() * maxf(d.vel.length() * 1.05, 700.0)
 							d.hot = true
@@ -1053,6 +1079,7 @@ func _doughs(dt: float) -> void:
 				if Ult.rolling(b):
 					if d.hot:
 						d.vel = d.vel.bounce((d.pos - b.pos).normalized())
+						d.curl = 0.0
 						if d.gold and d.own != b.id:  # 玩家把金炮撞回去，直奔他，也算还给他；掌柜撞开的就不金了
 							d.back = b.id == 0
 							d.gold = d.back
@@ -1082,8 +1109,11 @@ func _doughs(dt: float) -> void:
 				break
 			if not d.hot:
 				continue
-			if ball and d.pos.distance_to(ball.pos) < ball.r + dr * 0.7:  # 顶丸子：炮越重顶得越远
+			# 顶丸子：炮越重顶得越远。崩出来的芝麻粒太轻，顶不动
+			if ball and d.m > 1.2 and d.pos.distance_to(ball.pos) < ball.r + dr * 0.7:
 				var nn := (d.pos - ball.pos).normalized()
+				if d.way == "splash":
+					Shots.done(self, d, null, d.vel.normalized())
 				ball.vel += d.vel * d.m / 17.0
 				ball.by = d.own
 				events.append({k = "knock", pos = d.pos, m = d.m})
@@ -1106,6 +1136,8 @@ func _doughs(dt: float) -> void:
 			d.off = true
 			lost = true
 		elif d.hot and not d.magic and d.vel.length() < 330:
+			if d.way == "splash":
+				Shots.done(self, d, null, d.vel.normalized())
 			d.hot = false
 			d.age = 0.0
 	if lost:
@@ -1126,9 +1158,50 @@ func _doughs(dt: float) -> void:
 	_spawn.clear()
 
 
+# 抛过来的砸下来了。砸到人就没了，砸空了就是地上一块面团
+func _drop(d: Dough) -> bool:
+	var dir := d.vel.normalized()
+	var v := dir * maxf(d.vel.length(), SHOT_V * 0.92)  # 抛得近的横着走得慢，顶人的劲一样大
+	if d.hot:
+		events.append({k = "thud", pos = d.pos, m = d.m, b = d.own})
+		if ball and d.pos.distance_to(ball.pos) < ball.r + d.r():
+			ball.vel += v * d.m / 11.0  # 从上头砸下来的更有劲，补上它飞得慢
+			ball.by = d.own
+			events.append({k = "knock", pos = d.pos, m = d.m})
+		for b in blobs:
+			if b.dead or b.air > 0 or b.id == d.own or coop or Ult.rolling(b):
+				continue
+			if b.pos.distance_to(d.pos) >= b.r() + d.r() * 0.5 + 10:
+				continue
+			if Ult.mouth(b):
+				b.ammo = minf(b.ammo + d.m, 40.0)
+				events.append({k = "eat", b = b.id, m = d.m, pos = d.pos})
+			else:
+				_hit(b, d, v)
+			return true
+		if d.own == 0 or coop:
+			for q in mobs:
+				if not q.dead and q.pos.distance_to(d.pos) < q.r() + d.r():
+					if Horde.hit(self, q, d):
+						return true
+					if not d.hot:
+						break
+		if d.own >= 0:
+			Shots.quake(self, d)
+	d.hot = false
+	d.age = 0.0
+	d.vel = dir * 150
+	return false
+
+
 func _bounce(d: Dough, k: float) -> void:
 	d.bounced += 1
+	d.curl = 0.0
+	if d.way == "seed" or d.way == "splash" and d.bounced > d.maxb:
+		Shots.done(self, d, null, d.vel.normalized())
 	events.append({k = "wall", pos = d.pos, m = d.m})
+	if d.own >= 0 and d.look == 4 and d.bounced <= d.maxb and blobs[d.own].ch.shot == "bounce":
+		events.append({k = "ding", pos = d.pos, n = d.bounced})
 	if d.magic:  # 越弹越多
 		if d.bounced > d.maxb or d.own < 0:
 			d.magic = false
@@ -1178,6 +1251,8 @@ func _hit(b: Blob, d: Dough, v: Vector2) -> void:
 		b.shell = false
 		events.append({k = "shell", b = b.id, pos = d.pos})
 		return
+	if d.way != "":
+		Shots.done(self, d, b, v.normalized())
 	var foul := d.own >= 0 and d.own != b.id
 	if foul and (blobs[d.own].pepper or blobs[d.own].buff.has("pepper")):
 		b.numb = 0.5
@@ -1188,11 +1263,7 @@ func _hit(b: Blob, d: Dough, v: Vector2) -> void:
 		b,
 		(
 			d.m
-			* (
-				(1.5 if blobs[d.own].bank or blobs[d.own].ch.shot == "bounce" else 1.0)
-				if foul and d.bounced > 0
-				else 1.0
-			)
+			* (banked(blobs[d.own], d.bounced) if foul and d.bounced > 0 else 1.0)
 			* (d.g + (0.0 if calm else t * 0.016))
 			* b.gain
 			* (thick if b.id == 1 and not d.back and d.volley > 0 and not Fury.dazed(self) else 1.0)
@@ -1203,20 +1274,23 @@ func _hit(b: Blob, d: Dough, v: Vector2) -> void:
 		v.normalized(),
 		d.back,
 		d.bounced,
-		d.volley
+		d.volley,
+		d.look if not d.gold else -1
 	)
 	if b.thorns and d.m > 5 and not over and not b.dead:
 		b.m -= 6 if b.ch.get("thorns", false) else 3
 		for i in 6:
-			var s := Dough.new()
-			uid += 1
-			s.uid = uid
-			s.own = b.id
-			s.m = 1.0
-			s.vel = Vector2.from_angle(TAU * i / 6 + t) * 720
-			s.pos = b.pos + s.vel.normalized() * (b.r() + 8)
-			s.maxb = 0
+			var dir := Vector2.from_angle(TAU * i / 6 + t)
+			var s := Shots.grain(self, b.id, dir)
+			s.g = 1.0
+			s.pos = b.pos + dir * (b.r() + 8)
 			_spawn.append(s)
+
+
+# 弹过 n 次墙，多撑人几倍。青团的弹一次多一截
+static func banked(b: Blob, n: int) -> float:
+	var k := 1.0 + BANK * mini(n, 3) if b.ch.shot == "bounce" else 1.0
+	return k + (0.5 if b.bank else 0.0)
 
 
 # 长肉。打中、撞上、绝活砸到，都从这儿走
@@ -1228,7 +1302,8 @@ func _gain(
 	dir := Vector2.ZERO,
 	back := false,
 	bounced := 0,
-	vol := 0
+	vol := 0,
+	look := -1
 ) -> void:
 	if b.mob():
 		Horde.feed(self, b, g, dir)
@@ -1253,7 +1328,8 @@ func _gain(
 			pos = pos,
 			dir = dir,
 			bounced = bounced,
-			vol = vol
+			vol = vol,
+			look = look
 		}
 	)
 	# 憋着的时候再挨一下，直接爆
@@ -1485,11 +1561,7 @@ func _arena(dt: float) -> void:
 						var q: Vector2 = d.pos - v.pos
 						if not d.hot and d.z <= 0 and q.length() < 140:
 							d.vel = (q.normalized() if q.length() > 1 else Vector2.RIGHT) * 900.0
-							d.hot = true
-							d.own = -1
-							d.bounced = 0
-							d.maxb = 1
-							d.age = 0.0
+							d.kicked(-1, d.g, 1)
 
 
 func _broke() -> Blob:

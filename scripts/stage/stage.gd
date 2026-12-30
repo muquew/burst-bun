@@ -49,6 +49,8 @@ var decal_v := SubViewport.new()
 var decal_n := Node2D.new()
 var halo := Node2D.new()  # 绝活满了脚下那圈火
 var low := Node2D.new()  # 影子、尾巴、还在动的面团
+var flies := Node2D.new()  # 飞着的炮，见 shots_art.gd
+var aloft := Node2D.new()  # 抛在半空的
 # 躺稳了的面团：影子在 low 底下，身子在 low 上头。哪块都没动就不重画
 var bed_low := Node2D.new()
 var bed_high := Node2D.new()
@@ -133,10 +135,12 @@ func _ready() -> void:
 	floor_v.set("disable_3d", true)
 	floor_n.texture = floor_v.get_texture()
 	floor_n.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	for n in [disc, raft, halo, guests, pegs, rug, trap, tall, crowd, crowd.props]:
+	for n in [disc, raft, halo, guests, pegs, rug, trap, tall, crowd, crowd.props, flies, aloft]:
 		Bits.use(n)
 	disc.scale = Vector2.ONE / 1.1
 	halo.draw.connect(_halo)
+	flies.draw.connect(func(): ShotsArt.draw(flies, sim, loose, time, false))
+	aloft.draw.connect(func(): ShotsArt.draw(aloft, sim, loose, time, true))
 	guests.draw.connect(_guests)
 	for i in 2:
 		var c := ColorRect.new()
@@ -183,6 +187,7 @@ func _ready() -> void:
 		bed_low,
 		low,
 		bed_high,
+		flies,
 		trap,
 		gang,
 		guests,
@@ -191,6 +196,7 @@ func _ready() -> void:
 		pegs,
 		tall,
 		pops,
+		aloft,
 		high,
 		fx
 	]:
@@ -598,7 +604,10 @@ func _process(dt: float) -> void:
 	if fx.fresh:
 		_splats()
 	_settle()
+	ShotsArt.track(sim)
 	low.queue_redraw()
+	flies.queue_redraw()
+	aloft.queue_redraw()
 	halo.queue_redraw()
 	if sim.raging:
 		_fury(dt)
@@ -643,7 +652,7 @@ func _ahead() -> void:
 		lumps.append(d)
 		d.was = d.pos
 		d.was_z = d.z
-		if d.z > 0:
+		if d.z > 0 and d.fly <= 0:
 			d.z = maxf(0.01, d.z - 620.0 * acc)
 		else:
 			d.pos += d.vel * acc
@@ -866,13 +875,20 @@ func _events() -> void:
 				fx.ring(e.pos, 8, 34 + 46 * e.c, Color(1, 1, 1, 0.7), 0.22, 7)
 				_snd(
 					"back" if e.back else "spit_big" if e.c > 0.55 else "spit",
-					1.12 - e.c * 0.25 + randf_range(-0.05, 0.05)
+					(
+						(1.12 - e.c * 0.25 + randf_range(-0.05, 0.05))
+						* (ShotsArt.PITCH[Shots.LOOK[sim.blobs[e.b].ch.id]] if not e.back else 1.0)
+					)
 				)
+				if sim.blobs[e.b].ch.shot == "lob" and sim.rally.is_empty() and not e.has("ult"):
+					_snd("toss", 1.15 - e.c * 0.3, -3)
 				shake = maxf(shake, e.c * 7)
 				if e.c > 0.8:
 					stop = maxf(stop, 0.02)
 				if hand(e.b):
 					hint.emit("shot")
+				elif sim.blobs[e.b].ch.shot == "lob" and sim.rally.is_empty() and not e.has("ult"):
+					hint.emit("lob")
 			"empty":
 				_snd("empty")
 				fx.say(
@@ -923,7 +939,9 @@ func _events() -> void:
 					0.5
 				)
 				fx.ring(e.pos, 10, 60 + 90 * big, Color(1, 0.95, 0.8, 0.95), 0.28, 12)
-				if e.m >= 3:
+				if e.m >= 3 and e.look in range(8):
+					ShotsArt.hit(self, e, big)
+				elif e.m >= 3:
 					fx.pow_at(e.pos, 24 + 46 * big, false)
 				if e.m >= 3:
 					fx.say(
@@ -1398,6 +1416,8 @@ func _events() -> void:
 				)
 				if e.m > 1.5:
 					_snd("wall", randf_range(0.9, 1.2), -7)
+			"smack", "soup", "seeds", "roll", "thud", "ding":
+				ShotsArt.event(self, e)
 			"boing":
 				fx.ring(e.pos, 14, 90, Color(1, 0.75, 0.8), 0.3, 10)
 				_snd("boing", randf_range(0.9, 1.15))
@@ -1944,8 +1964,9 @@ func _low() -> void:
 		Ink.ring(n, p, 66, 13, Color("3a1712"))
 		Ink.ring(n, p, 66, 7, Color("ffd84d"))
 		Ink.ring(n, p, 66 + u * 46, 5, Color(1, 0.9, 0.5, 1 - u))
+	ShotsArt.under(n, sim, loose, _team)
 	for d in loose:
-		if d.hot:
+		if d.hot and d.z <= 0:
 			var sp := d.vel.length()
 			if sp < 60:
 				continue
@@ -1973,19 +1994,9 @@ func _low() -> void:
 				var t := fposmod(time * 1.6 + k * 0.2, 1.0)
 				Ink.arc(n, b.pos, lerpf(400, b.r(), t), k, k + 4.6, 7, Color(1, 0.9, 0.45, t * 0.5))
 		if hand(i) and state == "fight":  # 瞄准线
-			var c := maxf(b.charge, 0)
-			var g := b.aim
-			var l := 150 + c * 430
-			for k in 14:
-				var t := (k + fposmod(time * 3, 1)) / 14.0
-				Ink.dot(
-					n,
-					b.pos + g * (b.r() + 18 + l * t),
-					lerpf(8, 3, t) * (1 + c * 0.5),
-					Color(1, 1, 1, (1 - t) * (0.45 + c * 0.5))
-				)
+			ShotsArt.aim(n, sim, b, time)
 	for d in loose:
-		if d.z <= 0:
+		if d.z <= 0 and not ShotsArt.fancy(d):
 			_dough(n, d, d.pos)
 
 
@@ -2201,6 +2212,6 @@ func _high() -> void:
 				)
 			)
 	for d in loose:
-		if d.z > 0:
+		if d.z > 0 and not ShotsArt.fancy(d):
 			_dough(n, d, d.pos - Vector2(0, d.z))
 	fx.draw_bits(n)

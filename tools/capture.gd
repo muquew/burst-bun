@@ -737,6 +737,57 @@ func go() -> void:
 			await wait(0.4)
 			await snap(tag + "_pause")
 			m._resume()
+		"pages":  # 点心谱里每个角色各一张。pages 目录 尺寸
+			for i in 8:
+				for q in Data.street.size():
+					save.d.map["%d-3" % q] = 7
+				save.d.who = i
+				m.pages.see = i
+				m.pages.book()
+				await wait(0.4)
+				await snap("%s_%d" % [tag, i])
+		"shots":  # 八种炮：蓄着、飞着、打中。shots 目录 尺寸 谁 对手 [场地]
+			save.d.duo = 0
+			save.d.p1 = int(a[3])
+			save.d.p2 = int(a[4])
+			save.d.arena = int(a[5]) if a.size() > 5 else 0
+			save.d.h1 = ""
+			save.d.h2 = ""
+			m._go_duo()
+			await wait(0.5)
+			m.skip = true
+			await until(func(): return m.stage.state == "fight")
+			var st: Node = m.stage
+			var sm: Sim = st.sim
+			for i in 2:
+				st.brains[i] = Brain.new(i, 0.0)
+				st.brains[i].habit = "hide"  # 站着别动，让这儿来摆
+				sm.blobs[i].speed = 0.0
+			await wait(1.1)
+			m.hud.hide()
+			sm.doughs.clear()
+			var x := sm.size * 0.5
+			sm.blobs[0].pos = x + Vector2(-380, 60)
+			sm.blobs[1].pos = x + Vector2(300, 60)
+			for i in 4:
+				sm.add_dough(x + Vector2(-200 + i * 110, 70 + 26 * (i % 2)), 6.0)
+			var b := sm.blobs[0]
+			b.aim = Vector2.RIGHT
+			b.vel = Vector2(0, -400) if b.ch.shot == "curl" else Vector2.ZERO
+			if b.ch.shot == "bounce":
+				b.aim = Vector2(0.75, 1).normalized()
+			b.charge = 0.8
+			paused = true  # 停在这儿拍一张瞄准线
+			var brain: Brain = st.brains[0]
+			st.brains[0] = null
+			st.low.queue_redraw()
+			await snap("%s_%s_aim" % [tag, a[3]])
+			st.brains[0] = brain
+			paused = false
+			sm.shoot(b, 0.8)
+			for i in 6:
+				await wait(0.09)
+				await snap("%s_%s_%d" % [tag, a[3], i])
 		"duo":  # duo 目录 尺寸 玩法
 			save.d.duo = int(a[3])
 			m._go_duo()

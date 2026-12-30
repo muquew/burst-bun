@@ -32,6 +32,7 @@ engine/              瘦身过的网页版引擎，重编它的脚本，Godot �
 | 加一种语言 | 见 [translating.zh.md](translating.zh.md) |
 | 角色、场地、配料、行头、花色、四十关 | `scripts/rules/data.gd`，名字和说明在 `lang/text.txt` |
 | 规则和节奏 | `scripts/rules/sim.gd` 开头几行常量 |
+| 八种炮：怎么飞、打中怎么样、画面 | `scripts/rules/shots.gd`、`scripts/stage/shots_art.gd`，图在 `tools/art/shots.py`。改了飞法，`where()`、`eta()`、`trace()` 也得对上，电脑和瞄准线靠它们算 |
 | 绝活 | `scripts/rules/ult.gd`（规则）、`scripts/stage/cutin.gd`（特写） |
 | 小怪、一波一波怎么来、上菜的客人 | `scripts/rules/horde.gd` |
 | 压秤、传炮仗、滚锅：规则、画面 | `scripts/rules/games.gd`、`scripts/stage/games_art.gd` |
@@ -99,6 +100,7 @@ pip install skia-python numpy Pillow
 | `bits.py` | 碗碟、围观的点心、灯笼、木桩、绝活的火 | `bits` |
 | `things.py` | 小怪、行头、配料、图标 | `things` |
 | `fury.py` | 掌柜发飙冒出来的：章鱼腿、糯米坨、榴莲刺、长寿面 | `fury` |
+| `shots.py` | 八种炮：飞着的、拖着的、炸开的 | `shots` |
 | `logo.py` | 标题的大字 | `logo` |
 | `arenas.py` | 切磋页里九张场地小图，从 `tools/capture.gd` 的 `tops` 截图裁出来 | `arenas` |
 | `cover.py` | 应用图标、分享图 | `assets/icon`、`docs/images` |
@@ -110,7 +112,7 @@ pip install skia-python numpy Pillow
 python3 things.py ../../assets/art
 ```
 
-每样东西在图上的位置会自动记进 `scripts/base/bits_map.gd`，别手改。`stalls.py`、`bits.py`、`things.py`、`fury.py`、`logo.py` 都要改这份记录，一个跑完再跑下一个。新添一张图，要照旁边的样子配一个写着 `importer="keep"` 的 `.import` 文件，不然打出来的包里没有它。
+每样东西在图上的位置会自动记进 `scripts/base/bits_map.gd`，别手改。`stalls.py`、`bits.py`、`things.py`、`fury.py`、`shots.py`、`logo.py` 都要改这份记录，一个跑完再跑下一个。新添一张图，要照旁边的样子配一个写着 `importer="keep"` 的 `.import` 文件，不然打出来的包里没有它。
 
 ## 打包
 

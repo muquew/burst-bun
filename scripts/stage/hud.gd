@@ -24,6 +24,7 @@ const TIPS := {
 	big = 5,
 	picky = 6,
 	dish = 4,
+	lob = 5,
 	split = 4,
 	revive = 4,
 	fury_guard = 5,

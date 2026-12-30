@@ -442,6 +442,7 @@ static func hit(s: Sim, q: Sim.Mob, d: Sim.Dough) -> bool:
 		and d.bounced == 0
 		and maxf(d.m, d.all) < 14
 		and not d.magic
+		and d.way != "lob"  # 从头顶砸下来的，锅盖挡不着
 		and q.aim.dot(dir) < -0.45
 	):
 		d.vel = d.vel.bounce(-dir.rotated(s.rng.randf_range(-0.5, 0.5))) * 0.45
@@ -451,6 +452,7 @@ static func hit(s: Sim, q: Sim.Mob, d: Sim.Dough) -> bool:
 		s.events.append({k = "clang", pos = q.pos + q.aim * q.r()})
 		return false
 	if q.kind == "ying":
+		Shots.done(s, d, q, dir)
 		pop(s, q)
 		return true
 	var need := (q.limit - q.m) / d.g
@@ -459,6 +461,9 @@ static func hit(s: Sim, q: Sim.Mob, d: Sim.Dough) -> bool:
 		d.m -= maxf(need, 1.0)
 		pop(s, q)
 		return false
+	if d.look in range(8) and d.m > 3:
+		s.events.append({k = "smack", pos = d.pos, look = d.look, m = d.m * d.g})
+	Shots.done(s, d, q, dir)
 	feed(s, q, d.m * d.g, dir)
 	return true
 

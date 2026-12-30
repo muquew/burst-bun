@@ -335,8 +335,7 @@ func auto(s: Sim, i: int) -> Vector2:
 	var b := s.blobs[i]
 	var f := s.mark(b)
 	var d := f.pos.distance_to(b.pos)
-	var speed := Sim.SHOT_V * (1.12 - 0.36 * maxf(b.charge, 0))
-	var to: Vector2 = f.pos + f.vel * d / speed * 0.55 - b.pos
+	var to: Vector2 = f.pos + f.vel * Shots.time(b, d) * 0.55 - b.pos
 	return to.normalized()
 
 

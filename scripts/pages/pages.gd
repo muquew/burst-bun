@@ -861,9 +861,10 @@ func book() -> void:
 				edge - x - nw - 60 if beside else edge - x - 40
 			)
 			var tz := 36 if not p else 32
+			var two := UI.lines(ch.tip, tz, edge - x - 30).size() > 1
 			UI.para(
 				n,
-				Vector2(x, y + (116 if UI.lines(ch.tip, tz, edge - x - 30).size() == 1 else 123)),
+				Vector2(x, y + (116 if not two else 115)),
 				ch.tip,
 				tz,
 				UI.PAPER,
@@ -876,15 +877,35 @@ func book() -> void:
 				[Lang.t("book.speed"), clampf((ch.speed - 0.75) / 0.48, 0.1, 1)],
 				[
 					Lang.t("book.power"),
-					{heavy = 1.0, triple = 0.78, bounce = 0.66}.get(ch.shot, 0.6),
+					{splash = 1.0, triple = 0.78, snow = 0.8, bounce = 0.66}.get(ch.shot, 0.6),
 				],
 			]
 			for k in 3:
-				var q := Vector2(x, y + 172 + k * 50)
+				var q := Vector2(x, y + (172 if not two else 190) + k * 50)
 				UI.text(n, q, bars[k][0], 34, SUB, -1, 0.28, 84)
 				UI.gauge(n, Rect2(q + Vector2(92, -26), Vector2(308, 28)), bars[k][1])
 	)
 	info.position = Vector2.ZERO
+	if own:  # 他的炮长什么样
+		var card := Vector2(236, 142) if not p else Vector2(420, 190)
+		var spot := Vector2(x + 556, y + 214) if not p else Vector2(view.x / 2, 1404 + dy)
+		_draw(
+			spot,
+			card,
+			func(n: Control): n.draw_style_box(UI.box(UI.PAPER, 30, 6), Rect2(Vector2.ZERO, card))
+		)
+		var pic := _draw(
+			spot,
+			card,
+			func(n: Control):
+				var k := 1.1 if not p else 1.6
+				var far := 0.25 if see in ShotsArt.TAILS else 0.12 if see == 1 else 0.0
+				var at := card * 0.5 + Vector2(card.x * far, 0)
+				if see in ShotsArt.TAILS:
+					Bits.put(n, "shots_tail%d" % see, at, k)
+				Bits.put(n, "shots_%d" % see, at, k if see != 3 else k * 1.3)
+		)
+		Bits.use(pic)
 	if own:  # 重看他的那段故事
 		var tale := (
 			("join6" if int(Save.d.wear[0]) == 4 else "open")

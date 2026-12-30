@@ -46,6 +46,12 @@ const N := [
 	"drum",
 	"splash",
 	"meow",
+	"soup",
+	"seeds",
+	"roll",
+	"thud",
+	"ding",
+	"toss",
 ]
 
 var lib := {}

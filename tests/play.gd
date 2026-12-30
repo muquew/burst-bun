@@ -1890,7 +1890,7 @@ func go() -> void:
 			var still := {move = Vector2.ZERO, aim = Vector2.RIGHT, hold = false}
 			for who in 8:
 				var id: String = Data.chars[who].id
-				var most := 3 if id == "qingtuan" else 1  # 能弹几次
+				var most := 3 if id == "qingtuan" else 0 if id == "shoutao" else 1  # 能弹几次
 				var fresh := func() -> Sim:
 					var s := Sim.new()
 					s.setup(0, [who, 0], false, 5)
@@ -1921,7 +1921,15 @@ func go() -> void:
 				ok.append(
 					[
 						"%s 弹 %d 次，再撞就落地 %s" % [id, most, hot],
-						hot.size() <= most + 1 and hot[0] and (hot.size() <= most or not hot[-1])
+						(
+							hot.is_empty()
+							if most == 0
+							else (
+								hot.size() <= most + 1
+								and hot[0]
+								and (hot.size() <= most or not hot[-1])
+							)
+						)
 					]
 				)
 				# 举锅盖的：小炮正面弹开，蓄满的谁都打得穿
@@ -1944,9 +1952,11 @@ func go() -> void:
 					ok.append(
 						[
 							"%s %s锅盖" % [id, "蓄满打穿" if full else "小炮打不穿"],
-							(g.dead or g.m > was) == full
+							(g.dead or g.m > was) == (full or id == "shoutao")  # 从头顶砸的不管锅盖
 						]
 					)
+				if id == "shoutao":  # 抛出去的回不来
+					continue
 				# 弹回来打到自己：都长胖，青团是吃回去；都接不住
 				s = fresh.call()
 				b = s.blobs[0]
@@ -1971,6 +1981,7 @@ func go() -> void:
 						got == ("eat" if id == "qingtuan" else "hit") and b.m > before
 					]
 				)
+			ok.append_array(_kinds())
 			var s := Sim.new()
 			s.setup(0, [0, 1], false, 5)
 			s.rest = 0.0
@@ -2682,4 +2693,146 @@ func _files() -> Array:
 	clear.call()
 	save.disk = false
 	save.path = was
+	return ok
+
+
+# 八种炮各自的脾气，和点心谱里写的得是一回事
+func _kinds() -> Array:
+	var ok := []
+	var still := {move = Vector2.ZERO, aim = Vector2.ZERO, hold = false}
+	var both := [still, still]
+	# 空台面，我在左边，他在右边，都站着
+	var table := func(who: int, arena := 0) -> Sim:
+		var s := Sim.new()
+		s.setup(arena, [who, 0], false, 5)
+		s.calm = true
+		s.rest = 0.0
+		s.doughs.clear()
+		s.posts.clear()
+		s.blobs[0].pos = Vector2(400, 450)
+		s.blobs[1].pos = Vector2(1100, 450)
+		s.blobs[0].aim = Vector2.RIGHT
+		return s
+	# 打一炮，走到打中或者落地。返回 [打中没有, 他胖了多少, 走过的路]
+	var fire := func(s: Sim, c: float) -> Array:
+		var f := s.blobs[1]
+		var was := f.m
+		s.shoot(s.blobs[0], c)
+		var d: Sim.Dough = s.doughs[-1] if s.blobs[0].ch.shot != "triple" else s.doughs[1]
+		var way := [d.pos]
+		var t0 := s.t
+		while s.t < t0 + 3 and d.hot and f.m == was and s.doughs.has(d):
+			s.step(1 / 120.0, both)
+			way.append(d.pos)
+		return [f.m > was, f.m - was, way]
+	for who in 8:
+		var got: Array = fire.call(table.call(who), 0.8)
+		ok.append(["%s 正对着打得中" % Data.chars[who].id, got[0]])
+	# 汤圆：站着打是直的，跑着打拐个弯，还是打得中；挡在正中间的木桩绕得过去
+	var s: Sim = table.call(1)
+	var got: Array = fire.call(s, 0.6)
+	ok.append(["汤圆站着打是直的", got[2].all(func(p): return absf(p.y - 450) < 2)])
+	for side in [-1, 1]:
+		s = table.call(1)
+		s.posts.append({pos = Vector2(750, 450), r = 58.0, k = 0.75, hit = 0.0})
+		s.blobs[0].vel = Vector2(0, 420 * side)
+		got = fire.call(s, 0.6)
+		var far := 0.0
+		for p in got[2]:
+			far = maxf(far, (p.y - 450) * side)
+		ok.append(
+			["汤圆往%s跑着打，绕过木桩打中，偏出去 %.0f" % ["下" if side > 0 else "上", far], got[0] and far > 60]
+		)
+		s = table.call(0)
+		s.posts.append({pos = Vector2(750, 450), r = 58.0, k = 0.75, hit = 0.0})
+		ok.append(["白团子绕不过去", not fire.call(s, 0.6)[0]])
+	# 肉包：旁边的被汤推开
+	s = Sim.new()
+	s.setup(0, [2], false, 5, [{}, {}], {mode = "wave", waves = []})
+	s.rest = 0.0
+	s.doughs.clear()
+	s.blobs[0].pos = Vector2(400, 450)
+	s.blobs[0].aim = Vector2.RIGHT
+	var mobs := []
+	for y in [450, 370, 750]:
+		var q := Horde.spawn(s, "gao" if y == 450 else "xiao", Vector2(800, y))
+		q.came = true
+		q.limit = 400
+		mobs.append(q)
+	var was := mobs.map(func(q): return q.m)
+	s.shoot(s.blobs[0], 0.9)
+	var soup := false
+	for i in 90:
+		s.step(1 / 120.0, [still])
+		soup = soup or s.events.any(func(e): return e.k == "soup")
+	ok.append(["肉包溅一圈：挨着的也胖一点，远的没事", soup and mobs[1].m > was[1] and mobs[2].m == was[2]])
+	# 青团：弹一次多撑人一截
+	var b: Sim.Blob = table.call(4).blobs[0]
+	var k := range(5).map(func(n): return Sim.banked(b, n))
+	ok.append(["青团越弹越撑人 %s" % [k], k[1] < k[2] and k[2] < k[3] and k[3] == k[4]])
+	# 麻球：撞墙崩芝麻，肉没有凭空多出来
+	s = table.call(5)
+	s.blobs[0].aim = Vector2.UP
+	var sum := func(q: Sim) -> float:
+		var m := q.blobs[0].m
+		for d in q.doughs:
+			m += d.m
+		return m
+	var all: float = sum.call(s)
+	s.shoot(s.blobs[0], 0.8)
+	var most := 0
+	for i in 60:
+		s.step(1 / 120.0, both)
+		most = maxi(most, s.doughs.filter(func(d): return d.look == Shots.SEED).size())
+	ok.append(["麻球撞墙崩 %d 粒" % most, most >= 2 and sum.call(s) < all * 1.06])
+	# 榴莲：一路粘上，越滚越重，地上的没了
+	s = table.call(6)
+	for i in 4:
+		s.add_dough(Vector2(560 + i * 90, 450 + 18 * (i % 2)), 4.0)
+	s.shoot(s.blobs[0], 0.5)
+	var ball: Sim.Dough = s.doughs[-1]
+	var m0 := ball.m
+	for i in 45:
+		s.step(1 / 120.0, both)
+	ok.append(
+		[
+			"榴莲粘了 %d 块，%.0f 克滚到 %.0f 克" % [ball.load, m0, ball.m],
+			ball.load == 4 and ball.m > m0 + 10 and s.doughs.size() <= 1
+		]
+	)
+	# 寿桃：越过木桩砸中；抛着的时候碰不到人；看准了也接得住
+	s = table.call(7)
+	s.posts.append({pos = Vector2(750, 450), r = 58.0, k = 0.75, hit = 0.0})
+	ok.append(["寿桃越过木桩砸中", fire.call(s, 0.6)[0]])
+	s = table.call(7)
+	s.shoot(s.blobs[0], 0.6)
+	var f := s.blobs[1]
+	var held := false
+	for i in 200:
+		var d: Sim.Dough = s.doughs[0] if s.doughs.size() else null
+		if d and d.fly > 0 and Brain._incoming(s, f) == d and Brain._eta(f, d) < 0.08:
+			f.gape = maxf(f.gape, 0.05)
+		s.step(1 / 120.0, both)
+		held = held or s.events.any(func(e): return e.k == "catch" and e.b == 1)
+	ok.append(["寿桃落下来那一下接得住", held])
+	# 飞到一半屏幕转了个方向，还是砸在他身上
+	for who in [1, 7]:
+		s = table.call(who)
+		s.blobs[0].vel = Vector2(0, 420)
+		s.shoot(s.blobs[0], 0.6)
+		s.blobs[0].vel = Vector2.ZERO
+		was = [s.blobs[1].m]
+		for i in 200:
+			if i == 25:
+				s.turn()
+			s.step(1 / 120.0, both)
+		ok.append(["%s 飞到一半转屏，照样打中" % Data.chars[who].id, s.blobs[1].m > was[0]])
+	# 还回去的金炮谁打都是直的
+	for who in [1, 7]:
+		s = table.call(who)
+		s.blobs[0].golden = true
+		s.blobs[0].vel = Vector2(0, 420)
+		s.shoot(s.blobs[0], 0.6)
+		var d := s.doughs[0]
+		ok.append(["%s 还金炮是直的" % Data.chars[who].id, d.fly == 0 and d.curl == 0 and d.gold])
 	return ok

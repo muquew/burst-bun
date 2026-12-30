@@ -6,6 +6,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Eight snacks, eight kinds of shot. Five of them used to fire the very same little ball. Now each has its own look, flight, impact and sound:
+  - Bun: fast and straight.
+  - Tangyuan: curves when fired on the run, around posts too, trailing black sesame.
+  - Big Bao: big and slow, splashing soup that shoves everyone nearby.
+  - Takoyaki: still three at once, now with sauce.
+  - Qingtuan: glows brighter with every bounce, and fills more.
+  - Sesame Ball: bursts into sesame on people and walls.
+  - Durian Puff: picks up dough on the way and grows as it rolls.
+  - Grand Peach: lobs right over obstacles, with a ring on the ground to show where it lands.
+- The aiming line follows each shot: it bends for curves and marks the landing spot for lobs.
+- The Snack Book shows what each snack fires.
+
+### Changed
+
+- Only flying shots look fancy. Once they land they are plain dough: fancy hurts, round feeds.
+- All eight snacks are rebalanced, and the CPU knows how to use and dodge the new shots.
+
 ## [1.6.2] - 2026-12-30
 
 ### Changed

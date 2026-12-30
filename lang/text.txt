@@ -36,49 +36,49 @@ wait.tip|别的场地还在下，下好自己会出来|Other arenas are still lo
 char.tuanzi|白团子|Bun
 char.tuanzi.short|团子|Bun
 char.tuanzi.fill|红豆馅|Red bean filling
-char.tuanzi.tip|接炮最稳，适合上手|Best at catching. Great to start with
+char.tuanzi.tip|炮又快又直，接炮也最稳，适合上手|Fast, straight shots and the surest catch. Great to start with
 char.tuanzi.line|请多指教。|Go easy on me.
 char.tuanzi.ult|一口闷|Big Gulp
 char.tuanzi.ultt|把面团全吸进嘴，一口吐回去|Sucks in all the dough, spits it back at once
 char.tangyuan|汤圆|Tangyuan
 char.tangyuan.fill|黑芝麻馅|Black sesame filling
-char.tangyuan.tip|跑得最快，绕着人打|The fastest. Runs circles around everyone
+char.tangyuan.tip|跑得最快。边跑边打，炮会拐弯绕过障碍|The fastest. Fire on the run and shots curve around things
 char.tangyuan.line|追得上我吗？|Catch me if you can!
 char.tangyuan.ult|滚元宵|Snowball
 char.tangyuan.ultt|滚成一团，撞到谁谁胖|Rolls around and stuffs whoever it hits
 char.baozi|肉包|Big Bao
 char.baozi.fill|鲜肉馅|Pork filling
-char.baozi.tip|炮最重，跑得最慢|Heaviest shots, slowest feet
+char.baozi.tip|炮又大又慢，溅一圈汤，把人推开|Big, slow shots that splash soup and shove people away
 char.baozi.line|我分量足。|I'm a full portion.
 char.baozi.ult|泰山压顶|Bao Slam
 char.baozi.ultt|跳起来，砸在他头上|Leaps up and lands right on them
 char.takoyaki|章鱼烧|Takoyaki
 char.takoyaki.fill|章鱼馅|Octopus filling
-char.takoyaki.tip|一炮三发，贴近了打最疼|Three shots at once. Brutal up close
+char.takoyaki.tip|一炮三颗，贴近了打最疼|Three shots at once. Brutal up close
 char.takoyaki.line|一炮三发，数好了。|Three at a time. Keep count.
 char.takoyaki.ult|八爪乱打|Octo Spin
 char.takoyaki.ultt|转着圈往四面八方吐|Spins and spits in every direction
 char.qingtuan|青团|Qingtuan
 char.qingtuan.fill|咸蛋黄馅|Salted yolk filling
-char.qingtuan.tip|炮弹会弹墙，弹过的更撑人|Shots bounce, and fill more when they do
+char.qingtuan.tip|炮能弹三次墙，弹一次亮一次，越亮越撑人|Shots bounce three times. Each one makes them glow and fill more
 char.qingtuan.line|墙都帮我。|Even the walls are on my side.
 char.qingtuan.ult|满堂弹|Full House
 char.qingtuan.ultt|一颗大丸子，越弹越多|One big ball that splits as it bounces
 char.maqiu|麻球|Sesame Ball
 char.maqiu.fill|豆沙馅|Bean paste filling
-char.maqiu.tip|挨打会崩出一圈芝麻|Sprays sesame when hit
+char.maqiu.tip|炮打中、撞墙都崩芝麻，挨打也崩|Shots burst into sesame on people and walls. Hits do it too
 char.maqiu.line|碰我会掉渣。|Careful, I crumble.
 char.maqiu.ult|炸开锅|Deep Fry
 char.maqiu.ultt|连炸三圈芝麻，自己还瘦了|Three rings of sesame, and slims down too
 char.liulian|榴莲酥|Durian Puff
 char.liulian.fill|榴莲馅|Durian filling
-char.liulian.tip|蓄力时吸来面团，一起打出去|Pulls in dough while charging, fires it all
+char.liulian.tip|蓄力时吸面团，打出去一路粘，越滚越大|Pulls in dough while charging. Shots pick up more as they roll
 char.liulian.line|闻到了吗？|Smell that?
 char.liulian.ult|臭气熏天|Big Stink
 char.liulian.ultt|扔一团臭气，待在里面就发胀|Throws a stink cloud that bloats anyone in it
 char.shoutao|大寿桃|Grand Peach
 char.shoutao.fill|莲蓉馅|Lotus paste filling
-char.shoutao.tip|隔一会儿跺一脚，把身边的面团踢向对手|Stomps to kick nearby dough at rivals
+char.shoutao.tip|炮高高抛过去，越过障碍砸下来。隔一会儿还跺一脚|Lobs shots right over obstacles, and stomps now and then
 char.shoutao.line|今天我过寿。|It's my birthday.
 char.shoutao.ult|天降寿桃|Peach Rain
 char.shoutao.ultt|寿桃一个个往他头上掉|Drops peaches on their head, one by one
@@ -328,6 +328,7 @@ tip.cat|馋猫来偷吃了，喂饱它才肯走|A cat's stealing the food. Stuff
 tip.rush|带闹钟的客人急，先给他|Guests with a clock can't wait. Serve them first
 tip.big|端大碗的要两份，上齐了送你一碟|Guests with a big bowl want double, and leave you a treat
 tip.picky|带火苗的只收蓄过力的炮，能补一颗心|Flaming guests want charged shots and give a heart back
+tip.lob|他的炮从天上砸下来，看着地上的圈躲开|Their shots drop from above. Watch the ring and step out of it
 tip.dish|地上的小碟，踩上去有好处|Step on a little dish for a boost
 tip.split|裂开了！把小的也撑爆|It split! Burst the little ones too
 tip.fury_guard|小汤圆替他挡炮，先把它们撑爆|They block your shots. Burst them first
@@ -515,13 +516,13 @@ keys.wall.rule|撞上墙或木桩弹一次。再撞一下，或者飞慢了，�
 keys.self|弹回来也伤自己|Your own bounce hurts you
 keys.self.rule|自己的炮弹回来打到自己，一样长胖，而且不能接|Your own shot fattens you on the way back, and you can't catch it
 keys.floor|地上的随便吃|Floor dough is free
-keys.floor.rule|掉在地上就不伤人了，谁捡到归谁，吃了长肉|Once it lands it's harmless. Whoever gets there eats it and gains
+keys.floor.rule|掉在地上就变回圆面团，不伤人了。谁捡到归谁，吃了长肉|Once it lands it turns back into plain dough. Whoever gets there eats it and gains
 keys.send|接住能还回去|Catch and return
 keys.send.rule|接住的含在嘴里，下一炮带着它一起打，更快更撑人|It stays in your mouth and goes out with your next shot, faster and more filling
 keys.gold|掌柜的金炮|Golden shots
 keys.gold.rule|会拐弯追你，躲不掉，只能接。还中他，他会晕一阵|They curve after you. Catch one, send it back, and the boss is stunned
-keys.rare|各有各的炮|Everyone's a bit different
-keys.rare.rule|青团能弹三次，弹回来自己吃掉。章鱼烧一炮三颗，肉包的炮最重|Qingtuan's bounce three times and it eats its own. Takoyaki fires three. Big Bao's are heaviest
+keys.rare|看样子认炮弹|Know the shots
+keys.rare.rule|每个点心的炮都不一样：有的拐弯，有的弹三次，有的从天上砸。点心谱里写着|Every snack has its own: some curve, some bounce, some drop from above. See the Snack Book
 
 # 结算
 end.left|左边赢了！|Left wins!

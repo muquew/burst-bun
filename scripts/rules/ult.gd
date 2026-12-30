@@ -34,6 +34,7 @@ static func _shot(
 	d.m = m
 	d.g = g
 	d.maxb = maxb
+	d.look = Shots.LOOK[b.ch.id] if b.ch.id != "maqiu" else Shots.SEED
 	d.pos = b.pos + dir * (b.r() + d.r() * 0.6)
 	d.vel = dir * v
 	if s.lid > 0:  # 滚锅里比的是谁先掉下去，喷小颗粒的绝活也得顶得动人
@@ -129,12 +130,7 @@ static func tick(s: Sim, b: Sim.Blob, dt: float) -> void:
 					var v := d.pos - b.pos
 					if not d.hot and d.z <= 0 and v.length() < 430:
 						d.vel = v.normalized() * 820
-						d.hot = true
-						d.own = b.id
-						d.g = 0.8
-						d.bounced = 0
-						d.maxb = 0
-						d.age = 0.0
+						d.kicked(b.id, 0.8)
 		"takoyaki":  # 八爪乱打
 			while b.ult_n < 12 and b.ult_t < T.takoyaki - b.ult_n * 0.1:
 				for k in 4:
@@ -184,4 +180,5 @@ static func tick(s: Sim, b: Sim.Blob, dt: float) -> void:
 				d.own = b.id
 				d.g = 1.7
 				d.peach = true
+				d.look = 7
 				b.ult_n += 1
