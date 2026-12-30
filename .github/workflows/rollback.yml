@@ -1,0 +1,83 @@
+# 线上那版出了毛病，退回以前的一版：Actions → 退回旧版 → Run workflow，填版本号，点绿色按钮。两三分钟，网站和 itch.io 一起退
+# 用的是当时打好、测过的那一份，存在 builds 分支（见 tools/keep_build.sh），不重新打包
+# 修好以后照常发一个更大的版本号，不用做别的
+name: 退回旧版 Roll back
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 退回哪一版，比如 1.7.3。空着就退到线上的前一版 / Version to go back to; empty means the one before
+        required: false
+        default: ''
+permissions:
+  contents: write
+  pages: write
+concurrency: rollback
+jobs:
+  site:
+    name: 网站
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.pick.outputs.version }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      WANT: ${{ inputs.version }}
+      REPO: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
+    steps:
+      - name: Pick the version
+        id: pick
+        run: |
+          git clone -q --depth 1 -b builds "$REPO" builds
+          git clone -q --depth 1 -b gh-pages "$REPO" live
+          now=$(git -C live log -1 --format=%s | awk '{print $2}')
+          have=$(cd builds && ls -d [0-9]*/ | tr -d / | sort -V)
+          v=${WANT#v}
+          [ -n "$v" ] || v=$(printf '%s\n' $have "$now" | sort -uV | grep -Fx -B1 "$now" | grep -Fxv "$now" || true)
+          if [ -z "$v" ] || ! [ -f "builds/$v/site/index.wasm" ]; then
+            echo "::error::没有存 $v 这一版。现在线上是 $now，能退回的有：$(echo $have)"
+            exit 1
+          fi
+          echo "version=$v" >>"$GITHUB_OUTPUT"
+          echo "线上 $now，退回 $v" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Put it on the site
+        env:
+          V: ${{ steps.pick.outputs.version }}
+        run: |
+          cd "builds/$V/site"
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name="$GITHUB_ACTOR" -c user.email="$GITHUB_ACTOR@users.noreply.github.com" commit -q -m "网页版 $V 退回"
+          git push -q -f "$REPO" gh-pages
+          # GitHub Pages 不一定理会自动任务推的分支，明着叫它一声
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent || true
+      - name: Check that players get it
+        env:
+          V: ${{ steps.pick.outputs.version }}
+        run: |
+          want=$(sha256sum "builds/$V/site/index.html" | cut -c1-64)
+          home=$(sed -n 's/.*rel="canonical" href="\([^"]*\)".*/\1/p' "builds/$V/site/index.html" | head -1)
+          pages="https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/"
+          for u in "$home" "$pages"; do
+            ok=0
+            for _ in $(seq 60); do
+              got=$(curl -sL -m 15 --compressed "$u" | sha256sum | cut -c1-64)
+              if [ "$got" = "$want" ]; then ok=$((ok + 1)); else ok=0; fi
+              [ $ok -ge 3 ] && break
+              sleep 5
+            done
+            if [ $ok -ge 3 ]; then
+              echo "已经是 $V：$u" | tee -a "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning::推上去了，但五分钟后还没看到 $V：$u"
+            fi
+          done
+  itch:
+    name: itch.io
+    needs: site
+    permissions:
+      contents: read
+    uses: ./.github/workflows/itch.yml
+    with:
+      version: ${{ needs.site.outputs.version }}
+    secrets: inherit

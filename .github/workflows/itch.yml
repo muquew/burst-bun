@@ -1,10 +1,16 @@
 # 把 itch 分支里的游戏传到 itch.io。那个分支由 tools/publish_itch.sh 推，放的是打好、测过的那一份，这里只管传
+# 退回旧版时由 rollback.yml 叫它，说好版本号，就从 builds 分支拿那一版
 # 要一把 itch.io 的密钥，存在仓库的 Settings → Secrets and variables → Actions，名叫 BUTLER_API_KEY。没存就跳过，不报错
 name: itch.io
 on:
   push:
     branches: [itch]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        default: ''
 permissions:
   contents: read
 concurrency: itch
@@ -16,8 +22,17 @@ jobs:
       GAME: muquew/burst-bun:html5
     steps:
       - name: Get the game
+        env:
+          WANT: ${{ inputs.version }}
         run: |
-          git clone -q --depth 1 -b itch "https://github.com/$GITHUB_REPOSITORY" pkg
+          if [ -n "$WANT" ]; then
+            git clone -q --depth 1 -b builds "https://github.com/$GITHUB_REPOSITORY" all
+            mkdir pkg
+            mv "all/$WANT/itch" pkg/game
+            echo "$WANT" >pkg/version.txt
+          else
+            git clone -q --depth 1 -b itch "https://github.com/$GITHUB_REPOSITORY" pkg
+          fi
           test -f pkg/game/index.html
           echo "$(cat pkg/version.txt), $(ls pkg/game | wc -l) files"
       - name: Get butler

@@ -9,8 +9,12 @@ test -f build/site/index.wasm
 # 每发布一次都要换版本号：玩家报上来的版本号，得说得清是哪一份
 v=$(sed -n 's/^config\/version="\(.*\)"/\1/p' project.godot)
 git fetch -q origin gh-pages
-if git log -1 --format=%s FETCH_HEAD | grep -qF "网页版 $v "; then
-  echo "线上已经是 $v 了。先改 project.godot 里的 config/version 和 config/date，写好更新记录，再打包发布"
+used=$(git log -1 --format=%s FETCH_HEAD)
+if git fetch -q --depth 1 origin builds 2>/dev/null; then # 发过又退回去的，号也不能再用
+  used+=" $(git log -1 --format=%s FETCH_HEAD) "
+fi
+if grep -qF " $v " <<<"$used"; then
+  echo "$v 已经发过了。先改 project.godot 里的 config/version 和 config/date，写好更新记录，再打包发布"
   exit 1
 fi
 url=$(git remote get-url origin)
@@ -22,5 +26,7 @@ git -C "$d" init -q -b gh-pages
 git -C "$d" add -A
 git -C "$d" -c user.name="$(git config user.name)" -c user.email="$(git config user.email)" commit -q -m "网页版 $v $(git rev-parse --short HEAD)"
 git -C "$d" push -f "$url" gh-pages
+python3 tools/portal.py >/dev/null
+tools/keep_build.sh "$d" build/portal/itch
 rm -rf "$d"
 [ "$ITCH" = 0 ] || tools/publish_itch.sh
