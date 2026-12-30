@@ -97,7 +97,7 @@ static func _slope(n: Node2D, s: Sim, time: float) -> void:
 			if p.x < 50 or p.y < 50 or p.x > s.size.x - 50 or p.y > s.size.y - 50:
 				continue
 			var k := 1 - absf((p - c).dot(d)) / big
-			_arrow(n, p, d.angle(), Vector2(1.6, 0.95), Color(1, 0.42, 0.2, a * (0.45 + 0.5 * k)))
+			_arrow(n, p, d.angle(), Vector2(1.4, 0.8), Color(1, 0.42, 0.2, a * (0.25 + 0.5 * k)))
 	n.draw_set_transform(Vector2.ZERO)
 
 

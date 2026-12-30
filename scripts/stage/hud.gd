@@ -49,6 +49,7 @@ var show_m := [100.0, 100.0]
 var show_l := [170.0, 170.0]
 var hint := ""
 var hint_t := 0.0
+var hot := false  # 火烧眉毛的提示才用黄底，平常的是木头色
 var hint2 := []  # 双人头一回：两边各看各的键
 var clock := 0  # 限时的小目标是几秒，0 就是没有
 var up := false  # 横屏时自己走到底边，提示条就挪到上面去
@@ -67,7 +68,7 @@ var bars := Control.new()
 var nums := Control.new()
 var word := Control.new()  # “收”上面的字。只描一回，跟着圈挪
 var tip := Control.new()  # 冒出来的提示，靠整体透明度淡掉
-var flames := [Control.new(), Control.new()]  # 技能条头上的火苗牌：没满是暗的，满了亮起来，一跳一跳
+var flames := [Control.new(), Control.new()]  # 技能条头上的火苗牌：没满是暗的，满了亮起来
 var kb := 0
 var kn := 0
 var said := ""
@@ -77,7 +78,7 @@ var count: int:
 var lives := 0  # 掌柜还剩几条命
 var ping := -1  # 联机时来回要多少毫秒，由 main.gd 写在左下角，别的地方都有玩法要用
 var show_h := [0.0, 0.0]  # 火候
-var lit := [-1, -1]  # 火苗牌画成什么样了：0 暗着，1 到 3 是亮着的三张火
+var lit := [-1, -1]  # 火苗牌画成什么样了：0 暗着，1 亮着
 
 var card := Control.new()  # 教学里说该做什么的牌子
 var coach := Control.new()  # 教学里画在人旁边的按键：眼睛都盯着人，不看边上
@@ -152,12 +153,7 @@ func _process(dt: float) -> void:
 		show_l[i] = lerpf(show_l[i], bs[i].limit, 1 - exp(-6 * dt))
 		show_h[i] = lerpf(show_h[i], bs[i].heat, 1 - exp(-9 * dt))
 		key.append_array(
-			[
-				roundi(show_m[i]),
-				roundi(show_l[i]),
-				bs[i].over > 0 and _blink(),
-				bs[i].heat >= 1 and _slow()
-			]
+			[roundi(show_m[i]), roundi(show_l[i]), bs[i].over > 0 and _blink(), bs[i].heat >= 1]
 		)
 	if Games.scored(s):
 		wins = s.score
@@ -212,14 +208,14 @@ func _process(dt: float) -> void:
 	_burn()
 	tip.modulate.a = minf(1, hint_t * 3) if task.is_empty() else 0.0
 	tip.visible = tip.modulate.a > 0
-	if tip.visible and said != hint + str(size, up, hint2):
-		said = hint + str(size, up, hint2)
+	if tip.visible and said != hint + str(size, up, hint2, hot):
+		said = hint + str(size, up, hint2, hot)
 		_pop = 0.0
 		tip.queue_redraw()
 	if _pop < 0.3:  # 蹦一下，眼角也能瞥见
 		_pop += dt
 		var u := minf(1, _pop / 0.3)
-		tip.scale = Vector2.ONE * (lerpf(0.7, 1, 1 - pow(1 - u, 3)) + 0.1 * sin(PI * u))
+		tip.scale = Vector2.ONE * (lerpf(0.85, 1, 1 - pow(1 - u, 3)))
 
 
 # 比分涨了、掌柜掉了一条命、气走一位客人：那个小图标炸一圈，不然没人发现它变了
@@ -261,7 +257,7 @@ func _heat_w(w: float) -> float:
 	return minf(w, 360.0) if w > 420 else w - 44  # 窄屏上中间还有一块表，短一截让开它
 
 
-# 火苗牌各就各位。暗着的时候画一次就放着，亮了才轮着换三张火
+# 火苗牌各就各位，亮暗变了才重画。脚下已经有一圈火在转了，这儿只轻轻呼吸，不跟着闹
 func _burn() -> void:
 	var q := _sides()
 	var small := duo and size.y > size.x  # 面对面坐时条贴着屏幕边，牌子大了会切掉
@@ -275,11 +271,11 @@ func _burn() -> void:
 		var tr: Transform2D = q[i][3]
 		var on: bool = stage.sim.blobs[i].heat >= 1
 		n.position = tr * (o + Vector2(s * (_heat_w(q[i][1]) - 4), 92 if small else 98))
-		n.rotation = tr.get_rotation() + (0.1 * sin(time * 7) if on else 0.0)
+		n.rotation = tr.get_rotation()
 		n.scale = (
-			Vector2.ONE * (0.72 if small else 1.0) * (1.08 + 0.12 * sin(time * 9) if on else 1.0)
+			Vector2.ONE * (0.72 if small else 1.0) * (1.1 + 0.04 * sin(time * 4) if on else 1.0)
 		)
-		var look := 1 + int(time * 9) % 3 if on else 0
+		var look := int(on)
 		if look != lit[i]:
 			lit[i] = look
 			n.queue_redraw()
@@ -287,8 +283,6 @@ func _burn() -> void:
 
 func _flame(i: int) -> void:
 	var n: Control = flames[i]
-	if lit[i] > 0:
-		Bits.put(n, "aura%d" % (lit[i] - 1), Vector2.ZERO, 0.4)
 	Bits.put(n, "things_badge%d" % int(lit[i] > 0), Vector2.ZERO, 0.52)
 	Bits.put(
 		n,
@@ -332,9 +326,9 @@ func _teach(dt: float) -> void:
 	var go := smoothstep(SHOWN, SHOWN + 0.35, card_t)
 	var t := minf(1, card_t / 0.24)
 	var z := lerpf(clampf((size.x - 50) / maxf(1, _card_w), 1, 1.45), 1, go)
-	z *= lerpf(0.4, 1, 1 - pow(1 - t, 3)) + 0.16 * sin(PI * t)
+	z *= lerpf(0.4, 1, 1 - pow(1 - t, 3)) + 0.06 * sin(PI * t)
 	if _poke < 0.4:
-		z *= 1 + 0.14 * sin(PI * _poke / 0.4)
+		z *= 1 + 0.07 * sin(PI * _poke / 0.4)
 	card.scale = Vector2.ONE * z
 	card.modulate.a = minf(1, card_t / 0.08)
 	card.position = Vector2(size.x / 2, size.y * (0.46 if port else 0.37)).lerp(_dock, go)
@@ -348,7 +342,7 @@ func _teach(dt: float) -> void:
 	var r: float = stage.views[0].rd * w.get_scale().y
 	var at: Vector2 = w * stage.views[0].position - global_position
 	coach.position = at + Vector2(0, r + 74 if at.y < size.y * 0.6 else -r - 130)
-	coach.scale = Vector2.ONE * (0.88 if holding and _press() > 0 else 1.0 + 0.05 * sin(time * 5))
+	coach.scale = Vector2.ONE * (0.92 if holding and _press() > 0 else 1.0)
 
 
 # 比划着按住：涨到几成了，0 是松着
@@ -396,10 +390,6 @@ func _coach() -> void:
 
 func _blink() -> bool:
 	return fmod(time, 0.16) < 0.08
-
-
-func _slow() -> bool:
-	return fmod(time, 0.5) < 0.25
 
 
 # 这一场要干什么，写在右上角：[大字, 小字, 几颗心, 共几颗]
@@ -640,7 +630,7 @@ func _bars() -> void:
 				n,
 				Rect2(x, hy, ho, 20),
 				(
-					(Color("fff3c8") if _slow() else Color("ff8a1f"))
+					Color("ff7a1a")
 					if stage.sim.blobs[i].heat >= 1
 					else Color("ff8a1f").lerp(Color("ffc23d"), f)
 				)
@@ -650,10 +640,7 @@ func _bars() -> void:
 	n.draw_set_transform(Vector2.ZERO)
 	for a in _pops:
 		var u: float = a[2] / 0.7
-		Ink.ring(n, a[0], 16 + 58 * u, 13 * (1 - u) + 3, Color(UI.INK, 0.8 * (1 - u)))
-		Ink.ring(n, a[0], 16 + 58 * u, 9 * (1 - u) + 1, Color(a[1], 1 - u))
-		if u < 0.35:
-			Ink.dot(n, a[0], 26 * (1 - u), Color(1, 1, 1, 0.9 - 2.4 * u))
+		Ink.ring(n, a[0], 14 + 26 * u, 8 * (1 - u) + 1, Color(a[1], 1 - u))
 	# 钉住的摇杆一直在那，手指按上去才变亮
 	if ctl.stick_mode == Controls.FIXED and stage.state in ["intro", "fight"] and ctl.by_hand:
 		for i in 2:
@@ -821,25 +808,24 @@ func _nums() -> void:
 				),
 				Lang.t("hud.special"),
 				36,
-				Color("fff3c8") if _slow() else Color("ff9a2f"),
+				UI.YOLK,
 				(1 if rev else -1) if w > 420 else (-1 if rev else 1)
 			)
 	nums.draw_set_transform(Vector2.ZERO)
 	if clock > 0:  # 暂停键底下的表：再过几秒，“几秒内赢下”那颗星就没了
 		var left := maxi(0, clock - ceili(stage.stats.t))
 		var hurry := left > 0 and left <= 10
-		var on := hurry and left % 2 == 0
 		var box := Rect2(size.x / 2 - 70, 114, 140, 50)
-		nums.draw_style_box(UI.box(UI.YOLK, 22, 0) if on else UI.plate(22), box)
+		nums.draw_style_box(UI.plate(22), box)
 		UI.star(nums, box.position + Vector2(33, 25), 17, left > 0)
 		UI.text(
 			nums,
 			Vector2(size.x / 2 + 20, 151),
 			Lang.t("hud.sec", left) if left > 0 else "--",
 			36,
-			UI.INK if on else Color("a58a78") if left == 0 else UI.YOLK if hurry else UI.PAPER,
+			Color("a58a78") if left == 0 else UI.YOLK if hurry else UI.PAPER,
 			0,
-			0.0 if on else 0.28,
+			0.28,
 			78
 		)
 	if touch_help > 0 and ctl.touches.is_empty():
@@ -877,16 +863,26 @@ func _tip() -> void:
 			w = UI.wide(s, z) + 64
 			var c := v.x / 2 if both else v.x * (0.25 + 0.5 * i)
 			tip.draw_set_transform_matrix(Transform2D(PI, v) if both and i else Transform2D())
-			tip.draw_style_box(UI.box(UI.YOLK, 30, 5), Rect2(c - w / 2, y - 54, w, 80))
+			tip.draw_style_box(
+				UI.box(UI.YOLK if hot else UI.WOOD, 30, 5), Rect2(c - w / 2, y - 54, w, 80)
+			)
 			tip.draw_string(
-				UI.font, Vector2(c - w / 2 + 32, y - 1), s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, UI.INK
+				UI.font,
+				Vector2(c - w / 2 + 32, y - 1),
+				s,
+				HORIZONTAL_ALIGNMENT_LEFT,
+				-1,
+				z,
+				UI.INK if hot else UI.PAPER
 			)
 		tip.draw_set_transform(Vector2.ZERO)
 		return
 	for i in 2 if both else 1:  # 面对面坐，两头各写一遍
 		if i:
 			tip.draw_set_transform_matrix(Transform2D(PI, v))
-		tip.draw_style_box(UI.box(UI.YOLK, 30, 5), Rect2(v.x / 2 - w / 2, y - 56, w, 84))
+		tip.draw_style_box(
+			UI.box(UI.YOLK if hot else UI.WOOD, 30, 5), Rect2(v.x / 2 - w / 2, y - 56, w, 84)
+		)
 		tip.draw_string(
 			UI.font,
 			Vector2(v.x / 2 - w / 2 + 40, y),
@@ -894,6 +890,6 @@ func _tip() -> void:
 			HORIZONTAL_ALIGNMENT_LEFT,
 			-1,
 			sz,
-			UI.INK
+			UI.INK if hot else UI.PAPER
 		)
 	tip.draw_set_transform(Vector2.ZERO)

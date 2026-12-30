@@ -110,6 +110,7 @@ Pictures, music and trailers are in [Art and sound](art.md); builds and stores a
 
 - Tips, countdowns and rings that matter carry an ink outline or a background of their own. Some tables are white, some cream, some red; color alone always disappears on one of them. Yellow signs (`UI.note`) are for what matters, wooden ones for the rest.
 - Every change needs to move. When a score, a life, a special or a tutorial step changes, it pops, sounds or bursts. Nobody notices a number that changes quietly.
+- Visible doesn't mean loud. Say a thing once: if something is already moving elsewhere, this copy just stays lit. Anything that is always on screen never flashes or bobs; it moves only when it changes.
 - What matters goes where the eyes are: next to the player's own snack. The copy at the edge of the screen is for looking back.
 - Tips during a match go through `_hint()` in `main.gd`. It queues them, counts a tip as taught only after it has been up long enough, and shows each one in the first two matches. Setting `hud.hint` directly pushes other tips out.
 

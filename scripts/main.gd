@@ -1882,6 +1882,7 @@ func _say(s: String, t := 4.0) -> void:
 	hud.hint = s
 	hud.hint_t = t
 	hud.hint2 = []
+	hud.hot = mode == "net" and screen == "fight"  # 联机时的多半是出了状况
 	teach = ["", 0.0]
 
 
@@ -1911,6 +1912,7 @@ func _urgent(k: String) -> bool:
 
 func _teach(k: String) -> void:
 	_say(Lang.t("tip." + k + ("." + ctl.way() if k == "tuck" else "")), Hud.TIPS[k])
+	hud.hot = _urgent(k)
 	teach = [k, 0.0]
 
 

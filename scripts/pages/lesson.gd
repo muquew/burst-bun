@@ -356,9 +356,16 @@ func _point() -> void:
 			"fire", "aim", "burst":
 				l.append(s.blobs[1].pos - Vector2(0, s.blobs[1].r() + 16))
 			"eat":
+				var me := s.blobs[0].pos  # 只指最近的一个，满地箭头反而不知道看哪
+				var near: Sim.Dough = null
 				for d in s.doughs:
-					if not d.hot:
-						l.append(d.pos - Vector2(0, d.r() + 12))
+					var closer := (
+						near == null or me.distance_to(d.pos) < me.distance_to(near.pos) - 20
+					)
+					if not d.hot and closer:
+						near = d
+				if near:
+					l.append(near.pos - Vector2(0, near.r() + 12))
 	m.stage.pins = l
 
 

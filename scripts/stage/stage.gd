@@ -76,6 +76,7 @@ var high := Node2D.new()  # 体重圈、天上掉的面团、粒子
 var fx := Fx.new()
 var crowd := Crowd.new()
 var marks: Array = []  # 教学里要走过去的圈
+var cried: Array = []  # 这一局谁喊过“绝活好了”
 var pins: Array = []  # 教学里要指给他看的地方，上头悬一个箭头
 var pic := 1  # 画质：0 流畅、1 标准、2 高清
 var over_fx := Control.new()
@@ -264,6 +265,7 @@ func start(c: Dictionary) -> void:
 	)
 	marks.clear()
 	pins.clear()
+	cried.clear()
 	mode = c.get("o", {}).get("mode", "duel")
 	cam = 0
 	mid = sim.size * 0.5
@@ -490,15 +492,16 @@ func _process(dt: float) -> void:
 		if b.heat >= 1 and not v.hot and state == "fight" and hand(i):
 			_snd("ready")
 			fx.ring(b.pos, 40, 220, Color("ffb52e"), 0.5, 16)
-			fx.ring(b.pos, 40, 330, Color("ffd84d"), 0.7, 10)
-			fx.say(  # 眼睛都盯着自己，就在自己头上喊一声
-				b.pos + Vector2(0, (b.r() + 74) * (1 if facing() and i == 1 else -1)),
-				Lang.t("say.ready"),
-				Color("ffb52e"),
-				64,
-				1.3,
-				facing() and i == 1
-			)
+			if not i in cried:  # 眼睛都盯着自己，就在自己头上喊一声。一局一回，脚下的火一直在
+				cried.append(i)
+				fx.say(
+					b.pos + Vector2(0, (b.r() + 74) * (1 if facing() and i == 1 else -1)),
+					Lang.t("say.ready"),
+					Color("ffb52e"),
+					50,
+					1.1,
+					facing() and i == 1
+				)
 			hint.emit("heat")
 		v.hot = b.heat >= 1
 		if Ult.rolling(b):
@@ -2077,17 +2080,16 @@ func _pegs() -> void:
 
 # 身边那道弧：离撑爆还有多远。描了墨边，浅的桌布上也看得清
 func _belly(n: CanvasItem, p: Vector2, r: float, f: float) -> void:
-	Ink.arc(n, p, r, PI * 0.8, PI * 2.2, 16, Color("3a1712", 0.78))
+	Ink.arc(n, p, r, PI * 0.8, PI * 2.2, 13, Color("3a1712", 0.6))
 	var c := Color("ffe9b8").lerp(Color("ffb52e"), smoothstep(0.35, 0.62, f))
 	c = c.lerp(Color("ff3a22"), smoothstep(0.66, 0.92, f))
-	Ink.arc(n, p, r, PI * 0.8, PI * 0.8 + PI * 1.4 * f, 9, c)
+	Ink.arc(n, p, r, PI * 0.8, PI * 0.8 + PI * 1.4 * f, 8, c)
 
 
 # 一个一跳一跳、往下指着 p 的箭头
-func _arrow(n: CanvasItem, p: Vector2, k: float, c: Color) -> void:
-	n.draw_set_transform(
-		p - Vector2(0, (16 + absf(sin(time * 5)) * 16) * k), -PI / 2, Vector2(k, k)
-	)
+func _arrow(n: CanvasItem, p: Vector2, k: float, c: Color, hop := true) -> void:
+	var up := 16 + absf(sin(time * 5)) * 16 if hop else 18.0  # 一直跟着的那个不跳，免得晃眼
+	n.draw_set_transform(p - Vector2(0, up * k), -PI / 2, Vector2(k, k))
 	Ink.put(n, Rect2(-32, -38, 60, 76), Ink.TRI, Color("3a1712"))
 	Ink.put(n, Rect2(-20, -26, 40, 52), Ink.TRI, c)
 	n.draw_set_transform(Vector2.ZERO)
@@ -2144,9 +2146,9 @@ func _high() -> void:
 			# 开头大一点，后来缩小了一直跟着：打乱了也找得到自己
 			var k := lerpf(1.0, 0.46, smoothstep(2.0, 2.6, sim.t if state == "fight" else 0.0))
 			var hat := 34.0 if views[i].hat else 12.0
-			_arrow(n, b.pos - Vector2(0, b.r() + hat + 12 * k), k, c)
+			_arrow(n, b.pos - Vector2(0, b.r() + hat + 12 * k), k, c, k > 0.5)
 	for p in pins:
-		_arrow(n, p, 1.0 if pins.size() == 1 else 0.6, Color("ff6a3d"))
+		_arrow(n, p, 0.8, Color("ff6a3d"))
 	for i in sim.blobs.size():
 		var b := sim.blobs[i]
 		if b.dead or state != "fight" or b.air > 0:
@@ -2173,13 +2175,13 @@ func _high() -> void:
 			var d := Brain._incoming(sim, b, 0.6 if sim.rally.size() else 0.42)
 			if d and d.m > 3:
 				var e := Brain._eta(b, d)
-				# 先是蓝的（金炮是金的），到了该按的那一下变成粗粗的亮黄。底下垫一道墨边，什么桌布上都看得清
+				# 先是蓝的（金炮是金的），到了该按的那一下变成亮黄。底下垫一道墨边，什么桌布上都看得清
 				var now: bool = e <= b.window
 				var a := 1.0 if now else 1 - e * (1.7 if sim.rally.is_empty() else 1.3)
 				var c := Color("ffe833") if now else Color("ffb52e") if d.gold else Color("4fd0ff")
 				var far := v.rd + 24 + e * 330
-				Ink.ring(n, b.pos, far, 24 if now else 16, Color("3a1712", 0.85 * a))
-				Ink.ring(n, b.pos, far, 16 if now else 9, Color(c, a))
+				Ink.ring(n, b.pos, far, 19 if now else 13, Color("3a1712", 0.75 * a))
+				Ink.ring(n, b.pos, far, 12 if now else 7, Color(c, a))
 		if b.shell:
 			Ink.ring(n, b.pos, v.rd + 5, 7, Color(1, 0.78, 0.9, 0.75))
 			Ink.arc(n, b.pos, v.rd + 5, -2.6, -1.9, 6, Color.WHITE)

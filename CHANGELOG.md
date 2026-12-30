@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- A calmer screen that still shows what matters. When the special is ready, the bar and badge no longer flash; only the fire at your feet turns, and the call over your head comes once a round.
+- Everyday tips are now on wooden signs. Yellow is kept for the urgent ones.
+- The arrow above your snack no longer bobs, the catch ring is a little thinner, and the last ten seconds change color instead of flashing.
+
 ## [1.7.1] - 2026-12-30
 
 ### Changed
