@@ -446,7 +446,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       await wait(150);
     }
     check(most > 3, '一路对账都对得上', most + ' 回');
-    if (+mode === 2 && s[0].screen === 'fight') return; // 一起扛没个完
+    if ([1, 2].includes(+mode) && s[0].screen === 'fight') return; // 一起扛没个完，抢丸子常要打一分多钟
     check(
       s[0].screen === 'result' && s[1].screen === 'result',
       '两边都打完了',

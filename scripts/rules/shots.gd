@@ -6,7 +6,7 @@ class_name Shots
 
 const V := {plain = 1.03, triple = 1.07, splash = 0.86, snow = 0.96}  # 飞得快慢，没写的是 1
 const BIG := {splash = 1.12}  # 花的肉多几成
-const BEND := 0.62  # 跑满速时，炮往旁边偏出去多少再拐回来
+const BEND := 0.7  # 跑满速时，炮往旁边偏出去多少再拐回来
 const NEAR := 0.42  # 瞄的方向偏这么多以内，算是瞄着他
 const REACH := Vector2(130, 1050)  # 抛最近、最远
 const QUAKE := 62.0  # 寿桃砸空了，离落点这么近的也震一下
@@ -60,9 +60,9 @@ static func reach(s: Sim, b: Sim.Blob) -> float:
 	return clampf(out, REACH.x, REACH.y)
 
 
-# 往旁边偏多少出去：跑着打才有，站着打是直的
-static func lean(b: Sim.Blob) -> float:
-	var side := b.vel.dot(Vector2(-b.aim.y, b.aim.x)) / 380.0
+# 往旁边偏多少出去：跑着打才有，站着打是直的。蓄着力跑得慢，跑到头就算跑满
+static func lean(s: Sim, b: Sim.Blob) -> float:
+	var side := b.vel.dot(Vector2(-b.aim.y, b.aim.x)) / maxf(s.top_speed(b) * 0.85, 60)
 	return clampf(side, -1, 1) * BEND if absf(side) > 0.15 else 0.0
 
 
@@ -74,7 +74,7 @@ static func launch(s: Sim, b: Sim.Blob, d: Sim.Dough) -> void:
 	d.way = b.ch.shot
 	match d.way:
 		"curl":
-			var a := lean(b)
+			var a := lean(s, b)
 			d.left = reach(s, b)
 			d.curl = -2 * a / d.left
 			d.vel = d.vel.rotated(a)
@@ -231,7 +231,7 @@ static func trace(s: Sim, b: Sim.Blob, u: float, l: float) -> Vector2:
 	var far := reach(s, b)
 	if b.ch.shot == "lob":
 		return b.pos.lerp(s._wall(b.pos + b.aim * far, 30), u)
-	var a := lean(b)
+	var a := lean(s, b)
 	var go := from + maxf(l, far * 0.85) * u
 	return b.pos + bow(b.aim.rotated(a), -2 * a / far, minf(go, far), go)
 
@@ -240,7 +240,7 @@ static func trace(s: Sim, b: Sim.Blob, u: float, l: float) -> Vector2:
 static func open(s: Sim, b: Sim.Blob, to: Vector2) -> bool:
 	if s.posts.is_empty() or b.ch.shot == "lob" and not b.golden:
 		return true
-	var bent: bool = b.ch.shot == "curl" and not b.golden and lean(b) != 0
+	var bent: bool = b.ch.shot == "curl" and not b.golden and lean(s, b) != 0
 	var l := b.pos.distance_to(to)
 	var from := b.pos
 	for i in 6 if bent else 1:
