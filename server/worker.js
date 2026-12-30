@@ -4,7 +4,7 @@ import { HEAD, LIFE, Rooms, gate, serve } from './rooms.js';
 const reply = (r) => new Response(JSON.stringify(r.body), { status: r.status, headers: HEAD });
 
 export class Hub {
-  // 十秒没人说话，Cloudflare 就把内存清掉。开房的切去别的应用发链接，正好就是没人说话，所以房间得存着
+  // 房间都存进硬盘，不能只放在内存里：闲上十来秒，Cloudflare 就把内存清空。开房的切去别的应用发链接，正好就闲着
   constructor(ctx) {
     const box = (this.box = ctx.storage);
     this.rooms = new Rooms({

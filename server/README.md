@@ -4,7 +4,7 @@
 
 Two devices can't link directly until each knows where the other is. That is all this does: one player creates a room and gets a code, the other joins with it, and they pass a few notes on how to reach each other. Once they're linked the room is deleted, and the match itself never comes through here.
 
-- A room with nobody in touch is gone after half an hour. There are no accounts and no records of who came by.
+- A room stays open while its host is in another app sending the link. It is deleted only after half an hour without any activity. There are no accounts and no records of who came by.
 - A direct link shows each device the other's IP address, so there are only rooms for friends with a code, never matches with strangers.
 - It uses only what Cloudflare's free plan offers. Past the limit it returns errors; it never costs money.
 
@@ -15,7 +15,7 @@ For the whole picture of online play, see [How it works](../docs/architecture.md
 | File | |
 |---|---|
 | `rooms.js` | All the rules: creating, joining, passing notes, when a room closes, who is kept out |
-| `worker.js` | The layer on Cloudflare. It receives, replies and stores rooms, because memory there is cleared after ten quiet seconds, and it goes quiet exactly when the host switches apps to send the link |
+| `worker.js` | The layer on Cloudflare. It receives, replies, and saves every room to storage. Memory alone won't do: Cloudflare clears it after about ten idle seconds, and the room would be lost |
 | `build.mjs` | Packs the test page into one file before deploying, so an update can't be served half old and half new |
 | `wrangler.toml` | How it is deployed: its name and address |
 | `page/link.js` | The browser's end: meeting, linking, and saying clearly what went wrong. The game uses it too; `tools/tune_web.py` puts it into the web build |
