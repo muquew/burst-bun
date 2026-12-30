@@ -190,6 +190,12 @@ const make = (name, from, change = {}) => {
     big().join(),
   );
 
+  // 新版有毛病，退回以前那版：浏览器里装着的是新版的后台脚本
+  site = before || B;
+  check(await open(), '退回旧版，打得开', big().join());
+  k = await kept(site);
+  check(!k, '退回旧版，存的都对', k);
+
   off();
   check(await open(), '断网也打得开');
   await browser.close();

@@ -18,7 +18,7 @@ Pushing code changes nothing for players. Only a published build does, except fo
 
 1. Raise `config/version` and set `config/date` in `project.godot`. That is the only place the version lives; the About page and every build read it from there.
 2. Give it a section with the same number and date in both changelogs.
-3. Run the [tests](developing.md#testing).
+3. Push to `main` and wait for [Tests](https://github.com/muquew/burst-bun/actions/workflows/tests.yml) on GitHub to turn green. It runs every [test](developing.md#testing), in a quarter of an hour or so.
 4. Build the website into `build/site`. It needs Godot's export templates, `godot` on the command line, and Python with `fonttools` and `Pillow`:
 
    ```bash
@@ -31,7 +31,21 @@ Pushing code changes nothing for players. Only a published build does, except fo
    tools/publish_web.sh
    ```
 
+Publishing also puts a copy of the finished build in the `builds` branch, which keeps the last five versions for going back to.
+
 For a few minutes afterwards Cloudflare may still hand out some old files. Two people playing online need the same version, so both should reload.
+
+## Going back to an older version
+
+If a release turns out badly broken, go back first and fix it after. It takes a few clicks on the web, with nothing to install:
+
+1. Open [Roll back](https://github.com/muquew/burst-bun/actions/workflows/rollback.yml) and press **Run workflow** on the right.
+2. Type the version to go back to, such as `1.7.3`. Leave it empty for the one before the live version.
+3. Press the green **Run workflow**.
+
+A few minutes later both sites and itch.io are on that version. Players get it the next time they open the game, and saves are untouched. The run checks the sites itself and writes the result on its page.
+
+Release the fix under a higher version number. A used number can't be used again; `tools/publish_web.sh` refuses it. CrazyGames needs the old zip uploaded by hand. The matchmaker in `server/` isn't covered: revert that commit and push to `main`.
 
 ## Store builds
 

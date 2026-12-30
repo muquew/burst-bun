@@ -18,7 +18,7 @@
 
 1. 改 `project.godot` 里的 `config/version` 和 `config/date`。版本号只有这一处，作者页和所有的包都从这里取。
 2. 两份更新记录里各开一节，版本号和日期一样。
-3. 跑一遍[测试](developing.zh.md#测试)。
+3. 推到 `main`，等 GitHub 上的 [Tests](https://github.com/muquew/burst-bun/actions/workflows/tests.yml) 变绿。它跑的就是全部[测试](developing.zh.md#测试)，十几分钟。
 4. 打网页版，出在 `build/site`。要装好 Godot 的导出模板，命令行里能用 `godot`，Python 装了 `fonttools` 和 `Pillow`：
 
    ```bash
@@ -31,7 +31,21 @@
    tools/publish_web.sh
    ```
 
+发布时，打好的包会另存一份进 `builds` 分支，只留最近五版，退回旧版时用。
+
 发布后几分钟里，Cloudflare 可能还会发出几个旧文件。联机要两边版本一样，所以两边都刷新一下。
+
+## 退回旧版
+
+新版出了大毛病，先退回去，再慢慢修。网页上点几下就行，不用装任何东西：
+
+1. 打开[退回旧版](https://github.com/muquew/burst-bun/actions/workflows/rollback.yml)，点右边的 **Run workflow**。
+2. 填要退到的版本号，比如 `1.7.3`。空着就是线上的前一版。
+3. 点绿色的 **Run workflow**。
+
+几分钟后，两个网站和 itch.io 都是那一版了，玩家下次打开就会换过去，存档不动。它自己会去网站上核对，结果写在那次运行的页面上。
+
+修好以后发一个更大的版本号。发过的号不能再用，`tools/publish_web.sh` 会拦住。CrazyGames 要自己传旧包。`server/` 里的牵线不归它管，要退就把那次提交撤回来，推到 `main`。
 
 ## 平台版
 
