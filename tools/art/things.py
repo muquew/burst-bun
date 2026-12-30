@@ -8,6 +8,7 @@ import sys
 
 import numpy as np
 import sheet
+import skia
 from doodle import (
     INK,
     PAPER,
@@ -1220,13 +1221,31 @@ ADDS = dict(
 
 # ---- 按钮上的图标：画在 100 见方里，线要粗，缩小了也认得 ----
 def L(d, *p, w=15, c=INK):
-    a = bez(*p) if len(p) > 2 else poly(*p)
-    v = a[-1] - a[0]
-    v = v / np.hypot(*v)
-    n = np.array([-v[1], v[0]]) * (w / 2 - 1.5)
-    q = np.vstack([a + n, [a[-1] + v * w * 0.32], (a - n)[::-1], [a[0] - v * w * 0.32]])
-    d.fill(q, c, 0, off=(0, 0))
-    d.ink(q, 3, True, c)
+    """圆头的一笔，从头到尾一样粗，边上有一点点手抖。单线的图标都用它，放一起才像一套"""
+    a = np.array(p, float) if len(p) < 3 else bez(*p)
+    line(d, a, w, c)
+
+
+def line(d, a, w, c=INK):
+    q = skia.Path()
+    q.moveTo(*map(float, a[0]))
+    for x in a[1:]:
+        q.lineTo(*map(float, x))
+    k = skia.Paint(
+        Style=skia.Paint.kStroke_Style,
+        StrokeWidth=w,
+        StrokeCap=skia.Paint.kRound_Cap,
+        StrokeJoin=skia.Paint.kRound_Join,
+    )
+    o = skia.Path()
+    k.getFillPath(q, o)
+    f = d.paint(c)
+    f.setPathEffect(  # 先抖再磨圆，不然像剪出来的
+        skia.PathEffect.MakeCompose(
+            skia.CornerPathEffect.Make(9), skia.DiscretePathEffect.Make(8, 0.55, 7)
+        )
+    )
+    d.c.drawPath(skia.Simplify(o) or o, f)
 
 
 def k_music(d):
@@ -1282,9 +1301,7 @@ def k_pause(d):
 
 
 def chevron(d, x, s, w=17):
-    p = poly((x - s * 16, -36), (x + s * 18, 0), (x - s * 16, 36))
-    a = np.vstack([bez(p[0], p[1])[:-1], bez(p[1], p[2])])
-    d.ink(a, w)
+    line(d, poly((x - s * 14, -30), (x + s * 14, 0), (x - s * 14, 30)), w)
 
 
 def k_left(d):
@@ -1300,16 +1317,16 @@ def k_skip(d):
     chevron(d, 20, 1, 15)
 
 
+# 问号和 i 是一对：一样高，一样粗，点一样大
 def k_info(d):
-    d.dot(0, -35, 11, INK)
-    L(d, (-17, -8), (3, -9), w=13)
-    L(d, (1, -8), (1, 42), w=17)
-    L(d, (-21, 43), (23, 42), w=13)
+    line(d, poly((0, -38), (0, -37.5)), 23)
+    L(d, (0, -8), (0, 40), w=19)
 
 
 def k_help(d):
-    L(d, (-24, -20), (-26, -46), (0, -52), (28, -46), (26, -18), (2, -8), (0, 14), w=17)
-    d.draw(circle(0, 38, 11), INK, 2, None, tex=0)
+    top = arc(0, -23, 24, -math.pi * 1.04, math.pi * 0.2)
+    line(d, np.vstack([top, bez(top[-1], (6, 0), (0, 13))[1:]]), 17)
+    line(d, poly((0, 38), (0, 38.5)), 23)
 
 
 def k_gear(d):
@@ -1375,13 +1392,8 @@ def k_medal(d):
 def k_swap(d):
     for s in (-1, 1):
         y = s * 21
-        L(d, (-s * 40, y), (s * 34, y), w=12)
-        d.ink(
-            np.vstack(
-                [bez((s * 18, y - 18), (s * 42, y))[:-1], bez((s * 42, y), (s * 18, y + 18))]
-            ),
-            12,
-        )
+        L(d, (-s * 38, y), (s * 36, y), w=12)
+        line(d, poly((s * 20, y - 15), (s * 37, y), (s * 20, y + 15)), 12)
 
 
 def mouse(k):

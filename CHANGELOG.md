@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- The question mark, the i, the arrows and the full-screen icons are redrawn as one set: same weight, round ends.
+
 ## [1.7.2] - 2026-12-30
 
 ### Changed
