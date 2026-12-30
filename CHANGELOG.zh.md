@@ -6,6 +6,8 @@
 
 ## [未发布]
 
+## [1.7.3] - 2026-12-30
+
 ### 变更
 
 - 问号图标重画：左右对称，粗细和旁边的 i 一样。
@@ -353,7 +355,8 @@
 
 - 第一版：和电脑打、和朋友打，八个角色，八个场地，网页、Windows 和安卓都能玩。
 
-[未发布]: https://github.com/muquew/burst-bun/compare/a03ecf7...main
+[未发布]: https://github.com/muquew/burst-bun/compare/@@@...main
+[1.7.3]: https://github.com/muquew/burst-bun/compare/a03ecf7...@@@
 [1.7.2]: https://github.com/muquew/burst-bun/compare/fb2a734...a03ecf7
 [1.7.1]: https://github.com/muquew/burst-bun/compare/60ec18f...fb2a734
 [1.7.0]: https://github.com/muquew/burst-bun/compare/e334796...60ec18f

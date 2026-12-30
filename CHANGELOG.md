@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.7.3] - 2026-12-30
+
 ### Changed
 
 - The question mark icon is redrawn: symmetrical, and as heavy as the i beside it.
@@ -353,7 +355,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - First version: duels against the CPU or a friend, eight snacks, eight arenas, on the web, Windows and Android.
 
-[Unreleased]: https://github.com/muquew/burst-bun/compare/a03ecf7...main
+[Unreleased]: https://github.com/muquew/burst-bun/compare/@@@...main
+[1.7.3]: https://github.com/muquew/burst-bun/compare/a03ecf7...@@@
 [1.7.2]: https://github.com/muquew/burst-bun/compare/fb2a734...a03ecf7
 [1.7.1]: https://github.com/muquew/burst-bun/compare/60ec18f...fb2a734
 [1.7.0]: https://github.com/muquew/burst-bun/compare/e334796...60ec18f
