@@ -169,7 +169,13 @@ Walk through the game in real browsers, on phone and computer sizes and in both 
 tests/web/run.sh
 ```
 
-You don't have to remember to run these two: GitHub runs both from scratch on every push to `main` (`.github/workflows/tests.yml`), and marks the commit red and sends an email if anything fails. A browser flow that fails is tried once more on its own, and only counts as failed if it fails twice.
+In a test, hard-code the answer, never the starting point: don't assume Chinese or 60 frames a second. Give waits in seconds with `secs()` instead of counting frames. Running everything again at another frame rate with the languages swapped shows up anything hard-coded:
+
+```bash
+FPS=144 SWAP=1 tests/run.sh
+```
+
+You don't have to remember to run these: GitHub runs them all from scratch on every push to `main` (`.github/workflows/tests.yml`), and marks the commit red and sends an email if anything fails. A browser flow that fails is tried once more on its own, and only counts as failed if it fails twice.
 
 Run one scenario. This one has a CPU of skill 0.4 play the whole Night Market and reports tries and stars for every stage. The others are listed at the top of `tests/play.gd`. Put `BUN_LANG=en` in front to play in English, and after touching the picture or the tutorial run it again with `144` instead of `60`, because some bugs only show on fast screens:
 

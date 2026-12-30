@@ -110,6 +110,12 @@ func go() -> void:
 			}
 			var no := func(): pass
 			var open := {
+				result =
+				func():
+					m._go_solo()
+					await play.call(0.5)
+					m._round_over(0)
+					await wait(2.0),
 				title = m.title,
 				market = m.market,
 				feast = m.pages.feast,
@@ -150,15 +156,6 @@ func go() -> void:
 					await until(func(): return m.stage.state == "fight")
 					m._pause(),
 				pausekeys = func(): m.show_keys(),
-				result =
-				func():
-					m._resume()
-					m._home()
-					m.at = Vector2i(2, 1)
-					m._go_solo()
-					await play.call(0.5)
-					m._round_over(0)
-					await wait(2.0),
 			}
 			for k in 4:
 				open["versus%d" % k] = func():

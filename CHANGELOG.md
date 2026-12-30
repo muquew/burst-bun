@@ -19,6 +19,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- On high-refresh screens, skipping the intro quickly right after a serving stage could freeze the weights, score and tips for that whole match.
 - In portrait, the cursor could wander onto the next stall's stages, off the screen.
 - Settings opened with the cursor on Back, so Enter left the page at once.
 

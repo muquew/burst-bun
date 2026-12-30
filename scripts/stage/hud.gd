@@ -93,6 +93,7 @@ var _dock := Vector2.ZERO  # 牌子在边上的位置，人走到那儿了会慢
 var _card_w := 0.0
 var _card_k := 0
 var _coach_k := 0
+var _of: Sim  # _was 记的是哪一局
 var _was := [[0, 0], 0, 0]  # 上回看到的比分、掌柜的命、客人还能气走几位。变了就在那儿炸一圈
 var _pops := []  # [在哪, 什么颜色, 多久了]
 var _owe := 0.0
@@ -228,6 +229,9 @@ func _changed(dt: float) -> void:
 	var now := [wins.duplicate(), lives, hearts]
 	if now == _was:
 		return
+	if _of != stage.sim:  # 换了一局：命和客人不跟上一局比。比分是接着上一局的，照比
+		_of = stage.sim
+		_was = [_was[0], lives, hearts]
 	if not stage.state in ["fight", "kill", "ko"]:  # 刚开场，不算变
 		_was = now
 		return
@@ -244,7 +248,7 @@ func _changed(dt: float) -> void:
 		var at: float = UI.wide(names[i], z) + 30
 		at += lives * 44.0 + 4 if gone else (wins[i] - 1) * 38.0
 		_pops.append([q[i][3] * (o + Vector2(s * at, 19)), UI.RED if gone else UI.YOLK, 0.0])
-	if hearts < _was[2] and g[3] > 0:
+	if hearts < _was[2] and g.size() and g[3] > 0:
 		var v := size
 		var w: float = maxf(UI.wide(g[0], 50), 210) + 60
 		var x: float = v.x - 26 - w / 2 + (hearts - (g[3] - 1) * 0.5) * 50

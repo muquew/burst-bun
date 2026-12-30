@@ -57,6 +57,10 @@ jobs:
       - name: Rules, text, docs, style
         if: matrix.part == 'checks'
         run: LIMIT=200 tests/run.sh 2>&1 | tee /tmp/out.txt
+      # 有些毛病只在高刷屏上、只在另一种语言里出现
+      - name: Again at 144 frames a second, languages swapped
+        if: matrix.part == 'checks'
+        run: FPS=144 SWAP=1 LIMIT=300 tests/run.sh 2>&1 | tee /tmp/out.txt
       - name: Real browser
         if: matrix.part == 'browser'
         env:
