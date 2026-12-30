@@ -72,8 +72,15 @@ style="border:0;display:block;width:${box[0]}px;height:${box[1]}px"></iframe><bu
     errors = [],
     away = [];
   const wait = (ms) => p.waitForTimeout(ms);
-  p.on('pageerror', (e) => errors.push(e.message));
-  p.on('console', (m) => m.type() === 'error' && errors.push(m.text().slice(0, 260)));
+  // 报错时带上走到了哪一步、第几次开门，不然光一句“取不到”没法查
+  let opened = 0;
+  const note = (s) =>
+    errors.push(`${s}（第 ${opened} 次开门，在“${(out.at(-1) || '').slice(3).trim()}”之后）`);
+  p.on('pageerror', (e) => note('页面 ' + (e.stack || e.message).slice(0, 260)));
+  p.on(
+    'console',
+    (m) => m.type() === 'error' && note(m.text().slice(0, 260) + ' @' + m.location().lineNumber),
+  );
   p.on('request', (q) => {
     if (q.url() === 'https://sdk.crazygames.com/crazygames-sdk-v3.js' && host === 'crazy') return;
     if (!/^(http:\/\/(127\.0\.0\.1|localhost):|data:|blob:)/.test(q.url())) away.push(q.url());
@@ -149,6 +156,7 @@ style="border:0;display:block;width:${box[0]}px;height:${box[1]}px"></iframe><bu
   let f;
   const open = async () => {
     const t = Date.now();
+    opened++;
     await p.goto(`http://localhost:${shop.address().port}/`);
     f = p.frames().find((x) => x.url().includes('/g/7/'));
     for (let i = 0; !f && i < 50; i++) {

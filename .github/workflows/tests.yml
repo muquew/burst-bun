@@ -6,10 +6,14 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      only:
+        description: 浏览器测试只跑哪一条，照 tests/web/run.sh 开头的写法，比如 portal itch phone / One browser flow only
+        default: ''
 permissions:
   contents: read
 concurrency:
-  group: tests-${{ github.ref }}
+  group: tests-${{ github.ref }}-${{ inputs.only }}
   cancel-in-progress: true
 env:
   LC_ALL: C.UTF-8
@@ -20,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [checks, browser]
+        part: ${{ fromJSON(inputs.only && '["browser"]' || '["checks","browser"]') }}
     name: ${{ matrix.part }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -55,9 +59,11 @@ jobs:
         run: LIMIT=200 tests/run.sh 2>&1 | tee /tmp/out.txt
       - name: Real browser
         if: matrix.part == 'browser'
+        env:
+          ONLY: ${{ inputs.only }}
         run: |
           npx playwright install --with-deps chromium >/dev/null
-          tests/web/run.sh 2>&1 | tee /tmp/out.txt
+          tests/web/run.sh $ONLY 2>&1 | tee /tmp/out.txt
       - name: What failed
         if: failure()
         run: grep -a "没过\|再来一遍" /tmp/out.txt | head -20 | sed 's/^/::error::/'
