@@ -233,8 +233,15 @@ const check = (ok, name, more = '') => {
     await wait(200);
     check(m.blobs[i][3] > 0.3, name, '蓄到 ' + m.blobs[i][3].toFixed(2));
   };
-  const go = async () =>
-    press((await has(T('market.fight'))) ? T('market.fight') : T('market.open'));
+  const go = async () => {
+    // 机器忙的时候页面还没换完，先等两种开打的按钮随便哪个出来
+    const names = [T('market.fight'), T('market.open')];
+    const s = await until(
+      (s) => names.some((n) => s.buttons.some((b) => same(b[0], n))),
+      '开打的按钮',
+    );
+    await press(names.find((n) => s.buttons.some((b) => same(b[0], n))));
+  };
 
   const flows = {
     async first() {
