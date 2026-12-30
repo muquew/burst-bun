@@ -6,6 +6,8 @@
 
 ## [未发布]
 
+## [1.7.4] - 2026-12-30
+
 ### 变更
 
 - 更新只下变了的部分。以前每次更新都要重下 13 MB，现在只改程序时不到 1 MB。换到这一版还得全下一次，从下一版起才省。
@@ -360,7 +362,8 @@
 
 - 第一版：和电脑打、和朋友打，八个角色，八个场地，网页、Windows 和安卓都能玩。
 
-[未发布]: https://github.com/muquew/burst-bun/compare/5bbfd93...main
+[未发布]: https://github.com/muquew/burst-bun/compare/@@@...main
+[1.7.4]: https://github.com/muquew/burst-bun/compare/5bbfd93...@@@
 [1.7.3]: https://github.com/muquew/burst-bun/compare/a03ecf7...5bbfd93
 [1.7.2]: https://github.com/muquew/burst-bun/compare/fb2a734...a03ecf7
 [1.7.1]: https://github.com/muquew/burst-bun/compare/60ec18f...fb2a734
