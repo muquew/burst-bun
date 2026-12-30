@@ -6,6 +6,8 @@
 
 ## [未发布]
 
+## [1.7.1] - 2026-12-30
+
 ### 变更
 
 - 教程的提示好认多了：每到新的一步，牌子先在画面中间蹦出来，再挪到边上；做到了变绿，半天没动静会再提醒一遍。用键盘、鼠标、手柄的，该按的键直接画在自己旁边，还会比划按住多久。要打谁、要捡什么，头上有箭头。
@@ -339,7 +341,8 @@
 
 - 第一版：和电脑打、和朋友打，八个角色，八个场地，网页、Windows 和安卓都能玩。
 
-[未发布]: https://github.com/muquew/burst-bun/compare/60ec18f...main
+[未发布]: https://github.com/muquew/burst-bun/compare/@@@...main
+[1.7.1]: https://github.com/muquew/burst-bun/compare/60ec18f...@@@
 [1.7.0]: https://github.com/muquew/burst-bun/compare/e334796...60ec18f
 [1.6.2]: https://github.com/muquew/burst-bun/compare/46867b8...e334796
 [1.6.1]: https://github.com/muquew/burst-bun/compare/219561a...46867b8
