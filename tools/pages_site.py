@@ -5,6 +5,7 @@ import html
 import json
 import os
 import re
+import shutil
 import sys
 
 import licenses
@@ -87,7 +88,9 @@ for to, src, z in [
         (z, z), Image.LANCZOS
     ).save(f(to + ".png"), optimize=True)
 licenses.write(f("licenses.txt"))
-pic("docs/images/share.png").convert("RGB").save(f("cover.jpg"), quality=90)  # 发链接时的预览图
+shutil.copy(
+    os.path.join(os.path.dirname(__file__), "../docs/images/share.jpg"), f("cover.jpg")
+)  # 发链接时的预览图
 for i, c in enumerate(codes):  # 每种语言一份“装到桌面”的说明，页面按正在用的语言挑
     json.dump(
         {

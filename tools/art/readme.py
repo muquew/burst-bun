@@ -1,4 +1,4 @@
-"""仓库首页的横幅和按钮，中英文各一套，写进 docs/images/zh 和 en；发链接时的预览图是 docs/images/share.png。
+"""仓库首页的横幅和按钮，中英文各一套，写进 docs/images/zh 和 en；发链接时的预览图是 docs/images/share.jpg，也传到了 GitHub 的 Social preview，那边不收 1 MB 以上的。
 
 python readme.py
 
@@ -84,7 +84,7 @@ def banner(lang):
     if lang:
         im.save(f"{OUT}/{lang}/banner.webp", quality=90, method=6)
     else:
-        im.resize((1280, 640), Image.LANCZOS).save(f"{OUT}/share.png", optimize=True)
+        im.resize((1280, 640), Image.LANCZOS).save(f"{OUT}/share.jpg", quality=92)
 
 
 def soft(x, y, w, h, r):
