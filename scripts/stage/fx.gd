@@ -144,6 +144,14 @@ func _hush(n: Word) -> void:
 	idle.append(n)
 
 
+# 这句已经不作数了，收掉，别和新的一句叠成一团
+func unsay(s: String) -> void:
+	for i in range(texts.size() - 1, -1, -1):
+		if texts[i][1] == s:
+			_hush(texts[i][8])
+			texts.remove_at(i)
+
+
 # 正飘着的字都收掉，给要紧的那句让地方
 func mum() -> void:
 	for a in texts:

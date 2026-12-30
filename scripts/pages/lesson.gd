@@ -45,6 +45,7 @@ var beat := 0  # 接炮那步连着挨了几下
 var tucked := 0.0  # 刚收过炮：这时挨打就是收早了
 var nag := 0.0  # 收完一直不松手，多久提醒一回
 var idle := 0.0  # 多久没进展了
+var told := 0.0  # 离上回提醒多久了
 var aimed := -1  # 这一步里刚打出去那炮：1 自己瞄的，0 替他瞄的，-1 还没打
 var to := [0.0, 0.0]  # 换步骤时两个人各该变到多重，慢慢变过去；0 是不用变
 var way := [0.0, 0.0]
@@ -139,7 +140,7 @@ func _go(k: int) -> void:
 			a.m = minf(a.m, 62)
 		"catch":
 			foe.lob = true
-			foe.gap = 1.6
+			foe.gap = 2.0
 			a.window = 0.24
 		"tuck":
 			foe.lob = true
@@ -164,6 +165,8 @@ func _go(k: int) -> void:
 	m.hud.task = {
 		s = t[0], keys = t[1], n = 0, need = NEED.get(at(), 1), at = "%d/%d" % [k + 1, STEPS.size()]
 	}
+	told = 0
+	m.hud.deal()
 
 
 # 舞台把每件事都告诉我一声
@@ -259,6 +262,7 @@ func _tick() -> void:
 	n += 1
 	idle = 0
 	m.hud.task.n = n
+	m.hud.nudge()
 	Snd.play("full", 1.0 + n * 0.12)
 	if n >= m.hud.task.need and rest <= 0:
 		rest = 0.9
@@ -279,8 +283,13 @@ func tick(dt: float) -> void:
 	var say := _text()
 	m.hud.task.s = say[0]
 	m.hud.task.keys = say[1]
-	_swell(dt)
+	if m.hud.card_t > 0.9:  # 先让他看清牌子上写的，再胖起来
+		_swell(dt)
+	if m.shut > 0.4 and m.hud.card_t < 0.3:  # 换场的圈还没打开，先别亮相
+		m.hud.card_t = 0.0
 	_demo()
+	_point()
+	_remind(dt)
 	# 学保命时，上一步还在飞的炮不算
 	if id in ["drop", "over"] or id in ["catch", "tuck"] and rest > 0:
 		s.doughs.assign(s.doughs.filter(func(d): return not d.hot or d.own != 1))
@@ -338,6 +347,33 @@ func _swell(dt: float) -> void:
 			b.m = move_toward(b.m, to[i], dt * 110)
 
 
+# 该冲着谁去，头上给个箭头
+func _point() -> void:
+	var s: Sim = m.stage.sim
+	var l := []
+	if rest <= 0:
+		match at():
+			"fire", "aim", "burst":
+				l.append(s.blobs[1].pos - Vector2(0, s.blobs[1].r() + 16))
+			"eat":
+				for d in s.doughs:
+					if not d.hot:
+						l.append(d.pos - Vector2(0, d.r() + 12))
+	m.stage.pins = l
+
+
+# 半天没做到，多半是没看见牌子：再亮一回相。打得正热闹的几步不挡视线，原地抖一抖
+func _remind(dt: float) -> void:
+	told += dt
+	if rest > 0 or idle < 7 or told < 7:
+		return
+	told = 0
+	if at() in ["catch", "tuck", "over"]:
+		m.hud.nudge()
+	else:
+		m.hud.deal()
+
+
 # 用手指玩的，新动作先比划给他看；后面哪一步卡住了再比划
 func _demo() -> void:
 	var id := at()
@@ -349,6 +385,9 @@ func _demo() -> void:
 		show = false
 	var kind := 0 if walk else 2 if id in ["drop", "tuck"] else 3 if id == "aim" else 1
 	m.hud.demo = kind if show else -1
+	# 用键盘鼠标和手柄的，把按键画在他自己旁边
+	m.hud.coaching = m.ctl.way() != "hand" and rest <= 0 and (n == 0 or stuck)
+	m.hud.holding = id in ["fire", "aim", "over", "ult", "burst"]
 	var bs: Array = m.stage.sim.blobs
 	if walk and m.stage.marks.size():
 		m.hud.demo_to = (m.stage.marks[0] - bs[0].pos).normalized()

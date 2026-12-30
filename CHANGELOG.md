@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- The tutorial is much harder to miss. Each new step pops up in the middle of the screen before moving to the edge, turns green when you've done it, and comes back if nothing happens for a while. With a keyboard, mouse or gamepad, the button to press is drawn right next to you and shows how long to hold it. Arrows point at who to hit and what to pick up.
+- Tips during a match are now yellow and pop in.
+- The special bar is thicker and ends in a flame badge. It's dark until the bar is full, then it catches fire like the ring at your feet, and "Special ready!" appears over your head.
+
+### Fixed
+
+- "Hold it! Spit!" and "Held it in" no longer pile up on top of each other.
+
 ## [1.7.0] - 2026-12-30
 
 ### Added

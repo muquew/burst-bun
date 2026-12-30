@@ -474,12 +474,17 @@ func go() -> void:
 		"learn":
 			m.lesson()
 			hold_way.call(a[3] if a.size() > 3 else "hand")
-			await wait(1.0)
+			await wait(0.6)
+			await snap(tag + "_0in")  # 牌子正在中间亮相
+			await wait(1.6)
 			await snap(tag + "_0")
 			var study = m.study
 			for k in range(1, study.STEPS.size()):
 				study._go(k)
-				await wait(1.9 if study.at() == "catch" else 1.2)
+				if k in [1, 7]:
+					await wait(0.6)
+					await snap(tag + "_%din" % k)
+				await wait(2.4 if study.at() == "catch" else 1.9)
 				await snap(tag + "_%d" % k)
 		"keys":  # 操作一览：三种设备，设置里翻开的和暂停里翻开的
 			for k in 4:
@@ -921,6 +926,25 @@ func go() -> void:
 				m.stage.world.get_global_transform() * Rect2(Vector2.ZERO, m.stage.sim.size)
 			)
 			print("台面 ", [b.position.x, b.position.y, b.end.x, b.end.y])
+		"heat":  # 技能条：半满、刚满、满了蓄着。heat 目录 尺寸 [duo]
+			m.ctl.by_hand = root.size.y > root.size.x or a.size() > 3
+			save.d.duo = 0
+			save.d.versus = 0 if a.size() > 3 else 2
+			save.d.p1 = 3
+			save.d.p2 = 6
+			m._go_duo()
+			await play.call(0.5)
+			var bs: Array = m.stage.sim.blobs
+			for i in 2:
+				m.stage.brains[i].habit = "hide"
+			for k in 3:
+				bs[0].heat = [0.62, 0.97, 1.0][k]
+				bs[1].heat = [0.35, 0.8, 1.0][k]
+				await wait(0.3)
+				if k == 1:
+					bs[0].heat = 1.0
+					await wait(0.35)
+				await snap(tag + "_%d" % k)
 		"modes":  # 仓库首页那四张玩法图：夜市、流水席、滚锅、联机。modes 目录 尺寸
 			m.at = save.at()
 			m.market()

@@ -76,6 +76,7 @@ var high := Node2D.new()  # 体重圈、天上掉的面团、粒子
 var fx := Fx.new()
 var crowd := Crowd.new()
 var marks: Array = []  # 教学里要走过去的圈
+var pins: Array = []  # 教学里要指给他看的地方，上头悬一个箭头
 var pic := 1  # 画质：0 流畅、1 标准、2 高清
 var over_fx := Control.new()
 var alarm := TextureRect.new()
@@ -262,6 +263,7 @@ func start(c: Dictionary) -> void:
 		c.arena, c.chars, c.portrait, c.get("seed", 0), c.get("adds", [{}, {}]), c.get("o", {})
 	)
 	marks.clear()
+	pins.clear()
 	mode = c.get("o", {}).get("mode", "duel")
 	cam = 0
 	mid = sim.size * 0.5
@@ -488,6 +490,15 @@ func _process(dt: float) -> void:
 		if b.heat >= 1 and not v.hot and state == "fight" and hand(i):
 			_snd("ready")
 			fx.ring(b.pos, 40, 220, Color("ffb52e"), 0.5, 16)
+			fx.ring(b.pos, 40, 330, Color("ffd84d"), 0.7, 10)
+			fx.say(  # 眼睛都盯着自己，就在自己头上喊一声
+				b.pos + Vector2(0, (b.r() + 74) * (1 if facing() and i == 1 else -1)),
+				Lang.t("say.ready"),
+				Color("ffb52e"),
+				64,
+				1.3,
+				facing() and i == 1
+			)
 			hint.emit("heat")
 		v.hot = b.heat >= 1
 		if Ult.rolling(b):
@@ -1407,6 +1418,7 @@ func _events() -> void:
 			"saved":
 				crowd.cheer(0.6)
 				stats.saves[e.b] += 1
+				fx.unsay(Lang.t("say.hold" if hand(e.b) else "say.bulge"))
 				fx.say(e.pos + Vector2(0, -90), Lang.t("say.saved"), Color("9be37a"), 50, 1.1)
 				_snd("saved")
 				fx.ring(e.pos, 40, 180, Color("9be37a"), 0.5, 14)
@@ -2063,6 +2075,16 @@ func _pegs() -> void:
 			Bits.put(pegs, "post", p.pos, p.r / 60)
 
 
+# 一个一跳一跳、往下指着 p 的箭头
+func _arrow(n: CanvasItem, p: Vector2, k: float, c: Color) -> void:
+	n.draw_set_transform(
+		p - Vector2(0, (16 + absf(sin(time * 5)) * 16) * k), -PI / 2, Vector2(k, k)
+	)
+	Ink.put(n, Rect2(-32, -38, 60, 76), Ink.TRI, Color("3a1712"))
+	Ink.put(n, Rect2(-20, -26, 40, 52), Ink.TRI, c)
+	n.draw_set_transform(Vector2.ZERO)
+
+
 func _high() -> void:
 	var n := high
 	for q in sim.mobs:
@@ -2108,13 +2130,10 @@ func _high() -> void:
 			and (state == "intro" or state == "fight" and sim.t < 2.5)
 			and not cfg.get("demo", false)
 		):
-			var q := b.pos - Vector2(0, b.r() + 62 + absf(sin(time * 5)) * 16)
-			n.draw_set_transform(q, -PI / 2)
-			Ink.put(n, Rect2(-32, -38, 60, 76), Ink.TRI, Color("3a1712"))
-			Ink.put(
-				n, Rect2(-20, -26, 40, 52), Ink.TRI, Color("ffb52e") if i == me else Color("ff6a3d")
-			)
-			n.draw_set_transform(Vector2.ZERO)
+			var c := Color("ffb52e") if i == me else Color("ff6a3d")
+			_arrow(n, b.pos - Vector2(0, b.r() + 46), 1.0, c)
+	for p in pins:
+		_arrow(n, p, 1.0 if pins.size() == 1 else 0.6, Color("ff6a3d"))
 	for i in sim.blobs.size():
 		var b := sim.blobs[i]
 		if b.dead or state != "fight" or b.air > 0:

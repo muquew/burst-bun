@@ -881,6 +881,9 @@ func go() -> void:
 			var calm := [0]
 			var burst := [false]
 			var bite := [0]  # 上一回挨打、接炮、吃东西、开炮是第几帧，那时胖瘦变一截是应该的
+			var dealt := {}  # 哪一步的牌子在中间亮过几回相
+			var beside := [false]  # 按键有没有画到人旁边
+			var last := [99.0]
 			m.stage.event.connect(
 				func(e: Dictionary):
 					if e.k in ["hit", "catch", "eat", "shoot"]:
@@ -910,6 +913,12 @@ func go() -> void:
 						glow.append(range(4).filter(m.hud._hot_hand))
 					m.hud.duo = false
 					m.ctl.both = false
+				if m.hud.card.visible and last[0] < 0.3 and m.hud.card_t >= 0.3 and m.shut < 0.4:
+					var up: bool = absf(m.hud.card.position.y / m.view.y - 0.42) < 0.06
+					if up:
+						dealt[study.step] = dealt.get(study.step, 0) + 1
+				last[0] = m.hud.card_t
+				beside[0] = beside[0] or m.hud.coach.visible
 				if m.hud.demo >= 0 and not m.hud.demo in show:
 					show.append(m.hud.demo)
 				# 陪练不许瞬移：一帧最多挪他自己走得出来的那点路
@@ -985,6 +994,10 @@ func go() -> void:
 			print("过   没吐出来就从这一步重来" if again[0] == 2 else "没过 没从这一步重来")
 			var lit := glow == [[1], [0], [2]]
 			print("过   绝活满了，开炮那根手指变橙" if lit else "没过 手指没变橙 ", glow)
+			var card: bool = (
+				dealt.size() == 10 and dealt.get(9, 0) > 1 and beside[0] == (dev != "hand")
+			)
+			print("过   每一步的牌子都在中间亮过相，没动静会再亮" if card else "没过 牌子没亮相 ", dealt, beside)
 			var hands: bool = (
 				show == ([0, 1, 3, 2] if dev == "hand" else []) and again[0] == 2 and lit
 			)
@@ -992,7 +1005,7 @@ func go() -> void:
 			var fine: bool = calm[0] >= 600 and not burst[0]
 			print("过   没人打他就不会爆" if fine else "没过 没人打他就爆了 %d" % calm[0])
 			print("过   换瞄法那步要真换了才算" if wrong[0] == 1 else "没过 换瞄法那步没管")
-			code = 0 if ok and hop.is_empty() and fine and hands and wrong[0] == 1 else 1
+			code = 0 if ok and hop.is_empty() and fine and hands and card and wrong[0] == 1 else 1
 			print("过   教学走完 " if ok else "没过 教学卡住 ", seen, " 到了 ", m.screen, " 行头 ", save.d.hats)
 		"nav":  # 只用方向键和回车走遍菜单
 			var key := func(k: int) -> void:

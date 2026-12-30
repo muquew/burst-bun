@@ -416,6 +416,7 @@ say.rage|发飙了！|Furious!
 say.hold|憋住！快吐！|Too full! Fire!
 say.bulge|撑不住了！|Can't hold it!
 say.saved|憋回去了|Held it in
+say.ready|绝活好了！|Special ready!
 say.burst_you|爆了……|You burst...
 call.1|第一局|Round 1
 call.2|第二局|Round 2
