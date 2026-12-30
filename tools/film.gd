@@ -12,6 +12,7 @@ var b: Sim.Blob  # 对手，打小怪时没有
 var up: Vector2  # 从主角指向对手：横屏往右，竖屏往上
 var fr := 0
 var ko := -1  # 第几帧爆的
+var to := Vector2.ZERO  # 不直接瞄着他的时候，往哪打
 var out: Array = []
 
 
@@ -333,6 +334,82 @@ func _burst() -> Callable:
 		return fr < 230
 
 
+# ---- 五种炮挨个亮相，一人一刀 ----
+# 摆两个人，中间爱放什么放什么；按住 c 帧就松手。aim 不写就瞄着他
+func _show(who: int, foe: int, arena: int, la: Vector2, lb: Vector2, c: int, run := 0.0) -> void:
+	await table([who, foe], arena)
+	s.posts.clear()
+	put(a, la.x, la.y)
+	put(b, lb.x, lb.y)
+	b.m = 96
+	st.brains[0] = Doll.new(
+		func():
+			var side := up.orthogonal() * run if fr < c + 2 else Vector2.ZERO
+			return {move = side, aim = to if to != Vector2.ZERO else b.pos - a.pos, hold = fr < c}
+	)
+
+
+# 桩子立在正中间
+func _peg() -> void:
+	s.posts.append({pos = s.size * 0.5, r = 58.0, k = 0.75, hit = 0.0})
+	st.pegs.queue_redraw()
+
+
+# 炮在飞就跟着炮，打中了怼脸。mid 是跟得多紧：0 只看场子中间，1 只看炮
+func _track(mid: float, far: float, close: float) -> Callable:
+	eye.quick = 10.0
+	eye.look = func() -> Vector2:
+		var d := shots(0)
+		if d.is_empty() or saw("hit"):
+			return a.pos.lerp(b.pos, 0.35) if not saw("hit") else b.pos + Vector2.UP * 34
+		return (s.size * 0.5).lerp(d[0].pos - Vector2(0, d[0].z * 0.5), mid)
+	eye.cut_to(a.pos.lerp(b.pos, 0.35), far, 0.04)
+	return func() -> bool:
+		if saw("shoot"):
+			Engine.time_scale = 0.8
+			eye.to_tilt = -0.03
+		if saw("hit"):
+			Engine.time_scale = 0.9
+			eye.push = 7.0
+			eye.to_z = close
+			eye.to_tilt = 0.05
+		return fr < 190
+
+
+func _curl() -> Callable:
+	await _show(1, 0, 1, Vector2(-330, -190), Vector2(300, 0), 42, 1.0)
+	_peg()
+	return _track(0.5, 2.1, 2.9)
+
+
+func _soup() -> Callable:
+	await _show(2, 6, 0, Vector2(-270, 0), Vector2(230, 0), 50)
+	for i in 5:
+		s.add_dough(b.pos - up * 135 + up.orthogonal() * (i - 2) * 48, 5.0)
+	return _track(0.8, 2.5, 3.0)
+
+
+func _ding() -> Callable:
+	await _show(4, 5, 3, Vector2(-280, 200), Vector2(290, 200), 46)
+	to = up * 570 + up.orthogonal() * 446
+	return _track(0.75, 2.1, 2.9)
+
+
+func _snow() -> Callable:
+	await _show(6, 7, 7, Vector2(-350, 0), Vector2(320, 0), 36)
+	for i in 5:
+		s.add_dough(
+			s.size * 0.5 + up * (-170 + i * 82) + up.orthogonal() * (18 - 36 * (i % 2)), 5.0
+		)
+	return _track(0.85, 2.6, 2.9)
+
+
+func _lob() -> Callable:
+	await _show(7, 3, 1, Vector2(-330, 0), Vector2(300, 0), 46)
+	_peg()
+	return _track(0.55, 2.0, 3.0)
+
+
 # 飞过来的一炮，慢下来，一口接住，再打回去
 func _catch() -> Callable:
 	await table([4, 1], 7)
@@ -515,7 +592,7 @@ func _last() -> Callable:
 	s.split = 0
 	s.raged = true
 	s.fury_t = 99
-	b.m = b.limit - 34
+	b.m = b.limit - 20
 	b.hold_t = 0.56
 	eye.look = on(a, 40)
 	eye.cut_to(a.pos + up * 40, 3.2, 0.06)

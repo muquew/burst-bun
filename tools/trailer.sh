@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 out=build/trailer
 mkdir -p $out
 touch build/.gdignore
-shots="fire burst catch ult2 ult1 ult5 rage2 rage5 rage4 chain last"
+shots="fire burst curl soup ding snow lob catch ult2 rage2 rage5 chain last"
 for way in ${@:-横 竖}; do
   case $way in
     横) size=1920x1080 cover=landscape ;;

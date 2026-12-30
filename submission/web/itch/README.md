@@ -51,7 +51,7 @@
 | AI generation disclosure | **Yes**，图、声音、文字、代码四样都勾 |
 | Cover image | `cover.png` |
 | Gameplay video or trailer | 只收 YouTube 或 Vimeo 的链接：先把带声音的横版短片传上去，再把链接贴过来。没有可以空着 |
-| Screenshots | `screenshots/` 里的五张 |
+| Screenshots | `screenshots/` 里的六张，按名字前面的数字排 |
 | Community | Comments |
 
 AI 那一栏要照实选。选了会带一个“AI Generated”的标签，有的人会把这类游戏筛掉；瞒着不说，被发现了更麻烦。
@@ -64,7 +64,7 @@ Every shot you fire is a chunk of your own body. Land it and they get fatter. Fa
 So every shot is a trade. Fire too much and you're skinny. Eat too much and you're one mouthful from popping, with one second to spit it out.
 
 FEATURES
-- Eight dim sum snacks, each with their own shot and special move
+- Eight dim sum snacks, each with a special move and a shot of their own: some curve, some splash, some bounce, some snowball, some drop from the sky
 - Night Market: 40 stages, eight bosses with their own rage moves, and a story with an ending
 - Endless Feast: win a table and pick a topping, lose one and they eat it
 - Daily Feast: the same feast for everyone, once a day

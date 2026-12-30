@@ -71,7 +71,7 @@ Every shot you fire is a chunk of your own body. Land it and they get fatter. Fa
 So every shot is a trade. Fire too much and you're skinny. Eat too much and you're one mouthful from popping, with one second to spit it out.
 
 FEATURES
-- Eight dim sum snacks, each with their own shot and special move
+- Eight dim sum snacks, each with a special move and a shot of their own: some curve, some splash, some bounce, some snowball, some drop from the sky
 - Night Market: 40 stages, eight bosses with their own rage moves, and a story with an ending
 - Endless Feast: win a table and pick a topping, lose one and they eat it
 - Daily Feast: the same feast for everyone, once a day

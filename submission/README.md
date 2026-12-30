@@ -1,12 +1,14 @@
 # 上架用的东西
 
-先分网页和 app，再一家平台一个文件夹：
+先分网页、视频和 app，再一家平台一个文件夹：
 
 ```
 submission/
   web/
     itch/          itch.io：封面、截图、要填的字、上传步骤
     crazygames/    CrazyGames：三张封面、要填的字、上传步骤
+  video/
+    youtube/       YouTube：标题、简介、标签、上传步骤
 ```
 
 以后上 Google Play 和 TapTap，在旁边加 `app/`。
@@ -18,7 +20,7 @@ submission/
 | 两家的压缩包 | `tools/build_web.sh`，再 `python3 tools/portal.py` | `build/portal/` |
 | 短片，横竖各两份：带声音的、没声音的 | `tools/trailer.sh` | `build/trailer/` |
 | 封面 | `tools/art/store.py` | 直接写回这里 |
-| itch.io 的截图 | 1、3、4 跟着 `tools/trailer.sh` 出，2、5 跑 `tools/docs_images.sh en` | 直接写回这里 |
+| itch.io 的截图 | 1 到 4 跟着 `tools/trailer.sh` 出，5、6 跑 `tools/docs_images.sh en` | 直接写回这里 |
 
 CrazyGames 不收压缩包，要先解压，再把里面的文件拖上去。
 

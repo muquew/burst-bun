@@ -1,5 +1,5 @@
 #!/bin/bash
-# 重拍说明文档里的配图，两种语言各六张，放进 docs/images/；英文的另存两张大的，给 itch.io 当截图（另外三张由 trailer.sh 出）。改了界面或文案就跑一次，要 xvfb 和 Pillow
+# 重拍说明文档里的配图，两种语言各六张，放进 docs/images/；英文的另存两张大的，给 itch.io 当截图（另外四张由 trailer.sh 出）。改了界面或文案就跑一次，要 xvfb 和 Pillow
 #   tools/docs_images.sh [语言]
 set -e
 cd "$(dirname "$0")/.."
@@ -18,8 +18,8 @@ python3 - "$tmp" ${1:-zh en} <<'PY'
 import sys, os
 from PIL import Image
 tmp, *langs = sys.argv[1:]
-want = {'title': 'cover_title', 'market': 'cover_market', 'ult': 'ult_1920x1080_3_b', 'wave': 'chain_1920x1080', 'feats': 'wall_1920x1080_1', 'boom': 'boom_1920x1080_5'}
-store = {'ult': '2-ult', 'market': '5-market'}  # 上架用的，名字前面是次序
+want = {'title': 'cover_title', 'market': 'cover_market', 'ult': 'ult_1920x1080_3_b', 'wave': 'chain_1920x1080', 'feats': 'wall_1920x1080_1', 'boom': 'boom_1920x1080_5c'}
+store = {'ult': '5-ult', 'market': '6-market'}  # 上架用的，名字前面是次序
 for l in langs:
     os.makedirs(f'docs/images/{l}', exist_ok=True)
     for to, name in want.items():

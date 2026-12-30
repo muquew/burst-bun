@@ -4,7 +4,7 @@ python tools/trailer.py <录像目录> <封面图> <出哪儿.mp4>
 
 曲子是掌柜战那首，一分钟 144 拍，一拍正好 25 帧，所以每一刀、每一下爆都卡在拍子上。
 音效不是另配的：录像时记了每一声在第几帧响、多高多响，这里照单放回去。
-同时出两份：带声音的，结尾再亮一次封面；去掉声音和结尾的，名字多个 -silent，给 CrazyGames 当预览。
+同时出两份：带声音的，结尾再亮一次封面；去掉声音、大字和结尾的，名字多个 -silent，给 CrazyGames 当预览（它不收声音，也不要宣传字样）。
 整套怎么录、怎么剪，跑 tools/trailer.sh。
 """
 
@@ -14,31 +14,43 @@ import sys
 import wave
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 ROOT = __file__.rsplit("/", 2)[0]
 FPS, BEAT, SR = 60, 25, 48000
-# 镜头、对拍子的是哪件事、那件事落在第几拍、从第几拍放到第几拍
+# 镜头、对拍子的是哪件事、那件事落在第几拍、从第几拍放到第几拍。
+# boom 是真正炸开的那一下：撑破以后先定格一会儿，隔几十帧才炸
 CUTS = [
-    ("fire", "hit", 6, 2, 8),
-    ("burst", "burst", 11, 8, 13),
-    ("catch", "catch", 15, 13, 18),
-    ("ult2", "ult", 18.1, 18, 19),
-    ("ult2", "slam", 20, 19, 21),
-    ("ult1", "hit", 22, 21, 23),
-    ("ult5", "ult", 23.2, 23, 25),
-    ("rage2", "rage", 25.1, 25, 26.5),
-    ("rage2", "leg", 27, 26.5, 29),
-    ("rage5", "fury", 30, 29, 31),
-    ("rage4", "crash", 32.5, 31, 33.5),
-    ("chain", "pop", 34, 33.5, 38),
-    ("last", "burst", 42, 38, 44),
+    ("fire", "hit", 5, 2, 6.5),
+    ("burst", "boom", 10, 6.5, 11.75),
+    ("curl", "hit", 13, 11.75, 13.75),
+    ("soup", "hit", 15, 13.75, 15.75),
+    ("ding", "hit", 17, 15.75, 17.75),
+    ("snow", "hit", 19, 17.75, 19.75),
+    ("lob", "hit", 21, 19.75, 21.75),
+    ("catch", "catch", 23, 21.75, 26.5),
+    ("ult2", "ult", 26.6, 26.5, 27.5),
+    ("ult2", "slam", 28.5, 27.5, 29.5),
+    ("rage2", "rage", 29.6, 29.5, 31),
+    ("rage2", "leg", 31.5, 31, 33),
+    ("rage5", "fury", 34, 33, 35),
+    ("chain", "pop", 35.5, 35, 38.25),
+    ("last", "boom", 42, 38.25, 44),
 ]
-# 横版里挑三帧给 itch.io 当截图：哪个镜头、哪件事之后第几帧、叫什么
+# 五种炮亮相时底下的大字，只有带声音的那份有
+WORDS = {
+    "curl": "CURVES!",
+    "soup": "SPLASHES!",
+    "ding": "BOUNCES!",
+    "snow": "SNOWBALLS!",
+    "lob": "LOBS!",
+}
+# 横版里挑四帧给 itch.io 当截图：哪个镜头、哪件事之后第几帧、叫什么
 STILLS = [
-    ("burst", "burst", 18, "1-burst"),
+    ("burst", "boom", 14, "1-burst"),
+    ("curl", "hit", -20, "2-shots"),
     ("chain", "pop", 48, "3-chain"),
-    ("rage5", "fury", 5, "4-rage"),
+    ("rage5", "fury", 18, "4-rage"),
 ]
 END, TAIL = 44, 3  # 正片几拍，封面再亮几拍
 LOUD = {"over": -8, "cheer": -3}  # 在游戏里合适、跟音乐一起放就太抢的，压低几分贝
@@ -85,6 +97,34 @@ def rush(im, a, base=1.0):
 def flash(im, a):
     x = np.asarray(im, np.float32)
     return Image.fromarray((x + (np.array([255, 246, 222]) - x) * a).astype(np.uint8))
+
+
+def label(s, w, h):
+    """一个歪着的大字：黄的，厚厚一圈墨边"""
+    z = round(min(w / len(s) * 1.05, h * 0.17))
+    f = ImageFont.truetype(f"{ROOT}/assets/fonts/lilita.ttf", z)
+    edge = round(z * 0.13)
+    x0, y0, x1, y1 = f.getbbox(s, stroke_width=edge)
+    im = Image.new("RGBA", (x1 - x0 + 40, y1 - y0 + 40 + edge), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    at = (20 - x0, 20 - y0)
+    ink = (58, 23, 18, 255)
+    d.text((at[0], at[1] + edge * 0.8), s, font=f, fill=ink, stroke_width=edge, stroke_fill=ink)
+    d.text(at, s, font=f, fill=(255, 181, 46, 255), stroke_width=edge, stroke_fill=ink)
+    d.text((at[0], at[1] - z * 0.02), s, font=f, fill=(255, 197, 82, 255))
+    return im.rotate(3, Image.BICUBIC, expand=True)
+
+
+def stick(im, big, i):
+    """第 i 帧：从大到小砸上来，再轻轻晃着"""
+    t = min(1, i / 7)
+    k = 1 + 0.9 * (1 - t) ** 3 - 0.06 * np.sin(np.pi * min(1, i / 12))
+    a = big.resize((round(big.width * k), round(big.height * k)), Image.BICUBIC)
+    if t < 0.5:
+        a.putalpha(a.getchannel("A").point(lambda v: int(v * (0.3 + t * 1.4))))
+    im = im.copy()
+    im.paste(a, (round((im.width - a.width) / 2), round(im.height * 0.86 - a.height / 2)), a)
+    return im
 
 
 def cover(im, n, out):
@@ -172,7 +212,7 @@ def sound(cuts, total):
                 last[s] = f
                 lib.setdefault(s, load(f"{ROOT}/assets/sounds/{s}.wav"))
                 put(pitched(lib[s], e["pitch"]), f, 10 ** ((e["vol"] + LOUD.get(s, 0)) / 20))
-            elif e["k"] == "burst":
+            elif e["k"] == "boom":
                 d = np.clip(t * FPS - f, 0, None) / FPS
                 duck = np.maximum(duck, np.where(t * FPS >= f, np.exp(-d * 1.6), 0))
                 k = np.arange(int(1.1 * SR)) / SR
@@ -212,6 +252,16 @@ def sound(cuts, total):
     return out / np.abs(out).max() * 0.84
 
 
+def heard(path):
+    """录像时记下的单子，补上炸开的那一帧：就是炸开那一声响的时候"""
+    log = json.load(open(path))
+    burst = next((e["f"] for e in log if e.get("k") == "burst"), None)
+    if burst is not None:
+        f = next(e["f"] for e in log if e.get("snd") == "burst" and e["f"] >= burst)
+        log.append({"f": f, "k": "boom"})
+    return log
+
+
 def main():
     where, front, to = sys.argv[1:4]
     size = json.loads(open(f"{where}/size.json").read())
@@ -219,7 +269,7 @@ def main():
     face = Image.open(front).convert("RGB").resize((w, h), Image.LANCZOS)
     cuts = []
     for name, key, on, start, stop in CUTS:
-        log = json.load(open(f"{where}/{name}.json"))
+        log = heard(f"{where}/{name}.json")
         f = next(e["f"] for e in log if e.get("k") == key)
         first = round(f - (on - start) * BEAT)
         assert first >= 0, f"{name} 开头不够长，差 {-first} 帧"
@@ -227,7 +277,7 @@ def main():
             (name, log, first, round(start * BEAT), round(stop * BEAT) - round(start * BEAT))
         )
     for name, key, after, pic in STILLS if w > h else []:
-        f = next(e["f"] for e in json.load(open(f"{where}/{name}.json")) if e.get("k") == key)
+        f = next(e["f"] for e in heard(f"{where}/{name}.json") if e.get("k") == key)
         im = Image.fromarray(clip(f"{where}/{name}.mkv", f + after, 1, w, h)[0])
         im.save(f"{ROOT}/submission/web/itch/screenshots/{pic}.jpg", quality=92)
     total = (END + TAIL) * BEAT
@@ -252,18 +302,18 @@ def main():
     ]
     n = 0
 
-    def write(im):
+    def write(im, plain=None):  # plain 是没有大字的那一份
         nonlocal n
-        b = np.asarray(im).tobytes()
-        pipes[0].stdin.write(b)
+        pipes[0].stdin.write(np.asarray(im).tobytes())
         if n < END * BEAT:
-            pipes[1].stdin.write(b)
+            pipes[1].stdin.write(np.asarray(plain or im).tobytes())
         n += 1
 
     for im in cover(face, 2 * BEAT, True):
         write(im)
     for name, log, first, begin, count in cuts:
-        big = {e["f"] - first for e in log if e.get("k") in ("burst", "slam", "revive")}
+        text = label(WORDS[name], w, h) if name in WORDS else None
+        big = {e["f"] - first for e in log if e.get("k") in ("boom", "slam", "revive")}
         for i, a in enumerate(clip(f"{where}/{name}.mkv", first, count, w, h)):
             im = Image.fromarray(a)
             if i < 6:  # 每换一个镜头，先冲一下再站稳
@@ -273,7 +323,7 @@ def main():
                     im = rush(im, 0.22 * (1 - (i - b) / 7) ** 2)
                 if 0 <= i - b < 3:
                     im = flash(im, [0.55, 0.3, 0.12][i - b])
-            write(im)
+            write(stick(im, text, i) if text else im, im)
     for im in cover(face, TAIL * BEAT, False):
         write(im)
     for p in pipes:
