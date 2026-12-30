@@ -3,6 +3,7 @@
 #   tests/web/run.sh           全部
 #   tests/web/run.sh lang en   只跑一个流程：流程名 [语言] [宽] [高]
 #   tests/web/run.sh net play    只看联机：play、type、shut、door、nap、lost [语言]
+#   tests/web/run.sh update      只看发新版时下了什么、存对没有
 #   tests/web/run.sh portal itch phone   只看平台版：哪一家 pc 还是 phone [语言]
 set -e
 export LC_ALL=C.UTF-8 # 不然浏览器不认中文文件名
@@ -23,6 +24,12 @@ run() { NODE_PATH=${NODE_PATH:-$(npm root -g)} timeout 110 node "$repo/tests/web
 net() { NODE_PATH=${NODE_PATH:-$(npm root -g)} timeout 110 node "$repo/tests/web/online.js" "$site" "$@"; }
 # 平台版：哪一家 电脑还是手机 [语言]
 port() { NODE_PATH=${NODE_PATH:-$(npm root -g)} timeout 110 node "$repo/tests/web/portal.js" "$box/build/portal/$1" $([ "$1" = itch ] && echo itch || echo crazy) "${@:2}"; }
+# 发新版：没变的不重下
+new() { NODE_PATH=${NODE_PATH:-$(npm root -g)} timeout 110 node "$repo/tests/web/update.js" "$site"; }
+if [ "$1" = update ]; then
+  new
+  exit
+fi
 if [ "$1" = portal ]; then
   port "${2:-crazygames}" "${3:-pc}" "${4:-en}"
   exit
@@ -60,6 +67,7 @@ wave "390 844 cook zh old" "1280 720 pccook en old" "390 844 keys en old" "844 3
 wave "390 844 nofull zh old" "844 390 nofull en old"
 ids=()
 NODE_PATH=${NODE_PATH:-$(npm root -g)} timeout 110 node tests/web/link.js || code=1
+new || code=1
 for a in "play zh" "type en" "shut zh" "door zh" "nap zh" "lost en"; do net $a || code=1; done
 for a in "itch pc en" "itch phone zh" "crazygames pc zh" "crazygames phone en"; do
   port $a &

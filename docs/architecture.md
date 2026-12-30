@@ -65,9 +65,11 @@ The code is in `scripts/rules/pair.gd` (keeping step), `scripts/base/net.gd` (wh
 | Before you can play | about 9 MB: the engine 5 MB, the game 4 MB |
 | While you play | another 4 MB, tables and stalls first, music after |
 | After that | everything but online play works offline |
+| On an update | only what changed: under 1 MB for code, 3 MB more if the pictures or sounds changed |
 
 - **A trimmed engine.** Godot's web engine comes with 3D, physics and much more that this game never touches. Leaving that out takes it from 32 MB to 21.6 MB, or from 9.6 MB to 5.3 MB when compressed. Four small patches also make it start faster and draw more directly. See [Releasing](releasing.md#the-trimmed-engine).
 - **Two packs.** The first holds just enough to open the door, learn to play and fight at the first stall. The rest arrives in the background, and a ring in the corner shows how far along it is.
+- **Updates fetch only what changed.** The engine, the code, the opening pictures and sounds, and the second pack are separate files, and each address carries a fingerprint of that file's contents. Same contents, same address, so the stored copy is used. `tools/sw.js`, the background script, carries unchanged files over from the old version, checks every file against its fingerprint, and switches only when the set is complete.
 - **Only the letters in use.** The Chinese font is cut down to the characters the game actually shows.
 
 ## Drawing it fast

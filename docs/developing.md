@@ -132,6 +132,7 @@ Pictures, music and trailers are in [Art and sound](art.md); builds and stores a
 **The web build**
 
 - Ask `Bits.has(name)` before using a picture from the second pack, and start matches through `_match()` in `main.gd`, which waits for it. New large pictures or songs that the first stall doesn't need go on the list in `tools/split_pack.py`.
+- On an update, players download only the files that changed. See `tools/split_pack.py`, `tools/pages_site.py` and `tools/sw.js`. After touching any of the three, run `tests/web/run.sh update`.
 - Import sounds as Quite OK Audio. Pure noise, like the burst, goes fuzzy that way and stays uncompressed.
 - Classes switched off in `engine/profile.json` work in the editor but fail on the web with "class not found".
 

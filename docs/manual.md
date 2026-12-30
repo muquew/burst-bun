@@ -100,7 +100,7 @@ Any two devices can play each other. They link up directly, with no sign-up, so 
 
 Progress lives only on your own device. **Back Up Save** in Settings copies it as a code or saves it to a file, ready to load on a new phone or after clearing the browser. If you erase or switch saves, the previous one can be brought back.
 
-After the first full download, about 13 MB, everything but online play works offline.
+After the first full download, about 13 MB, everything but online play works offline. New versions install themselves the next time you open the game, and only the parts that changed are downloaded.
 
 ## Troubleshooting
 

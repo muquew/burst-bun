@@ -132,6 +132,7 @@ engine/              瘦过身的网页版引擎，重编它的脚本，Godot �
 **网页版**
 
 - 用到第二份里的图，先问 `Bits.has(名字)`；要开打就走 `main.gd` 的 `_match()`，没下到它会先等着。新加的大图或曲子，第一摊用不着的，写进 `tools/split_pack.py` 的名单。
+- 更新时玩家只下变了的文件，见 `tools/split_pack.py`、`tools/pages_site.py` 和 `tools/sw.js`。改了这三个，`tests/web/run.sh update` 单独跑一遍。
 - 音效导入时选 Quite OK Audio。全是噪音的那种，比如撑爆那一声，压了会糊，单独选不压缩。
 - `engine/profile.json` 里关掉的类，编辑器里用着正常，网页版会报“找不到这个类”。
 

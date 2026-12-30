@@ -1,5 +1,5 @@
 # 给要发布的那份网站加上版本号、后台缓存和“装到桌面”：python3 tools/pages_site.py <网站目录>
-# 每个大文件的网址都带上内容的指纹：换了新版，网址就变，绝不会新旧混着用；没换，就直接用存好的
+# 每个大文件的网址都带上自己内容的指纹：内容变了网址就变，绝不会新旧混着用；没变就直接用存好的，更新时只下变了的
 import hashlib
 import html
 import json
@@ -18,9 +18,9 @@ def f(n):
     return os.path.join(d, n)
 
 
-big = ["index.js", "index.wasm", "pack.txt", "more.txt"]
+big = ["index.js", "index.wasm", "pack.txt", "base.txt", "more.txt"]
 v = hashlib.md5(b"".join(open(f(n), "rb").read() for n in big + ["index.html"])).hexdigest()[:10]
-q = "?v=" + v
+q = {n: "?v=" + hashlib.sha256(open(f(n), "rb").read()).hexdigest()[:10] for n in big}
 s = open(f("index.html")).read()
 
 
@@ -50,8 +50,8 @@ name = "撑爆 Burst Bun"
 about = html.escape(
     " ".join(x for x in say["title.sub"] if x)
 )  # 预览卡片不知道看的人用什么语言，几种都写上
-swap('<script src="index.js">', f'<script src="index.js{q}">')
-swap("const Q = ''", f"const Q = '{q}'")
+swap('<script src="index.js">', f'<script src="index.js{q["index.js"]}">')
+swap("const Q = {}", f"const Q = {json.dumps(q)}")
 swap(
     "<!--pages-->",
     f"""<link rel="manifest" id="app" href="app.en.webmanifest">
@@ -131,27 +131,15 @@ files = (
         "index.audio.position.worklet.js",
     ]
     + [f"app.{c}.webmanifest" for c in codes]
-    + [n + q for n in big]
+    + [n + q[n] for n in big]
 )
-open(f("sw.js"), "w").write(
-    """// 后台缓存。网页本身有网就拿最新的，三秒拿不到、或者网站出错，就用存好的；带版本号的大文件存一次就够
-const V = 'bun-%s', FILES = %s;
-// 换新版时，页面自己也正在下这几个大文件，旧的后台脚本会替它存进来；先等一会儿，别下两遍
-const have = async (c, u) => { let h = await c.match(u); for (let i = 0; !h && i < 40 && self.registration.active && u.includes('?v='); i++) { await new Promise(f => setTimeout(f, 500)); h = await c.match(u); } return h; };
-self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => Promise.all(FILES.map(u => have(c, u).then(h => h || fetch(new Request(u, { cache: u.includes('?v=') ? 'default' : 'no-cache' })).then(r => { if (!r.ok) throw new Error(u); return c.put(u, r); }))))).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('bun-') && n !== V).map(n => caches.delete(n)))).then(() => self.clients.claim())));
-self.addEventListener('fetch', e => {
-  const q = e.request; if (q.method !== 'GET' || !q.url.startsWith(self.registration.scope)) return;
-  const kept = () => caches.open(V).then(c => c.match(q.mode === 'navigate' ? './' : q));
-  if (q.mode !== 'navigate') {
-    const get = () => fetch(q).then(r => { // 页面要的是新版的大文件：递给它的同时替新版存一份
-      const v = new URL(q.url).searchParams.get('v'); if (r.ok && v) { const k = r.clone(); e.waitUntil(caches.open('bun-' + v).then(c => c.put(q, k)).catch(() => {})); } return r; });
-    // 页面说存着的信不过：先去网上拿，拿到就把存的换掉；拿不到再用存的
-    const doubt = q.cache === 'no-cache' || q.cache === 'reload';
-    e.respondWith(doubt ? get().then(r => r.ok ? r : kept().then(k => k || r), err => kept().then(k => { if (k) return k; throw err; })) : kept().then(r => r || get())); return; }
-  e.respondWith(new Promise((ok, no) => { const t = setTimeout(() => kept().then(r => r && ok(r)), 3000); fetch(q.url, { cache: 'no-cache' }).then(r => { clearTimeout(t); r.ok ? ok(r) : kept().then(k => ok(k || r)); }, err => { clearTimeout(t); kept().then(r => r ? ok(r) : no(err)); }); }));
-});
-"""
-    % (v, json.dumps(files))
-)
+sw = open(os.path.join(os.path.dirname(__file__), "sw.js"), encoding="utf8").read()
+for a, b in [
+    ("const V = ''", f"const V = 'bun-{v}'"),
+    ("FILES = []", f"FILES = {json.dumps(files)}"),
+]:
+    if sw.count(a) != 1:
+        sys.exit("pages_site: sw.js 里找不到：" + a)
+    sw = sw.replace(a, b)
+open(f("sw.js"), "w", encoding="utf8").write(sw)
 print("版本", v)

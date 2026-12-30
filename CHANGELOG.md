@@ -6,6 +6,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Changed
+
+- Updates download only what changed. Every update used to fetch all 13 MB again; now a code-only one takes under 1 MB. Moving to this version is still a full download, and the saving starts with the next one.
+- Every stored file is checked against its contents, so a site caught halfway through an update can't leave a wrong copy behind.
+
 ## [1.7.3] - 2026-12-30
 
 ### Changed
