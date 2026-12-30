@@ -129,6 +129,13 @@ Pictures, music and trailers are in [Art and sound](art.md); builds and stores a
 - Finger distances are real distances. The numbers in `scripts/base/controls.gd` are about a sixth of a millimeter each and are multiplied by `unit`.
 - The picture may be turned. In the web page ask `burstBox()` for the screen size, never `innerWidth`.
 
+**Keyboard and gamepad**
+
+- Buttons on a menu page can be reached by Tab, arrows and gamepad on their own. The order comes from where they are, the way you'd read a page. Give buttons that belong together, such as a grid of characters, the same `lane`, and they are walked through before anything else.
+- Say where a page starts with `root.set_meta("main", button)`. Never start on Back.
+- Mark tabs with `tab`, and LB, RB, Page Up and Page Down will flip them. `UI.pick` and `UI.steps` already answer to left and right.
+- Add a new page to `order` in `tools/capture.gd`, which photographs every page with the order numbered, and to `nav` in `tests/play.gd`, which checks that nothing is missed or visited twice.
+
 **The web build**
 
 - Ask `Bits.has(name)` before using a picture from the second pack, and start matches through `_match()` in `main.gd`, which waits for it. New large pictures or songs that the first stall doesn't need go on the list in `tools/split_pack.py`.

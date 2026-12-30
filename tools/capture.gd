@@ -91,6 +91,93 @@ func go() -> void:
 		m.ctl.by_hand = k == "hand"
 		m.ctl.pad_used = k == "pad"
 	match a[0]:
+		"order":  # 每一页按 Tab 的顺序标上号，蓝圈是一进来停在哪。order 目录 尺寸
+			Net.sham = true
+			upto.call(3, 2)
+			m.at = Vector2i(2, 1)
+			save.d.run = {
+				seed = 5,
+				who = 0,
+				n = 4,
+				picks = 5,
+				adds = ["chili", "fire", "yeast"],
+				taken = {},
+				day = "",
+				pick = true,
+				lost = 1,
+				bet = false,
+				more = 0,
+			}
+			var no := func(): pass
+			var open := {
+				title = m.title,
+				market = m.market,
+				feast = m.pages.feast,
+				pick = m.pages.pick,
+				book = m.pages.book,
+				closet = m.pages.closet,
+				wall = m.wall.open,
+				nums = m.wall.stats,
+				about = m.about.show,
+				options = m.pages.options,
+				move = m.pages.move,
+				place = m.pages.place,
+				doors = func(): m.room.enter(no),
+				typing =
+				func():
+					m.room.enter(no)
+					m.room.typing = true
+					m.room.show(),
+				room =
+				func():
+					m.net.wire = Wire.new()
+					m.room._hello()
+					m.net.open()
+					m.net._hear("r", "K7Q3")
+					m.net._hear("o", "0")
+					m.net._told({me = {v = m.net.me.v, who = 5, wear = 0, hat = ""}, ready = false})
+					m.room.show(),
+				keys =
+				func():
+					m.net.leave()
+					m.key_back = m.title.bind(true)
+					m.show_keys(),
+				pause =
+				func():
+					m.title()
+					m._go_duo()
+					m.skip = true
+					await until(func(): return m.stage.state == "fight")
+					m._pause(),
+				pausekeys = func(): m.show_keys(),
+				result =
+				func():
+					m._resume()
+					m._home()
+					m.at = Vector2i(2, 1)
+					m._go_solo()
+					await play.call(0.5)
+					m._round_over(0)
+					await wait(2.0),
+			}
+			for k in 4:
+				open["versus%d" % k] = func():
+					m.spar.tab = k
+					m.versus()
+			for id in open:
+				await open[id].call()
+				await wait(0.7)
+				m.nav = true
+				var a0: Control = m._hand()
+				var l: Array = m._order(m._buttons())
+				var row := []
+				for b in l:
+					var r := Rect2(b.global_position, b.size * b.scale)
+					row.append([r.position.x, r.position.y, r.size.x, r.size.y])
+				print(
+					"ORDER ", JSON.stringify([id, m.screen, l.find(a0), row, [m.view.x, m.view.y]])
+				)
+				await snap(id)
 		"menus":  # 所有菜单页各拍一张
 			await wait(2.5)
 			await snap("title_" + a[2])

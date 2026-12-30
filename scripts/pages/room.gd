@@ -401,6 +401,7 @@ func _line(at: Vector2, s: String, on: bool, turn: Callable) -> void:
 		return
 	for k in 2:
 		var b := UI.icon(["left", "right"][k], 76, turn.bind(k * 2 - 1))
+		b.set_meta("lane", "pick")
 		m.put(b, at + Vector2((k * 2 - 1) * 204, 0))
 
 

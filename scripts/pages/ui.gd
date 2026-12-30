@@ -313,12 +313,29 @@ static func steps(text: String, sz: int, v: float, f: Callable) -> Button:
 			b.queue_redraw()
 			f.call(to / 5.0)
 	)
+	_nudge(b, 5, func(to: int): f.call(to / 5.0))
 	b.gui_input.connect(
 		func(e: InputEvent):
 			if e is InputEventMouseButton and e.pressed:
 				b.set_meta("tap", true)
 	)
 	return b
+
+
+# 键盘和手柄的左右键就地调一格。已经到头了就回 false，手往那边挪
+static func _nudge(b: Button, most: int, f: Callable) -> void:
+	b.set_meta(
+		"nudge",
+		func(d: int) -> bool:
+			var to: int = b.get_meta("v") + d
+			if to < 0 or to > most:
+				return false
+			Snd.play("tick", 1.0 + to * 0.08)
+			b.set_meta("v", to)
+			b.queue_redraw()
+			f.call(to)
+			return true
+	)
 
 
 # 一排档位里挑一个。点哪格就是哪格；用键盘时按一下换到下一格。dim(i) 为真的那格画淡一点
@@ -366,6 +383,7 @@ static func pick(
 			b.queue_redraw()
 			f.call(to)
 	)
+	_nudge(b, names.size() - 1, f)
 	b.gui_input.connect(
 		func(e: InputEvent):
 			if e is InputEventMouseButton and e.pressed:

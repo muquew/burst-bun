@@ -18,6 +18,15 @@ before(
     """var _zt := 0.0
 
 
+# 光标停在哪个按钮上：[字, 横, 竖]。没亮出来就是空的
+func _spot() -> Array:
+	var b := _hand()
+	if not nav or b == null:
+		return []
+	var t: String = b.text if b is Button and b.text != "" else str(b.get_meta("k", ""))
+	return [t, _mid_of(b).x / view.x, _mid_of(b).y / view.y, b.get_meta("v", 0)]
+
+
 func _physics_process(d: float) -> void:
 	_zt += d
 	if _zt < 0.08:
@@ -51,6 +60,7 @@ func _physics_process(d: float) -> void:
 		at = [at.x, at.y],
 		lang = Lang.code(),
 		port = port(),
+		hand = _spot(),
 		aim = [stage.sim.blobs[0].aim.x, stage.sim.blobs[0].aim.y] if stage.sim else [],
 		spot = [ctl.home(0).x / k.x, ctl.home(0).y / k.y],
 		base = [ctl.stick(0).start.x / k.x, ctl.stick(0).start.y / k.y] if ctl.stick(0) else [],

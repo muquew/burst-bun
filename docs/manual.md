@@ -39,7 +39,16 @@ Eight snacks, eight specials. You can tell whose shot it is while it's still in 
 | Phone, two players | One thumb each: hold to move | Let go to fire | Not available |
 | Gamepad | Left stick | RT or A, right stick to aim | B or LB |
 
-Menus work with a keyboard or a gamepad too. Forgot a button? Open **How to Play** from the question mark on the title screen or from the pause screen.
+You can get through every menu without a mouse:
+
+| | Keyboard | Gamepad |
+|---|---|---|
+| Choose | Tab goes in order and Shift+Tab goes back; the arrows go the way you press | Left stick or D-pad |
+| Press, go back | Enter or Space, Esc | A, B |
+| Change volume and settings | Left and right while on them | Push left or right |
+| Flip tabs, switch stalls | Page Up, Page Down | LB, RB |
+
+Forgot a button? Open **How to Play** from the question mark on the title screen or from the pause screen.
 
 ## Night Market
 

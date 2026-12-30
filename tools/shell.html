@@ -905,7 +905,20 @@
           };
         // 开着中文输入法时，有的浏览器按字母键不说是哪个（code 空着），方向键倒是照说。从别处认得出来的替它补上；
         // 只报一个 229 的，要到松开才认得出，那就补按一下，再告诉游戏提醒一句：切成英文
-        const NAMES = { 13: 'Enter', 16: 'ShiftLeft', 27: 'Escape', 32: 'Space', 190: 'Period' };
+        const ring = (e) => {
+          const l = [...asking.querySelectorAll('textarea,button')],
+            at = l.indexOf(document.activeElement);
+          e.preventDefault();
+          l[(at + (e.shiftKey ? -1 : 1) + l.length) % l.length].focus();
+        };
+        const NAMES = {
+          9: 'Tab',
+          13: 'Enter',
+          16: 'ShiftLeft',
+          27: 'Escape',
+          32: 'Space',
+          190: 'Period',
+        };
         ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].forEach((x, i) => (NAMES[37 + i] = x));
         const named = (e) => {
           const c = /^[a-z0-9]$/i.test(e.key) ? e.key.toUpperCase().charCodeAt() : e.keyCode;
@@ -918,7 +931,17 @@
           window.addEventListener(
             t,
             (e) => {
-              if ((e.target === cv && e.code) || !e.isTrusted || asking) return;
+              if (!e.isTrusted) return;
+              // Tab 归游戏管，在菜单里一个个走。门还没开、游戏还没在听的时候也拦下，不然焦点就跑到地址栏去了
+              // 弹着框的时候在框里绕圈；没加载成功就放行
+              if (e.code === 'Tab' && !broke && !e.ctrlKey && !e.altKey && !e.metaKey) {
+                if (asking) {
+                  if (t === 'keydown') ring(e);
+                  return;
+                }
+                if (e.target === cv) return e.preventDefault();
+              }
+              if ((e.target === cv && e.code) || asking) return;
               const code = e.code || named(e),
                 pass = (t) =>
                   cv.dispatchEvent(

@@ -867,6 +867,117 @@ const check = (ok, name, more = '') => {
       await until((s) => !s.paused && s.state === 'fight', '接着打');
       check(true, '接着打');
     },
+    async pctab() {
+      // 只用键盘：Tab 一个个走，焦点不出去；弹框里也只在框里绕
+      const at = async () => (await st()).hand,
+        home = () => p.evaluate(() => document.activeElement.id === 'canvas'),
+        tap = async (k) => (await p.keyboard.press(k), await wait(200));
+      await tap('Tab');
+      check(same((await at())[0], T('title.market')), '头一下 Tab 停在夜市上', (await at())[0]);
+      const n = (await st()).buttons.length,
+        been = [];
+      for (let i = 0; i < n; i++) (been.push((await at()).slice(1, 3).join()), await tap('Tab'));
+      check(
+        new Set(been).size === n && been[0] === (await at()).slice(1, 3).join(),
+        '标题页走一圈',
+        n,
+      );
+      check(await home(), '焦点一直在游戏里');
+      await tap('Shift+Tab');
+      check((await at())[0] === 'full', '倒着走一格', (await at())[0]);
+      // 设置：左右键调档位
+      while ((await at())[0] !== 'gear') await tap('Shift+Tab');
+      await tap('Enter');
+      await on('options', '回车打开设置');
+      check((await at())[0].includes('Language'), '停在头一项', (await at())[0]);
+      const other = lang === 'zh' ? 'en' : 'zh';
+      await tap(lang === 'zh' ? 'ArrowRight' : 'ArrowLeft');
+      check((await st()).lang === other, '左右键换语言');
+      await tap(lang === 'zh' ? 'ArrowLeft' : 'ArrowRight');
+      check((await st()).lang === lang, '换回来');
+      // 贴存档码的框
+      while (!same((await at())[0], T('set.move'))) await tap('Tab');
+      await tap('Enter');
+      await on('move', '存档备份');
+      while (!same((await at())[0], T('move.paste'))) await tap('Tab');
+      await tap('Enter');
+      await p.waitForSelector('#ask textarea');
+      const box = [];
+      for (let i = 0; i < 5; i++) {
+        box.push(
+          await p.evaluate(() => document.activeElement.textContent || document.activeElement.id),
+        );
+        await tap('Tab');
+      }
+      check(
+        box[0] === 'code' && box[4] === 'code' && new Set(box).size === 4,
+        '弹框里 Tab 绕圈',
+        box.join(),
+      );
+      await tap('Escape');
+      check(!(await p.$('#ask')) && (await home()), 'Esc 关掉，焦点回到游戏');
+      await tap('Escape');
+      await tap('Escape');
+      await on('title', 'Esc 一路退回标题');
+      // 打着的时候按 Tab，焦点也不能跑
+      while (!same((await at())[0], T('title.market'))) await tap('Tab');
+      await tap('Enter');
+      await on('market', '夜市');
+      const spot = (await st()).at[0];
+      await tap('PageUp');
+      check((await st()).at[0] === Math.max(0, spot - 1), 'PageUp 换摊');
+      // 手柄：浏览器里插一个假的
+      await p.evaluate(() => {
+        const b = [...Array(17)].map(() => ({ pressed: false, value: 0 }));
+        window.__pad = {
+          id: 'pad',
+          index: 0,
+          connected: true,
+          mapping: 'standard',
+          axes: [0, 0, 0, 0],
+          buttons: b,
+        };
+        navigator.getGamepads = () => [window.__pad];
+        dispatchEvent(Object.assign(new Event('gamepadconnected'), { gamepad: window.__pad }));
+      });
+      const push = async (k, ms = 90) => {
+        const set = (v) =>
+          p.evaluate(([k, v]) => (__pad.buttons[k] = { pressed: !!v, value: v }), [k, v]);
+        await set(1);
+        await wait(ms);
+        await set(0);
+        await wait(250);
+      };
+      await wait(400);
+      await push(1);
+      await on('title', '手柄 B 返回');
+      while (!same((await at())[0], T('title.market'))) await tap('Tab');
+      await push(15);
+      check(same((await at())[0], T('title.feast')), '十字键走一格', (await at())[0]);
+      await push(15, 900);
+      check(same((await at())[0], T('title.shelf')), '按住不放连着走', (await at())[0]);
+      await push(0);
+      await on('book', '手柄 A 按下');
+      await push(5);
+      await on('closet', 'RB 翻页签');
+      await push(4);
+      await on('book', 'LB 翻回来');
+      // 门还没开就按 Tab，焦点也不能跑出去
+      await p.reload();
+      const out = await p.evaluate(async () => {
+        const r = [];
+        addEventListener('keydown', (e) => setTimeout(() => r.push(e.defaultPrevented)));
+        window.__keys = r;
+        return !!document.getElementById('load');
+      });
+      for (let i = 0; i < 4; i++) await tap('Tab');
+      const kept = await p.evaluate(() => window.__keys);
+      check(
+        out && kept.length > 2 && kept.every(Boolean) && (await home()),
+        '开门前按 Tab 也不跳走',
+        kept.join(),
+      );
+    },
     async cook() {
       // 老秘技：电脑用方向键和 B、A，手机往八个方向划，再点冒出来的 B、A
       const way = 'ududlrlr',

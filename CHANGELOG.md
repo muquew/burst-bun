@@ -6,6 +6,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- Tab walks through every menu in reading order, Shift+Tab goes back, and it wraps around instead of jumping to the browser's address bar.
+- Left and right change volume, graphics, frame rate and language in place.
+- LB and RB on a gamepad, Page Up and Page Down on a keyboard, flip tabs and switch stalls.
+
+### Changed
+
+- The menu cursor has an ink outline and is easier to see. Wide buttons in portrait now show it too.
+- Arrow keys no longer leap diagonally to a far button; up and down go to the nearest row first. Hold the D-pad to keep moving.
+
+### Fixed
+
+- In portrait, the cursor could wander onto the next stall's stages, off the screen.
+- Settings opened with the cursor on Back, so Enter left the page at once.
+
 ## [1.7.4] - 2026-12-30
 
 ### Changed

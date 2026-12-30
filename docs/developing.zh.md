@@ -129,6 +129,13 @@ engine/              瘦过身的网页版引擎，重编它的脚本，Godot �
 - 手指的远近按真实大小算。`scripts/base/controls.gd` 里的数，一格约六分之一毫米，乘上 `unit` 才是画面里的长度。
 - 画面可能是转过来的。网页里要用屏幕大小，问 `burstBox()`，别拿 `innerWidth`。
 
+**键盘和手柄**
+
+- 菜单页的按钮自动能用 Tab、方向键和手柄走到，不用登记。顺序照位置算，像看书一样；一伙的按钮（比如选角色的几格）记同一个 `lane`，会先走完这一伙。
+- 每页用 `root.set_meta("main", 按钮)` 说好一进来停在哪，别停在“返回”上。
+- 页签记 `tab`，LB、RB 和 PageUp、PageDown 就认得。能就地调的用 `UI.pick`、`UI.steps`，左右键直接管用。
+- 加了新页，写进 `tools/capture.gd` 的 `order`，它把每页的顺序标上号拍下来；再写进 `tests/play.gd` 的 `nav`，它查有没有走不到、走重的。
+
 **网页版**
 
 - 用到第二份里的图，先问 `Bits.has(名字)`；要开打就走 `main.gd` 的 `_match()`，没下到它会先等着。新加的大图或曲子，第一摊用不着的，写进 `tools/split_pack.py` 的名单。

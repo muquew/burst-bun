@@ -1051,9 +1051,13 @@ func go() -> void:
 			await go.call([KEY_RIGHT, KEY_ENTER])
 			ok.append(["回车进夜市", m.screen == "market"])
 			await go.call([KEY_RIGHT])
+			m.at = Vector2i(2, 1)
+			m.market()
 			await go.call([KEY_UP])
-			await go.call([KEY_LEFT, KEY_LEFT, KEY_LEFT, KEY_LEFT, KEY_ENTER])
-			ok.append(["方向键能换关", m.at != Vector2i(2, 1)])
+			var over: float = m.hand_at.y
+			ok.append(["从开打往上，先到关卡那排", over > m.view.y * 0.3 and over < m.view.y * 0.85])
+			await go.call([KEY_ENTER])
+			ok.append(["方向键能换关", m.screen == "market" and m.at != Vector2i(2, 1)])
 			var p0: int = save.d.who
 			for q in m._buttons():
 				if q.global_position.y > m.view.y * 0.7 and q.size.x < 100:
@@ -1135,6 +1139,9 @@ func go() -> void:
 						m.market()
 				await process_frame
 				await process_frame
+				for b in m._buttons():  # 就地调的那几样，当它们都调到头了，按一下就挪走
+					if b.has_meta("nudge"):
+						b.remove_meta("nudge")
 				var seen := [m._hand()]
 				var qi := 0
 				while qi < seen.size():
@@ -1157,6 +1164,67 @@ func go() -> void:
 						lost.is_empty()
 					]
 				)
+				# Tab 走一圈：每个按钮正好停一回，再回到出发的地方；Shift+Tab 倒着走一样
+				m.hand = null
+				m.nav = false
+				await key.call(KEY_TAB)
+				var from: Control = m.hand
+				ok.append([pg + " 页头一下 Tab 只亮出光标", m.nav and from == m._hand()])
+				ok.append([pg + " 页不停在返回上", from == null or from.get_meta("k", "") != "back"])
+				for back in [false, true]:
+					var ring := []
+					for k in m._buttons().size():
+						ring.append(m._hand())
+						var e := InputEventKey.new()
+						e.physical_keycode = KEY_TAB
+						e.shift_pressed = back
+						e.pressed = true
+						root.push_input(e)
+					var once := ring.all(func(b): return ring.count(b) == 1)
+					var home: bool = m._hand() == ring[0]
+					ok.append(
+						[pg + (" 页 Shift+Tab" if back else " 页 Tab") + " 走一圈不重不漏", once and home]
+					)
+			# 音量、档位：左右键就地调，到头了才挪走
+			var pad := func(k: int) -> void:
+				var e := InputEventJoypadButton.new()
+				e.button_index = k
+				e.pressed = true
+				root.push_input(e)
+				await process_frame
+				await process_frame
+			m.pages.options()
+			await process_frame
+			m.nav = true
+			var knobs: Array = m._buttons().filter(func(b): return b.has_meta("nudge"))
+			var vol: Control = knobs.filter(func(b): return b.get_meta("v") == 4)[0]
+			m.hand = vol
+			await go.call([KEY_LEFT, KEY_LEFT])
+			ok.append(["左键把音量调小两格", m._hand() == vol and vol.get_meta("v") == 2])
+			await go.call([KEY_RIGHT, KEY_RIGHT, KEY_RIGHT])
+			ok.append(["右键调到最大", m._hand() == vol and vol.get_meta("v") == 5])
+			await go.call([KEY_RIGHT])
+			ok.append(["到头了再按就挪到旁边", m._hand() != vol])
+			m.hand = null
+			await go.call([KEY_RIGHT])
+			ok.append(["语言也能左右换", Lang.now == 1 and m._hand().get_meta("v") == 1])
+			await go.call([KEY_LEFT])
+			ok.append(["换回来，光标还在语言上", Lang.now == 0 and m._hand().get_meta("v") == 0])
+			# 手柄 LB、RB 和 PageUp、PageDown 翻页签、换摊
+			m.title()
+			m.pages.book()
+			await pad.call(JOY_BUTTON_RIGHT_SHOULDER)
+			ok.append(["RB 翻到行头", m.screen == "closet"])
+			await go.call([KEY_PAGEDOWN])
+			ok.append(["PageDown 翻到成就", m.screen == "wall"])
+			await pad.call(JOY_BUTTON_LEFT_SHOULDER)
+			await pad.call(JOY_BUTTON_LEFT_SHOULDER)
+			await pad.call(JOY_BUTTON_LEFT_SHOULDER)
+			ok.append(["LB 翻过头，绕到战绩", m.screen == "wall" and m.wall.nums])
+			m.at = Vector2i(1, 0)
+			m.market()
+			await pad.call(JOY_BUTTON_LEFT_SHOULDER)
+			ok.append(["夜市里 LB 换摊", m.at.x == 0])
 			show(ok)
 		"text":  # 每种语言、每种屏幕、每一页：字没有画出屏幕、没有撑出按钮、也没有缩到看不清
 			# 直接写类名会赶在自动加载之前编译，编不过

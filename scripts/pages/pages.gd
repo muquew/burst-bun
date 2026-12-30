@@ -58,6 +58,7 @@ func tabs(on: int) -> void:
 	for i in 4:
 		var b := UI.btn(Lang.t(TABS[i]), 46, UI.YOLK if i == on else UI.PAPER, go[i])
 		b.custom_minimum_size = Vector2(w - 12, 98)
+		b.set_meta("tab", i == on)
 		all.append(b)
 		if i == 2:
 			b.draw.connect(
@@ -756,6 +757,7 @@ func book() -> void:
 	for i in 8:  # 左边（竖屏在上面）八张脸
 		var ok := Save.has_char(i)
 		var b := Button.new()
+		b.set_meta("lane", "who")
 		b.custom_minimum_size = Vector2(168, 158) if not p else Vector2(196, 158)
 		for k in ["normal", "hover", "pressed"]:
 			b.add_theme_stylebox_override(
@@ -1306,6 +1308,7 @@ func place() -> void:
 	for a in [[again, -150], [done, 150]]:
 		a[0].custom_minimum_size = Vector2(270, 104)
 		m.put(a[0], Vector2(x + a[1], y))
+	m.root.set_meta("main", done)
 
 
 func options() -> void:
@@ -1319,21 +1322,18 @@ func options() -> void:
 	var choose := func(i: int):
 		m.speak(Lang.codes[i])
 		options()
-	m.put(
-		UI.pick(
-			"语言 Language",
-			42,
-			_span(view.x),
-			Array(Lang.codes).map(
-				func(k: String): return Lang.rows["lang.name"][Lang.codes.find(k)]
-			),
-			Lang.now,
-			func(_i: int): return false,
-			choose,
-			330.0
-		),
-		Vector2(view.x / 2, c0 - h * 0.5 - 34)
+	var tongue := UI.pick(
+		"语言 Language",
+		42,
+		_span(view.x),
+		Array(Lang.codes).map(func(k: String): return Lang.rows["lang.name"][Lang.codes.find(k)]),
+		Lang.now,
+		func(_i: int): return false,
+		choose,
+		330.0
 	)
+	m.put(tongue, Vector2(view.x / 2, c0 - h * 0.5 - 34))
+	m.root.set_meta("main", tongue)  # 一进来停在头一项，别停在“返回”上
 	var c := UI.btn(Lang.t("set.move"), 46, UI.PAPER, move)
 	var b := UI.btn(
 		Lang.t("set.wipe" if sure == 0 else "set.wipe.sure"),

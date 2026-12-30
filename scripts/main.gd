@@ -29,6 +29,12 @@ const CODE_PAD := {
 	JOY_BUTTON_B: "b",
 	JOY_BUTTON_A: "a",
 }
+const PAD_WAYS := {
+	JOY_BUTTON_DPAD_LEFT: Vector2.LEFT,
+	JOY_BUTTON_DPAD_RIGHT: Vector2.RIGHT,
+	JOY_BUTTON_DPAD_UP: Vector2.UP,
+	JOY_BUTTON_DPAD_DOWN: Vector2.DOWN,
+}
 const RIM := 30.0  # 换场那个圈的笼屉边多宽
 const DUO := ["duel", "ball", "coop", "scale", "bomb", "ring", "rally"]  # 存档里记的是第几个，只能往后加
 const SONG := {
@@ -136,6 +142,7 @@ var _next := Callable()  # 圈合上以后要做的事
 var _still := 0  # 换完先黑着停几帧，等新场景的图读好
 var _live: Array = []
 var _stick_t := 0.0
+var _stick_to := Vector2.ZERO  # 正推着哪边
 
 
 func _ready() -> void:
@@ -2664,7 +2671,9 @@ func _buttons() -> Array:
 	while q.size():
 		var n: Node = q.pop_back()
 		if n is BaseButton and not n.disabled and n.is_visible_in_tree():
-			out.append(n)
+			# 夜市里隔壁摊的关可能在屏幕外头，光标过去就看不见了
+			if Rect2(Vector2.ZERO, full).has_point(_mid_of(n)):
+				out.append(n)
 		q.append_array(n.get_children())
 	return out
 
@@ -2697,22 +2706,108 @@ func _move_hand(d: Vector2) -> void:
 	if not nav:
 		nav = true
 		return
+	# 音量、档位这些，左右键就地调；调到头了再往那边挪
+	if d.x != 0 and a.has_meta("nudge") and a.get_meta("nudge").call(int(d.x)):
+		hand_at = _mid_of(a)
+		return
 	var from := _mid_of(a)
 	var best: BaseButton = null
 	var top := INF
 	for b in _buttons():
 		var q := _mid_of(b) - from
 		var along := q.dot(d)
-		if b == a or along < 20:
+		var off := absf(q.cross(d))
+		# 往右按就在右边找，别斜着飞到右上角去
+		if b == a or along < 20 or off > along * 2.5 + a.size.x * 0.5 * absf(d.y):
 			continue
-		var s := along + absf(q.cross(d)) * 2.4
+		var s := along + off * (2.4 if d.x else 0.9)  # 左右尽量在同一排里走，上下先到最近的一排
 		if s < top:
 			top = s
 			best = b
 	if best:
-		hand = best
-		hand_at = _mid_of(best)
-		Snd.play("tick", 1.6, -8)
+		_point_at(best)
+
+
+func _point_at(b: BaseButton) -> void:
+	hand = b
+	hand_at = _mid_of(b)
+	Snd.play("tick", 1.6, -8)
+
+
+# Tab：照看书的顺序一个个走，到头了绕回来。头一下只亮出现在在哪
+func _step_hand(d: int) -> void:
+	var a := _hand()
+	if a == null:
+		return
+	if not nav:
+		nav = true
+		return
+	var l := _order(_buttons())
+	_point_at(l[posmod(l.find(a) + d, l.size())])
+
+
+# 看书的顺序：能横着一刀切开的，先上后下；切不开的竖着切，先左后右；切出来的每块再照样切
+# 记了同一个 lane 的是一伙，比如选角色的那几格，走完一伙再去别处
+static func _order(l: Array) -> Array:
+	var lanes := {}
+	var items := []
+	for b in l:
+		var k: Variant = b.get_meta("lane", b)
+		if lanes.has(k):
+			lanes[k][0] = lanes[k][0].merge(_slim(b))
+			lanes[k][1].append(b)
+		else:
+			lanes[k] = [_slim(b), [b]]
+			items.append(lanes[k])
+	for q in items:
+		if q[1].size() > 1:
+			q[1] = _cut(q[1].map(func(b): return [_slim(b), [b]]))
+	return _cut(items)
+
+
+# items 里每样是 [占的地方, 里头的按钮]
+static func _cut(items: Array) -> Array:
+	var out := []
+	if items.size() > 1:
+		for axis in [1, 0]:
+			items.sort_custom(func(a, b): return a[0].position[axis] < b[0].position[axis])
+			var parts := [[]]
+			var end := -INF
+			for q in items:
+				if q[0].position[axis] >= end and parts[-1].size():
+					parts.append([])
+				parts[-1].append(q)
+				end = maxf(end, q[0].end[axis])
+			if parts.size() > 1:
+				for part in parts:
+					out.append_array(_cut(part))
+				return out
+		items.sort_custom(func(a, b): return a[0].position < b[0].position)
+	for q in items:
+		out.append_array(q[1])
+	return out
+
+
+# 按钮的边框会互相压着一点，排顺序时四边各收进去一些
+static func _slim(b: Control) -> Rect2:
+	var r := Rect2(b.global_position, b.size * b.scale)
+	return r.grow(-minf(r.size.x, r.size.y) * 0.16)
+
+
+# 手柄的 LB、RB，键盘的 PageUp、PageDown：有页签的翻页签，夜市里换摊，别处就挪到前一个、后一个
+func _flip(d: int) -> void:
+	if screen == "market" and not paused:
+		nav = true
+		_stall(d)
+		return
+	var l := _order(_buttons()).filter(func(b): return b.has_meta("tab"))
+	for i in l.size():
+		if l[i].get_meta("tab"):
+			nav = true
+			_point_at(l[posmod(i + d, l.size())])
+			_tap_hand()
+			return
+	_step_hand(d)
 
 
 func _tap_hand() -> void:
@@ -2733,15 +2828,18 @@ func _cursor() -> void:
 	if not nav or screen == "wait" or screen == "fight" and not paused:
 		return
 	var b := _hand()
-	if b == null or b.size.x > view.x * 0.9:
+	if b == null or b.size.y > view.y * 0.6:  # 整个屏幕都是它，就不用圈了
 		return
-	var r := Rect2(b.global_position, b.size).grow(9 + 3 * sin(Time.get_ticks_msec() * 0.008))
-	var w := StyleBoxFlat.new()
-	w.draw_center = false
-	w.set_border_width_all(8)
-	w.border_color = Color("8fe3ff")
-	w.set_corner_radius_all(34)
-	cursor.draw_style_box(w, r)
+	var r := Rect2(b.global_position, b.size * b.scale)
+	var room := Rect2(Vector2.ZERO, view).grow(-7)
+	for a in [[15.0, UI.INK], [8.0, Color("8fe3ff")]]:  # 描一道墨边，深底浅底上都认得出
+		var w := StyleBoxFlat.new()
+		w.draw_center = false
+		w.set_border_width_all(a[0])
+		w.border_color = a[1]
+		w.set_corner_radius_all(36)
+		var g: float = 12 + (a[0] - 8) * 0.5 + 2.5 * sin(Time.get_ticks_msec() * 0.006)
+		cursor.draw_style_box(w, r.grow(g).intersection(room.grow((a[0] - 8) * 0.5)))
 
 
 func _input(e: InputEvent) -> void:
@@ -2788,6 +2886,15 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		KEY_SPACE, KEY_ENTER, KEY_KP_ENTER:
 			if not busy and not e.is_echo():
 				_tap_hand()
+		KEY_TAB:
+			if not busy:
+				_step_hand(-1 if e.shift_pressed else 1)
+		KEY_PAGEUP:
+			if not busy:
+				_flip(-1)
+		KEY_PAGEDOWN:
+			if not busy:
+				_flip(1)
 		KEY_LEFT, KEY_A:
 			if not busy:
 				_move_hand(Vector2.LEFT)
@@ -2802,22 +2909,27 @@ func _unhandled_key_input(e: InputEvent) -> void:
 				_move_hand(Vector2.DOWN)
 
 
-# 手柄左摇杆也能选
+# 手柄的左摇杆和十字键。推一下走一格，按住不放，停一停再连着走
 func _pad_nav(dt: float) -> void:
 	_stick_t -= dt
 	if screen == "fight" and not paused:
+		_stick_to = Vector2.ZERO
 		return
+	var to := Vector2.ZERO
 	for d in Input.get_connected_joypads():
 		var v := Vector2(
 			Input.get_joy_axis(d, JOY_AXIS_LEFT_X), Input.get_joy_axis(d, JOY_AXIS_LEFT_Y)
 		)
-		if v.length() < 0.5:
-			continue
-		if _stick_t <= 0:
-			_stick_t = 0.24
-			_move_hand(Vector2(signf(v.x), 0) if absf(v.x) > absf(v.y) else Vector2(0, signf(v.y)))
-		return
-	_stick_t = minf(_stick_t, 0)
+		for k in PAD_WAYS:
+			if Input.is_joy_button_pressed(d, k):
+				v = PAD_WAYS[k]
+		if v.length() >= 0.5:
+			to = Vector2(signf(v.x), 0) if absf(v.x) > absf(v.y) else Vector2(0, signf(v.y))
+			break
+	if to != Vector2.ZERO and (to != _stick_to or _stick_t <= 0):
+		_stick_t = 0.14 if to == _stick_to else 0.38
+		_move_hand(to)
+	_stick_to = to
 
 
 # 手柄：A 确定，B 返回，Start 暂停
@@ -2839,15 +2951,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		JOY_BUTTON_B:
 			if not busy:
 				_esc()
-		JOY_BUTTON_DPAD_LEFT:
+		JOY_BUTTON_LEFT_SHOULDER:
 			if not busy:
-				_move_hand(Vector2.LEFT)
-		JOY_BUTTON_DPAD_RIGHT:
+				_flip(-1)
+		JOY_BUTTON_RIGHT_SHOULDER:
 			if not busy:
-				_move_hand(Vector2.RIGHT)
-		JOY_BUTTON_DPAD_UP:
-			if not busy:
-				_move_hand(Vector2.UP)
-		JOY_BUTTON_DPAD_DOWN:
-			if not busy:
-				_move_hand(Vector2.DOWN)
+				_flip(1)

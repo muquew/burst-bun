@@ -95,6 +95,7 @@ func _tab(i: int, c: Vector2, sz: Vector2) -> void:
 		UI.text(b, Vector2(x, 44), name, 32, SOFT if not on else UI.INK, 0, 0, sz.x - 30)
 		UI.text(b, Vector2(x, 88), now, 42, UI.INK, 0, 0, sz.x - 26)
 	var b := _card(TABS[i], c, sz, on, func(): _turn(i), draw)
+	b.set_meta("tab", on)
 	if i == 2:
 		for q in 2:
 			_mini(b, _skin(q), Vector2(sz.x / 2 + (q * 2 - 1) * 34, 73), 23)
@@ -296,6 +297,7 @@ func _bun(i: int, room: Rect2) -> void:
 			pick,
 			func(_b): pass
 		)
+		b.set_meta("lane", key)
 		_mini(b, Save.look(k), Vector2(d - 12, d - 16) * 0.5, d * 0.29)
 
 

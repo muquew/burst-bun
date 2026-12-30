@@ -79,6 +79,7 @@ func show(back: Callable) -> void:
 			m.show_keys()
 		var b := UI.btn(Lang.t("keys." + id), 46, UI.YOLK if dev == id else UI.PAPER, go)
 		b.custom_minimum_size = Vector2(w, 98)
+		b.set_meta("tab", dev == id)
 		m.put(b, Vector2(view.x / 2 + (i - 1.5) * (w + 14), top))
 		if dev == id:
 			m.root.set_meta("main", b)

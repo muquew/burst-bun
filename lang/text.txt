@@ -506,6 +506,8 @@ keys.ult|绝活|Special
 keys.ult.all|火候满了，蓄到底再松手|When heat's full, charge all the way, then let go
 keys.stop|暂停|Pause
 keys.stop.all|想不起来怎么按，暂停里也能翻到这一页|This page is in the pause menu too
+keys.stop.key|菜单里用 Tab 或方向键选，回车按下|In menus, move with Tab or the arrows and press Enter
+keys.stop.pad|菜单里十字键选，A 按下，B 返回，LB、RB 翻页|In menus, move with the D-pad and press A. B goes back, LB and RB flip pages
 keys.duo|两个人玩，左边 WASD 走，空格打，E 收\n右边方向键走，回车打，句号收|Two players. Left: WASD, Space to fire, E to gulp\nRight: arrows, Enter to fire, Period to gulp
 keys.rule|规则|Rules
 keys.meat|炮弹是自己的肉|Shots are your own dough
