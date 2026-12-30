@@ -150,9 +150,12 @@ static func aim(n: Node2D, s: Sim, b: Sim.Blob, time: float) -> void:
 # ---- 打中、溅开、落地 ----
 static func hit(st: Node, e: Dictionary, big: float) -> void:
 	var fx: Fx = st.fx
-	fx.stamp(e.pos, 48 + 62 * big, "shots_hit%d" % e.look, 50.0, 0.26 + 0.1 * big)
+	# 绝活一喷几十粒，个个都盖大图、都留一摊，画面又乱又卡：小的画小点，挤在一起就只溅点子
+	if big > 0.25 or fx.pops.size() < 3:
+		var r := lerpf(26, 64, smoothstep(0.08, 0.3, big)) + 46 * big
+		fx.stamp(e.pos, r, "shots_hit%d" % e.look, 50.0, 0.22 + 0.14 * big)
 	fx.burst_dots(e.pos, -e.dir, 5 + int(big * 9), 460, JUICE[e.look], 1.1, 6 + big * 5, 0.5)
-	if e.look in [1, 2, 3]:  # 汤汤水水的，桌上留一摊
+	if big > 0.25 and e.look in [1, 2, 3]:  # 汤汤水水的，桌上留一摊
 		fx.splat(e.pos + e.dir * 20, 12 + 22 * big, JUICE[e.look])
 
 
