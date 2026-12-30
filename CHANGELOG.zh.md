@@ -6,6 +6,8 @@
 
 ## [未发布]
 
+## [1.7.2] - 2026-12-30
+
 ### 变更
 
 - 画面收敛了一些，该看见的还是看得见：绝活满了，条和牌子不再闪，只有脚下那圈火在转；头上那一声每局只喊一回。
@@ -347,7 +349,8 @@
 
 - 第一版：和电脑打、和朋友打，八个角色，八个场地，网页、Windows 和安卓都能玩。
 
-[未发布]: https://github.com/muquew/burst-bun/compare/fb2a734...main
+[未发布]: https://github.com/muquew/burst-bun/compare/@@@...main
+[1.7.2]: https://github.com/muquew/burst-bun/compare/fb2a734...@@@
 [1.7.1]: https://github.com/muquew/burst-bun/compare/60ec18f...fb2a734
 [1.7.0]: https://github.com/muquew/burst-bun/compare/e334796...60ec18f
 [1.6.2]: https://github.com/muquew/burst-bun/compare/46867b8...e334796
