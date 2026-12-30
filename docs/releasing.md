@@ -18,14 +18,21 @@ Pushing code changes nothing for players. Only a published build does, except fo
 
 1. Raise `config/version` and set `config/date` in `project.godot`. That is the only place the version lives; the About page and every build read it from there.
 2. Give it a section with the same number and date in both changelogs.
-3. Push to `main` and wait for [Tests](https://github.com/muquew/burst-bun/actions/workflows/tests.yml) on GitHub to turn green. It runs every [test](developing.md#testing), in a quarter of an hour or so.
-4. Build the website into `build/site`. It needs Godot's export templates, `godot` on the command line, and Python with `fonttools` and `Pillow`:
+3. If the rules or controls changed, check that the player's manual and both front pages still hold. If the look changed, check the pictures on the front page and retake them if they are out of date:
+
+   ```bash
+   tools/docs_images.sh
+   tools/docs_loops.sh
+   ```
+
+4. Push to `main` and wait for [Tests](https://github.com/muquew/burst-bun/actions/workflows/tests.yml) on GitHub to turn green. It runs every [test](developing.md#testing), in a quarter of an hour or so.
+5. Build the website into `build/site`. It needs Godot's export templates, `godot` on the command line, and Python with `fonttools` and `Pillow`:
 
    ```bash
    tools/build_web.sh
    ```
 
-5. Publish it to the websites and itch.io:
+6. Publish it to the websites and itch.io:
 
    ```bash
    tools/publish_web.sh

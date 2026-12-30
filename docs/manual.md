@@ -10,9 +10,9 @@ Everything the game doesn't stop to explain. To play, open [bun.muquew.com](http
 - Get too fat and you have one second to hold it in. Spit dough out and you live. Take one more hit, or run out of time, and you burst.
 - Only flying dough hurts. Once it lands it turns back into plain dough, and anyone can eat it.
 - A shot bounces off a wall or a post once. On the way back it can hit you too, and you can't catch your own.
-- Press right as a shot reaches you to **catch** it. It goes out with your next shot, faster and more filling.
+- As a shot reaches you, the ring around you turns bright yellow. Press right then to **catch** it. It goes out with your next shot, faster and more filling.
 - You can take a shot back while charging: press **Gulp**. You keep your dough and your special. Your mouth opens for a moment, so a shot that arrives right then is caught.
-- When your heat is full, charge all the way and let go for your **special**.
+- When your heat is full, a ring of fire burns at your feet. Charge all the way and let go for your **special**.
 
 ## Snacks
 

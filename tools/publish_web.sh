@@ -30,3 +30,6 @@ python3 tools/portal.py >/dev/null
 tools/keep_build.sh "$d" build/portal/itch
 rm -rf "$d"
 [ "$ITCH" = 0 ] || tools/publish_itch.sh
+# 说明文档里的图是拍下来的，不会自己跟着变
+n=$(git log --format=%h "$(git log -1 --format=%h -- docs/images)..HEAD" -- scripts/stage scripts/pages shaders assets/art | wc -l)
+[ "$n" = 0 ] || echo "仓库首页的图拍完以后，画面又改过 $n 回。看一眼旧没旧，旧了就重拍：tools/docs_images.sh 和 tools/docs_loops.sh"

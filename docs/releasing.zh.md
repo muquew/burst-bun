@@ -18,14 +18,21 @@
 
 1. 改 `project.godot` 里的 `config/version` 和 `config/date`。版本号只有这一处，作者页和所有的包都从这里取。
 2. 两份更新记录里各开一节，版本号和日期一样。
-3. 推到 `main`，等 GitHub 上的 [Tests](https://github.com/muquew/burst-bun/actions/workflows/tests.yml) 变绿。它跑的就是全部[测试](developing.zh.md#测试)，十几分钟。
-4. 打网页版，出在 `build/site`。要装好 Godot 的导出模板，命令行里能用 `godot`，Python 装了 `fonttools` 和 `Pillow`：
+3. 改过玩法或操作，看看玩家手册和两份首页还对不对。改过画面，看看首页的图旧没旧，旧了就重拍：
+
+   ```bash
+   tools/docs_images.sh
+   tools/docs_loops.sh
+   ```
+
+4. 推到 `main`，等 GitHub 上的 [Tests](https://github.com/muquew/burst-bun/actions/workflows/tests.yml) 变绿。它跑的就是全部[测试](developing.zh.md#测试)，十几分钟。
+5. 打网页版，出在 `build/site`。要装好 Godot 的导出模板，命令行里能用 `godot`，Python 装了 `fonttools` 和 `Pillow`：
 
    ```bash
    tools/build_web.sh
    ```
 
-5. 发布到网站和 itch.io：
+6. 发布到网站和 itch.io：
 
    ```bash
    tools/publish_web.sh
