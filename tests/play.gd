@@ -1206,10 +1206,12 @@ func go() -> void:
 			await go.call([KEY_RIGHT])
 			ok.append(["到头了再按就挪到旁边", m._hand() != vol])
 			m.hand = null
-			await go.call([KEY_RIGHT])
-			ok.append(["语言也能左右换", Lang.now == 1 and m._hand().get_meta("v") == 1])
-			await go.call([KEY_LEFT])
-			ok.append(["换回来，光标还在语言上", Lang.now == 0 and m._hand().get_meta("v") == 0])
+			var tongue: int = Lang.now  # 有时从英文那头跑
+			await go.call([KEY_LEFT if tongue else KEY_RIGHT])
+			var other := 1 - tongue
+			ok.append(["语言也能左右换", Lang.now == other and m._hand().get_meta("v") == other])
+			await go.call([KEY_RIGHT if tongue else KEY_LEFT])
+			ok.append(["换回来，光标还在语言上", Lang.now == tongue and m._hand().get_meta("v") == tongue])
 			# 手柄 LB、RB 和 PageUp、PageDown 翻页签、换摊
 			m.title()
 			m.pages.book()
