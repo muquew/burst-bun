@@ -1,0 +1,63 @@
+# 每次推到 main、每个合并请求，都从头跑一遍全部测试。没过的话 GitHub 会标红，并给推的人发邮件
+# checks 几分钟：格式、文案、文档、对局的规矩。browser 十来分钟：打出网页版，在真浏览器里走一遍
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  LC_ALL: C.UTF-8
+  GODOT: https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+  GODOT_SHA512: 3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [checks, browser]
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+        working-directory: game
+    steps:
+      - name: Get the code
+        working-directory: .
+        run: |
+          git init -q game
+          cd game
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY"
+          git fetch -q --depth 1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+      - name: Get Godot and the tools
+        run: |
+          curl -fsSL --retry 4 -o /tmp/godot.zip "$GODOT"
+          echo "$GODOT_SHA512  /tmp/godot.zip" | sha512sum -c --quiet
+          sudo unzip -q /tmp/godot.zip -d /opt
+          sudo ln -s /opt/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
+          python3 -m venv /tmp/py
+          /tmp/py/bin/pip install -q gdtoolkit==4.8.0 ruff==0.17.8 shfmt-py==4.3.0 fonttools pillow numpy
+          echo /tmp/py/bin >>"$GITHUB_PATH"
+          npm install -g --silent prettier@3.10.2 playwright@1.63.0
+          godot --version
+      - name: Import
+        run: godot --headless --path . --import >/dev/null 2>&1 || true
+      - name: Rules, text, docs, style
+        if: matrix.part == 'checks'
+        run: LIMIT=200 tests/run.sh 2>&1 | tee /tmp/out.txt
+      - name: Real browser
+        if: matrix.part == 'browser'
+        run: |
+          npx playwright install --with-deps chromium >/dev/null
+          tests/web/run.sh 2>&1 | tee /tmp/out.txt
+      - name: What failed
+        if: failure()
+        run: grep -a "没过\|再来一遍" /tmp/out.txt | head -20 | sed 's/^/::error::/'

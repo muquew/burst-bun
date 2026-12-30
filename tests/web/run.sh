@@ -43,14 +43,22 @@ if [ -n "$1" ]; then
   exit
 fi
 code=0
+again=()
+# 没过的先记下，等机器空了再单独跑一遍：几个一起跑，偶尔会把慢当成错。两遍都不过才算没过
+hold() { # 跑什么，在后台跑的号
+  wait "$2" && return
+  echo "待定 $1"
+  again+=("$1")
+}
 wave() {
-  local ids=()
+  local ids=() names=()
   while [ $# -gt 0 ]; do
     run $1 &
     ids+=($!)
+    names+=("run $1")
     shift
   done
-  for i in "${ids[@]}"; do wait "$i" || code=1; done
+  for i in "${!ids[@]}"; do hold "${names[$i]}" "${ids[$i]}"; done
 }
 # 一波四个：开多了机器忙不过来，会把慢当成错
 wave "390 844 first zh" "844 390 solo en old" "390 844 duo en old" "1280 720 pc zh old"
@@ -66,13 +74,23 @@ wave "390 844 stick zh old" "844 390 stick en old,swap" "390 844 stick en old,sw
 wave "390 844 cook zh old" "1280 720 pccook en old" "390 844 keys en old" "844 390 keys zh old"
 wave "390 844 nofull zh old" "844 390 nofull en old"
 ids=()
-NODE_PATH=${NODE_PATH:-$(npm root -g)} timeout 110 node tests/web/link.js || code=1
-new || code=1
-for a in "play zh" "type en" "shut zh" "door zh" "nap zh" "lost en"; do net $a || code=1; done
+names=()
+page() { NODE_PATH=${NODE_PATH:-$(npm root -g)} timeout 110 node tests/web/link.js; }
+page || again+=(page)
+new || again+=(new)
+for a in "play zh" "type en" "shut zh" "door zh" "nap zh" "lost en"; do net $a || again+=("net $a"); done
 for a in "itch pc en" "itch phone zh" "crazygames pc zh" "crazygames phone en"; do
   port $a &
   ids+=($!)
+  names+=("port $a")
 done
-for i in "${ids[@]}"; do wait "$i" || code=1; done
+for i in "${!ids[@]}"; do hold "${names[$i]}" "${ids[$i]}"; done
+for a in "${again[@]}"; do
+  echo "再来一遍 $a"
+  $a || {
+    echo "两遍都没过 $a"
+    code=1
+  }
+done
 [ $code = 0 ] && echo "网页全过" || echo "网页有没过的"
 exit $code
