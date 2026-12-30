@@ -295,7 +295,7 @@ hud.them|对面|Rival
 hud.ping|%d 毫秒|%d ms
 hud.dummy|陪练|Dummy
 hud.gram|%d 克|%d g
-hud.sec|%d/%d 秒|%d/%d s
+hud.sec|%d 秒|%d s
 hud.special|绝活！|Special!
 hud.served|上菜 %d/%d|Served %d/%d
 hud.wave|第 %d 波|Wave %d

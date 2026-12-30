@@ -106,6 +106,13 @@ Pictures, music and trailers are in [Art and sound](art.md); builds and stores a
 - Each language follows its common style: `gdformat` and `gdlint` for GDScript, `ruff` for Python, `shfmt` for shell scripts, `prettier` for JavaScript and HTML.
 - No player-facing words in the code. Put them in `lang/text.txt` and fetch them with `Lang.t("key")`. The three exceptions are listed in `tools/check_text.py`. One of them, `hash(day + "撑爆")`, is the seed of the Daily Feast; translate it and people would no longer share the same feast.
 
+**Being seen**
+
+- Tips, countdowns and rings that matter carry an ink outline or a background of their own. Some tables are white, some cream, some red; color alone always disappears on one of them. Yellow signs (`UI.note`) are for what matters, wooden ones for the rest.
+- Every change needs to move. When a score, a life, a special or a tutorial step changes, it pops, sounds or bursts. Nobody notices a number that changes quietly.
+- What matters goes where the eyes are: next to the player's own snack. The copy at the edge of the screen is for looking back.
+- Tips during a match go through `_hint()` in `main.gd`. It queues them, counts a tip as taught only after it has been up long enough, and shows each one in the first two matches. Setting `hud.hint` directly pushes other tips out.
+
 **Drawing**
 
 - Shapes that change every frame go through `scripts/stage/ink.gd`. Using `draw_circle`, `draw_arc` or `StyleBoxFlat` in something redrawn every frame makes phones and the web stutter.

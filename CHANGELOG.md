@@ -10,6 +10,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - The tutorial is much harder to miss. Each new step pops up in the middle of the screen before moving to the edge, turns green when you've done it, and comes back if nothing happens for a while. With a keyboard, mouse or gamepad, the button to press is drawn right next to you and shows how long to hold it. Arrows point at who to hit and what to pick up.
 - Tips during a match are now yellow and pop in.
+- Catching is easier to time: the ring turns into a thick bright yellow band at the moment to press. It used to turn white, which vanished on light tables.
+- A small arrow stays above your own snack, so you can find yourself in a scramble.
+- The arc showing how close you are to bursting has an ink outline and reads on every table.
+- Scoring a point, a boss losing a life and an angry guest leaving all make their icon pop.
+- The timed star now counts down the seconds left and flashes for the last ten.
+- The rules before a match are on a sign in larger letters, and stay longer the first time you see a mode.
+- Tips during a match queue up instead of pushing each other out, and each one is shown in the first two matches.
+- Online, why you were cut off, a slow connection, a rematch request and a pause that doesn't stop your friend are now on bold signs.
+- The arrows showing which way the table tips are clearer.
 - The special bar is thicker and ends in a flame badge. It's dark until the bar is full, then it catches fire like the ring at your feet, and "Special ready!" appears over your head.
 
 ### Fixed

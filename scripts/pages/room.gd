@@ -147,12 +147,12 @@ func _doors() -> void:
 		)
 		if i == 0:
 			m.root.set_meta("main", b)
-	_words(
-		Lang.t("gone." + why if why else "room.note"),
-		40,
-		UI.YOLK if why else SUB,
-		Vector2(view.x / 2, view.y - (150 if p else 86))
-	)
+	if why:  # 怎么断的，写在标题底下：刚点过的人眼睛在上半截
+		var n := UI.note(Lang.t("gone." + why), 46, view.x - 60)
+		m.put(n, Vector2(view.x / 2, 230.0 if p else 172.0))
+		m.pop_in(n)
+	else:
+		_words(Lang.t("room.note"), 40, SUB, Vector2(view.x / 2, view.y - (150 if p else 86)))
 
 
 func _door(b: Button, sz: Vector2, k: String, i: int) -> void:
@@ -384,7 +384,10 @@ func _inside() -> void:
 		tip = Lang.t("room.host")
 	if tip != "":
 		var at := Vector2(c.x, view.y - 236) if p else Vector2(c.x, 706)
-		_words(tip, 34, UI.YOLK if net.rtt > SLOW or theirs else SUB, at)
+		if net.rtt > SLOW or theirs:
+			m.put(UI.note(tip, 38, view.x - 40), at - Vector2(0, 8))
+		else:
+			_words(tip, 36, SUB, at)
 	_shown = roundi(net.rtt * 1000)
 	if _shown:
 		var l := UI.label(Lang.t("room.ping", _shown), 32, SUB)

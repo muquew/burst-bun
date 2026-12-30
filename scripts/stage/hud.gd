@@ -92,6 +92,8 @@ var _dock := Vector2.ZERO  # 牌子在边上的位置，人走到那儿了会慢
 var _card_w := 0.0
 var _card_k := 0
 var _coach_k := 0
+var _was := [[0, 0], 0, 0]  # 上回看到的比分、掌柜的命、客人还能气走几位。变了就在那儿炸一圈
+var _pops := []  # [在哪, 什么颜色, 多久了]
 var _owe := 0.0
 
 
@@ -164,6 +166,7 @@ func _process(dt: float) -> void:
 		lives = bs[1].lives if not bs[1].dead else 0
 	if clock > 0:
 		key.append(mini(ceili(stage.stats.t), 999))
+	_changed(dt)
 	if size.x > size.y:
 		var lo := 0.0
 		var hi := 1.0
@@ -219,9 +222,43 @@ func _process(dt: float) -> void:
 		tip.scale = Vector2.ONE * (lerpf(0.7, 1, 1 - pow(1 - u, 3)) + 0.1 * sin(PI * u))
 
 
+# 比分涨了、掌柜掉了一条命、气走一位客人：那个小图标炸一圈，不然没人发现它变了
+func _changed(dt: float) -> void:
+	for a in _pops:
+		a[2] += dt
+	_pops = _pops.filter(func(a): return a[2] < 0.7)
+	var g := _goal()
+	var hearts: int = g[2] if g.size() else 0
+	var now := [wins.duplicate(), lives, hearts]
+	if now == _was:
+		return
+	if not stage.state in ["fight", "kill", "ko"]:  # 刚开场，不算变
+		_was = now
+		return
+	var q := _sides()
+	for i in mini(count, 2):
+		var gone: bool = i == 1 and lives < _was[1]
+		var up: bool = wins[i] > _was[0][i]
+		if not gone and not up:
+			continue
+		var o: Vector2 = q[i][0]
+		var s := -1.0 if q[i][2] else 1.0
+		var dots: int = _was[1] if gone else need
+		var z := UI.fit(names[i], 36, q[i][1] - 40 * dots - 20 - (130 if q[i][1] > 420 else 0))
+		var at: float = UI.wide(names[i], z) + 30
+		at += lives * 44.0 + 4 if gone else (wins[i] - 1) * 38.0
+		_pops.append([q[i][3] * (o + Vector2(s * at, 19)), UI.RED if gone else UI.YOLK, 0.0])
+	if hearts < _was[2] and g[3] > 0:
+		var v := size
+		var w: float = maxf(UI.wide(g[0], 50), 210) + 60
+		var x: float = v.x - 26 - w / 2 + (hearts - (g[3] - 1) * 0.5) * 50
+		_pops.append([Vector2(x, 98), UI.RED, 0.0])
+	_was = now
+
+
 # 技能条有多长。火苗牌压在它的头上
 func _heat_w(w: float) -> float:
-	return minf(w, 360.0)
+	return minf(w, 360.0) if w > 420 else w - 44  # 窄屏上中间还有一块表，短一截让开它
 
 
 # 火苗牌各就各位。暗着的时候画一次就放着，亮了才轮着换三张火
@@ -491,11 +528,14 @@ func _paint() -> void:
 		var nx: float = o.x + s * (UI.wide(names[i], nz) + 30)
 		if stage.sim.raging:
 			for k in lives if i == 1 else 0:
-				_heart(paint, Vector2(nx + s * k * 40, o.y + 20), 15, true)
+				_heart(paint, Vector2(nx + s * (k * 44 + 4), o.y + 19), 20, true)
 		elif need > 0:
-			for k in need:
-				var p := Vector2(nx + s * k * 38, o.y + 20)
-				Bits.put(paint, "things_pip%d" % int(k < wins[i]), p, 0.34)
+			for k in need:  # 空着的也描一圈，看得出一共要几分
+				var p := Vector2(nx + s * k * 38, o.y + 19)
+				if k < wins[i]:
+					Bits.put(paint, "things_pip1", p, 0.4)
+				else:
+					paint.draw_arc(p, 12, 0, TAU, 28, Color("c9a58c"), 4, true)
 	paint.draw_set_transform(Vector2.ZERO)
 	var g := _goal()
 	if not g.is_empty():  # 右上角：这一场的进度。一起扛时放中间
@@ -608,6 +648,12 @@ func _bars() -> void:
 			if ho > 30:
 				Ink.pill(n, Rect2(x + 7, hy + 4, ho - 14, 4), Color(1, 1, 1, 0.45))
 	n.draw_set_transform(Vector2.ZERO)
+	for a in _pops:
+		var u: float = a[2] / 0.7
+		Ink.ring(n, a[0], 16 + 58 * u, 13 * (1 - u) + 3, Color(UI.INK, 0.8 * (1 - u)))
+		Ink.ring(n, a[0], 16 + 58 * u, 9 * (1 - u) + 1, Color(a[1], 1 - u))
+		if u < 0.35:
+			Ink.dot(n, a[0], 26 * (1 - u), Color(1, 1, 1, 0.9 - 2.4 * u))
 	# 钉住的摇杆一直在那，手指按上去才变亮
 	if ctl.stick_mode == Controls.FIXED and stage.state in ["intro", "fight"] and ctl.by_hand:
 		for i in 2:
@@ -771,7 +817,7 @@ func _nums() -> void:
 				(
 					Vector2(o.x + s * (_heat_w(w) + 40), o.y + 113)
 					if w > 420
-					else Vector2(o.x + s * (w - 40), o.y + 142)
+					else Vector2(o.x + s * (_heat_w(w) - 26), o.y + 142)
 				),
 				Lang.t("hud.special"),
 				36,
@@ -779,17 +825,22 @@ func _nums() -> void:
 				(1 if rev else -1) if w > 420 else (-1 if rev else 1)
 			)
 	nums.draw_set_transform(Vector2.ZERO)
-	if clock > 0:  # 暂停键底下的表：要几秒内赢下的关才有
-		var t := mini(ceili(stage.stats.t), 999)
-		var late := t > clock
-		var plate := UI.plate(20)
-		nums.draw_style_box(plate, Rect2(size.x / 2 - 74, 116, 148, 44))
+	if clock > 0:  # 暂停键底下的表：再过几秒，“几秒内赢下”那颗星就没了
+		var left := maxi(0, clock - ceili(stage.stats.t))
+		var hurry := left > 0 and left <= 10
+		var on := hurry and left % 2 == 0
+		var box := Rect2(size.x / 2 - 70, 114, 140, 50)
+		nums.draw_style_box(UI.box(UI.YOLK, 22, 0) if on else UI.plate(22), box)
+		UI.star(nums, box.position + Vector2(33, 25), 17, left > 0)
 		UI.text(
 			nums,
-			Vector2(size.x / 2, 149),
-			Lang.t("hud.sec", [t, clock]),
-			30,
-			Color("b59a88") if late else Color("ff8a5a") if clock - t < 6 else UI.PAPER
+			Vector2(size.x / 2 + 20, 151),
+			Lang.t("hud.sec", left) if left > 0 else "--",
+			36,
+			UI.INK if on else Color("a58a78") if left == 0 else UI.YOLK if hurry else UI.PAPER,
+			0,
+			0.0 if on else 0.28,
+			78
 		)
 	if touch_help > 0 and ctl.touches.is_empty():
 		for s in _spots():

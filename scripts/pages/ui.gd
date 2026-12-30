@@ -201,6 +201,27 @@ static func label(text: String, sz: int, c := PAPER, outline := true) -> Label:
 	return l
 
 
+# 写着一句话的牌子。黄的是要紧的，木头色的是平常的。长了分行，再长就缩一缩
+static func note(s: String, sz: int, most: float, hot := true) -> Control:
+	var l := lines(s, sz, most - 90)
+	var w := 0.0
+	for x in l:
+		sz = mini(sz, fit(x, sz, most - 90))
+	for x in l:
+		w = maxf(w, wide(x, sz))
+	var c := Control.new()
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.custom_minimum_size = Vector2(w + 84, l.size() * sz * 1.28 + 42)
+	c.draw.connect(
+		func():
+			c.draw_style_box(box(YOLK if hot else WOOD, 28, 6), Rect2(Vector2.ZERO, c.size))
+			for i in l.size():
+				var y := 18 + (i + 0.5) * sz * 1.28 + sz * 0.34
+				text(c, Vector2(c.size.x / 2, y), l[i], sz, INK if hot else PAPER, 0, 0)
+	)
+	return c
+
+
 # 图标按钮。看着多大不变，小屏上周围一圈也按得到
 class Tap:
 	extends Button

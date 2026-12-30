@@ -926,6 +926,38 @@ func go() -> void:
 				m.stage.world.get_global_transform() * Rect2(Vector2.ZERO, m.stage.sim.size)
 			)
 			print("台面 ", [b.position.x, b.position.y, b.end.x, b.end.y])
+		"eyes":  # 眼睛盯着的地方看不看得清：自己头上的箭头、体重圈、接炮的光圈、快没时间的表。eyes 目录 尺寸
+			upto.call(3, 0)
+			m.at = Vector2i(0, 4)
+			save.d.who = 0
+			m._go_solo()
+			await wait(0.3)
+			m.skip = true
+			await until(func(): return m.stage.state == "fight")
+			var sm: Sim = m.stage.sim
+			m.stage.brains[1] = Brain.new(1, 0.0)
+			m.stage.brains[1].habit = "hide"
+			await wait(3.0)
+			m.hud.clock = ceili(m.stage.stats.t) + 6
+			var me := sm.blobs[0]
+			for k in 3:
+				me.m = [70.0, 120.0, 160.0][k]
+				me.pos = (
+					sm.size * Vector2(0.36, 0.55)
+					if not sm.portrait
+					else sm.size * Vector2(0.5, 0.66)
+				)
+				sm.blobs[1].pos = sm.size * Vector2(0.75, 0.4)
+				sm.doughs.clear()
+				var to := (me.pos - sm.blobs[1].pos).normalized()
+				sm.add_dough(me.pos - to * [400.0, 250.0, 175.0][k], 20.0)
+				var d: Sim.Dough = sm.doughs[-1]
+				d.hot = true
+				d.own = 1
+				d.vel = to * 900
+				await process_frame
+				await process_frame
+				await snap(tag + "_%d" % k)
 		"heat":  # 技能条：半满、刚满、满了蓄着。heat 目录 尺寸 [duo]
 			m.ctl.by_hand = root.size.y > root.size.x or a.size() > 3
 			save.d.duo = 0

@@ -639,16 +639,10 @@ func vs(host: Control) -> void:
 	if kind != "duel":  # 不是对打的，得说清楚怎么算赢
 		rule = Lang.t("how." + kind)
 	if rule != "":
-		if p and kind != "duel":  # 竖屏窄，长的分两行，字才不会太小
-			rule = "\n".join(UI.lines(rule, 44, view.x - 80))
-		var n := UI.label(rule, 54 if kind == "duel" else 48, Color("9be37a"))
-		var low := 130.0 if kind == "duel" else view.y * 0.5 - 62  # 长的写在底下，别压着名字
-		m.put(
-			n,
-			view * 0.5 + off + Vector2(0, low if not p else 146.0 if "\n" in rule else 118.0),
-			host,
-			view.x - 80
-		)
+		# 写在牌子上：底下红一半蓝一半，光写字看不清
+		var n := UI.note(rule, 50 if not p else 46, view.x - (240 if not p else 40), false)
+		var low := 140.0 if kind == "duel" else view.y * 0.5 - 74  # 长的写在底下，别压着名字
+		m.put(n, view * 0.5 + off + Vector2(0, low if not p else 156.0), host)
 		m.pop_in(n, 0.4)
 	var b := UI.label(Lang.t("kind." + kind if kind != "duel" else "vs.vs"), 150, UI.YOLK)
 	m.put(b, view * 0.5 + off, host, 0.0 if p else 430.0)
@@ -661,6 +655,8 @@ func vs(host: Control) -> void:
 # 亮相停多久：没见过的玩法多留一会儿，好把规矩看完
 func stay() -> float:
 	var kind: String = m.opt.o.get("mode", "duel")
+	if kind in ["wave", "serve"] or m.opt.o.get("coop", false):
+		return 2.2 if Save.d.seen.has("serve" if kind == "serve" else "wave") else 3.2
 	return 1.8 if kind == "duel" else 2.4 if Save.d.seen.has(kind) else 3.4
 
 
@@ -675,7 +671,7 @@ func brief(host: Control) -> void:
 	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	host.add_child(g)
 	g.size = view
-	var h := 560.0 if not p else 760.0
+	var h := 580.0 if not p else 760.0
 	var tone: Color = Data.street[m.at.x].cloth if m.mode == "solo" else Color("c9402a")
 	g.draw.connect(
 		func():
@@ -715,25 +711,27 @@ func brief(host: Control) -> void:
 			g
 		)
 		m.put(
-			UI.label(
-				Lang.t("how." + o.mode if not coop else "versus.coop.how"), 50 if not p else 40
+			UI.note(
+				Lang.t("how." + o.mode if not coop else "versus.coop.how"), 50, view.x - 60, false
 			),
-			c + Vector2(0, -h / 2 + 390),
+			c + Vector2(0, -h / 2 + (410 if not p else 428)),
 			g
 		)
 	if m.mode == "solo":
 		var level: Dictionary = Data.street[m.at.x].nodes[m.at.y]
 		m.put(
 			UI.label(
-				Lang.t("goal.both", [Data.goal(level.goals[0]), Data.goal(level.goals[1])]), 40, SUB
+				Lang.t("goal.both", [Data.goal(level.goals[0]), Data.goal(level.goals[1])]),
+				42 if not p else 40,
+				Color("ffe9b0")
 			),
-			c + Vector2(0, -h / 2 + 474),
+			c + Vector2(0, -h / 2 + (500 if not p else 570)),
 			g
 		)
 	g.position = off + Vector2(view.x, 0)
 	var t := g.create_tween()
 	t.tween_property(g, "position", off, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	t.tween_interval(1.55)
+	t.tween_interval(stay() - 0.55)
 	var leave := t.tween_property(g, "position", off - Vector2(view.x, 0), 0.22)
 	leave.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 

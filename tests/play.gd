@@ -1830,6 +1830,54 @@ func go() -> void:
 			save.wipe()
 			ok.append(["开着后厨清空存档，清的是真的", save.d.coin == 0 and save.tricks.is_empty()])
 			show(ok)
+		"hints":  # 对局里的提示：排队、看够才算、教两场；比分和命变了要炸一圈
+			var ok := []
+			var open_up := func():
+				save.d.duo = 3
+				save.d.versus = 1
+				m._go_duo()
+				m.skip = true
+				await until(func(): return m.stage.state == "fight", 60 * 20)
+				m._say("", 0.0)
+				m.line = []
+				for i in 2:
+					m.stage.brains[i] = Puppet.new(
+						{move = Vector2.ZERO, aim = Vector2.UP, hold = false}
+					)
+			var says := func(k: String) -> bool:
+				return m.hud.hint == Lang.t("tip." + k) and m.hud.hint_t > 0
+			save.d.seen = {learn = true, open = true, scale = true}
+			await open_up.call()
+			m._hint("wave")
+			ok.append(["提示亮出来了", says.call("wave") and not save.d.seen.has("wave")])
+			await create_timer(0.5).timeout
+			m._hint("dish")
+			ok.append(["后来的排队，不顶掉前一条", says.call("wave")])
+			await until(func(): return says.call("dish"), 60 * 8)
+			ok.append(["前一条看够了，轮到下一条", says.call("dish")])
+			ok.append(["看够了才记下，教过一场", save.d.seen.get("wave") is int])
+			m._hint("fury_tilt")
+			ok.append(["火烧眉毛的插队", says.call("fury_tilt")])
+			await until(func(): return says.call("dish"), 60 * 9)
+			ok.append(["被插队的回头接着说", says.call("dish")])
+			m._hint("wave")
+			ok.append(["一场只说一回", not says.call("wave")])
+			await open_up.call()
+			m._hint("wave")
+			ok.append(["第二场再说一回", says.call("wave")])
+			await create_timer(3.0).timeout
+			ok.append(["两场以后算教完", save.d.seen.get("wave") is bool])
+			await open_up.call()
+			m._hint("wave")
+			ok.append(["教完就不说了", not says.call("wave")])
+			m.hud._pops = []
+			m.stage.sim.score[0] += 1
+			m.hud.wins = m.stage.sim.score
+			await create_timer(0.15).timeout
+			ok.append(["得分那一下有动静", m.hud._pops.size() > 0])
+			for r in ok:
+				print("过   " if r[1] else "没过 ", r[0])
+			code = 0 if ok.all(func(r): return r[1]) else 1
 		"versus":  # 切磋页：点什么人都不抖；六种玩法都打得完，流水席花样够多，全屏键到处都有
 			var ok := []
 			save.d.versus = 2

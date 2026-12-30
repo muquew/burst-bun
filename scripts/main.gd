@@ -2,6 +2,7 @@ extends Node
 
 # 界面流程：标题、夜市地图、双人、对局、结算。每个界面都按当前屏幕大小现搭，转屏就重搭。
 
+const READ := 2.4  # 一条提示至少亮这么久，才算看过了
 const OPT := {
 	seed = 0,  # 联机时两边用同一个
 	ai = 0.5,
@@ -109,6 +110,8 @@ var net := Net.new()  # 联机：和对面的那条线
 var key_back := Callable()  # “怎么玩”看完回哪去
 var room := Room.new(self)  # 联机的房间页
 var skip := false  # 亮相时按一下就跳过
+var teach := ["", 0.0]  # 正亮着的提示是哪条、亮了多久
+var line := []  # 排着队的提示：[哪条, 等了多久]
 var idle := false
 var tally := [0, 0]  # 今天和朋友打成几比几
 var pause_box: Control
@@ -1520,6 +1523,8 @@ func _process(dt: float) -> void:
 	if screen == "story":
 		story.tick(dt)
 	secret.tick(dt)
+	if screen == "fight" and not paused:
+		_lesson_line(dt)
 	_watch(dt)
 	_count(dt)
 	_toasts()
@@ -1707,6 +1712,8 @@ func _match(c: Array, a: int, q := {}) -> void:
 		max = 100.0,
 		t = 0.0,
 	}
+	teach = ["", 0.0]
+	line = []
 	stage.quiet = false
 	hud.wins = wins
 	hud.clock = 0
@@ -1787,7 +1794,7 @@ func _round() -> void:
 		else:
 			pages.vs(host)
 		Snd.play("go", 0.75)
-		var left := pages.stay() if not brief else 2.1
+		var left := pages.stay()
 		while left > 0 and not skip:
 			await get_tree().process_frame
 			if f != run:
@@ -1875,25 +1882,55 @@ func _say(s: String, t := 4.0) -> void:
 	hud.hint = s
 	hud.hint_t = t
 	hud.hint2 = []
+	teach = ["", 0.0]
 
 
-# 每条只教一次
+# 每条教两场，一场只说一回。几条挤在一起就排队，看够了时间才算教过，不然后来的把前面的顶掉，那条就再也见不着了
 func _hint(k: String) -> void:
-	if mode == "learn" or hud.hint2.size() and hud.hint_t > 0:
+	if mode == "learn" or hud.hint2.size() and hud.hint_t > 0 or not Hud.TIPS.has(k):
 		return
 	if k == "heat":  # 绝活最要紧：没放过就每场都提一回
-		if Save.num("ult") > 0 or log.ult > 0 or log.has("told"):
+		if Save.num("ult") > 0 or log.ult > 0:
 			return
-		log.told = true
-		Save.d.seen.erase(k)
-	if Save.d.seen.has(k) or k == "tuck" and mode == "duo":
+	elif Save.d.seen.get(k) is bool:  # 存着 true 是教完了，存着 1 是教过一场
 		return
-	Save.d.seen[k] = true
-	Save.put()
-	if k == "tuck":
-		_say(Lang.t("tip.tuck." + ctl.way()), Hud.TIPS[k])
-	elif Hud.TIPS.has(k):
-		_say(Lang.t("tip." + k), Hud.TIPS[k])
+	if log.has("tip_" + k) or k == "tuck" and mode == "duo":
+		return
+	log["tip_" + k] = true
+	if hud.hint_t > 0 and teach[0] != "" and teach[1] < READ:
+		if not _urgent(k):
+			line.append([k, 0.0])
+			return
+		line.push_front([teach[0], 0.0])  # 火烧眉毛的先说，刚才那条待会儿接着讲
+	_teach(k)
+
+
+func _urgent(k: String) -> bool:
+	return k in ["over", "gold", "bomb", "revive"] or k.begins_with("fury_")
+
+
+func _teach(k: String) -> void:
+	_say(Lang.t("tip." + k + ("." + ctl.way() if k == "tuck" else "")), Hud.TIPS[k])
+	teach = [k, 0.0]
+
+
+# 正说着的这条看了多久，下一条轮到没有。等太久的就算了，下一场再说
+func _lesson_line(dt: float) -> void:
+	if teach[0] != "" and hud.hint_t > 0:
+		var had: float = teach[1]
+		teach[1] += dt
+		if had < READ and teach[1] >= READ and teach[0] != "heat":
+			var k: String = teach[0]
+			Save.d.seen[k] = true if Save.d.seen.has(k) else 1
+			Save.put()
+	else:
+		teach = ["", 0.0]
+	for a in line:
+		a[1] += dt
+	while line.size() and line[0][1] > 9:
+		line.pop_front()
+	if line.size() and (hud.hint_t <= 0 or teach[0] != "" and teach[1] >= READ + 0.8):
+		_teach(line.pop_front()[0])
 
 
 func _round_over(w: int) -> void:
@@ -2230,7 +2267,10 @@ func _result_ui(anim := false) -> void:
 			"rally":
 				stat = [log.combo, log.against]
 		put(UI.label(Lang.t("end.stat." + kind, stat), 42), Vector2(cx, cy + 114))
-		put(UI.label(_advice(), 40, UI.YOLK), Vector2(cx, cy + 186), root, wood.size.x - 60)
+		var l := UI.lines(_advice(), 42, wood.size.x - 60)
+		for i in l.size():  # 窄屏上分两行，别缩成蚂蚁
+			var y0 := cy + 186 + (i - (l.size() - 1) * 0.5) * 46
+			put(UI.label(l[i], 42, UI.YOLK), Vector2(cx, y0), root, wood.size.x - 60)
 	elif coop:
 		put(
 			UI.label(Lang.t("end.stat.coop", [stage.sim.pops, log.combo]), 46),
@@ -2270,7 +2310,10 @@ func _result_ui(anim := false) -> void:
 	var bs := []
 	var waits: bool = mode == "net" and net.ready[net.seat]
 	if mode == "net" and net.ready[1 - net.seat] and not waits:
-		put(UI.label(Lang.t("room.again"), 40, UI.YOLK), Vector2(cx, y - 98))
+		var again := UI.note(Lang.t("room.again"), 38, view.x - 40)
+		var side := again.custom_minimum_size.x / 2 + 276  # 横屏上下挤，摆在按钮右边
+		put(again, Vector2(cx, y - 104) if port() else Vector2(cx + side, y))
+		pop_in(again)
 	bs.append(UI.btn(Lang.t("word.back"), 54, UI.PAPER, _home))
 	if mode == "run":
 		if win:
@@ -2509,10 +2552,9 @@ func _pause_ui() -> void:
 				_home()
 	)
 	if mode in ["run", "net"]:
-		put(
-			UI.label(Lang.t("pause.cost" if mode == "run" else "pause.net"), 34, Color("ffd9a0")),
-			Vector2(c.x, view.y * 0.84 + 92)
-		)
+		var net_on := mode == "net"  # 联机时外头还在打，这句要紧，写在顶上
+		var say := UI.note(Lang.t("pause.net" if net_on else "pause.cost"), 40, view.x - 40, net_on)
+		put(say, Vector2(c.x, (206.0 if port() else 176.0) if net_on else view.y * 0.84 + 104))
 	for k in [a, b]:
 		k.custom_minimum_size = Vector2(320, 122)
 	put(b, Vector2(c.x - 180, view.y * 0.84))

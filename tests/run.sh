@@ -29,7 +29,7 @@ play() { # 名字 语言 场景 参数…
 export -f play
 export out FPS
 # 四个名额轮流占，费时的先上。机器核多可以 JOBS=8
-printf '%s\n' "abuse zh abuse" "text zh text" "street zh street .5 0 1" "learn en learn" "feats en feats" "fury zh fury" "versus zh versus" "games zh games" "run en run .5 1 0 3" "nav en nav" "hands zh hands" "cut zh cut" "net zh net" "wake zh wake" "pair zh pair" "save zh save" "secret zh secret" "gold zh gold" "rules zh rules" "learn_key zh learn key" "learn_pad en learn pad" | xargs -P "${JOBS:-4}" -I{} bash -c 'play {}' || code=1
+printf '%s\n' "abuse zh abuse" "text zh text" "street zh street .5 0 1" "learn en learn" "feats en feats" "fury zh fury" "versus zh versus" "games zh games" "run en run .5 1 0 3" "nav en nav" "hands zh hands" "cut zh cut" "net zh net" "wake zh wake" "pair zh pair" "save zh save" "secret zh secret" "gold zh gold" "rules zh rules" "hints zh hints" "learn_key zh learn key" "learn_pad en learn pad" | xargs -P "${JOBS:-4}" -I{} bash -c 'play {}' || code=1
 rm -rf "$out"
 [ $code = 0 ] && echo "全过" || echo "有没过的"
 exit $code
