@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-31
+
 ### Added
 
 - Tab walks through every menu in reading order, Shift+Tab goes back, and it wraps around instead of jumping to the browser's address bar.
@@ -379,7 +381,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - First version: duels against the CPU or a friend, eight snacks, eight arenas, on the web, Windows and Android.
 
-[Unreleased]: https://github.com/muquew/burst-bun/compare/7102d6c...main
+[Unreleased]: https://github.com/muquew/burst-bun/compare/@@@...main
+[1.8.0]: https://github.com/muquew/burst-bun/compare/7102d6c...@@@
 [1.7.4]: https://github.com/muquew/burst-bun/compare/5bbfd93...7102d6c
 [1.7.3]: https://github.com/muquew/burst-bun/compare/a03ecf7...5bbfd93
 [1.7.2]: https://github.com/muquew/burst-bun/compare/fb2a734...a03ecf7
