@@ -10,6 +10,7 @@ From a commit to a game people can open.
 | [muquew.github.io/burst-bun](https://muquew.github.io/burst-bun/) | GitHub Pages follows the same branch |
 | [itch.io](https://muquew.itch.io/burst-bun) | `.github/workflows/itch.yml` follows the `itch` branch |
 | CrazyGames | By hand, see `submission/web/crazygames/README.md` |
+| Google Play (in preparation) | By hand, see `submission/app/google-play/README.md` |
 | [link.muquew.com](https://link.muquew.com) | Cloudflare builds it from `server/` on `main` |
 
 Pushing code changes nothing for players. Only a published build does, except for the matchmaker in `server/`, which goes live as soon as it reaches `main`.
@@ -71,6 +72,16 @@ For Android, set the paths of the Android SDK and Java in Godot's editor setting
 ```bash
 tools/build_apps.sh
 ```
+
+Google Play only takes an AAB, which needs a build template next to the export templates: `android_source.zip` from [Godot's export templates](https://godotengine.org/download). The bundle lands in `build/android/`. For the store steps and what goes in each form, see `submission/app/google-play/README.md`:
+
+```bash
+tools/build_apps.sh play
+```
+
+## Privacy policy
+
+It lives at [bun.muquew.com/privacy.html](https://bun.muquew.com/privacy.html), comes from `tools/privacy.html` and goes out with the site. Before adding ads, analytics or online play on Android, update it first, then the Data safety form in the store.
 
 ## The trimmed engine
 

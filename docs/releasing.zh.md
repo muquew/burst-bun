@@ -10,6 +10,7 @@
 | [muquew.github.io/burst-bun](https://muquew.github.io/burst-bun/) | GitHub Pages 跟着同一个分支 |
 | [itch.io](https://muquew.itch.io/burst-bun) | `.github/workflows/itch.yml` 跟着 `itch` 分支 |
 | CrazyGames | 手动，见 `submission/web/crazygames/README.md` |
+| Google Play（准备中） | 手动，见 `submission/app/google-play/README.md` |
 | [link.muquew.com](https://link.muquew.com) | Cloudflare 从 `main` 的 `server/` 部署 |
 
 光推代码，玩的人看不到变化，只有发布过的包才算数。例外是 `server/` 里的牵线，一到 `main` 就上线。
@@ -71,6 +72,16 @@ python3 tools/portal.py
 ```bash
 tools/build_apps.sh
 ```
+
+Google Play 只收 AAB，要多一套构建模板，放在导出模板的文件夹里：[Godot 的导出模板](https://godotengine.org/download)里的 `android_source.zip`。包出在 `build/android/`，上架步骤和每张表怎么填，见 `submission/app/google-play/README.md`：
+
+```bash
+tools/build_apps.sh play
+```
+
+## 隐私政策
+
+网址是 [bun.muquew.com/privacy.html](https://bun.muquew.com/privacy.html)，内容在 `tools/privacy.html`，跟着网站一起发布。加了广告、统计，或者安卓版能联网了，要先改它，再改商店里的“数据安全”。
 
 ## 瘦身引擎
 

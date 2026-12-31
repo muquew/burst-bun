@@ -44,6 +44,8 @@ jobs:
         env:
           V: ${{ steps.pick.outputs.version }}
         run: |
+          # 隐私政策留着现在这份，商店的页面连着它
+          if [ -f live/privacy.html ]; then cp live/privacy.html "builds/$V/site/"; fi
           cd "builds/$V/site"
           git init -q -b gh-pages
           git add -A

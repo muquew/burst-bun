@@ -1,5 +1,6 @@
 .godot/
 build/
+/android/
 .wrangler/
 __pycache__/
 *.keystore

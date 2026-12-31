@@ -46,7 +46,7 @@ WORDS = {
     "snow": "SNOWBALLS!",
     "lob": "LOBS!",
 }
-# 横版里挑四帧给 itch.io 当截图：哪个镜头、哪件事之后第几帧、叫什么
+# 横版里挑四帧当截图，itch.io 和应用商店用：哪个镜头、哪件事之后第几帧、叫什么
 STILLS = [
     ("burst", "boom", 14, "1-burst"),
     ("curl", "hit", -20, "2-shots"),
@@ -264,7 +264,18 @@ def heard(path):
     return log
 
 
+def stills(where, to):
+    """从录好的横版里挑四帧当截图"""
+    w, h = json.load(open(f"{where}/size.json"))
+    for name, key, after, pic in STILLS:
+        f = next(e["f"] for e in heard(f"{where}/{name}.json") if e.get("k") == key)
+        im = Image.fromarray(clip(f"{where}/{name}.mkv", f + after, 1, w, h)[0])
+        im.save(f"{to}/{pic}.jpg", quality=92)
+
+
 def main():
+    if sys.argv[1] == "stills":  # 只要截图，不剪片子
+        return stills(*sys.argv[2:4])
     where, front, to = sys.argv[1:4]
     size = json.loads(open(f"{where}/size.json").read())
     w, h = size
@@ -278,10 +289,8 @@ def main():
         cuts.append(
             (name, log, first, round(start * BEAT), round(stop * BEAT) - round(start * BEAT))
         )
-    for name, key, after, pic in STILLS if w >= 1920 else []:
-        f = next(e["f"] for e in heard(f"{where}/{name}.json") if e.get("k") == key)
-        im = Image.fromarray(clip(f"{where}/{name}.mkv", f + after, 1, w, h)[0])
-        im.save(f"{ROOT}/submission/web/itch/screenshots/{pic}.jpg", quality=92)
+    if w >= 1920:
+        stills(where, f"{ROOT}/submission/web/itch/screenshots")
     total = (END + TAIL) * BEAT
     wav = to.replace(".mp4", ".wav")
     pcm = (sound(cuts, total) * 32767).astype("<i2")

@@ -24,7 +24,7 @@ pip install skia-python numpy Pillow
 | `logo.py` | 标题的大字 | `logo` |
 | `arenas.py` | 切磋页的场地小图，从 `tools/capture.gd` 的 `tops` 截图裁出来 | `arenas` |
 | `cover.py` | 应用图标 | `assets/icon` |
-| `store.py` | 上架用的封面 | `submission/web` |
+| `store.py` | 上架用的封面、横幅 | `submission` |
 | `readme.py` | 首页的横幅和按钮，发链接时的预览图 | `docs/images` |
 
 在 `tools/art/` 里跑，比如改了小怪：

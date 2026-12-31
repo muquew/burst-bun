@@ -148,11 +148,11 @@ for p, want in {
         if w.lower() not in docs[p].lower():
             bad.append(f"{p}：照代码该写“{w}”，没找到")
 
-# 上架填的字：数字对得上，几家网页平台的简介和操作一字不差。只有联机例外：CrazyGames 版没放，不许写
+# 上架填的字：数字对得上，几家网页平台的简介和操作一字不差。只有联机例外：CrazyGames 和安卓版没放，不许写
 ONLINE = "online with a friend, "
 told = {}
 for p in sorted(glob.glob("submission/*/*/README.md")):
-    if (ONLINE in read(p)) == ("crazygames" in p):
+    if (ONLINE in read(p)) == ("crazygames" in p or "/app/" in p):
         bad.append(f"{p}：联机这句该有的没有，或者不该有的有了")
     if "/web/" in p:
         parts = re.findall(r"^```\n(.*?)^```", read(p), re.S | re.M)

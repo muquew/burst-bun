@@ -57,6 +57,15 @@ func show() -> void:
 	for q in [[repo, -1], [say, 1]]:
 		q[0].custom_minimum_size = Vector2(240, 104)
 		m.put(q[0], Vector2(c.x + q[1] * 130, y + 136))
+	# 应用商店要求游戏里也找得到隐私政策
+	var law := UI.btn(
+		Lang.t("about.privacy"),
+		34,
+		UI.PAPER,
+		func(): _open(Data.SITE + "privacy.html#" + Lang.code().left(2))
+	)
+	law.custom_minimum_size = Vector2(240, 80)
+	m.put(law, Vector2(c.x, y + 250))
 	m.root.set_meta("main", share)
 
 

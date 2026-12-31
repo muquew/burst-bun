@@ -88,6 +88,9 @@ for to, src, z in [
         (z, z), Image.LANCZOS
     ).save(f(to + ".png"), optimize=True)
 licenses.write(f("licenses.txt"))
+# 隐私政策。商店要一个打得开的网址，游戏里的作者页也连过来。改了内容，把日期一起改掉
+with open(os.path.join(os.path.dirname(__file__), "privacy.html"), encoding="utf8") as src:
+    open(f("privacy.html"), "w", encoding="utf8").write(src.read())
 shutil.copy(
     os.path.join(os.path.dirname(__file__), "../docs/images/share.jpg"), f("cover.jpg")
 )  # 发链接时的预览图

@@ -6,7 +6,9 @@ What might come next, in no promised order. What has already shipped is in the [
 
 ## Can be done now
 
-- [ ] **Installers**: the Windows and Android builds work. They need a try on several real devices before release. There is no iPhone or Mac build yet.
+- [ ] **Google Play**: the build and the store page are ready. First comes a test with 12 people for 14 days.
+- [ ] **Online play on Android**: only the web version has it so far.
+- [ ] **Installers**: the Windows build works. It needs a try on several real machines before release. There is no iPhone or Mac build yet.
 - [ ] **English text**: have a native speaker read it through.
 
 ## Needs a server that costs money

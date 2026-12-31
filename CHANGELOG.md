@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Added
+
+- A privacy policy, opened from the bottom button on the About page.
+
 ## [1.8.0] - 2026-12-31
 
 ### Added

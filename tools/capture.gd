@@ -482,8 +482,9 @@ func go() -> void:
 			Fury.daze(s)
 			await wait(0.5)
 			await snap(tag + "_daze")
-		"ult":  # ult 目录 尺寸 谁
+		"ult":  # ult 目录 尺寸 谁 [hand 就当是手机，提示不写键盘]
 			var w := int(a[3])
+			hold_way.call(a[4] if a.size() > 4 else "")
 			m.mode = "duo"
 			save.d.p1 = w
 			save.d.p2 = (w + 3) % 8
@@ -701,6 +702,12 @@ func go() -> void:
 			m._deaf()
 			await wait(0.8)
 			await snap(tag + "_d_toast")
+		"about":  # 作者页，自己网站上的和游戏平台上的。about 目录 尺寸
+			for h in ["", "itch"]:
+				m.host = h
+				m.about.show()
+				await wait(0.8)
+				await snap(tag + "_" + h)
 		"nofull":  # 浏览器不让全屏时的说明
 			for w in ["ios", "app"]:
 				m._no_full(w)

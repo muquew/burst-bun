@@ -24,7 +24,7 @@ pip install skia-python numpy Pillow
 | `logo.py` | the big letters on the title | `logo` |
 | `arenas.py` | arena thumbnails for Versus, cut from the `tops` scene of `tools/capture.gd` | `arenas` |
 | `cover.py` | app icons | `assets/icon` |
-| `store.py` | store covers | `submission/web` |
+| `store.py` | store covers and banners | `submission` |
 | `readme.py` | the banners and buttons on the front page, and the link preview | `docs/images` |
 
 Run them inside `tools/art/`. After changing a critter, for example:

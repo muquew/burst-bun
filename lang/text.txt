@@ -1087,6 +1087,7 @@ net.away|朋友切出去了，再等 %d 秒|Your friend stepped out. Waiting %d 
 net.quiet|朋友没动静了，再等 %d 秒|No signal from your friend. Waiting %d s
 about.share|分享给朋友|Share
 about.say|提意见|Feedback
+about.privacy|隐私政策|Privacy
 about.text|《撑爆》：子弹是自己身上的肉，喂胖他，撑爆他！点开就能玩|Burst Bun: your ammo is your own dough. Stuff them till they burst! Plays right in your browser
 about.shut|打不开新窗口，网址复制好了|Couldn't open a new window. Link copied
 about.credit|字体：站酷快乐体、Lilita One\n引擎：Godot（godotengine.org/license）\n© 2026 muquew 保留所有权利|Fonts: ZCOOL KuaiLe, Lilita One\nEngine: Godot (godotengine.org/license)\n© 2026 muquew. All rights reserved

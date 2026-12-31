@@ -67,6 +67,9 @@ const kept = async (q) => {
 self.addEventListener('fetch', (e) => {
   const q = e.request;
   if (q.method !== 'GET' || !q.url.startsWith(self.registration.scope)) return;
+  const home = new URL(self.registration.scope).pathname;
+  const main = [home, home + 'index.html'].includes(new URL(q.url).pathname);
+  if (q.mode === 'navigate' && !main) return; // 隐私政策那样的别的网页，别拿游戏顶替
   if (q.mode === 'navigate') {
     const old = () => caches.open(V).then((c) => c.match('./'));
     e.respondWith(

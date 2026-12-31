@@ -25,7 +25,7 @@ run gdlint "" "" $(files '*.gd')
 run ruff "format --check" format $(files '*.py')
 run ruff check "check --fix" $(files '*.py')
 run shfmt "-i 2 -ci -d" "-i 2 -ci -w" $(files '*.sh')
-run prettier --check --write $(files '*.js' tools/shell.html)
+run prettier --check --write $(files '*.js' tools/shell.html tools/privacy.html)
 [ ${#skip[@]} = 0 ] || echo "没装 $(printf '%s\n' "${skip[@]}" | sort -u | paste -sd' ')，这几样的格式没查"
 [ -n "$check" ] && [ $code = 0 ] && echo "没问题：代码格式"
 exit $code
