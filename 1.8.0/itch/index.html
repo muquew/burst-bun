@@ -1,0 +1,1848 @@
+<!doctype html>
+<html lang="zh">
+  <head>
+    <meta charset="utf-8" />
+    <title>撑爆 Burst Bun</title>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#c7331f" />
+    <link rel="icon" type="image/png" href="icon.png" />
+    <!--pages-->
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #c7331f;
+        overflow: hidden;
+        overscroll-behavior: none;
+      }
+      body {
+        position: fixed;
+        inset: 0;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+        font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif;
+      }
+      #canvas {
+        display: block;
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        outline: none;
+        transform-origin: 0 0;
+      }
+      /* 刘海、圆角、底部横条各占多少，游戏从这里量 */
+      #safe {
+        position: fixed;
+        visibility: hidden;
+        pointer-events: none;
+        padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+          env(safe-area-inset-left);
+      }
+      #load {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 28px;
+        background: #c7331f;
+        color: #fff1d6;
+        transition: opacity 0.35s;
+      }
+      #load.done {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #bun {
+        width: 200px;
+        height: 200px;
+        display: grid;
+        place-items: center;
+      }
+      #bun svg {
+        width: 100%;
+        transform: scale(calc(0.32 + 0.68 * var(--p, 0)));
+        transition: transform 0.3s cubic-bezier(0.3, 1.8, 0.5, 1);
+        overflow: visible;
+      }
+      #fill {
+        opacity: calc(var(--p, 0) * var(--p, 0) * 0.85);
+      }
+      #say {
+        font-size: 20px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        margin: 0;
+        text-align: center;
+        max-width: 80vw;
+        line-height: 1.6;
+      }
+      #ask {
+        position: fixed;
+        inset: 0;
+        width: auto;
+        height: auto;
+        max-width: none;
+        max-height: none;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 16px;
+        background: rgba(40, 12, 8, 0.78);
+        font-size: 18px;
+        color: #fff1d6;
+      }
+      #ask label {
+        width: min(80vw, 520px);
+      }
+      #ask textarea {
+        width: min(80vw, 520px);
+        height: min(34vh, 200px);
+        box-sizing: border-box;
+        padding: 14px;
+        border: 4px solid #3a1712;
+        border-radius: 18px;
+        background: #fff6ea;
+        color: #3a1712;
+        font:
+          16px/1.5 ui-monospace,
+          monospace;
+        resize: none;
+        -webkit-user-select: text;
+        user-select: text;
+      }
+      #ask div {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px;
+        justify-content: center;
+      }
+      #ask button {
+        padding: 14px 30px;
+        border: 4px solid #3a1712;
+        border-radius: 18px;
+        background: #fff6ea;
+        color: #3a1712;
+        font: inherit;
+        font-weight: 700;
+        line-height: 1;
+      }
+      #ask.away {
+        background: rgba(40, 12, 8, 0.94);
+        text-align: center;
+        font-size: 24px;
+        font-weight: 700;
+      }
+      #ask p {
+        max-width: 80vw;
+        margin: 0;
+      }
+      #ask button:last-child {
+        background: #ffb52e;
+      }
+      #ask button:focus-visible,
+      #ask textarea:focus-visible {
+        outline: 4px solid #ffd84d;
+        outline-offset: 2px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #bun svg {
+          transition: none;
+        }
+      }
+    </style>
+    
+  </head>
+  <body>
+    <canvas id="canvas" tabindex="0"></canvas>
+    <div id="safe"></div>
+    <div id="load" role="status">
+      <div id="bun">
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+          <ellipse
+            cx="74"
+            cy="184"
+            rx="20"
+            ry="12"
+            fill="#d8c4a4"
+            stroke="#3a1712"
+            stroke-width="5"
+          />
+          <ellipse
+            cx="126"
+            cy="184"
+            rx="20"
+            ry="12"
+            fill="#d8c4a4"
+            stroke="#3a1712"
+            stroke-width="5"
+          />
+          <circle cx="100" cy="100" r="86" fill="#fff6ea" />
+          <path d="M168 47A86 86 0 0 1 53 172A98 98 0 0 0 168 47" fill="#c89a76" opacity="0.3" />
+          <path
+            d="M178 62l-7 12M186 74l-16 25M187 92l-23 34M182 116l-31 38M170 138l-32 34M150 158l-28 24M128 172l-22 14M102 178l-13 8"
+            fill="none"
+            stroke="#8a5a3a"
+            stroke-width="2.6"
+            stroke-linecap="round"
+            opacity="0.6"
+          />
+          <path
+            d="M100 13C152 11 189 52 187 101C186 151 148 188 99 187C50 186 13 148 14 99C15 51 51 15 104 14"
+            fill="none"
+            stroke="#3a1712"
+            stroke-width="7"
+            stroke-linecap="round"
+          />
+          <circle id="fill" cx="100" cy="102" r="70" fill="#a3242f" />
+          <path
+            d="M34 66Q44 42 66 32M74 28l1 0"
+            fill="none"
+            stroke="#fff"
+            stroke-width="8"
+            stroke-linecap="round"
+          />
+          <path
+            d="M54 110l-4 12M62 110l-4 12M70 110l-4 12M134 110l-4 12M142 110l-4 12M150 110l-4 12"
+            fill="none"
+            stroke="#ff8f86"
+            stroke-width="3.6"
+            stroke-linecap="round"
+          />
+          <ellipse cx="78" cy="96" rx="8" ry="11" fill="#2b1412" />
+          <ellipse cx="122" cy="96" rx="8" ry="11" fill="#2b1412" />
+          <circle cx="75" cy="91" r="3" fill="#fff" />
+          <circle cx="119" cy="91" r="3" fill="#fff" />
+          <path
+            d="M90 118q5 7 10 0q5 7 10 0"
+            fill="none"
+            stroke="#2b1412"
+            stroke-width="4"
+            stroke-linecap="round"
+          />
+        </svg>
+      </div>
+      <p id="say"></p>
+    </div>
+    <script src="index.js"></script>
+    <script>
+      (() => {
+        // 引擎还没醒时要说的话，来自 lang/text.txt 里 web. 开头的那几条，打包时由 tools/tune_web.py 填进来。先用上回玩的语言，没有就看浏览器的
+        const WORDS = {"zh":{"load":"正在发面 %d%%","ready":"出笼！","old":"这个浏览器打不开，换新版的 Chrome、Edge 或 Safari 试试","fail":"没加载成功，刷新一下再试","code":"存档码","mine":"这是你的存档码","paste":"把存档码贴在这儿","close":"关掉","cancel":"算了","copy":"复制","done":"贴好了","copied":"复制好了","file":"选文件","away":"游戏在另一个页面里打开了","lost":"系统把画面收走了，进度都在","here":"在这里接着玩","hold":"长按上面的字来复制"},"en":{"load":"Dough rising %d%%","ready":"Out of the steamer!","old":"This browser can't run the game. Try a recent Chrome, Edge or Safari","fail":"Loading failed. Refresh to try again","code":"Save code","mine":"This is your save code","paste":"Paste your save code here","close":"Close","cancel":"Cancel","copy":"Copy","done":"Done","copied":"Copied","file":"Choose File","away":"The game is open in another tab","lost":"Your device put the picture away. Progress is safe","here":"Play Here","hold":"Hold the text above to copy it"}},
+          tongues = Object.keys(WORDS);
+        let tongue = '';
+        const w = (k, n) =>
+          ((WORDS[tongue] || {})[k] || (n === undefined ? '' : '%d%%'))
+            .replace('%d', n)
+            .replace('%%', '%');
+        const talk = (l) => {
+          tongue = tongues.includes(l) ? l : tongues.includes('en') ? 'en' : tongues[0];
+          document.documentElement.lang = tongue || 'en';
+          const m = document.getElementById('app');
+          if (m) m.href = `app.${tongue}.webmanifest`;
+        };
+        // 放在哪家游戏平台上：空的是自己的网站，itch、crazy 由 tools/portal.py 填上。那边不许带人离开，游戏里照它收起外链
+        const HOST = 'itch';
+        window.burstHost = HOST;
+        // CrazyGames 要求一打开是英文，想换在设置里换
+        window.burstTongue = HOST === 'crazy' ? 'en' : '';
+        // 朋友发来的联机链接：?room=K7Q3，早先发的 #K7Q3 也认。先记在这个标签页里，再从网址上抹掉。
+        // 开门前可能要自己刷新一次（正巧在发新版），刷新以后还得认得去哪间；游戏真的去了才忘掉
+        const door = () => {
+          const m =
+            /[?&]room=([A-Za-z0-9]{4})(?:&|$)/.exec(location.search) ||
+            /^#([A-Za-z0-9]{4})$/.exec(location.hash);
+          if (!m || HOST) return;
+          guest = m[1].toUpperCase();
+          if (window.burstKnock) burstKnock(); // 游戏已经开着，告诉它有人敲门
+        };
+        let guest = '';
+        window.burstGuest = () => {
+          const code = guest;
+          guest = '';
+          return code;
+        };
+        // 进去了、没进成、不进了，才把房号从网址上抹掉。在那之前刷新一次、换个浏览器打开，都还进得了那间房
+        window.burstWipe = () => {
+          if (location.search || location.hash) history.replaceState(null, '', location.pathname);
+        };
+        door();
+        addEventListener('hashchange', door);
+        let old = '';
+        try {
+          old = localStorage.burstLang || '';
+        } catch (e) {}
+        talk(old || burstTongue || (navigator.language || '').slice(0, 2).toLowerCase());
+        window.burstLang = (l, title) => {
+          talk(l);
+          document.title = title;
+          try {
+            localStorage.burstLang = l;
+          } catch (e) {}
+        };
+        const conf = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":3829892,"art.pck":2247960,"base.pck":2956862,"more.pck":4170392,"index.wasm":21583312},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4},
+          load = document.getElementById('load'),
+          say = document.getElementById('say'),
+          bun = document.getElementById('bun');
+        // 画面朝哪边。手机锁了方向，或者浏览器不许网页转屏（苹果手机），就自己把画布转九十度
+        // want 是玩家要的：land 横着，port 竖着，空的是跟着手机走
+        const coarse = matchMedia('(pointer: coarse)'),
+          touchy = coarse.matches;
+        let want = '';
+        // 平板接上键盘就当电脑用了，转屏键不在，画面也得是正的
+        const spun = () =>
+          coarse.matches && want !== '' && (want === 'port') !== innerHeight > innerWidth;
+        window.burstSpun = spun;
+        window.burstBox = () => (spun() ? [innerHeight, innerWidth] : [innerWidth, innerHeight]);
+        window.burstTurn = (s) => {
+          want = s;
+          moved = true;
+        };
+        // 游戏的左上右下各要让开多少、画面多宽多高，都按网页的像素算
+        window.burstView = () => {
+          const c = getComputedStyle(document.getElementById('safe')),
+            [t, r, b, l] = ['Top', 'Right', 'Bottom', 'Left'].map(
+              (k) => parseFloat(c['padding' + k]) || 0,
+            );
+          return (spun() ? [t, r, b, l] : [l, t, r, b]).concat(burstBox()).join();
+        };
+        // 画布画多少像素，由设置里的画质定：流畅、自动、高清（见 scripts/main.gd 的 _sharp）。和帧率无关
+        // 自动：先照屏幕最清楚的画，显卡跟不上再一档一档往下降（见下面的 gauge）
+        const own = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio') || {},
+          real = () => (own.get ? own.get.call(window) : own.value || 1);
+        let pic = 1,
+          most = touchy ? [1e6, 4e6, 6e6] : [1.5e6, 5e6, 8.3e6],
+          fine = 0, // 自动时降了几档
+          soft = null;
+        const budget = () =>
+          pic === 1 && !soft
+            ? Math.min(most[1], real() ** 2 * innerWidth * innerHeight) * 0.72 ** fine
+            : most[pic];
+        // 有的电脑没有显卡，或者浏览器不肯用，画面全靠处理器一个点一个点算。认出来就少画些点；高清是玩家自己选的，照画
+        window.burstSoft = () => {
+          if (soft === null) {
+            const g = document.getElementById('canvas').getContext('webgl2'),
+              x = g && g.getExtension('WEBGL_debug_renderer_info'),
+              n = g ? g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER) : '';
+            soft = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(n);
+            if (soft) most = [4.2e5, 6.5e5, most[2]];
+          }
+          return soft;
+        };
+        try {
+          Object.defineProperty(window, 'devicePixelRatio', {
+            configurable: true,
+            get: () =>
+              Math.min(
+                real(),
+                Math.max(
+                  soft ? 0.45 : 0.6,
+                  Math.sqrt(budget() / Math.max(1, innerWidth * innerHeight)),
+                ),
+              ),
+          });
+        } catch (e) {}
+        // 音效直接交给浏览器放：引擎放一声要忙小半毫秒，打得热闹时就会卡一下
+        const bank = {};
+        let ringing = 0;
+        // 音效存成 QOA，只有原来的五分之一大。格式见 qoaformat.org
+        const STEP = Array.from({ length: 16 }, (_, s) =>
+          [0.75, 2.5, 4.5, 7].flatMap((q) => {
+            const v = Math.floor(Math.round((s + 1) ** 2.75) * q + 0.5);
+            return [v, -v];
+          }),
+        );
+        const qoa = (b64) => {
+          const s = atob(b64),
+            v = new DataView(new ArrayBuffer(s.length));
+          for (let i = 0; i < s.length; i++) v.setUint8(i, s.charCodeAt(i));
+          const len = v.getUint32(4),
+            ch = v.getUint8(8),
+            b = new AudioBuffer({
+              length: len,
+              numberOfChannels: ch,
+              sampleRate: v.getUint32(8) & 0xffffff,
+            }),
+            to = Array.from({ length: ch }, (_, k) => b.getChannelData(k));
+          for (let p = 8, at = 0; at < len;) {
+            const n = v.getUint16(p + 4),
+              end = p + v.getUint16(p + 6),
+              past = [],
+              pull = [];
+            p += 8;
+            for (let k = 0; k < ch; k++, p += 16) {
+              past.push([0, 2, 4, 6].map((o) => v.getInt16(p + o)));
+              pull.push([8, 10, 12, 14].map((o) => v.getInt16(p + o)));
+            }
+            for (let i = 0; i < n; i += 20)
+              for (let k = 0; k < ch; k++, p += 8) {
+                const hi = v.getUint32(p),
+                  lo = v.getUint32(p + 4),
+                  step = STEP[hi >>> 28],
+                  h = past[k],
+                  w = pull[k],
+                  d = to[k];
+                for (let j = 0, z = 57; j < 20 && i + j < n; j++, z -= 3) {
+                  const q =
+                      step[
+                        (z > 31 ? hi >>> (z - 32) : z > 29 ? (hi << 2) | (lo >>> 30) : lo >>> z) & 7
+                      ],
+                    x = Math.max(
+                      -32768,
+                      Math.min(
+                        32767,
+                        ((h[0] * w[0] + h[1] * w[1] + h[2] * w[2] + h[3] * w[3]) >> 13) + q,
+                      ),
+                    ),
+                    e = q >> 4;
+                  for (let t = 0; t < 4; t++) w[t] += h[t] < 0 ? -e : e;
+                  h[0] = h[1];
+                  h[1] = h[2];
+                  h[2] = h[3];
+                  h[3] = x;
+                  d[at + i + j] = x / 32768;
+                }
+              }
+            at += n;
+            p = end > p ? end : p;
+          }
+          return b;
+        };
+        window.burstSnd = {
+          // rate 是没压过的那种才给，单声道
+          add(n, b64, rate) {
+            bank[n] = b64;
+            if (!rate) return;
+            const u = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)),
+              v = new Int16Array(u.buffer);
+            bank[n] = new AudioBuffer({ length: v.length, numberOfChannels: 1, sampleRate: rate });
+            const d = bank[n].getChannelData(0);
+            for (let i = 0; i < d.length; i++) d[i] = v[i] / 32768;
+          },
+          // 开门以后趁空一个一个解开，头一回响的时候就不用等
+          warm() {
+            const n = Object.keys(bank).find((k) => typeof bank[k] === 'string');
+            if (!n) return;
+            bank[n] = qoa(bank[n]);
+            setTimeout(burstSnd.warm, 60);
+          },
+          play(n, rate, vol) {
+            const c = window.burstCtx;
+            if (!c || c.state !== 'running' || !bank[n] || ringing > 20) return;
+            if (typeof bank[n] === 'string') bank[n] = qoa(bank[n]);
+            const s = c.createBufferSource(),
+              g = c.createGain();
+            s.buffer = bank[n];
+            s.playbackRate.value = rate;
+            g.gain.value = vol;
+            s.connect(g).connect(c.destination);
+            ringing++;
+            s.onended = () => {
+              ringing--;
+              g.disconnect();
+            };
+            s.start();
+          },
+        };
+        // 今日席的战绩：先走新接口，不让用就退回老办法
+        window.burstCopy = (s) => {
+          window.burstCopied = 0;
+          const old = () => {
+            const t = document.createElement('textarea');
+            t.value = s;
+            t.style.cssText = 'position:fixed;opacity:0';
+            document.body.append(t);
+            t.select();
+            try {
+              window.burstCopied = +document.execCommand('copy');
+            } catch (e) {}
+            t.remove();
+            back();
+          };
+          try {
+            navigator.clipboard.writeText(s).then(() => {
+              window.burstCopied = 1;
+            }, old);
+          } catch (e) {
+            old();
+          }
+        };
+        // 存档搬家：弹个框，让人把另一台设备上复制的那串码贴进来
+        let asking = null;
+        window.burstAsk = (text) => {
+          // 不给字是贴进来，给了字是把字亮出来让人自己复制。用 dialog 是因为全屏时只有它能盖在画布上面
+          if (asking) return;
+          window.burstAnswer = '';
+          window.burstAsking = 1;
+          asking = document.createElement('dialog');
+          asking.id = 'ask';
+          asking.setAttribute('aria-label', w('code'));
+          const say = (...a) => w(...a).replace(/[&<>]/g, (c) => '&#' + c.charCodeAt() + ';');
+          asking.innerHTML =
+            '<label for="code">' +
+            say(text ? 'mine' : 'paste') +
+            '</label><textarea id="code" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea><div><button type="button">' +
+            say(text ? 'close' : 'cancel') +
+            (text ? '' : '</button><button type="button" class="file">' + say('file')) +
+            '</button><button type="button">' +
+            say(text ? 'copy' : 'done') +
+            '</button></div>';
+          const t = asking.querySelector('textarea'),
+            all = asking.querySelectorAll('button'),
+            no = all[0],
+            yes = all[all.length - 1],
+            shut = (s) => {
+              window.burstAnswer = s;
+              asking.remove();
+              asking = null;
+              window.burstAsking = 0;
+              back();
+            };
+          no.onclick = () => shut('');
+          if (!text)
+            all[1].onclick = () => {
+              const f = document.createElement('input');
+              f.type = 'file';
+              f.accept = '.txt,text/plain';
+              f.onchange = async () => {
+                const g = f.files[0];
+                if (g && asking) shut(g.size < 1e6 ? (await g.text()).trim() || '?' : '?');
+              };
+              f.click();
+            };
+          asking.oncancel = (e) => {
+            e.preventDefault();
+            shut('');
+          };
+          window.burstShut = () => asking && shut('');
+          yes.onclick = async () => {
+            if (!text) return shut(t.value.trim());
+            t.select();
+            let ok = false;
+            try {
+              await navigator.clipboard.writeText(text);
+              ok = true;
+            } catch (e) {
+              ok = document.execCommand('copy');
+            }
+            yes.textContent = w(ok ? 'copied' : 'hold');
+          };
+          if (text) {
+            t.value = text;
+            t.readOnly = true;
+          }
+          document.body.append(asking);
+          asking.showModal();
+          t.focus();
+          if (text) t.select();
+        };
+        // 引擎每画一批都把显卡的状态从头设一遍，一帧两千条指令，一半是重复的。手机上每条都要花时间，这里把重复的拦下
+        window.burstGl = (gl) => {
+          const P = WebGL2RenderingContext.prototype,
+            raw = (k) => P[k].bind(gl),
+            EL = gl.ELEMENT_ARRAY_BUFFER,
+            T0 = gl.TEXTURE0;
+          // 顶点数组：真绑着的和引擎以为绑着的，到要用时才真绑
+          const bindVao = raw('bindVertexArray'),
+            fresh = () => ({ on: 0, div: [] }),
+            none = fresh(),
+            vaos = new WeakMap();
+          let vaoReal = null,
+            vaoWant = null,
+            st = none;
+          const vao = () => {
+            if (vaoReal === vaoWant) return;
+            bindVao(vaoWant);
+            vaoReal = vaoWant;
+            st = none;
+            if (vaoWant) {
+              st = vaos.get(vaoWant);
+              if (!st) vaos.set(vaoWant, (st = fresh()));
+            }
+          };
+          gl.bindVertexArray = (v) => {
+            vaoWant = v || null;
+          };
+          const dropVao = raw('deleteVertexArray');
+          gl.deleteVertexArray = (v) => {
+            vao();
+            dropVao(v);
+            if (v && v === vaoReal) {
+              vaoReal = vaoWant = null;
+              st = none;
+            }
+          };
+          const on = raw('enableVertexAttribArray'),
+            off = raw('disableVertexAttribArray'),
+            div = raw('vertexAttribDivisor');
+          gl.enableVertexAttribArray = (i) => {
+            vao();
+            if (st.on & (1 << i)) return;
+            st.on |= 1 << i;
+            on(i);
+          };
+          gl.disableVertexAttribArray = (i) => {
+            vao();
+            if (!(st.on & (1 << i))) return;
+            st.on &= ~(1 << i);
+            off(i);
+          };
+          gl.vertexAttribDivisor = (i, n) => {
+            vao();
+            if ((st.div[i] || 0) === n) return;
+            st.div[i] = n;
+            div(i, n);
+          };
+          // 顶点缓冲
+          let arr = null;
+          const buf = raw('bindBuffer');
+          gl.bindBuffer = (t, b) => {
+            if (t === EL) vao();
+            else if (t === gl.ARRAY_BUFFER) {
+              if (arr === b) return;
+              arr = b;
+            }
+            buf(t, b);
+          };
+          const dropBuf = raw('deleteBuffer');
+          gl.deleteBuffer = (b) => {
+            vao();
+            if (b && arr === b) arr = null;
+            dropBuf(b);
+          };
+          // 贴图：每个槽位记着绑了什么
+          let unitReal = 0,
+            unit = 0;
+          const slots = [],
+            active = raw('activeTexture'),
+            tex = raw('bindTexture');
+          const slot = () => {
+            if (unitReal === unit) return;
+            active(T0 + unit);
+            unitReal = unit;
+          };
+          gl.activeTexture = (u) => {
+            unit = u - T0;
+          };
+          gl.bindTexture = (t, x) => {
+            const s = slots[unit] || (slots[unit] = new Map());
+            if (s.get(t) === x) return;
+            s.set(t, x);
+            slot();
+            tex(t, x);
+          };
+          const dropTex = raw('deleteTexture');
+          gl.deleteTexture = (x) => {
+            for (const s of slots) if (s) for (const [t, y] of s) if (y === x) s.set(t, null);
+            dropTex(x);
+          };
+          // 着色器程序和整数参数
+          let prog = null;
+          const use = raw('useProgram');
+          gl.useProgram = (p) => {
+            if (prog === p) return;
+            prog = p;
+            use(p);
+          };
+          const link = raw('linkProgram');
+          gl.linkProgram = (p) => {
+            prog = null;
+            link(p);
+          };
+          const held = new WeakMap(),
+            u1 = raw('uniform1ui');
+          gl.uniform1ui = (l, v) => {
+            if (!l || held.get(l) === v) return;
+            held.set(l, v);
+            u1(l, v);
+          };
+          // 下面这些要看上面的状态，先把欠着的补上
+          const need = (f, ...ks) => {
+            for (const k of ks) {
+              if (!P[k]) continue;
+              const g = raw(k);
+              gl[k] = (...a) => {
+                f();
+                return g(...a);
+              };
+            }
+          };
+          const at = raw('vertexAttribPointer'),
+            atI = raw('vertexAttribIPointer');
+          gl.vertexAttribPointer = (a, b, c, d, e, f) => {
+            vao();
+            at(a, b, c, d, e, f);
+          };
+          gl.vertexAttribIPointer = (a, b, c, d, e) => {
+            vao();
+            atI(a, b, c, d, e);
+          };
+          need(vao, 'drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced');
+          need(vao, 'drawRangeElements', 'getVertexAttrib', 'getVertexAttribOffset');
+          need(slot, 'texParameteri', 'texParameterf', 'texImage2D', 'texSubImage2D');
+          need(slot, 'texImage3D', 'texSubImage3D', 'texStorage2D', 'texStorage3D');
+          need(slot, 'copyTexImage2D', 'copyTexSubImage2D', 'copyTexSubImage3D', 'generateMipmap');
+          need(slot, 'compressedTexImage2D', 'compressedTexSubImage2D', 'getTexParameter');
+          need(slot, 'compressedTexImage3D', 'compressedTexSubImage3D');
+          need(
+            () => {
+              vao();
+              slot();
+            },
+            'getParameter',
+            'bufferData',
+            'bufferSubData',
+          );
+        };
+        // 限帧：屏幕每刷新一次来问一遍，还没到点就不画。引擎自己的限帧不看屏幕节拍，60 的屏选 60 也会时不时漏一帧
+        // hz 是这块屏一秒刷几次，从最近九十次间隔里取偏短的那种（卡的时候间隔会成倍变长，不能取平均）
+        // burstTop 报见过的最高那次：对局忙的时候每次都慢半拍，量出来会只有一半
+        let cap = 0,
+          next = 0,
+          last = 0,
+          hz = 60,
+          top = 0,
+          seen = 0,
+          gaps = [];
+        const known = [30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 200, 240, 360];
+        const beat = (t) => {
+          const g = t - last;
+          last = t;
+          if (g > 400) from = 0; // 切走过，或者在读东西，这一段不算
+          if (g <= 1 || g > 100) return;
+          gaps.push(g);
+          if (gaps.length < 90) return;
+          const s = gaps.sort((a, b) => a - b)[18],
+            near = gaps.filter((x) => x > s * 0.7 && x < s * 1.3),
+            v = (1000 * near.length) / near.reduce((a, b) => a + b, 0);
+          hz = known.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
+          if (hz === seen) top = Math.max(top, hz); // 连着两回一样才算，免得哪次量歪了
+          seen = hz;
+          gaps = [];
+        };
+        // 画质选自动时，两秒看一回：帧数不够、处理器又闲着，就是显卡画不完，少画些点
+        // 降了两档还是一样慢，说明不是画质的事（比如手机开了省电），换回原来的清晰度，不再动
+        const day = () => new Date().toDateString();
+        try {
+          const [n, d] = (localStorage.burstFine || '').split('@');
+          fine = Math.max(0, (+n || 0) - (d === day() ? 0 : 1)); // 每天往回试一档
+          if (n) localStorage.burstFine = `${fine}@${day()}`;
+        } catch (e) {}
+        let from = 0,
+          frames = 0,
+          work = 0,
+          slow = 0,
+          trial = null;
+        const settle = (n) => {
+          fine = n;
+          moved = true;
+          try {
+            localStorage.burstFine = `${n}@${day()}`;
+          } catch (e) {}
+        };
+        const gauge = (t, ms) => {
+          if (pic !== 1 || soft || trial === 'off') return;
+          if (!from) {
+            from = t;
+            frames = work = 0;
+            return;
+          }
+          if (t < from) return;
+          frames++;
+          work += ms;
+          const d = t - from;
+          if (d < 2000) return;
+          const full = Math.max(60, top || hz), // 一上来就慢的，量到的屏幕也慢，不能照那个来
+            goal = cap && cap < full ? cap : full,
+            fps = (frames * 1000) / d,
+            idle = work / frames < 550 / goal; // 处理器一帧忙多久，照这个能不能赶上
+          from = 0;
+          if (fps > goal * 0.85 || !idle) {
+            slow = 0;
+            if (idle) trial = null;
+            return;
+          }
+          if (++slow < 2) return;
+          slow = 0;
+          trial = trial || { n: 0, fine, fps };
+          const room = budget() * 0.72 > (goal > 70 ? 1.25e6 : 1e6); // 再少就看得出糊了
+          if (trial.n < 2 && room) {
+            trial.n++;
+            settle(fine + 1);
+          } else if (fps < trial.fps * 1.08) {
+            settle(trial.fine);
+            trial = 'off';
+          } else if (room) {
+            trial = { n: 1, fine, fps };
+            settle(fine + 1);
+          } else trial = 'off';
+          from = t + 1000; // 刚换了大小，先不算
+          frames = work = 0;
+        };
+        const go = (t, cb) => {
+          if (gone) return;
+          beat(t);
+          const most = top || hz;
+          if (cap && cap < most * 0.95) {
+            if (t < next - 500 / most) {
+              requestAnimationFrame((u) => go(u, cb));
+              return;
+            }
+            next += 1000 / cap;
+            if (next < t) next = t + 1000 / cap;
+          }
+          const a = performance.now();
+          cb(t);
+          gauge(t, performance.now() - a);
+        };
+        window.burstRaf = (cb) => requestAnimationFrame((t) => go(t, cb));
+        window.burstCap = (n) => {
+          cap = n;
+          next = 0;
+        };
+        window.burstTop = () => Math.max(60, top || hz); // 省电时浏览器只给 30，屏幕还是那块屏幕
+        // 引擎每帧都要量一遍网页多大。没人动过窗口就不用量，隔一阵再看一眼，免得有的浏览器改了大小不吭声
+        let moved = true,
+          since = 0;
+        const move = () => (moved = true);
+        for (const k of ['resize', 'orientationchange']) window.addEventListener(k, move);
+        coarse.addEventListener('change', move);
+        // 横着掉个头，大小没变，刘海却换到了另一边
+        window.addEventListener('orientationchange', () =>
+          setTimeout(() => window.burstFlip && window.burstFlip(), 400),
+        );
+        document.addEventListener('fullscreenchange', move);
+        if (window.visualViewport) visualViewport.addEventListener('resize', move);
+        window.burstMoved = () => {
+          if (!moved && ++since < 12) return false;
+          moved = false;
+          since = 0;
+          const turn = spun() ? `translateX(${innerWidth}px) rotate(90deg)` : '';
+          if (cv.style.transform !== turn) cv.style.transform = turn;
+          return true;
+        };
+        window.burstPic = (n) => {
+          n = Math.max(0, Math.min(2, n));
+          moved = true;
+          if (n === pic) return; // 每次换大小也会报一遍，那不算玩家改了画质
+          pic = n;
+          from = slow = 0;
+          trial = null;
+        };
+        // 说了没加载成功，就别再让进度把这句话盖掉
+        let broke = false;
+        const fail = (m) => {
+          broke = true;
+          say.textContent = m;
+        };
+        // 网页和游戏包对不上：正巧在发新版，刷新一次就齐了。只刷一次，免得没完没了
+        window.burstFresh = () => {
+          try {
+            if (sessionStorage.burstAgain) return false;
+            sessionStorage.burstAgain = 1;
+            location.reload();
+            return true;
+          } catch (e) {
+            return false;
+          }
+        };
+        // 开门前出了岔子：断了、半天没动静、正巧在发新版。先看看连不连得上，连得上就自己刷新一次，
+        // 下好的不用重下；刷过了还不行，才请玩家来刷
+        const trip = async () => {
+          if (broke || !load.isConnected || load.classList.contains('done')) return;
+          broke = true;
+          const cut = new AbortController();
+          setTimeout(() => cut.abort(), 8000);
+          // 有的平台只认网页的全名，问 ./ 会说没有
+          const ok = await fetch(location.href, { cache: 'no-cache', signal: cut.signal }).then(
+            (r) => r.ok,
+            () => false,
+          );
+          if (ok) await new Promise((f) => setTimeout(f, 3000)); // 新版铺开要几秒
+          if (!ok || !burstFresh()) fail(w('fail'));
+        };
+        // 引擎下载自己那个大文件时断了网，不会报给我们，只能从这里听到
+        window.addEventListener('unhandledrejection', () => trip());
+        // 切走的那一刻就告诉游戏：松开所有的键，正打着就暂停。等切回来再说就晚了，对手已经在打
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden && window.burstLeft) window.burstLeft();
+        });
+        document.addEventListener('contextmenu', (e) => e.preventDefault());
+        // 苹果手机上两根手指一捏会把整个网页放大
+        for (const k of ['gesturestart', 'gesturechange'])
+          document.addEventListener(k, (e) => e.preventDefault(), { passive: false });
+        // 眼下屏幕上真有哪几根手指。系统手势、来电会吞掉“抬手”，游戏靠这个对一对
+        let fingers = [];
+        for (const k of ['touchstart', 'touchend', 'touchcancel'])
+          window.addEventListener(
+            k,
+            (e) => (fingers = [...e.touches].map((x) => x.identifier | 0)),
+            {
+              capture: true,
+              passive: true,
+            },
+          );
+        window.burstFingers = () => fingers.join();
+        // 引擎只听画布上的键盘。页面还在前台、焦点却不在画布上时，把按键转给画布，再把焦点要回来，不然走着走着键就断了
+        const cv = document.getElementById('canvas'),
+          back = () => {
+            if (!asking && document.hasFocus() && document.activeElement !== cv)
+              cv.focus({ preventScroll: true });
+          };
+        // 开着中文输入法时，有的浏览器按字母键不说是哪个（code 空着），方向键倒是照说。从别处认得出来的替它补上；
+        // 只报一个 229 的，要到松开才认得出，那就补按一下，再告诉游戏提醒一句：切成英文
+        const ring = (e) => {
+          const l = [...asking.querySelectorAll('textarea,button')],
+            at = l.indexOf(document.activeElement);
+          e.preventDefault();
+          l[(at + (e.shiftKey ? -1 : 1) + l.length) % l.length].focus();
+        };
+        const NAMES = {
+          9: 'Tab',
+          13: 'Enter',
+          16: 'ShiftLeft',
+          27: 'Escape',
+          32: 'Space',
+          190: 'Period',
+        };
+        ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].forEach((x, i) => (NAMES[37 + i] = x));
+        const named = (e) => {
+          const c = /^[a-z0-9]$/i.test(e.key) ? e.key.toUpperCase().charCodeAt() : e.keyCode;
+          if (c > 64 && c < 91) return 'Key' + String.fromCharCode(c);
+          if (c > 47 && c < 58) return 'Digit' + String.fromCharCode(c);
+          return NAMES[c] || '';
+        };
+        let blind = 0;
+        for (const t of ['keydown', 'keyup'])
+          window.addEventListener(
+            t,
+            (e) => {
+              if (!e.isTrusted) return;
+              // Tab 归游戏管，在菜单里一个个走。门还没开、游戏还没在听的时候也拦下，不然焦点就跑到地址栏去了
+              // 弹着框的时候在框里绕圈；没加载成功就放行
+              if (e.code === 'Tab' && !broke && !e.ctrlKey && !e.altKey && !e.metaKey) {
+                if (asking) {
+                  if (t === 'keydown') ring(e);
+                  return;
+                }
+                if (e.target === cv) return e.preventDefault();
+              }
+              if ((e.target === cv && e.code) || asking) return;
+              const code = e.code || named(e),
+                pass = (t) =>
+                  cv.dispatchEvent(
+                    new KeyboardEvent(t, {
+                      code,
+                      key:
+                        e.key.length === 1 || !code.startsWith('Key')
+                          ? e.key
+                          : code[3].toLowerCase(),
+                      repeat: e.repeat,
+                      shiftKey: e.shiftKey,
+                      ctrlKey: e.ctrlKey,
+                      altKey: e.altKey,
+                      metaKey: e.metaKey,
+                      cancelable: true,
+                    }),
+                  );
+              e.preventDefault();
+              e.stopImmediatePropagation();
+              if (!code) {
+                if (t === 'keyup') blind = 0;
+                else if (!blind++ && window.burstDeaf) burstDeaf();
+              } else if (t === 'keyup' && blind) {
+                blind = 0;
+                pass('keydown');
+                setTimeout(pass, 90, 'keyup');
+              } else pass(t);
+              back();
+            },
+            true,
+          );
+        cv.addEventListener('blur', () => setTimeout(back));
+        window.addEventListener('focus', back);
+        window.addEventListener('pointerdown', back, true);
+        // 存档另存一份：引擎自己那份要过一会儿才落盘，这份当场写好。前面的号是第几次存（见 scripts/base/save.gd）
+        // 号对不上，说明另一个页面里已经存过新的，这一页就停下来，不能拿旧的去盖
+        let mine = '',
+          gone = false;
+        // 平常存在浏览器里；burstBag 是平台给的，跟着玩家的账号走（见 tools/crazy.js）
+        const bag = () => window.burstBag || localStorage,
+          slot = () => {
+            try {
+              return bag().getItem('burstSave') || '';
+            } catch (e) {
+              return '';
+            }
+          };
+        window.burstLoad = () => {
+          const s = slot();
+          mine = s.split('|')[0];
+          return s;
+        };
+        window.burstStore = (no, s) => {
+          const now = slot().split('|')[0];
+          if (gone || (now && now !== mine)) {
+            leave();
+            return 0;
+          }
+          try {
+            bag().setItem('burstSave', `${no + 1}|${s}`);
+            mine = String(no + 1);
+          } catch (e) {
+            mine = now; // 满了或者不让写，就只靠引擎的文件
+          }
+          return 1;
+        };
+        // 新开一个页面，旧的那个就停下让位，点一下再接回来
+        const leave = () => halt(w('away'));
+        // 切到后台久了，手机会把显卡里的东西收走，画面回不来，只能重新加载。进度早存好了
+        window.burstLost = () => halt(w('lost'));
+        const halt = (why) => {
+          if (gone) return;
+          gone = true;
+          if (window.burstCtx) window.burstCtx.suspend().catch(() => {});
+          if (asking) asking.remove();
+          asking = document.createElement('dialog');
+          asking.id = 'ask';
+          asking.className = 'away';
+          asking.innerHTML = '<p></p><div><button type="button"></button></div>';
+          asking.firstChild.textContent = why;
+          const b = asking.querySelector('button');
+          b.textContent = w('here');
+          b.onclick = () => location.reload();
+          const box = asking;
+          box.onclose = () => box.showModal();
+          document.body.append(box);
+          box.showModal();
+        };
+        // 两个一起开的，留后打开的那个
+        const born = performance.timeOrigin + Math.random();
+        let tabs = null;
+        try {
+          tabs = new BroadcastChannel('burst-bun');
+          tabs.onmessage = (e) => {
+            if (gone) return;
+            if (e.data > born) leave();
+            else tabs.postMessage(born);
+          };
+        } catch (e) {}
+        // 按后退键回来的页面，没听见别人打过招呼，自己对一下号
+        window.addEventListener('pageshow', (e) => {
+          if (e.persisted && slot().split('|')[0] !== mine) leave();
+        });
+        // 浏览器这一格能不能写
+        window.burstRoom = () => {
+          try {
+            localStorage.burstTry = '1';
+            localStorage.removeItem('burstTry');
+            return 1;
+          } catch (e) {
+            return 0;
+          }
+        };
+        // 存成文件。苹果手机上走分享面板，能存进“文件”；别处直接下载。burstSaved：1 存了，2 自己点了取消
+        const ios =
+          /iP(hone|ad|od)/.test(navigator.userAgent) ||
+          (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        // 有系统分享面板的手机才用它：1 发出去了，2 自己关掉的，3 没弹出来
+        window.burstShare = (text, url) => {
+          if (!navigator.share || !matchMedia('(pointer: coarse)').matches) return 0;
+          window.burstShared = 0;
+          navigator
+            .share({ title: document.title, text, url })
+            .then(
+              () => 1,
+              (e) => (e.name === 'AbortError' ? 2 : 3),
+            )
+            .then((v) => (window.burstShared = v));
+          return 1;
+        };
+        window.burstOpen = (url) => {
+          const o = window.open(url, '_blank');
+          if (o) o.opener = null;
+          return o ? 1 : 0;
+        };
+        window.burstFile = async (name, s) => {
+          window.burstSaved = 0;
+          const f = new File([s], name, { type: 'text/plain' });
+          if (ios && navigator.canShare && navigator.canShare({ files: [f] })) {
+            try {
+              await navigator.share({ files: [f] });
+              window.burstSaved = 1;
+              return;
+            } catch (e) {
+              if (e.name === 'AbortError') {
+                window.burstSaved = 2;
+                return;
+              }
+            }
+          }
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(f);
+          a.download = name;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+          window.burstSaved = 1;
+        };
+        const miss = Engine.getMissingFeatures({ threads: false });
+        if (miss.length) {
+          fail(w('old'));
+          return;
+        }
+        // Q 是每个大文件的指纹，发布时由 tools/pages_site.py 填上，别处留空。内容没变网址就不变，更新时只下变了的
+        // 游戏包以文本形式存放（有的网页托管不给二进制包放行），这里解回来
+        // 分成两份。头一份够看标题、学打、打第一摊，又拆成两个文件：pack.txt 是程序，每次更新都变；base.txt 是画和声音，不常变。
+        // 第二份 more.txt 等开了门再接着下（见 tools/split_pack.py）
+        // UNZIP 只有平台版才有（见 tools/portal.py）：大文件先压好了，名字是 .bin，收到时还压着就解开，那边压不压都一样快
+        const Q = {},
+          at = (n) => n + (Q[n] || ''),
+          UNZIP = (body) => {
+  const from = body.getReader();
+  let to;
+  const open = async () => {
+    let head = new Uint8Array(0);
+    while (head.length < 2) {
+      const { done, value } = await from.read();
+      if (done) break;
+      const both = new Uint8Array(head.length + value.length);
+      both.set(head);
+      both.set(value, head.length);
+      head = both;
+    }
+    const all = new ReadableStream({
+      start: (c) => c.enqueue(head),
+      pull: async (c) => {
+        const { done, value } = await from.read();
+        done ? c.close() : c.enqueue(value);
+      },
+      cancel: (e) => from.cancel(e),
+    });
+    return (head[0] === 31 && head[1] === 139 ? gunzip(all) : all).getReader();
+  };
+  return new ReadableStream({
+    pull: async (c) => {
+      to = to || (await open());
+      const { done, value } = await to.read();
+      done ? c.close() : c.enqueue(value);
+    },
+    cancel: (e) => (to || from).cancel(e),
+  });
+  // 浏览器自己会解就让它解；老 Safari（16.4 以前）不会，就收齐了自己解
+  function gunzip(body) {
+    if (typeof DecompressionStream === 'function')
+      return body.pipeThrough(new DecompressionStream('gzip'));
+    // 一套码：每种长度有几个，按顺序是哪些
+    const code = (lens) => {
+      const count = new Uint16Array(16),
+        at = new Uint16Array(17),
+        sym = new Uint16Array(lens.length);
+      for (const l of lens) count[l]++;
+      count[0] = 0;
+      for (let i = 1; i < 16; i++) at[i + 1] = at[i] + count[i];
+      lens.forEach((l, i) => l && (sym[at[l]++] = i));
+      return { count, sym };
+    };
+    const inflate = (z) => {
+      let p = 10; // 前十个字节是 gzip 的头，压的时候没写文件名，后面直接就是数据
+      const end = z.length,
+        out = new Uint8Array(new DataView(z.buffer, z.byteOffset).getUint32(end - 4, true));
+      let n = 0,
+        hold = 0,
+        have = 0;
+      const bits = (k) => {
+        while (have < k) {
+          if (p >= end) throw new Error('unzip');
+          hold |= z[p++] << have;
+          have += 8;
+        }
+        const v = hold & ((1 << k) - 1);
+        hold >>>= k;
+        have -= k;
+        return v;
+      };
+      const read = ({ count, sym }) => {
+        for (let l = 1, c = 0, first = 0, i = 0; l < 16; l++) {
+          c |= bits(1);
+          const m = count[l];
+          if (c - first < m) return sym[i + c - first];
+          i += m;
+          first = (first + m) << 1;
+          c <<= 1;
+        }
+        throw new Error('unzip');
+      };
+      // 长度和距离：从几起，再读几位
+      const steps = (list, base) => list.map((e) => [(base += 1 << e) - (1 << e), e]),
+        far = steps(
+          [...Array(30).keys()].map((i) => Math.max(0, (i >> 1) - 1)),
+          1,
+        ),
+        long = steps(
+          [...Array(28).keys()].map((i) => Math.max(0, (i >> 2) - 1)),
+          3,
+        );
+      long.push([258, 0]);
+      const plain = [
+        code([...Array(288).keys()].map((i) => (i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8))),
+        code(Array(30).fill(5)),
+      ];
+      for (let last = 0; !last;) {
+        last = bits(1);
+        const kind = bits(2);
+        if (kind === 0) {
+          hold = have = 0;
+          const len = z[p] | (z[p + 1] << 8);
+          p += 4;
+          out.set(z.subarray(p, p + len), n);
+          p += len;
+          n += len;
+          continue;
+        }
+        let [a, b] = plain;
+        if (kind === 2) {
+          const na = bits(5) + 257,
+            nb = bits(5) + 1,
+            nc = bits(4) + 4,
+            l = Array(19).fill(0);
+          for (let i = 0; i < nc; i++)
+            l[[16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15][i]] = bits(3);
+          const c = code(l),
+            all = [];
+          while (all.length < na + nb) {
+            const s = read(c);
+            if (s < 16) all.push(s);
+            else {
+              const v = s === 16 ? all[all.length - 1] : 0;
+              let k = s === 16 ? 3 + bits(2) : s === 17 ? 3 + bits(3) : 11 + bits(7);
+              while (k--) all.push(v);
+            }
+          }
+          a = code(all.slice(0, na));
+          b = code(all.slice(na, na + nb));
+        }
+        for (;;) {
+          const s = read(a);
+          if (s < 256) out[n++] = s;
+          else if (s === 256) break;
+          else {
+            const [l, e] = long[s - 257],
+              len = l + bits(e),
+              [d, g] = far[read(b)],
+              back = d + bits(g);
+            for (let i = 0; i < len; i++, n++) out[n] = out[n - back];
+          }
+        }
+      }
+      if (n !== out.length) throw new Error('unzip');
+      return out;
+    };
+    return new ReadableStream({
+      async start(to) {
+        try {
+          to.enqueue(inflate(new Uint8Array(await new Response(body).arrayBuffer())));
+          to.close();
+        } catch (e) {
+          to.error(e);
+        }
+      },
+    });
+  }
+},
+          HELLO = null, // 平台版才有：开门之前先跟平台打个招呼
+          PACK = UNZIP ? 'pack.bin' : at('pack.txt'),
+          MORE = UNZIP ? 'more.bin' : at('more.txt'),
+          sizes = conf.fileSizes || {},
+          wasm = sizes['index.wasm'] || 32e6,
+          pck = sizes['index.pck'],
+          base = UNZIP ? 0 : sizes['base.pck'], // 头一份里画和声音有多长。平台版不拆，是一整个
+          rest = sizes['more.pck'],
+          art = sizes['art.pck'] || rest; // 第二份里头一段：台面和摊子，后面是曲子
+        let a = 0,
+          b = 0,
+          still = 0; // 几秒没下到东西了
+        const quiet = setInterval(() => {
+          if (broke || a + b >= wasm + pck) return clearInterval(quiet);
+          still = document.hidden ? 0 : still + 1; // 切走了，浏览器不报进度
+          if (still > 20) trip();
+        }, 1000);
+        const show = () => {
+          still = 0;
+          if (broke) return;
+          const p = Math.min(1, (a + b) / (wasm + pck));
+          bun.style.setProperty('--p', p.toFixed(3));
+          say.textContent = p < 0.995 ? w('load', Math.floor(p * 100)) : w('ready');
+        };
+        show();
+        // 出过岔子才刷新的，每个文件都跟服务器对一遍：没变的不用重下，存着的旧包也混不进来
+        let how = {};
+        try {
+          if (sessionStorage.burstAgain) how = { cache: 'no-cache' };
+        } catch (e) {}
+        const f = window.fetch;
+        window.fetch = (u, o) => {
+          if (typeof u !== 'string' || !/index\.wasm$/.test(u)) return f(u, o);
+          if (!UNZIP) return f(at('index.wasm'), { ...o, ...how });
+          return f('wasm.bin', { ...o, ...how }).then((r) =>
+            r.ok
+              ? new Response(UNZIP(r.body), { headers: { 'content-type': 'application/wasm' } })
+              : r,
+          );
+        };
+        conf.canvas = document.getElementById('canvas');
+        conf.onProgress = (n) => {
+          a = n;
+          show();
+        };
+        const engine = new Engine(conf);
+        // 请浏览器别随便清掉存档（火狐会弹窗问人，等点了备份再问）；在自己的网址上再装个后台脚本，下回秒开，断网也能玩
+        // burstFirm：1 答应了，2 苹果手机上没添加到主屏幕，0 没答应
+        window.burstFirm = ios && !navigator.standalone && !HOST ? 2 : 0;
+        // 全屏不了是为什么：ios 苹果手机，一概不给；app 多半是聊天软件自带的浏览器。空着是能全屏，或者用不着
+        window.burstNoFull = () => {
+          const at = (m) => matchMedia(`(display-mode: ${m})`).matches;
+          if (document.fullscreenEnabled || HOST || window !== window.top) return '-';
+          if (navigator.standalone || at('standalone') || at('fullscreen')) return '-';
+          return ios ? 'ios' : 'app';
+        };
+        window.burstHold = () => {
+          try {
+            navigator.storage.persist().then(
+              (v) => v && (window.burstFirm = 1),
+              () => {},
+            );
+          } catch (e) {}
+        };
+        const keep = () => {
+          try {
+            if (Q['index.wasm'] && navigator.serviceWorker)
+              setTimeout(() => navigator.serviceWorker.register('sw.js').catch(() => {}), 3000);
+          } catch (e) {}
+        };
+        // 下到一截就解一截，四个字母换三个字节，不攒到最后一起解
+        // mid：下够 mid.at 就先把已经到的交出去
+        const haul = async (url, size, seen, how, mid) => {
+          const r = await fetch(url, how);
+          if (!r.ok) throw new Error(url + ' ' + r.status);
+          const rd = (UNZIP ? UNZIP(r.body) : r.body).getReader(),
+            dec = new TextDecoder(),
+            u = new Uint8Array(size);
+          let n = 0,
+            t = '';
+          for (;;) {
+            const { done, value } = await rd.read();
+            if (UNZIP && value) {
+              if (n + value.length <= size) u.set(value, n);
+              n += value.length;
+            } else if (value) t += dec.decode(value, { stream: true });
+            const k = done ? t.length : t.length & ~3,
+              s = atob(t.slice(0, k));
+            t = t.slice(k);
+            for (let i = 0; i < s.length; i++) u[n++] = s.charCodeAt(i);
+            seen(Math.min(n, size));
+            if (mid && n >= mid.at) {
+              mid.got(u);
+              mid = null;
+            }
+            if (done) break;
+          }
+          if (n !== size) throw new RangeError(url + ' ' + n + '/' + size);
+          return u.buffer;
+        };
+        // 头一份：两个文件一起下，按原来的位置拼回一整个包。包头在程序那份里，24 那儿写着它自己多长
+        const first = async () => {
+          const got = [0, 0],
+            seen = (i) => (n) => {
+              got[i] = n;
+              b = got[0] + got[1];
+              show();
+            };
+          const [code, art] = await Promise.all([
+            haul(PACK, pck - base, seen(0), how),
+            base && haul(at('base.txt'), base, seen(1), how),
+          ]);
+          if (!base) return code;
+          const u = new Uint8Array(pck),
+            head = new DataView(code).getUint32(24, true);
+          u.set(new Uint8Array(code, 0, head));
+          u.set(new Uint8Array(art), head);
+          u.set(new Uint8Array(code, head), head + base);
+          return u.buffer;
+        };
+        // 第二份。断了就过一会儿再试，玩家等着用的时候马上再试；半天没动静也算断了
+        // burstCame：0 还在下，1 台面和摊子到了，2 曲子也到了
+        const land = (path, u, n) => {
+          engine.copyToFS(path, u);
+          window.burstCame = n;
+          if (window.burstMore) window.burstMore();
+        };
+        const half = {
+          at: art,
+          got: (u) => window.burstCame || land('/more.pck', u.slice(0, art).buffer, 1),
+        };
+        let part = 0,
+          keen = false,
+          idle = 0,
+          odd = 0,
+          again = () => {};
+        window.burstPart = () => part;
+        window.burstHurry = (on) => {
+          keen = !!on;
+          if (!on) return;
+          if (odd > 1) burstFresh();
+          again();
+        };
+        addEventListener('online', () => again());
+        const more = async () => {
+          for (let k = 0; ; k++) {
+            const cut = new AbortController();
+            idle = 0;
+            const watch = setInterval(() => ++idle > (keen ? 8 : 20) && cut.abort(), 1000);
+            try {
+              const u = await haul(
+                MORE,
+                rest,
+                (n) => {
+                  part = window.burstCame ? 1 : n / art;
+                  idle = 0;
+                },
+                // 头一次没成，存着的那份就信不过了
+                { signal: cut.signal, cache: k ? 'reload' : 'default' },
+                half,
+              );
+              clearInterval(watch);
+              land('/tune.pck', u.slice(art), 2);
+              try {
+                delete sessionStorage.burstAgain;
+              } catch (e) {}
+              return;
+            } catch (e) {
+              clearInterval(watch);
+              console.warn(e);
+              part = window.burstCame ? 1 : 0;
+              if (e instanceof RangeError && ++odd > 1 && keen) burstFresh();
+              await new Promise((f) => {
+                again = f;
+                setTimeout(f, keen ? 1500 : Math.min(30000, 1500 * 2 ** k));
+              });
+              again = () => {};
+            }
+          }
+        };
+        if (rest) window.burstCame = 0;
+        const hello = HELLO && HELLO().catch((e) => console.warn(e));
+        Promise.all([engine.init(conf.executable), first()])
+          .then(([, buf]) => engine.preloadFile(buf, 'index.pck'))
+          .then(() => hello)
+          .then(() => {
+            if (gone) return new Promise(() => {}); // 已经让位了，不用再开
+            if (tabs) tabs.postMessage(born);
+          })
+          .then(() => engine.start({ args: ['--main-pack', 'index.pck'].concat(conf.args || []) }))
+          .then(() => {
+            if (!/Firefox/.test(navigator.userAgent)) burstHold();
+            // 后台脚本装的时候也要存一遍大文件，等页面自己下完再装，别两边抢着下
+            rest ? more().then(keep) : keep();
+            setTimeout(burstSnd.warm, 800);
+            load.classList.add('done');
+            setTimeout(() => {
+              load.remove();
+              // 画布和窗口差不到一个点时，边上会露出一条底色
+              document.body.style.background = '#1c0f24';
+            }, 500);
+            conf.canvas.focus();
+          })
+          .catch((e) => {
+            console.error(e);
+            trip();
+          });
+      })();
+    </script>
+    <script>
+      // 联机。单独放一段：太老的浏览器读不懂这里的写法，只是没有联机，不耽误别的
+      window.burstNet = (() => {
+        // 两台设备怎么接上：先到牵线的地方（worker.js）碰头，再直连。游戏里联机用的也是这一个文件（tools/tune_web.py 打包时塞进网页）。
+const SOON = 8000; // 牵线那边多久不理就算连不上
+const TRY = 20000; // 碰上头以后，这么久还没直连上就算不行
+
+// 说得清原因的错：server 牵线的连不上或者满了，gone 没这间房，taken 有人了，path 两边的网络直连不了，left 对面走了
+class Trouble extends Error {
+  constructor(why, more = '', lost = false) {
+    super(why + (more && '：' + more));
+    this.why = why;
+    this.lost = lost; // 是网不好没送到，再送一次多半就行
+  }
+}
+
+const rest = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// 老一点的 iPhone 没有 AbortSignal.timeout，自己掐表
+async function ask(url, path, body = {}, wait = SOON, stop = new AbortController()) {
+  const timer = setTimeout(() => stop.abort(), wait);
+  let r;
+  try {
+    r = await fetch(url + '/' + path, {
+      method: 'POST',
+      body: JSON.stringify(body),
+      signal: stop.signal,
+    });
+  } catch (e) {
+    throw new Trouble('server', e.name, true);
+  } finally {
+    clearTimeout(timer);
+  }
+  let o;
+  try {
+    o = await r.json(); // 超出额度时回的是一张网页，不是 JSON
+  } catch {
+    throw new Trouble('server', 'HTTP ' + r.status);
+  }
+  if (r.ok) return o;
+  throw new Trouble({ gone: 'gone', taken: 'taken' }[o.error] || 'server', o.error);
+}
+
+// 送不到就再送，一共三回。头一回打开网页时，后面还在下游戏，挤得慢是常事
+async function sure(url, path, body) {
+  for (let i = 1; ; i++) {
+    try {
+      return await ask(url, path, body, SOON + 4000 * (i - 1));
+    } catch (e) {
+      if (!e.lost || i === 3) throw e;
+      await rest(700 * i);
+    }
+  }
+}
+
+class Link {
+  // url 是牵线的网址，ice 是查地址的 STUN
+  constructor({ url, ice }) {
+    this.url = url;
+    this.ice = ice;
+    this.onmeet = this.onoff = this.onopen = this.ondata = this.ontalk = this.onclose = () => {};
+    this.over = false;
+    this.turn = 0; // 第几回接线
+    this.early = [];
+    this.read = new Set(); // 看过的纸条
+    // 关掉网页、刷新，都跟那边说一声，别让朋友干等，也把位子腾出来
+    this.quit = () => this.close(new Trouble('left'));
+    addEventListener('pagehide', this.quit);
+  }
+
+  // 开一间房，给出房号。old 是刚才那间：手机把网页收走又重开了，接着等
+  async host(old) {
+    this.at = old || (await sure(this.url, 'open', { again: true }));
+    if (this.over) return this.#bye();
+    this.#meet();
+    return this.at.room;
+  }
+
+  async join(code) {
+    this.at = await sure(this.url, 'join', { room: code.trim() });
+    if (this.over) return this.#bye();
+    this.#meet();
+    this.#start();
+  }
+
+  // 一直听着对面递过来什么
+  async #meet() {
+    let since = 0;
+    let lost = 0;
+    while (!this.over && !this.live) {
+      try {
+        const { list, next } = await ask(
+          this.url,
+          'hear',
+          { ...this.#id(), since },
+          40000,
+          this.#hang(),
+        );
+        since = next;
+        lost = 0;
+        for (const x of list) {
+          if (x.off) {
+            this.#reset();
+            this.onoff(x.off);
+          }
+          if (x.hi) {
+            this.#reset();
+            this.round = x.hi;
+            this.onmeet();
+            this.#start();
+          }
+          if (x.bye) return this.close(new Trouble('left'));
+          if (x.note) await this.#take(JSON.parse(x.note));
+        }
+      } catch (e) {
+        if (this.live || this.over) return;
+        // 刚从别的应用切回来，手机的网要缓几秒
+        if (e.why !== 'server' || ++lost > 8) return this.close(e);
+        await rest(Math.min(1000 * lost, 3000));
+      }
+    }
+  }
+
+  // 挂着等纸条的那个请求。连上了、散了都得掐掉：浏览器同时只许开几个，占着不放，下一局就发不出去了
+  #hang() {
+    return (this.hung = new AbortController());
+  }
+
+  #id() {
+    return { room: this.at.room, key: this.at.key };
+  }
+
+  // 可能送了两回，每张都编个号，那边见过的就不再看
+  #say(x) {
+    const note = JSON.stringify({ id: Math.random().toString(36).slice(2, 9), ...x });
+    sure(this.url, 'say', { ...this.#id(), round: this.round, note }).catch(() => {});
+  }
+
+  #start() {
+    const turn = this.turn;
+    return (this.ready ||= this.#dial().catch(
+      (e) => turn === this.turn && this.close(new Trouble('path', e.message)),
+    ));
+  }
+
+  // 对面走了、换人了、重来了：这一头收掉，等着重接
+  #reset() {
+    this.turn++;
+    clearTimeout(this.timer);
+    this.pc?.close();
+    this.pc = this.ch = this.talk = this.ready = this.timer = null;
+    this.early = [];
+  }
+
+  async #dial() {
+    const turn = this.turn;
+    const stale = () => this.over || turn !== this.turn;
+    // 开房的可能还在别的应用里转链接，等他回来再开始掐表
+    if (this.at.seat === 0) this.#hurry();
+    // 证书先做好再开工，见 #settle
+    const cert = await RTCPeerConnection.generateCertificate({
+      name: 'ECDSA',
+      namedCurve: 'P-256',
+    });
+    if (stale()) return;
+    const pc = (this.pc = new RTCPeerConnection({ iceServers: this.ice, certificates: [cert] }));
+    pc.onicecandidate = (e) => {
+      if (e.candidate && !stale()) this.#say({ ice: e.candidate.toJSON() });
+    };
+    pc.onconnectionstatechange = () => {
+      if (stale()) return;
+      if (pc.connectionState === 'failed') this.close(new Trouble(this.live ? 'left' : 'path'));
+    };
+    // 丢了不补、不排队：下一条马上就来，补旧的反而更慢
+    const ch = (this.ch = pc.createDataChannel('play', {
+      negotiated: true,
+      id: 0,
+      ordered: false,
+      maxRetransmits: 0,
+    }));
+    ch.binaryType = 'arraybuffer';
+    ch.onmessage = (e) => this.ondata(e.data);
+    ch.onclose = () => stale() || this.close(new Trouble('left'));
+    // 要紧的话走另一条：慢一点，但一句都不丢，先说的先到
+    const talk = (this.talk = pc.createDataChannel('talk', { negotiated: true, id: 1 }));
+    talk.onmessage = (e) => this.ontalk(e.data);
+    ch.onopen = talk.onopen = () => {
+      if (stale() || this.live || ch.readyState !== 'open' || talk.readyState !== 'open') return;
+      clearTimeout(this.timer);
+      this.live = true;
+      this.hung?.abort();
+      sure(this.url, 'done', this.#id()).catch(() => {}); // 两边都说好了，那边就把房间删掉
+      this.onopen(this.at.seat);
+    };
+    if (this.at.seat === 0) {
+      await this.#settle(pc);
+      if (!stale()) this.#say({ sdp: pc.localDescription.toJSON() });
+    }
+  }
+
+  // Chrome 偶尔会说“身份还没备好”，等一小会儿再来就行，别当成连不上
+  async #settle(pc) {
+    for (let i = 1; ; i++) {
+      try {
+        return await pc.setLocalDescription();
+      } catch (e) {
+        if (this.over || i > 6) throw e;
+        await rest(60 * i);
+      }
+    }
+  }
+
+  // 进房的先认输，好让开房的那边接着等
+  #hurry() {
+    const most = this.at.seat === 0 ? TRY + 4000 : TRY;
+    this.timer ||= setTimeout(() => this.close(new Trouble('path')), most);
+  }
+
+  async #take(x) {
+    if (x.id) {
+      if (this.read.has(x.id)) return;
+      this.read.add(x.id);
+    }
+    // 开房的网页重开过，从头再接一遍
+    if (x.sdp?.type === 'offer' && this.pc?.remoteDescription) this.#reset();
+    await this.#start();
+    if (this.over || !this.pc) return;
+    this.#hurry();
+    if (x.sdp) {
+      await this.pc.setRemoteDescription(x.sdp);
+      if (x.sdp.type === 'offer') {
+        await this.#settle(this.pc);
+        this.#say({ sdp: this.pc.localDescription.toJSON() });
+      }
+      for (const c of this.early.splice(0)) await this.pc.addIceCandidate(c).catch(() => {});
+    } else if (x.ice) {
+      // 地址比说明先到，就先收着
+      if (this.pc.remoteDescription) await this.pc.addIceCandidate(x.ice).catch(() => {});
+      else this.early.push(x.ice);
+    }
+  }
+
+  // 网慢时前面的还堆着没发走，就先不发：越堆越慢，反正下一条马上就来
+  send(data) {
+    if (this.ch?.readyState === 'open' && this.ch.bufferedAmount < 3000) this.ch.send(data);
+  }
+
+  say(text) {
+    if (this.talk?.readyState === 'open') this.talk.send(text);
+  }
+
+  // 走的是哪种路：host 同一个网里直接到，srflx 穿过路由器，relay 中转
+  async path() {
+    const all = await this.pc.getStats();
+    const pair = [...all.values()].find(
+      (s) => s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded',
+    );
+    if (!pair) return null;
+    const kind = (id) => all.get(id)?.candidateType || '?';
+    return { mine: kind(pair.localCandidateId), theirs: kind(pair.remoteCandidateId) };
+  }
+
+  close(why) {
+    if (this.over) return;
+    this.over = true;
+    removeEventListener('pagehide', this.quit);
+    clearTimeout(this.timer);
+    this.hung?.abort();
+    if (this.at && !this.live) this.#bye(why?.why);
+    this.pc?.close();
+    this.onclose(why);
+  }
+
+  #bye(why) {
+    fetch(this.url + '/bye', {
+      method: 'POST',
+      body: JSON.stringify({ ...this.#id(), why }),
+      keepalive: true,
+    }).catch(() => {});
+  }
+}
+
+
+        // 和 scripts/base/net.gd 说话：那边每帧来 take() 一次，拿走这会儿收到的，一条一行，头一个字母是哪种
+        const URL = 'https://link.muquew.com',
+          STUN = ['stun:stun.cloudflare.com:3478', 'stun:stun.miwifi.com:3478'];
+        let link = null,
+          got = [];
+        // 我开的那间。去别的应用转链接时，手机可能把网页整个收走，回来重开了还能接着等
+        const mark = (at) => {
+          try {
+            if (at) sessionStorage.burstRoom = JSON.stringify({ ...at, when: Date.now() });
+            else delete sessionStorage.burstRoom;
+          } catch (e) {}
+        };
+        const kept = () => {
+          try {
+            const o = JSON.parse(sessionStorage.burstRoom || 'null');
+            return o && Date.now() - o.when < 18e5 ? o : null;
+          } catch (e) {}
+        };
+        // 切去别的应用时游戏是停着的，由网页替他说一声，朋友那边才知道是切出去了，不是走了
+        const aside = () => link && link.say(JSON.stringify({ away: document.hidden }));
+        document.addEventListener('visibilitychange', aside);
+        // 开着房间就别让手机自己熄屏，一熄就断
+        let lamp = null;
+        const awake = async (on) => {
+          try {
+            if (on && !lamp && !document.hidden) lamp = await navigator.wakeLock.request('screen');
+            if (lamp && (!on || !link)) (lamp.release(), (lamp = null));
+            if (lamp) lamp.onrelease = () => (lamp = null);
+          } catch (e) {}
+        };
+        document.addEventListener('visibilitychange', () => link && awake(true));
+        const make = () => {
+          awake(true);
+          const l = (link = new Link({ url: URL, ice: [{ urls: STUN }] })),
+            on = (kind, most) => (s) => {
+              // 对面发来的不能全信：太长的、带换行想冒充别的，都不要
+              if (l !== link || typeof s !== 'string' || s.length > most || s.includes('\n'))
+                return;
+              // 切走时没人来拿，操作只留最近的，反正每包都带着没确认的
+              if (kind === 'p' && got.length > 400)
+                got.splice(0, 200, ...got.slice(0, 200).filter((x) => x[0] !== 'p'));
+              // 要紧的话一秒也没几句，成堆地来就是捣乱
+              if (kind === 't' && got.length > 1000) return;
+              got.push(kind + s);
+            };
+          // 朋友还没连上就走了：接着等。直连不上的说一声
+          l.onoff = (why) => on('b', 9)(why);
+          l.onopen = (seat) => {
+            if (l === link) (mark(), burstWipe());
+            on('o', 9)(String(seat));
+            if (document.hidden) aside();
+          };
+          l.ontalk = on('t', 4000);
+          l.ondata = on('p', 4000);
+          l.onclose = (e) => {
+            if (l === link) (mark(), burstWipe());
+            on('x', 99)((e && e.why) || 'left');
+          };
+          return l;
+        };
+        const fail = (l) => (e) => {
+          if (l !== link) return;
+          (mark(), burstWipe());
+          got.push('x' + (e.why || 'server'));
+        };
+        return {
+          kept: () => !!kept(),
+          host(back) {
+            const l = make();
+            l.host(back ? kept() : null).then((room) => {
+              if (l !== link) return;
+              mark(l.at);
+              got.push('r' + room);
+            }, fail(l));
+          },
+          join(room) {
+            const l = make();
+            l.join(room).catch(fail(l));
+          },
+          say: (s) => link && link.say(s),
+          put: (s) => link && link.send(s),
+          take: () => (got.length ? got.splice(0).join('\n') : ''),
+          leave() {
+            const l = link;
+            link = null;
+            got = [];
+            awake(false);
+            if (l) (mark(), burstWipe(), l.close());
+          },
+        };
+      })();
+    </script>
+  </body>
+</html>
+
