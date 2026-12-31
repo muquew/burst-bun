@@ -6,6 +6,8 @@
 
 ## [未发布]
 
+## [1.8.1] - 2026-12-31
+
 ### 新增
 
 - 隐私政策，作者页最下面的按钮能打开。
@@ -385,7 +387,8 @@
 
 - 第一版：和电脑打、和朋友打，八个角色，八个场地，网页、Windows 和安卓都能玩。
 
-[未发布]: https://github.com/muquew/burst-bun/compare/a7fe7f3...main
+[未发布]: https://github.com/muquew/burst-bun/compare/@@@...main
+[1.8.1]: https://github.com/muquew/burst-bun/compare/a7fe7f3...@@@
 [1.8.0]: https://github.com/muquew/burst-bun/compare/7102d6c...a7fe7f3
 [1.7.4]: https://github.com/muquew/burst-bun/compare/5bbfd93...7102d6c
 [1.7.3]: https://github.com/muquew/burst-bun/compare/a03ecf7...5bbfd93

@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-31
+
 ### Added
 
 - A privacy policy, opened from the bottom button on the About page.
@@ -385,7 +387,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - First version: duels against the CPU or a friend, eight snacks, eight arenas, on the web, Windows and Android.
 
-[Unreleased]: https://github.com/muquew/burst-bun/compare/a7fe7f3...main
+[Unreleased]: https://github.com/muquew/burst-bun/compare/@@@...main
+[1.8.1]: https://github.com/muquew/burst-bun/compare/a7fe7f3...@@@
 [1.8.0]: https://github.com/muquew/burst-bun/compare/7102d6c...a7fe7f3
 [1.7.4]: https://github.com/muquew/burst-bun/compare/5bbfd93...7102d6c
 [1.7.3]: https://github.com/muquew/burst-bun/compare/a03ecf7...5bbfd93
