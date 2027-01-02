@@ -10,6 +10,7 @@ python tools/trailer.py <录像目录> <封面图> <出哪儿.mp4> [<动图.webp
 """
 
 import json
+import os
 import subprocess
 import sys
 import wave
@@ -18,6 +19,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = __file__.rsplit("/", 2)[0]
+ZH = os.environ.get("BUN_LANG") == "zh"  # 中文版：大字换成中文
 FPS, BEAT, SR = 60, 25, 48000
 # 镜头、对拍子的是哪件事、那件事落在第几拍、从第几拍放到第几拍。
 # boom 是真正炸开的那一下：撑破以后先定格一会儿，隔几十帧才炸
@@ -46,6 +48,8 @@ WORDS = {
     "snow": "SNOWBALLS!",
     "lob": "LOBS!",
 }
+if ZH:
+    WORDS = dict(zip(WORDS, ("拐弯！", "溅汤！", "弹墙！", "越滚越大！", "从天而降！")))
 # 横版里挑四帧当截图，itch.io 和应用商店用：哪个镜头、哪件事之后第几帧、叫什么
 STILLS = [
     ("burst", "boom", 14, "1-burst"),
@@ -103,8 +107,9 @@ def flash(im, a):
 
 def label(s, w, h):
     """一个歪着的大字：黄的，厚厚一圈墨边"""
-    z = round(min(w / len(s) * 1.05, h * 0.17))
-    f = ImageFont.truetype(f"{ROOT}/assets/fonts/lilita.ttf", z)
+    z = round(min(w / len(s) * (0.8 if ZH else 1.05), h * 0.17))
+    ttf = "tools/fonts/kuaile-full.ttf" if ZH else "assets/fonts/lilita.ttf"
+    f = ImageFont.truetype(f"{ROOT}/{ttf}", z)
     edge = round(z * 0.13)
     x0, y0, x1, y1 = f.getbbox(s, stroke_width=edge)
     im = Image.new("RGBA", (x1 - x0 + 40, y1 - y0 + 40 + edge), (0, 0, 0, 0))
@@ -289,7 +294,7 @@ def main():
         cuts.append(
             (name, log, first, round(start * BEAT), round(stop * BEAT) - round(start * BEAT))
         )
-    if w >= 1920:
+    if w >= 1920 and not ZH:
         stills(where, f"{ROOT}/submission/web/itch/screenshots")
     total = (END + TAIL) * BEAT
     wav = to.replace(".mp4", ".wav")

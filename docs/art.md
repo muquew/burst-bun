@@ -65,4 +65,4 @@ The trailers, upright and sideways, with and without sound, about ten minutes. T
 tools/trailer.sh
 ```
 
-`tools/film.gd` stages and films each shot. `tools/trailer.py` cuts them on the beat of the music and puts every sound back where it was heard during filming.
+Put `BUN_LANG=zh` in front and `横` after it for the Chinese cut. `tools/film.gd` stages and films each shot. `tools/trailer.py` cuts them on the beat of the music and puts every sound back where it was heard during filming.

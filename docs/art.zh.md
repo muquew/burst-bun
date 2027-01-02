@@ -65,4 +65,4 @@ tools/docs_loops.sh
 tools/trailer.sh
 ```
 
-镜头由 `tools/film.gd` 摆好再录，`tools/trailer.py` 照曲子的拍子剪，音效按录像时记下的位置放回去。
+前面加 `BUN_LANG=zh`、后面加 `横`，出的是中文版。镜头由 `tools/film.gd` 摆好再录，`tools/trailer.py` 照曲子的拍子剪，音效按录像时记下的位置放回去。
